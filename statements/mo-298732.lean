@@ -1,11 +1,17 @@
-import Mathlib
+import Mathlib.Analysis.Convex.Combination
+import Mathlib.Analysis.Convex.Topology
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.FunProp
+import Mathlib.Tactic.Positivity
 
 /-!
 # Segment-monotone functions on a probability simplex supporting extreme points
 
 Source: https://mathoverflow.net/questions/298732
 
-Let `Δ_N = {x : Fin N → ℝ | (∀ i, 0 ≤ x i) ∧ ∑ i, x i ≤ 1}` be the `N`-dimensional probability
+For the existing two-sided variant, let `Δ_N = {x : Fin N → ℝ | (∀ i, 0 ≤ x i) ∧ ∑ i, x i ≤ 1}` be the `N`-dimensional probability
 simplex, and let `F` be the class of continuous functions `f : (Fin N → ℝ) → ℝ` satisfying:
 - (a) if `x, y ∈ Δ_N` and `f x = f y`, then `f (λ • x + (1 - λ) • y) = f x` for all `λ ∈ (0, 1)`;
 - (b) if `x, y ∈ Δ_N` and `f y < f x`, then `f y < f (λ • x + (1 - λ) • y) < f x` for all `λ ∈ (0, 1)`;
@@ -28,7 +34,7 @@ namespace OMA.S_mo_298732
 def probSimplex (N : ℕ) : Set (Fin N → ℝ) :=
   {x | (∀ i, 0 ≤ x i) ∧ (∑ i : Fin N, x i) ≤ 1}
 
-/-- The MathOverflow function class `F` on `probSimplex N`. -/
+/-- The stronger, two-sided class `F` on `probSimplex N`. -/
 def InClassF {N : ℕ} (f : (Fin N → ℝ) → ℝ) : Prop :=
   Continuous f ∧
   (∀ x ∈ probSimplex N, ∀ y ∈ probSimplex N, f x = f y →
@@ -41,6 +47,39 @@ def InClassF {N : ℕ} (f : (Fin N → ℝ) → ℝ) : Prop :=
 /-- `f` strictly maximizes at `x` over `A`. -/
 def IsStrictMaxOn {N : ℕ} (f : (Fin N → ℝ) → ℝ) (A : Set (Fin N → ℝ)) (x : Fin N → ℝ) : Prop :=
   x ∈ A ∧ ∀ y ∈ A, y ≠ x → f y < f x
+
+namespace Faces
+
+variable {N : ℕ} {I : Type*}
+
+/-- Axioms (a)-(c) as displayed on MathOverflow. In (b) only the
+higher endpoint gives a strict inequality. Ties at the lower end are allowed. -/
+def Admissible (f : (Fin N → ℝ) → ℝ) : Prop :=
+  ContinuousOn f (probSimplex N) ∧
+  (∀ x ∈ probSimplex N, ∀ y ∈ probSimplex N, f x = f y →
+    ∀ a : ℝ, 0 < a → a < 1 → f (a • x + (1-a) • y) = f x) ∧
+  (∀ x ∈ probSimplex N, ∀ y ∈ probSimplex N, f y < f x →
+    ∀ a : ℝ, 0 < a → a < 1 → f (a • x + (1-a) • y) < f x) ∧
+  ∃ x ∈ probSimplex N, ∃ y ∈ probSimplex N, f x ≠ f y
+
+noncomputable def weight (x : Fin N → ℝ) : Option (Fin N) → ℝ
+  | none => 1 - ∑ j, x j
+  | some i => x i
+
+/-- A face is specified by a nonempty proper subset of the vertices,
+where none denotes the origin. Membership means total weight one. -/
+noncomputable def mass (S : Finset (Option (Fin N))) (x : Fin N → ℝ) :=
+  ∑ j ∈ S, weight x j
+
+def Supports (x : I → Fin N → ℝ) (A : I → Set (Fin N → ℝ)) (T : Finset I)
+    (f : (Fin N → ℝ) → ℝ) : Prop :=
+  ∀ i ∈ T, ∀ y ∈ A i, f y ≤ f (x i)
+
+def Passes (x : I → Fin N → ℝ) (A : I → Set (Fin N → ℝ)) (T : Finset I)
+    (S : Finset (Option (Fin N))) : Prop :=
+  S.Nonempty ∧ S ≠ Finset.univ ∧ ∀ i ∈ T, (∃ y ∈ A i, mass S y = 1) → mass S (x i) = 1
+
+end Faces
 
 theorem main :
     (∀ (N : ℕ) (f : (Fin N → ℝ) → ℝ), InClassF f → ∀ t : ℝ,
