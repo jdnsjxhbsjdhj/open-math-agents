@@ -20,13 +20,16 @@ For a bounded operator `T` on a complex Hilbert space and `k ∈ ℕ`, the quest
 `Λ_k(T + T*) = {λ + conj λ : λ ∈ Λ_k(T)}`. It remarks that the inclusion
 `{λ + conj λ : λ ∈ Λ_k(T)} ⊆ Λ_k(T + T*)` "is easy to see".
 
-What is formalized: this easy inclusion, for every complex Hilbert space `H`, every bounded
+The original theorem `main` states this inclusion for every complex Hilbert space `H`, every bounded
 `T : H →L[ℂ] H` and every finite `k`. Here `Λ_k` is the set of `λ` such that some orthonormal
 family `f : Fin k → H` satisfies `⟪f r, T (f j)⟫ = λ * δ_{j,r}` (Mathlib's inner product is linear
 in the second slot, so this is the question's `⟨T f_j, f_r⟩`), and `T*` is `ContinuousLinearMap.adjoint`.
 The question does not assume `H` is separable, which plays no role in this inclusion.
-What is NOT formalized: the reverse inclusion, which is the actual open question; the case
-`k = ∞` is also not covered.
+
+The companion results in the proof file show equality at rank one and disprove the
+reverse inclusion for every finite rank at least two and for infinite rank.
+The same normal operator on a separable Hilbert space works at all these ranks.
+See `Strict.rank_one`, `Strict.finite_strict` and `Strict.infinite_strict`.
 -/
 
 namespace OMA.S_mo_316946
