@@ -1,4 +1,12 @@
-import Mathlib
+import Mathlib.Analysis.InnerProductSpace.Adjoint
+import Mathlib.Analysis.InnerProductSpace.l2Space
+import Mathlib.Analysis.Complex.Basic
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The k-rank numerical range of T + T*: the easy inclusion
@@ -30,6 +38,28 @@ def Lambda {H : Type} [NormedAddCommGroup H] [InnerProductSpace ℂ H] (k : ℕ)
     (T : H →L[ℂ] H) : Set ℂ :=
   {lam | ∃ f : Fin k → H, Orthonormal ℂ f ∧
     ∀ j r : Fin k, ⟪f r, T (f j)⟫_ℂ = if j = r then lam else 0}
+
+namespace Strict
+
+/-- Two countable blocks of coordinates. -/
+abbrev Index := ℕ ⊕ ℕ
+noncomputable abbrev Space := lp (fun _ : Index => ℂ) 2
+
+def InfiniteRange (T : Space →L[ℂ] Space) : Set ℂ :=
+  {lam | ∃ f : ℕ → Space, Orthonormal ℂ f ∧
+    ∀ j r : ℕ, ⟪f r, T (f j)⟫_ℂ = if j = r then lam else 0}
+
+noncomputable def level (j : ℕ) : ℝ := 1 / ((j : ℝ) + 1)
+noncomputable def a : Index → ℝ
+  | .inl j => level j
+  | .inr _ => -1
+
+/-- The diagonal lies on a parabola. The sum of real and imaginary parts
+vanishes on the second block and tends to zero on the first. -/
+noncomputable def value (i : Index) : ℂ :=
+  ↑(a i) + ↑((a i)^2) * Complex.I
+
+end Strict
 
 theorem main : ∀ (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
     (T : H →L[ℂ] H) (k : ℕ),
