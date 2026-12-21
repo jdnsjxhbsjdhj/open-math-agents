@@ -1,4 +1,7 @@
-import Mathlib
+import Mathlib.Data.Nat.Choose.Basic
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Polynomial.Basic
+import Mathlib.Tactic.Ring
 
 /-!
 # A polynomial identity with falling factorials and binomials
@@ -12,8 +15,7 @@ CORRECTION: as printed in the question, D_n = x^2 Z_{n-1} Z_{n-2} - 2 n x Z_n Z_
 does NOT equal the sum (already for n = 2 the x-coefficients differ). Computation shows the
 identity holds for n = 2..9 if the middle coefficient is 2 instead of 2n, i.e.
 D_n = x^2 Z_{n-1} Z_{n-2} - 2 x Z_n Z_{n-2} + Z_n Z_{n-1}. This corrected form is what is formalized.
-This file proves only the finite special cases 2 <= n <= 6, as an identity in the polynomial
-ring Z[x]; the general conjecture (all n) is NOT formalized.
+The original main checks 2 <= n <= 6 in Z[x]. The companion GeneralIdentity removes the cutoff.
 
 Source: https://mathoverflow.net/questions/201554
 
@@ -37,6 +39,9 @@ noncomputable def R (n : ℕ) : ℤ[X] :=
   ∑ j ∈ Finset.range (n - 1), ∑ i ∈ Finset.range (j + 1),
     (((n - j).factorial * (n - j - 1).factorial * (j - i).factorial * (n - 2).choose j *
       j.choose i * (2 * n + 1 - i - j).choose (j - i) : ℕ) : ℤ[X]) * X ^ (i + j)
+
+/-- The corrected polynomial identity without a finite cutoff. -/
+def GeneralIdentity : Prop := ∀ n : ℕ, 2 ≤ n → D n = R n
 
 theorem main : ∀ n ∈ Finset.Icc 2 6, D n = R n := by sorry
 
