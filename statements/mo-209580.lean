@@ -1,4 +1,11 @@
-import Mathlib
+import Mathlib.LinearAlgebra.Matrix.Block
+import Mathlib.LinearAlgebra.Matrix.Notation
+import Mathlib.Data.Nat.Choose.Basic
+import Mathlib.Algebra.Polynomial.Roots
+import Mathlib.Data.Complex.Basic
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.FieldSimp
 
 /-!
 # Binomial matrix determinant evaluation
@@ -30,6 +37,22 @@ def binomInt (n : ℕ) (k : ℤ) : ℤ :=
 /-- The `t × t` matrix with `(i, j)`-entry `choose (a i + c) (a i - i + j)`. -/
 def binomMat {t : ℕ} (a : Fin t → ℕ) (c : ℕ) : Matrix (Fin t) (Fin t) ℤ :=
   Matrix.of fun i j => binomInt (a i + c) ((a i : ℤ) - (i.val : ℤ) + (j.val : ℤ))
+
+namespace Shift
+
+/-- The slice with c = 1 and row parameters (u,v,1). -/
+def D (u v : ℕ) : ℤ := (binomMat ![u, v, 1] 1).det
+
+structure Form where
+  a : ℂ
+  b : ℂ
+  c : ℂ
+
+noncomputable def Form.atPoint (l : Form) (u v : ℂ) := l.a * u + l.b * v + l.c
+
+def Form.Nontrivial (l : Form) : Prop := l.a ≠ 0 ∨ l.b ≠ 0 ∨ l.c ≠ 0
+
+end Shift
 
 theorem main :
     (∀ (t : ℕ) (a : Fin t → ℕ), (binomMat a 0).det = 1) ∧
