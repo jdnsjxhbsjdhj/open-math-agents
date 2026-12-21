@@ -1,4 +1,6 @@
-import Mathlib
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 # The exponential family in the functional equation
@@ -11,6 +13,33 @@ Formalization: AI-generated with Codex, submitted by @Genbox.
 -/
 
 namespace OMA.S_mo_457190
+
+namespace Law
+
+variable {I : Type*}
+
+def Admits (f : I → ℝ → ℝ) (F : ℝ → ℝ → ℝ) : Prop :=
+  ∀ a, ∃ b c, ∀ x y, f a (F x y) = f b x * f c y
+
+noncomputable def candidate (f : I → ℝ → ℝ) (o i j : I) (x y : ℝ) : ℝ :=
+  Function.invFun (f o) (f i x * f j y)
+
+noncomputable section
+
+def scale (g : ℝ → ℝ) := g 1 - g 0
+def u (K : ℝ → ℝ → ℝ) (x : ℝ) := scale (K x)
+def v (K : ℝ → ℝ → ℝ) (y : ℝ) := K 1 y - K 0 y
+def delta (K : ℝ → ℝ → ℝ) := scale (u K)
+
+-- The last three equalities test the available scales without division.
+def Test (f : I → ℝ → ℝ) (K : ℝ → ℝ → ℝ) : Prop :=
+  0 < delta K ∧ (∀ x y, delta K * K x y = u K x * v K y) ∧
+  ∃ b c, scale (f b) * scale (f c) = delta K ∧
+    (∀ x, scale (f c) * f b x = u K x) ∧ (∀ y, scale (f b) * f c y = v K y)
+
+end
+
+end Law
 
 theorem main : ∀ a : ℝ, 0 < a →
     StrictMono (fun x : ℝ => Real.exp (a*x)) ∧
