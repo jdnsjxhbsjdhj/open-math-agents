@@ -1,5 +1,11 @@
 import OMAStatements.S_mo_115558
 
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+
 open OMA.S_mo_115558
 
 private lemma length_filter_add_not {α : Type*} (p : α → Bool) :
@@ -287,3 +293,156 @@ private lemma part2 (c : ℝ) (hc : 0 < c) (k : ℕ) (hk : 2 ≤ k) :
 theorem OMA.solution : type_of% @OMA.S_mo_115558.main := by
   intro c hc
   exact ⟨part1 c hc, part2 c hc⟩
+
+open OMA.S_mo_115558.UniformMajorant
+
+namespace UniformMajorant
+noncomputable section
+
+def best (c x y : ℝ) : ℝ :=
+  max (1/4) (1/4 + (3*x-y)/(4*c))
+
+lemma attains (c : ℝ) (hc : 0 < c) : Bound c (1/4) (best c) := by
+  intro x y hx hxc hy
+  have hp : 0 < c+y := by positivity
+  unfold best
+  constructor
+  · by_cases h : 3*x ≤ y
+    · apply le_trans _ (le_max_left _ _)
+      field_simp
+      linarith
+    · apply le_trans _ (le_max_right _ _)
+      field_simp
+      nlinarith [mul_nonneg (sub_nonneg.mpr hxc) hc.le,
+        mul_nonneg hy (sub_nonneg.mpr (le_of_not_ge h))]
+  · apply max_le
+    · linarith [div_nonneg hx hp.le]
+    · field_simp
+      nlinarith [mul_nonneg (sub_nonneg.mpr hxc) (sq_nonneg y),
+        mul_nonneg hx (sq_nonneg (c-y)),
+        mul_nonneg (sub_nonneg.mpr hxc) (mul_nonneg hc.le hy)]
+
+lemma pieces (c : ℝ) (hc : 0 < c) :
+    ∃ g h, Plane g ∧ Plane h ∧ ∀ x y, best c x y = max (g x y) (h x y) := by
+  refine ⟨fun _ _ => 1/4, fun x y => 1/4 + (3*x-y)/(4*c),
+    ⟨0,0,1/4,by intros; ring⟩, ⟨3/(4*c),-1/(4*c),1/4,?_⟩,fun _ _ => rfl⟩
+  intro x y
+  field_simp
+  ring
+
+/-- A single plane cannot cover both endpoints of the three-point test. -/
+lemma slope_test {c : ℝ} (hc : 0 < c) {g : ℝ → ℝ → ℝ} (hg : Plane g)
+    (ends : 1 ≤ g c 0 ∨ 1/4 ≤ g c (3*c))
+    {t : ℝ} (ht : 3*c < t) (far : g c t < 1/4) :
+    ∃ b d : ℝ, b < 0 ∧ ∀ v, g c v = b*v+d := by
+  obtain ⟨a,b,d,h⟩ := hg
+  refine ⟨b,a*c+d,?_,fun v => by rw [h]; ring⟩
+  by_contra! hb
+  simp only [h] at ends far
+  rcases ends with e|e <;> nlinarith
+
+lemma eventuallyNeg {c : ℝ} {g : ℝ → ℝ → ℝ}
+    (h : ∃ b d : ℝ, b < 0 ∧ ∀ v, g c v = b*v+d) :
+    ∃ s : ℝ, 0 ≤ s ∧ ∀ y, s ≤ y → g c y < 0 := by
+  obtain ⟨b,d,hb,e⟩ := h
+  refine ⟨max 0 ((d+1)/(-b)),le_max_left _ _,?_⟩
+  intro y hy
+  rw [e]
+  have := (div_le_iff₀ (neg_pos.mpr hb)).mp ((le_max_right _ _).trans hy)
+  linarith
+
+lemma lower {c E : ℝ} (hc : 0 < c) {g h : ℝ → ℝ → ℝ}
+    (hg : Plane g) (hh : Plane h)
+    (ok : Bound c E (fun x y => max (g x y) (h x y))) : 1/4 ≤ E := by
+  by_contra! small
+  let t := 3*c + c/(1/4-E)
+  have gap : 0 < 1/4-E := by linarith
+  have ht : 3*c < t := by unfold t; linarith [div_pos hc gap]
+  have far : max (g c t) (h c t) < 1/4 := by
+    apply lt_of_le_of_lt (ok c t hc.le le_rfl (by linarith)).2
+    have r : c/(1/4-E) < c+t := by unfold t; linarith
+    have u := (div_lt_iff₀ gap).mp r
+    apply lt_sub_iff_add_lt.mp
+    apply (div_lt_iff₀ (by linarith : 0 < c+t)).mpr
+    nlinarith
+  have at0 : 1 ≤ max (g c 0) (h c 0) := by
+    simpa [div_self hc.ne'] using (ok c 0 hc.le le_rfl le_rfl).1
+  have at3 : 1/4 ≤ max (g c (3*c)) (h c (3*c)) := by
+    have r := (ok c (3*c) hc.le le_rfl (by linarith)).1
+    rwa [show c/(c+3*c)=1/4 by field_simp; ring] at r
+  have mid : max (g c c) (h c c) < 3/4 := by
+    have r := (ok c c hc.le le_rfl hc.le).2
+    rw [show c/(c+c)=1/2 by field_simp; ring] at r
+    linarith
+  have separate : ∀ f, Plane f → f c c < 3/4 → 1 ≤ f c 0 → 1/4 ≤ f c (3*c) → False := by
+    rintro f ⟨a,b,d,e⟩ u v w
+    simp only [e] at u v w
+    linarith
+  obtain ⟨mg,mh⟩ := max_lt_iff.mp mid
+  have eg : 1 ≤ g c 0 ∨ 1/4 ≤ g c (3*c) := by
+    by_contra! bad
+    exact separate h hh mh ((le_max_iff.mp at0).resolve_left (not_le.mpr bad.1))
+      ((le_max_iff.mp at3).resolve_left (not_le.mpr bad.2))
+  have eh : 1 ≤ h c 0 ∨ 1/4 ≤ h c (3*c) := by
+    by_contra! bad
+    exact separate g hg mg ((le_max_iff.mp at0).resolve_right (not_le.mpr bad.1))
+      ((le_max_iff.mp at3).resolve_right (not_le.mpr bad.2))
+  obtain ⟨s,hs,gs⟩ := eventuallyNeg (slope_test hc hg eg ht (max_lt_iff.mp far).1)
+  obtain ⟨r,_,hr⟩ := eventuallyNeg (slope_test hc hh eh ht (max_lt_iff.mp far).2)
+  have hy : 0 ≤ max s r := le_trans hs (le_max_left _ _)
+  have neg := max_lt_iff.mpr ⟨gs _ (le_max_left s r),hr _ (le_max_right s r)⟩
+  exact (not_lt_of_ge ((div_nonneg hc.le (by linarith : 0 ≤ c+max s r)).trans
+    (ok c _ hc.le le_rfl hy).1)) neg
+
+end
+end UniformMajorant
+
+namespace UniformMajorant
+
+theorem onePiece (c : ℝ) (hc : 0 < c) :
+    (Plane (fun x _ => x/c) ∧ Bound c 1 (fun x _ => x/c)) ∧
+    ∀ E g, Plane g → Bound c E g → 1 ≤ E := by
+  constructor
+  · refine ⟨⟨1/c,0,0,?_⟩,?_⟩
+    · intros; ring
+    intro x y hx hxc hy
+    have hp : 0 < c+y := by positivity
+    constructor
+    · field_simp
+      nlinarith
+    · linarith [(div_le_iff₀ hc).mpr (show x ≤ 1*c by linarith),
+        div_nonneg hx hp.le]
+  rintro E g ⟨a,b,d,h⟩ ok
+  by_contra! small
+  let t := c/(1-E)
+  have gap : 0 < 1-E := by linarith
+  have ht : 0 < t := div_pos hc gap
+  have base := (ok c 0 hc.le le_rfl le_rfl).1
+  rw [add_zero, div_self hc.ne'] at base
+  have far : g c t < 1 := by
+    apply lt_of_le_of_lt (ok c t hc.le le_rfl ht.le).2
+    apply lt_sub_iff_add_lt.mp
+    apply (div_lt_iff₀ (by linarith : 0 < c+t)).mpr
+    have := (div_lt_iff₀ gap).mp (show c/(1-E) < c+t from by change t < _; linarith)
+    nlinarith
+  rw [h] at far base
+  have hb : b < 0 := by
+    by_contra! hn
+    nlinarith
+  let s := max 0 ((a*c+d+1)/(-b))
+  have hs : 0 ≤ s := le_max_left _ _
+  have hneg := (div_le_iff₀ (neg_pos.mpr hb)).mp
+    (show (a*c+d+1)/(-b) ≤ s from le_max_right _ _)
+  have pos := (div_nonneg hc.le (by linarith : 0 ≤ c+s)).trans (ok c s hc.le le_rfl hs).1
+  rw [h] at pos
+  linarith
+
+theorem twoPieces (c : ℝ) (hc : 0 < c) :
+    (∃ g h, Plane g ∧ Plane h ∧ Bound c (1/4) (fun x y => max (g x y) (h x y))) ∧
+    ∀ E g h, Plane g → Plane h → Bound c E (fun x y => max (g x y) (h x y)) → 1/4 ≤ E := by
+  obtain ⟨g,h,hg,hh,e⟩ := pieces c hc
+  refine ⟨⟨g,h,hg,hh,?_⟩,fun _ _ _ => lower hc⟩
+  rw [← show best c = fun x y => max (g x y) (h x y) from funext fun x => funext (e x)]
+  exact attains c hc
+
+end UniformMajorant

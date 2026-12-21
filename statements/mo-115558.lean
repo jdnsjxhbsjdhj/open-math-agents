@@ -23,6 +23,25 @@ def IsLeastMajorant (c : ℝ) (k : ℕ) (g : ℝ × ℝ → ℝ) : Prop :=
       (∀ z, InDomain c z → ratio c z ≤ h z) →
         ∀ z, InDomain c z → g z ≤ h z
 
+/-!
+## Sharp uniform affine majorants with one and two pieces (MO 115558)
+Source: https://mathoverflow.net/questions/115558 and issue #183846.
+The loss is the worst additive excess on the full strip, not a pointwise
+least element. The maximum of two affine planes permits repeated planes.
+-/
+namespace UniformMajorant
+noncomputable section
+
+def Bound (c E : ℝ) (g : ℝ → ℝ → ℝ) : Prop :=
+  ∀ x y : ℝ, 0 ≤ x → x ≤ c → 0 ≤ y →
+    x/(c+y) ≤ g x y ∧ g x y ≤ x/(c+y) + E
+
+def Plane (g : ℝ → ℝ → ℝ) : Prop :=
+  ∃ a b d : ℝ, ∀ x y, g x y = a*x + b*y + d
+
+end
+end UniformMajorant
+
 /-- The pointwise optimum for a prescribed upper bound on the number of affine pieces. -/
 theorem main :
     ∀ c : ℝ, 0 < c →
