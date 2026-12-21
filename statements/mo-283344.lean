@@ -59,6 +59,18 @@ def finiteConjecture : Prop :=
       pointDistance X i k < pointDistance X' i k) →
     residualNorm X' y β' < residualNorm X y β
 
+/-- A strict reversal in part (a) with four distinct rows, two per class. -/
+def StrictExample (X X' : Fin 4 → Fin 1 → ℝ) (y : Fin 4 → ℝ) (β β' : Fin 1 → ℝ) : Prop :=
+  (∀ i, y i = 0 ∨ y i = 1) ∧
+  (∃ i j k l, i ≠ j ∧ k ≠ l ∧ y i = 0 ∧ y j = 0 ∧ y k = 1 ∧ y l = 1) ∧
+  Function.Injective X ∧ Function.Injective X' ∧
+  FullColumnRank X ∧ FullColumnRank X' ∧
+  NormalEquation X y β ∧ NormalEquation X' y β' ∧
+  (∀ i j k, y i = y j → y j ≠ y k →
+    pointDistance X i j = pointDistance X' i j ∧
+    pointDistance X i k < pointDistance X' i k) ∧
+  residualNorm X y β < residualNorm X' y β'
+
 end Finite
 
 
