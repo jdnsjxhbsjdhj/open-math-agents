@@ -1,4 +1,9 @@
-import Mathlib
+import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
+import Mathlib.RingTheory.Polynomial.Vieta
+import Mathlib.RingTheory.MvPolynomial.Symmetric.FundamentalTheorem
+import Mathlib.Data.Complex.Basic
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.NormNum
 
 /-!
 # The product of p over all permutations of the eigenvalues, case n = 2
@@ -20,6 +25,22 @@ Formalization notes:
 namespace OMA.S_mo_76036
 
 open Polynomial
+
+namespace Orbit
+
+variable {n : ℕ} {R : Type*} [CommRing R]
+
+noncomputable def detPoly (M : Matrix (Fin n) (Fin n) R) : MvPolynomial (Fin n) R :=
+  (M.map MvPolynomial.C - Matrix.diagonal MvPolynomial.X).det
+
+noncomputable def orbit (p : MvPolynomial (Fin n) R) :=
+  ∏ σ : Equiv.Perm (Fin n), MvPolynomial.rename σ p
+
+/-- Elementary symmetric data read directly from the characteristic polynomial. -/
+noncomputable def data (M : Matrix (Fin n) (Fin n) R) (i : Fin n) : R :=
+  (-1 : R) ^ (i.val + 1) * M.charpoly.coeff (n - (i.val + 1))
+
+end Orbit
 
 theorem main : ∀ (M : Matrix (Fin 2) (Fin 2) ℂ) (l : Fin 2 → ℂ),
     M.charpoly = (X - C (l 0)) * (X - C (l 1)) →
