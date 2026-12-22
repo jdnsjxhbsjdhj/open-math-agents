@@ -1,3 +1,4 @@
+import Mathlib.MeasureTheory.Integral.IntegralEqImproper
 import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 import Mathlib.Analysis.Calculus.BumpFunction.InnerProduct
 import Mathlib.Analysis.Calculus.Deriv.Support
@@ -22,8 +23,8 @@ function `f(x) = x^p` with `p ∈ [-1, 1]` is in this cone.
 Formalized here: exactly this observation. For every real `p` with `-1 ≤ p ≤ 1`, the function
 `x ↦ x^p` is `C²` on `(0, ∞)`, takes positive values there, and satisfies the differential inequality
 at every `x > 0` (derivatives are `deriv` / `deriv (deriv ·)`).
-The companion theorem Rays.classification in the proof addresses the extreme
-rays.
+The companion results in the proof classify the extreme rays, separate the cone
+from power mixtures, and give the integral representation and solvability criterion.
 -/
 
 namespace OMA.S_mo_249509
