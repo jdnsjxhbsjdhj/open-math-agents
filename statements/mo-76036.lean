@@ -1,3 +1,9 @@
+import Mathlib.Algebra.MvPolynomial.Eval
+import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv
+import Mathlib.RingTheory.Polynomial.Resultant.Basic
+import Mathlib.GroupTheory.Perm.Fin
+import Mathlib.LinearAlgebra.Matrix.Charpoly.Basic
+import Mathlib.Tactic.Ring
 import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
 import Mathlib.RingTheory.Polynomial.Vieta
 import Mathlib.RingTheory.MvPolynomial.Symmetric.FundamentalTheorem
@@ -48,3 +54,4 @@ theorem main : ∀ (M : Matrix (Fin 2) (Fin 2) ℂ) (l : Fin 2 → ℂ),
       M 0 1 * M 1 0 * (l 0 - l 1) ^ 2 := by sorry
 
 end OMA.S_mo_76036
+
