@@ -215,9 +215,12 @@ private theorem affine_mass (S : Finset (Option (Fin N))) (x y : Fin N → ℝ)
 
 private theorem continuous_mass (S : Finset (Option (Fin N))) : Continuous (mass S) := by
   unfold mass
-  apply continuous_finsetSum
-  intro j _
-  cases j <;> simp only [weight] <;> fun_prop
+  induction S using Finset.induction_on with
+  | empty => simp only [Finset.sum_empty]; exact continuous_const
+  | @insert j S hj ih =>
+    simp only [Finset.sum_insert hj]
+    refine Continuous.add ?_ ih
+    cases j <;> simp only [weight] <;> fun_prop
 
 private theorem top_mix (hf : Admissible f) {x y : Fin N → ℝ} (hx : x ∈ probSimplex N)
     (hy : y ∈ probSimplex N) {m a b : ℝ} (hxm : f x ≤ m) (hym : f y ≤ m)
@@ -400,3 +403,329 @@ theorem count_iff [Fintype I] (hA : ∀ i, IsCompact (A i)) (hx : ∀ i, x i ∈
       Finset.mem_filter.mpr ⟨Finset.mem_univ _, h i hi⟩)⟩
 
 end OMA.S_mo_298732.Faces
+
+/-! Ordered supporting cuts (second part of #184330). The ambient polytope is the
+convex hull of W. For a simplex take W to be its vertices. -/
+noncomputable section
+namespace OMA.S_mo_298732.Cuts
+
+variable {E : Type*} [AddCommGroup E] [Module ℝ E]
+
+/-- Affine forms, specified by their affine-combination law. -/
+structure Form (E : Type*) [AddCommGroup E] [Module ℝ E] where
+  val : E → ℝ
+  mix : ∀ (x y : E) (a b : ℝ), a + b = 1 →
+    val (a • x + b • y) = a * val x + b * val y
+
+instance : CoeFun (Form E) (fun _ => E → ℝ) := ⟨Form.val⟩
+
+def scale (c : ℝ) (p : Form E) : Form E where
+  val x := c * p x
+  mix x y a b h := by rw [p.mix x y a b h]; ring
+
+def Ordered (D : Set E) (p q : Form E) :=
+  (∀ x ∈ D, p x = 0 → q x < 0) ∧ (∀ x ∈ D, q x = 0 → 0 < p x)
+
+private lemma uniform {I : Type*} (s : Finset I) (f : I → ℝ)
+    (h : ∀ i ∈ s, 0 < f i) : ∃ d : ℝ, 0 < d ∧ ∀ i ∈ s, d ≤ f i := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => exact ⟨1, one_pos, by simp⟩
+  | @insert i s _ ih =>
+    obtain ⟨d, hd, he⟩ := ih (fun j hj => h j (Finset.mem_insert_of_mem hj))
+    refine ⟨min d (f i), lt_min hd (h i (by simp)), ?_⟩
+    intro j hj
+    rcases Finset.mem_insert.mp hj with rfl | hj
+    · exact min_le_right _ _
+    · exact (min_le_left _ _).trans (he j hj)
+
+private lemma above {I : Type*} (s : Finset I) (f : I → ℝ) (l : ℝ)
+    (h : ∀ i ∈ s, l < f i) : ∃ t, l < t ∧ ∀ i ∈ s, t < f i := by
+  obtain ⟨d, hd, he⟩ := uniform s (fun i => f i - l)
+    (fun i hi => sub_pos.mpr (h i hi))
+  exact ⟨l + d/2, by linarith, fun i hi => by linarith [he i hi]⟩
+
+omit [AddCommGroup E] [Module ℝ E] in
+private lemma between (s u : Finset E) (f : E → ℝ)
+    (hu : ∀ y ∈ u, 0 < f y)
+    (h : ∀ x ∈ s, ∀ y ∈ u, f x < f y) :
+    ∃ t : ℝ, 0 < t ∧ (∀ x ∈ s, f x < t) ∧ ∀ y ∈ u, t < f y := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    obtain ⟨t, ht, he⟩ := above u f 0 hu
+    exact ⟨t, ht, by simp, he⟩
+  | @insert i s _ ih =>
+    obtain ⟨t, ht, hl, hr⟩ := ih (fun x hx => h x (Finset.mem_insert_of_mem hx))
+    obtain ⟨v, hv, hw⟩ := above u f (f i) (h i (by simp))
+    refine ⟨max t v, ht.trans_le (le_max_left _ _), ?_, fun y hy => max_lt (hr y hy) (hw y hy)⟩
+    intro x hx
+    rcases Finset.mem_insert.mp hx with rfl | hx
+    · exact hv.trans_le (le_max_right _ _)
+    · exact (hl x hx).trans_le (le_max_left _ _)
+
+variable (W : Finset E)
+def hull (S : Finset E) := convexHull ℝ (S : Set E)
+
+private lemma cross {p q : Form E} (o : Ordered (hull W) p q)
+    {x y : E} (hx : x ∈ hull W) (hy : y ∈ hull W)
+    (a : q x < 0) (b : 0 < q y) :
+    0 < q y * p x - q x * p y := by
+  have d : 0 < q y - q x := by linarith
+  let u := q y / (q y - q x)
+  let v := -q x / (q y - q x)
+  have e : u + v = 1 := by
+    dsimp [u,v]
+    rw [← add_div, ← sub_eq_add_neg, div_self d.ne']
+  have hz : u • x + v • y ∈ hull W :=
+    convex_convexHull ℝ (W : Set E) hx hy
+      (div_nonneg b.le d.le) (div_nonneg (neg_nonneg.mpr a.le) d.le) e
+  have z := o.2 _ hz (by rw [q.mix x y u v e]; dsimp [u,v]; ring)
+  rw [p.mix x y u v e] at z
+  have eq : u * p x + v * p y = (q y * p x - q x * p y) / (q y - q x) := by
+    dsimp [u,v]; ring
+  rw [eq] at z
+  exact (div_pos_iff_of_pos_right d).mp z
+
+theorem separate {p q : Form E} (o : Ordered (hull W) p q)
+    {z : E} (hz : z ∈ hull W) (hp : p z = 0) :
+    ∃ t : ℝ, 0 < t ∧ ∀ x ∈ W, t * q x < p x := by
+  classical
+  have mem : ∀ x ∈ W, x ∈ hull W := fun _ h => subset_convexHull ℝ _ h
+  let L := W.filter (fun x => q x < 0)
+  let U := W.filter (fun x => 0 < q x)
+  have hu : ∀ y ∈ U, 0 < p y / q y := by
+    intro y hy
+    obtain ⟨h,b⟩ := Finset.mem_filter.mp hy
+    have a := o.1 z hz hp
+    have c := cross W o hz (mem y h) a b
+    rw [hp, mul_zero, zero_sub] at c
+    exact div_pos (pos_of_mul_pos_right (by rw [neg_mul]; exact c : 0 < -q z * p y)
+      (neg_nonneg.mpr a.le)) b
+  have hl : ∀ x ∈ L, ∀ y ∈ U, p x / q x < p y / q y := by
+    intro x hx y hy
+    obtain ⟨h,a⟩ := Finset.mem_filter.mp hx
+    obtain ⟨g,b⟩ := Finset.mem_filter.mp hy
+    rw [div_lt_iff_of_neg a, div_mul_eq_mul_div, div_lt_iff₀ b]
+    linarith [cross W o (mem x h) (mem y g) a b]
+  obtain ⟨t,ht,h1,h2⟩ := between L U (fun x => p x / q x) hu hl
+  refine ⟨t,ht,?_⟩
+  intro x hx
+  rcases lt_trichotomy (q x) 0 with a | a | a
+  · exact (div_lt_iff_of_neg a).mp (h1 x (Finset.mem_filter.mpr ⟨hx,a⟩))
+  · rw [a,mul_zero]; exact o.2 x (mem x hx) a
+  · exact (lt_div_iff₀ a).mp (h2 x (Finset.mem_filter.mpr ⟨hx,a⟩))
+
+/-- A tuple is indexed by the first k naturals. Entries beyond k are ignored. -/
+theorem normalize (k : ℕ) (p : ℕ → Form E)
+    (zero : ∀ i < k, ∃ x ∈ hull W, p i x = 0)
+    (ord : ∀ i, i+1 < k → Ordered (hull W) (p i) (p (i+1))) :
+    ∃ c : ℕ → ℝ, (∀ i, 0 < c i) ∧
+      ∀ i, i+1 < k → ∀ x ∈ W, 1 ≤ c i * p i x - c (i+1) * p (i+1) x := by
+  classical
+  have step : ∀ i : ℕ, ∃ t : ℝ, 0 < t ∧
+      (i+1 < k → ∀ x ∈ W, t * p (i+1) x < p i x) := by
+    intro i
+    by_cases hi : i+1 < k
+    · obtain ⟨x,hx,e⟩ := zero i (by omega)
+      obtain ⟨t,ht,h⟩ := separate W (ord i hi) hx e
+      exact ⟨t,ht,fun _ => h⟩
+    · exact ⟨1,one_pos,fun h => (hi h).elim⟩
+  choose t ht he using step
+  let a : ℕ → ℝ := Nat.rec 1 (fun i r => r * t i)
+  have ha : ∀ i, 0 < a i := by
+    intro i
+    induction i with
+    | zero => exact one_pos
+    | succ i ih => exact mul_pos ih (ht i)
+  let s := Finset.range (k-1) ×ˢ W
+  let gap := fun z : ℕ × E => a z.1 * p z.1 z.2 - a (z.1+1) * p (z.1+1) z.2
+  have hg : ∀ z ∈ s, 0 < gap z := by
+    rintro ⟨i,x⟩ h
+    obtain ⟨hi,hx⟩ := Finset.mem_product.mp h
+    have hi' := Finset.mem_range.mp hi
+    change 0 < a i * p i x - a i * t i * p (i+1) x
+    rw [mul_assoc (a i) (t i)]
+    exact sub_pos.mpr (mul_lt_mul_of_pos_left (he i (by omega) x hx) (ha i))
+  obtain ⟨d,hd,h⟩ := uniform s gap hg
+  refine ⟨fun i => a i / d, fun i => div_pos (ha i) hd, ?_⟩
+  intro i hi x hx
+  rw [div_mul_eq_mul_div, div_mul_eq_mul_div, ← sub_div, le_div_iff₀ hd, one_mul]
+  exact h (i,x) (Finset.mem_product.mpr ⟨Finset.mem_range.mpr (by dsimp; omega),hx⟩)
+
+theorem gap_iff (p q : Form E) :
+    (∀ x ∈ W, 1 ≤ p x - q x) ↔ ∀ x ∈ hull W, 1 ≤ p x - q x := by
+  refine ⟨fun h => ?_, fun h x hx => h x (subset_convexHull ℝ _ hx)⟩
+  suffices hull W ⊆ {x | 1 ≤ p x - q x} from fun _ hx => this hx
+  apply convexHull_min (fun x hx => h x hx)
+  intro x hx y hy a b ha hb hab
+  change 1 ≤ p x - q x at hx
+  change 1 ≤ p y - q y at hy
+  change 1 ≤ p _ - q _
+  rw [p.mix x y a b hab,q.mix x y a b hab]
+  linarith [mul_le_mul_of_nonneg_left hx ha, mul_le_mul_of_nonneg_left hy hb]
+
+theorem support_iff (p : Form E) :
+    (∀ x ∈ W, p x ≤ 0) ↔ ∀ x ∈ hull W, p x ≤ 0 := by
+  refine ⟨fun h => ?_, fun h x hx => h x (subset_convexHull ℝ _ hx)⟩
+  suffices hull W ⊆ {x | p x ≤ 0} from fun _ hx => this hx
+  apply convexHull_min (fun x hx => h x hx)
+  intro x hx y hy a b ha hb hab
+  change p (a • x + b • y) ≤ 0
+  rw [p.mix x y a b hab]
+  exact add_nonpos (mul_nonpos_of_nonneg_of_nonpos ha hx)
+    (mul_nonpos_of_nonneg_of_nonpos hb hy)
+
+variable (k : ℕ) (A : ℕ → Finset E) (x : ℕ → E)
+
+def Geometric :=
+  ∃ p : ℕ → Form E,
+    (∀ i < k, p i (x i) = 0 ∧ (∀ y ∈ hull (A i), p i y ≤ 0) ∧
+      ∃ y ∈ hull W, p i y ≠ 0) ∧
+    ∀ i, i+1 < k → Ordered (hull W) (p i) (p (i+1))
+
+def Test (p : ℕ → Form E) :=
+  (∀ i < k, p i (x i) = 0 ∧ ∀ y ∈ A i, p i y ≤ 0) ∧
+  ∀ i, i+1 < k → ∀ y ∈ W, 1 ≤ p i y - p (i+1) y
+
+theorem vertex_witness (p : Form E) :
+    (∃ y ∈ hull W, p y ≠ 0) ↔ ∃ y ∈ W, p y ≠ 0 := by
+  constructor
+  · rintro ⟨y,hy,hn⟩
+    by_contra h
+    have z : ∀ v ∈ W, p v = 0 := fun v hv => by
+      by_contra he
+      exact h ⟨v,hv,he⟩
+    have a := (support_iff W p).mp (fun v hv => (z v hv).le) y hy
+    have b := (support_iff W (scale (-1) p)).mp (fun v hv => by
+      change -1 * p v ≤ 0
+      rw [z v hv,mul_zero]) y hy
+    change -1 * p y ≤ 0 at b
+    exact hn (by linarith)
+  · rintro ⟨v,hv,he⟩
+    exact ⟨v,subset_convexHull ℝ _ hv,he⟩
+
+theorem criterion (mem : ∀ i < k, x i ∈ hull W) :
+    Geometric W k A x ↔
+      ∃ p, Test W k A x p ∧ (k = 1 → ∃ y ∈ W, p 0 y ≠ 0) := by
+  constructor
+  · rintro ⟨p,h,o⟩
+    obtain ⟨c,hc,g⟩ := normalize W k p
+      (fun i hi => ⟨x i,mem i hi,(h i hi).1⟩) o
+    refine ⟨fun i => scale (c i) (p i), ⟨?_,g⟩,?_⟩
+    · intro i hi
+      obtain ⟨e,s,_⟩ := h i hi
+      exact ⟨by change c i * p i (x i) = 0; rw [e,mul_zero],
+        fun y hy => mul_nonpos_of_nonneg_of_nonpos (hc i).le
+          ((support_iff _ _).mpr s y hy)⟩
+    · intro hk
+      obtain ⟨y,hy,hn⟩ := (h 0 (by omega)).2.2
+      apply (vertex_witness W _).mp
+      exact ⟨y,hy,mul_ne_zero (hc 0).ne' hn⟩
+  · rintro ⟨p,⟨h,g⟩,one⟩
+    have o : ∀ i, i+1 < k → Ordered (hull W) (p i) (p (i+1)) := by
+      intro i hi
+      have hh := (gap_iff W _ _).mp (g i hi)
+      constructor <;> intro y hy e <;> linarith [hh y hy]
+    refine ⟨p,?_,o⟩
+    intro i hi
+    refine ⟨(h i hi).1,(support_iff _ _).mp (h i hi).2,?_⟩
+    cases i with
+    | zero =>
+      by_cases hk : k = 1
+      · exact (vertex_witness W _).mpr (one hk)
+      · have h1 : 1 < k := by omega
+        exact ⟨x 1,mem 1 h1,((o 0 h1).2 _ (mem 1 h1) (h 1 h1).1).ne'⟩
+    | succ i =>
+      have h0 : i < k := by omega
+      exact ⟨x i,mem i h0,((o i hi).1 _ (mem i h0) (h i h0).1).ne⟩
+
+theorem linear_test (mem : ∀ i < k, x i ∈ hull W) (hk : k ≠ 1) :
+    Geometric W k A x ↔ ∃ p, Test W k A x p := by
+  rw [criterion W k A x mem]
+  simp [hk]
+
+theorem all_pairs {p : ℕ → Form E} (h : Test W k A x p)
+    {i j : ℕ} (ij : i < j) (jk : j < k) (y : E) (hy : y ∈ hull W) :
+    p j y < p i y := by
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    have g := (gap_iff W _ _).mp (h.2 j jk) y hy
+    have step : p (j+1) y < p j y := by linarith
+    rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ ij) with rfl | lt
+    · exact step
+    · exact step.trans (ih lt (by omega))
+
+theorem disjoint_cuts {p : ℕ → Form E} (h : Test W k A x p)
+    {i j : ℕ} (ij : i < j) (jk : j < k) (y : E) (hy : y ∈ hull W)
+    (hi : p i y = 0) : p j y ≠ 0 :=
+  ((all_pairs W k A x h ij jk y hy).trans_eq hi).ne
+
+namespace Example
+def f (z : ℝ) := max 0 (z - 3/4)
+
+theorem plateau : Continuous f ∧ f 0 < f 1 ∧
+    (∀ z ∈ Set.Icc (1/4 : ℝ) (1/2), f z ≤ f (1/4)) ∧
+    (∀ z ∈ Set.Icc (1/2 : ℝ) (3/4), f z ≤ f (3/4)) := by
+  refine ⟨continuous_const.max (continuous_id.sub continuous_const), ?_, ?_, ?_⟩
+  · norm_num [f, max_def]
+  · intro z hz
+    exact max_le (le_max_left _ _) ((show z - 3/4 ≤ 0 by linarith [hz.2]).trans (le_max_left _ _))
+  · intro z hz
+    exact max_le (le_max_left _ _) ((sub_nonpos.mpr hz.2).trans (le_max_left _ _))
+
+theorem segments (u v a b : ℝ) (ha : 0 < a) (hb : 0 < b) (e : a+b=1) :
+    (f u = f v → f (a*u+b*v) = f u) ∧
+    (f u < f v → f (a*u+b*v) < f v) := by
+  have hu : u - 3/4 ≤ f u := le_max_right _ _
+  have hv : v - 3/4 ≤ f v := le_max_right _ _
+  have h0 : 0 ≤ f u := le_max_left _ _
+  have h : a*u+b*v-3/4 ≤ a*f u+b*f v := by
+    linarith [mul_le_mul_of_nonneg_left hu ha.le, mul_le_mul_of_nonneg_left hv hb.le]
+  constructor
+  · intro he
+    rw [← he, ← add_mul, e, one_mul] at h
+    refine le_antisymm (max_le h0 h) ?_
+    by_cases hz : f u ≤ 0
+    · exact hz.trans (le_max_left _ _)
+    have eu : f u = u - 3/4 := max_eq_right (by
+      by_contra hn
+      exact hz (max_le le_rfl (by linarith)))
+    have ev : f v = v - 3/4 := max_eq_right (by
+      by_contra hn
+      exact hz (he.le.trans (max_le le_rfl (by linarith))))
+    apply le_trans _ (le_max_right _ _)
+    linarith [congrArg (fun z => a*z) eu, congrArg (fun z => b*z) ev,
+      congrArg (fun z => b*z) he, congrArg (fun z => z*f u) e]
+  · intro he
+    apply max_lt (h0.trans_lt he)
+    linarith [mul_lt_mul_of_pos_left he ha, congrArg (fun z => z*f v) e]
+
+def Supports (p : Form ℝ) (z l r : ℝ) :=
+  p z = 0 ∧ ∀ y ∈ Set.Icc l r, p y ≤ 0
+
+theorem one : ∃ p : Form ℝ, Supports p (1/4) (1/4) (1/2) ∧ p 0 ≠ 0 := by
+  let p : Form ℝ := ⟨fun z => 1/4-z, by
+    intro u v a b h
+    simp only [smul_eq_mul]
+    linarith⟩
+  exact ⟨p,⟨sub_self _,fun _ hy => sub_nonpos.mpr hy.1⟩,by norm_num [p]⟩
+
+theorem no_pair (p q : Form ℝ) (hp : Supports p (1/4) (1/4) (1/2))
+    (hq : Supports q (3/4) (1/2) (3/4)) :
+    ¬ Ordered (Set.Icc 0 1) p q ∧ ¬ Ordered (Set.Icc 0 1) q p := by
+  have mid (r : Form ℝ) : r (1/2) = 1/2*r (1/4)+1/2*r (3/4) := by
+    have h := r.mix (1/4) (3/4) (1/2) (1/2) (by norm_num)
+    rw [show (1/2 : ℝ) • (1/4 : ℝ) + (1/2 : ℝ) • (3/4 : ℝ) = 1/2 by
+      norm_num [smul_eq_mul]] at h
+    exact h
+  constructor
+  · intro h
+    linarith [mid p,hp.1,hp.2 (1/2) (by norm_num),h.2 _ (by norm_num) hq.1]
+  · intro h
+    linarith [mid q,hq.1,hq.2 (1/2) (by norm_num),h.2 _ (by norm_num) hp.1]
+end Example
+end OMA.S_mo_298732.Cuts
+
+end
