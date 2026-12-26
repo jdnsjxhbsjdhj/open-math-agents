@@ -1,4 +1,5 @@
 import OMAStatements.S_mo_201554
+import Mathlib.Algebra.Polynomial.RingDivision
 
 /-!
 ## The corrected identity of MO 201554 in every commutative ring
@@ -217,6 +218,53 @@ end FactorialIdentity
 theorem OMA.generalIdentity : OMA.S_mo_201554.GeneralIdentity := by
   intro n hn
   exact FactorialIdentity.all_n (Polynomial.X : Polynomial ℤ) n hn
+
+namespace OMA.S_mo_201554
+open Finset Polynomial
+
+noncomputable def DWith (n : ℕ) (c : ℤ) : ℤ[X] :=
+  X^2 * Z (n-1) * Z (n-2) - (c : ℤ[X]) * X * Z n * Z (n-2) + Z n * Z (n-1)
+
+lemma Z_constant (n : ℕ) : constantCoeff (Z n) = (n.factorial : ℤ) := by
+  have hx : constantCoeff (X : ℤ[X]) = 0 := coeff_X_zero
+  unfold Z
+  rw [map_sum, sum_eq_single_of_mem n (mem_range.mpr (Nat.lt_succ_self n))]
+  · simp [Nat.descFactorial_self]
+  · intro k hk hne
+    rw [mem_range] at hk
+    rw [map_mul, map_pow, hx, zero_pow (show n-k ≠ 0 by omega), mul_zero]
+
+lemma Z_ne_zero (n : ℕ) : Z n ≠ 0 := by
+  intro h
+  have a := Z_constant n
+  rw [h, map_zero] at a
+  exact (Nat.ne_of_gt (Nat.factorial_pos n)) (by exact_mod_cast a.symm)
+
+theorem difference (n : ℕ) (hn : 2 ≤ n) (c : ℤ) :
+    DWith n c - R n = (2 - (c : ℤ[X])) * X * Z n * Z (n-2) := by
+  rw [← OMA.generalIdentity n hn]
+  unfold DWith D
+  ring
+
+theorem identity_iff (n : ℕ) (hn : 2 ≤ n) (c : ℤ) :
+    DWith n c = R n ↔ c = 2 := by
+  rw [← sub_eq_zero, difference n hn c]
+  simp only [mul_eq_zero, Z_ne_zero, X_ne_zero, or_false, sub_eq_zero]
+  constructor
+  · intro h
+    have e := congrArg constantCoeff h
+    simpa using e.symm
+  · rintro rfl
+    simp
+
+theorem original_fails (n : ℕ) (hn : 2 ≤ n) :
+    DWith n (2 * (n : ℤ)) ≠ R n := by
+  intro h
+  have he := (identity_iff n hn _).mp h
+  omega
+
+
+end OMA.S_mo_201554
 
 theorem OMA.solution : type_of% @OMA.S_mo_201554.main := by
   intro n hn
