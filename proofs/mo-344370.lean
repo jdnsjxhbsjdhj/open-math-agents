@@ -1,4 +1,7 @@
 import OMAStatements.S_mo_344370
+import Mathlib.FieldTheory.Finiteness
+import Mathlib.LinearAlgebra.Dimension.RankNullity
+import Mathlib.FieldTheory.Finite.Basic
 
 theorem OMA.solution : type_of% @OMA.S_mo_344370.main := by
   decide
@@ -102,4 +105,114 @@ theorem three (f : Bool → Bool → Bool → Bool) :
       intro b; cases b <;> cases y <;> cases z <;> rfl
     rw [h x (xor y _) _, e, h]
 
+end BooleanUpdates
+
+-- Counting
+namespace BooleanUpdates
+open Module
+noncomputable section
+variable {n : ℕ} {I : Type}
+abbrev Bits (n : ℕ) := Fin n → Bool
+abbrev Vec (n : ℕ) := Fin n → ZMod 2
+
+def bitEquiv : Bool ≃ ZMod 2 where
+  toFun b := if b then 1 else 0
+  invFun a := decide (a = 1)
+  left_inv := by decide
+  right_inv := by decide
+
+def encode : Bits n ≃ Vec n := Equiv.piCongrRight (fun _ => bitEquiv)
+
+theorem xor_add (x y : Bits n) :
+    encode (fun j => xor (x j) (y j)) = encode x + encode y := by
+  funext j
+  change bitEquiv (xor (x j) (y j)) = bitEquiv (x j) + bitEquiv (y j)
+  cases x j <;> cases y j <;> decide
+
+variable (v : I → Bits n)
+def maskSpace : Submodule (ZMod 2) (Vec n) :=
+  Submodule.span (ZMod 2) (Set.range (fun i => encode (v i)))
+
+abbrev Classes := Vec n ⧸ maskSpace v
+def coset (x : Bits n) : Classes v := Submodule.Quotient.mk (encode x)
+
+def IsSolution (f : Bits n → Bool) : Prop :=
+  ∀ i x, f x = f (fun j => xor (x j) (f x && v i j))
+
+def periods (g : Vec n → Bool) : Submodule (ZMod 2) (Vec n) where
+  carrier := {a | ∀ x, g x = g (x + a)}
+  zero_mem' := by intro x; rw [add_zero]
+  add_mem' := by
+    intro a b ha hb x
+    rw [← add_assoc]
+    exact (ha x).trans (hb (x + a))
+  smul_mem' := by
+    intro c a ha x
+    have h : ∀ t : ZMod 2, t = 0 ∨ t = 1 := by decide
+    rcases h c with rfl | rfl
+    · rw [zero_smul, add_zero]
+    · rw [one_smul]
+      exact ha x
+
+theorem solution_iff_cosets (f : Bits n → Bool) :
+    IsSolution v f ↔ ∀ x y, coset v x = coset v y → f x = f y := by
+  rw [IsSolution, masks]
+  constructor
+  · intro hf x y h
+    have sub : maskSpace v ≤ periods (f ∘ encode.symm) := by
+      apply Submodule.span_le.mpr
+      rintro _ ⟨i, rfl⟩ z
+      obtain ⟨w, rfl⟩ := encode.surjective z
+      rw [← xor_add]
+      simpa only [Function.comp_apply, Equiv.symm_apply_apply] using hf i w
+    have hm := (Submodule.Quotient.eq (maskSpace v)).mp h
+    have hp : ∀ z, (f ∘ encode.symm) z =
+        (f ∘ encode.symm) (z + (encode x - encode y)) := sub hm
+    simpa only [add_sub_cancel, add_sub_cancel_left, Function.comp_apply,
+      Equiv.symm_apply_apply] using (hp (encode y)).symm
+  · intro hf i x
+    apply hf
+    symm
+    apply (Submodule.Quotient.eq (maskSpace v)).mpr
+    rw [xor_add, add_sub_cancel_left]
+    exact Submodule.subset_span ⟨i, rfl⟩
+
+theorem class_dimension :
+    finrank (ZMod 2) (Classes v) = n - finrank (ZMod 2) (maskSpace v) := by
+  have h := (maskSpace v).finrank_quotient_add_finrank
+  rw [show finrank (ZMod 2) (Vec n) = n by simp [Vec]] at h
+  exact Nat.eq_sub_of_add_eq h
+
+theorem coset_surjective : Function.Surjective (coset v) :=
+  (Submodule.Quotient.mk_surjective (maskSpace v)).comp encode.surjective
+
+abbrev Solutions := {f : Bits n → Bool // IsSolution v f}
+
+def solutionEquiv : (Classes v → Bool) ≃ Solutions v := by
+  let pull : (Classes v → Bool) → Solutions v := fun g =>
+    ⟨g ∘ coset v, (solution_iff_cosets v _).mpr (fun _ _ h => congrArg g h)⟩
+  apply Equiv.ofBijective pull
+  constructor
+  · intro g k h
+    funext q
+    obtain ⟨x, rfl⟩ := coset_surjective v q
+    exact congrFun (congrArg Subtype.val h) x
+  · intro f
+    refine ⟨f.val ∘ Function.surjInv (coset_surjective v), ?_⟩
+    apply Subtype.ext
+    funext x
+    exact (solution_iff_cosets v f.val).mp f.property _ _
+      (Function.surjInv_eq (coset_surjective v) (coset v x))
+
+theorem class_count :
+    Nat.card (Classes v) = 2 ^ (n - finrank (ZMod 2) (maskSpace v)) := by
+  rw [Module.natCard_eq_pow_finrank (K := ZMod 2), class_dimension,
+    Nat.card_eq_fintype_card, ZMod.card]
+
+theorem solution_count :
+    Nat.card (Solutions v) = 2 ^ (2 ^ (n - finrank (ZMod 2) (maskSpace v))) := by
+  rw [← Nat.card_congr (solutionEquiv v), Nat.card_fun, class_count]
+  simp
+
+end
 end BooleanUpdates
