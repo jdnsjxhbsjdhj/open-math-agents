@@ -1,15 +1,12 @@
 import OMAStatements.S_mo_164823
-import Mathlib
 
 open Filter Topology MeasureTheory
 
 theorem OMA.solution : type_of% @OMA.S_mo_164823.main := by
   intro f g M _ hS hM hlim
   have hnorm (n : ℕ) (x : UnitAddCircle) : ‖f n x‖ ≤ M := by
-    rw [← (has_pointwise_sum_fourier_series_of_summable (Summable.of_norm (hS n)) x).tsum_eq]
-    apply (norm_tsum_le_tsum_norm _).trans
-    · simpa [Circle.norm_coe] using hM n
-    · simpa [Circle.norm_coe] using hS n
+    rw [← (has_pointwise_sum_fourier_series_of_summable (hS n).of_norm x).tsum_eq]
+    apply (norm_tsum_le_tsum_norm _).trans <;> simp [Circle.norm_coe, hM, hS]
   have hcoeff (k : ℤ) :
       Tendsto (fun n => fourierCoeff (f n) k) atTop (𝓝 (fourierCoeff g k)) := by
     unfold fourierCoeff
@@ -20,6 +17,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_164823.main := by
       (ae_of_all _ fun x => tendsto_const_nhds.smul (hlim x))
   have hfinite (S : Finset ℤ) :=
     le_of_tendsto (tendsto_finsetSum S fun k _ => (hcoeff k).norm)
-      (Eventually.of_forall fun n => ((hS n).sum_le_tsum S fun _ _ => norm_nonneg _).trans (hM n))
+      (.of_forall fun n => ((hS n).sum_le_tsum S fun _ _ => norm_nonneg _).trans (hM n))
   exact ⟨summable_of_sum_le (fun _ => norm_nonneg _) hfinite,
     Real.tsum_le_of_sum_le (fun _ => norm_nonneg _) hfinite⟩

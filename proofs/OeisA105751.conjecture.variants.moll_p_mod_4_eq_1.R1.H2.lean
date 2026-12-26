@@ -7,49 +7,49 @@ second reduction in open-math-agents PR #2836. This file instantiates
 the nonvanishing step of the first reduction.
 -/
 
-namespace OMA.MollNonvanishing
+namespace OMA.MN
 
-open Finset Filter Topology
+open Finset Filter Topology Zsqrtd
 
-lemma prod_complex_eq_gaussianInt (n : ℕ) :
-    ∏ k ∈ Finset.range (n + 1), ((1 : ℂ) + (k : ℂ) * Complex.I) =
-      ((∏ k ∈ Finset.range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).re : ℂ) +
-      ((∏ k ∈ Finset.range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).im : ℂ) * Complex.I := by
+lemma qa (n : ℕ) :
+    ∏ k ∈ range (n + 1), ((1 : ℂ) + (k : ℂ) * Complex.I) =
+      ((∏ k ∈ range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).re : ℂ) +
+      ((∏ k ∈ range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).im : ℂ) * Complex.I := by
   induction n with
   | zero => simp
   | succ n ih =>
-    rw [Finset.prod_range_succ (n := n + 1), Finset.prod_range_succ (n := n + 1), ih]
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+    rw [prod_range_succ (n := n + 1), prod_range_succ (n := n + 1), ih]
+    simp only [re_mul, im_mul]
     push_cast
     have hI2 : Complex.I ^ 2 = -1 := Complex.I_sq
-    linear_combination ((∏ k ∈ Finset.range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).im : ℂ) *
+    linear_combination ((∏ k ∈ range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).im : ℂ) *
       ((n : ℂ) + 1) * hI2
 
-lemma a_eq_gaussianInt_im (n : ℕ) :
-    OeisA105751.a n = (∏ k ∈ Finset.range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).im := by
+lemma qb (n : ℕ) :
+    OeisA105751.a n = (∏ k ∈ range (n + 1), (⟨1, (k : ℤ)⟩ : GaussianInt)).im := by
   unfold OeisA105751.a
   dsimp only
-  rw [prod_complex_eq_gaussianInt]
+  rw [qa]
   simp only [Complex.add_im, Complex.intCast_im, Complex.mul_im, Complex.intCast_re,
     Complex.I_re, Complex.I_im, mul_one, mul_zero, add_zero, zero_add]
   exact Int.floor_intCast _
 
-lemma gaussianInt_prod_congr_mod (W₁ W₂ : ℕ → GaussianInt) (M : ℤ) (a L : ℕ)
+lemma qc (W₁ W₂ : ℕ → GaussianInt) (M : ℤ) (a L : ℕ)
     (h : ∀ j, M ∣ (W₁ j).re - (W₂ j).re ∧ M ∣ (W₁ j).im - (W₂ j).im) :
-    M ∣ (∏ j ∈ Finset.Ico a (a + L), W₁ j).re - (∏ j ∈ Finset.Ico a (a + L), W₂ j).re ∧
-    M ∣ (∏ j ∈ Finset.Ico a (a + L), W₁ j).im - (∏ j ∈ Finset.Ico a (a + L), W₂ j).im := by
+    M ∣ (∏ j ∈ Ico a (a + L), W₁ j).re - (∏ j ∈ Ico a (a + L), W₂ j).re ∧
+    M ∣ (∏ j ∈ Ico a (a + L), W₁ j).im - (∏ j ∈ Ico a (a + L), W₂ j).im := by
   induction L with
   | zero => simp
   | succ L ih =>
-    have hsp : Finset.Ico a (a + (L + 1)) = insert (a + L) (Finset.Ico a (a + L)) := by
-      ext x; simp only [Finset.mem_Ico, Finset.mem_insert]; omega
-    have hnot : a + L ∉ Finset.Ico a (a + L) := by simp
-    rw [hsp, Finset.prod_insert hnot, Finset.prod_insert hnot]
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+    have hsp : Ico a (a + (L + 1)) = insert (a + L) (Ico a (a + L)) := by
+      ext x; simp only [mem_Ico, mem_insert]; omega
+    have hnot : a + L ∉ Ico a (a + L) := by simp
+    rw [hsp, prod_insert hnot, prod_insert hnot]
+    simp only [re_mul, im_mul]
     rcases h (a + L) with ⟨hr, hi⟩
     rcases ih with ⟨ihr, ihi⟩
-    set z₁ := ∏ j ∈ Finset.Ico a (a + L), W₁ j
-    set z₂ := ∏ j ∈ Finset.Ico a (a + L), W₂ j
+    set z₁ := ∏ j ∈ Ico a (a + L), W₁ j
+    set z₂ := ∏ j ∈ Ico a (a + L), W₂ j
     constructor
     · have hid :
           ((W₁ (a + L)).re * z₁.re + -1 * (W₁ (a + L)).im * z₁.im) -
@@ -68,53 +68,53 @@ lemma gaussianInt_prod_congr_mod (W₁ W₂ : ℕ → GaussianInt) (M : ℤ) (a 
       exact dvd_add (dvd_add (dvd_mul_of_dvd_left hr _) (dvd_mul_of_dvd_right ihi _))
         (dvd_add (dvd_mul_of_dvd_left hi _) (dvd_mul_of_dvd_right ihr _))
 
-lemma dyadic_block_pow2 (W : ℕ → GaussianInt)
+lemma qd (W : ℕ → GaussianInt)
     (hre : ∀ k, Odd (W k).re)
     (him : ∀ k, (W k).im % 8 = 4)
     (hper : ∀ m k, ((2 : ℤ) ^ (m + 4)) ∣ (W (k + 2 ^ m)).re - (W k).re ∧
                    ((2 : ℤ) ^ (m + 4)) ∣ (W (k + 2 ^ m)).im - (W k).im) :
     ∀ m a : ℕ,
-      Odd (∏ j ∈ Finset.Ico a (a + 2 ^ m), W j).re ∧
-      ((2 : ℤ) ^ (m + 2)) ∣ (∏ j ∈ Finset.Ico a (a + 2 ^ m), W j).im ∧
-      ¬ (((2 : ℤ) ^ (m + 3)) ∣ (∏ j ∈ Finset.Ico a (a + 2 ^ m), W j).im) := by
+      Odd (∏ j ∈ Ico a (a + 2 ^ m), W j).re ∧
+      ((2 : ℤ) ^ (m + 2)) ∣ (∏ j ∈ Ico a (a + 2 ^ m), W j).im ∧
+      ¬ (((2 : ℤ) ^ (m + 3)) ∣ (∏ j ∈ Ico a (a + 2 ^ m), W j).im) := by
   intro m
   induction m with
   | zero =>
     intro a
-    have hIco : Finset.Ico a (a + 2 ^ 0) = {a} := by
-      ext x; simp only [Finset.mem_Ico, Finset.mem_singleton, pow_zero]; omega
-    rw [hIco, Finset.prod_singleton]
+    have hIco : Ico a (a + 2 ^ 0) = {a} := by
+      ext x; simp only [mem_Ico, mem_singleton, pow_zero]; omega
+    rw [hIco, prod_singleton]
     have h4 := him a
     refine ⟨hre a, ?_, ?_⟩
     · refine ⟨(W a).im / 4, ?_⟩; omega
     · rintro ⟨q, hq⟩; omega
   | succ m ih =>
     intro a
-    have hsp : Finset.Ico a (a + 2 ^ (m + 1)) =
-        Finset.Ico a (a + 2 ^ m) ∪ Finset.Ico (a + 2 ^ m) (a + 2 ^ m + 2 ^ m) := by
+    have hsp : Ico a (a + 2 ^ (m + 1)) =
+        Ico a (a + 2 ^ m) ∪ Ico (a + 2 ^ m) (a + 2 ^ m + 2 ^ m) := by
       have : a + 2 ^ (m + 1) = a + 2 ^ m + 2 ^ m := by ring
       rw [this]
-      exact (Finset.Ico_union_Ico_eq_Ico (Nat.le_add_right a (2 ^ m))
+      exact (Ico_union_Ico_eq_Ico (Nat.le_add_right a (2 ^ m))
         (Nat.le_add_right (a + 2 ^ m) (2 ^ m))).symm
-    have hdisj : Disjoint (Finset.Ico a (a + 2 ^ m)) (Finset.Ico (a + 2 ^ m) (a + 2 ^ m + 2 ^ m)) :=
-      Finset.Ico_disjoint_Ico_consecutive a (a + 2 ^ m) (a + 2 ^ m + 2 ^ m)
-    rw [hsp, Finset.prod_union hdisj]
-    set z₁ := ∏ j ∈ Finset.Ico a (a + 2 ^ m), W j
-    set z₂ := ∏ j ∈ Finset.Ico (a + 2 ^ m) (a + 2 ^ m + 2 ^ m), W j
+    have hdisj : Disjoint (Ico a (a + 2 ^ m)) (Ico (a + 2 ^ m) (a + 2 ^ m + 2 ^ m)) :=
+      Ico_disjoint_Ico_consecutive a (a + 2 ^ m) (a + 2 ^ m + 2 ^ m)
+    rw [hsp, prod_union hdisj]
+    set z₁ := ∏ j ∈ Ico a (a + 2 ^ m), W j
+    set z₂ := ∏ j ∈ Ico (a + 2 ^ m) (a + 2 ^ m + 2 ^ m), W j
     obtain ⟨hre1, hd1, hnd1⟩ := ih a
     obtain ⟨hre2, hd2, _⟩ := ih (a + 2 ^ m)
-    have hshift : z₂ = ∏ j ∈ Finset.Ico a (a + 2 ^ m), W (j + 2 ^ m) := by
-      refine Finset.prod_bij (fun x _ => x - 2 ^ m) ?_ ?_ ?_ ?_
-      · intro x hx; rw [Finset.mem_Ico] at hx ⊢; omega
-      · intro x₁ hx₁ x₂ hx₂ heq; rw [Finset.mem_Ico] at hx₁ hx₂; omega
-      · intro j hj; rw [Finset.mem_Ico] at hj
-        exact ⟨j + 2 ^ m, Finset.mem_Ico.mpr ⟨by omega, by omega⟩, by omega⟩
-      · intro x hx; rw [Finset.mem_Ico] at hx; congr 1; omega
-    have hcong := gaussianInt_prod_congr_mod (fun j => W (j + 2 ^ m)) W ((2 : ℤ) ^ (m + 4)) a (2 ^ m)
+    have hshift : z₂ = ∏ j ∈ Ico a (a + 2 ^ m), W (j + 2 ^ m) := by
+      refine prod_bij (fun x _ => x - 2 ^ m) ?_ ?_ ?_ ?_
+      · intro x hx; rw [mem_Ico] at hx ⊢; omega
+      · intro x₁ hx₁ x₂ hx₂ heq; rw [mem_Ico] at hx₁ hx₂; omega
+      · intro j hj; rw [mem_Ico] at hj
+        exact ⟨j + 2 ^ m, mem_Ico.mpr ⟨by omega, by omega⟩, by omega⟩
+      · intro x hx; rw [mem_Ico] at hx; congr 1; omega
+    have hcong := qc (fun j => W (j + 2 ^ m)) W ((2 : ℤ) ^ (m + 4)) a (2 ^ m)
       (fun j => hper m j)
     rw [← hshift] at hcong
     rcases hcong with ⟨hcr, hci⟩
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+    simp only [re_mul, im_mul]
     refine ⟨?_, ?_, ?_⟩
     · have hev1 : Even z₁.im := even_iff_two_dvd.mpr
         ((dvd_pow_self (2 : ℤ) (by omega : m + 2 ≠ 0)).trans hd1)
@@ -170,15 +170,15 @@ lemma dyadic_block_pow2 (W : ℕ → GaussianInt)
         exact mul_left_cancel₀ hpos this
       exact (Int.not_even_iff_odd.mpr (hre1.mul hc_odd)) (even_iff_two_dvd.mpr h2_dvd)
 
-lemma dyadic_block_prod (W : ℕ → GaussianInt)
+lemma qe (W : ℕ → GaussianInt)
     (hre : ∀ k, Odd (W k).re)
     (him : ∀ k, (W k).im % 8 = 4)
     (hper : ∀ m k, ((2 : ℤ) ^ (m + 4)) ∣ (W (k + 2 ^ m)).re - (W k).re ∧
                    ((2 : ℤ) ^ (m + 4)) ∣ (W (k + 2 ^ m)).im - (W k).im) :
     ∀ k a : ℕ, 1 ≤ k →
-      Odd (∏ j ∈ Finset.Ico a (a + k), W j).re ∧
-      ((2 : ℤ) ^ (padicValNat 2 k + 2)) ∣ (∏ j ∈ Finset.Ico a (a + k), W j).im ∧
-      ¬ (((2 : ℤ) ^ (padicValNat 2 k + 3)) ∣ (∏ j ∈ Finset.Ico a (a + k), W j).im) := by
+      Odd (∏ j ∈ Ico a (a + k), W j).re ∧
+      ((2 : ℤ) ^ (padicValNat 2 k + 2)) ∣ (∏ j ∈ Ico a (a + k), W j).im ∧
+      ¬ (((2 : ℤ) ^ (padicValNat 2 k + 3)) ∣ (∏ j ∈ Ico a (a + k), W j).im) := by
   intro k
   induction k using Nat.strong_induction_on with
   | h k ih =>
@@ -189,7 +189,7 @@ lemma dyadic_block_prod (W : ℕ → GaussianInt)
     have h2m_le : 2 ^ m ≤ k := Nat.le_of_dvd (by omega) h2m_dvd
     by_cases hkeq : k = 2 ^ m
     · rw [hkeq]
-      exact dyadic_block_pow2 W hre him hper m a
+      exact qd W hre him hper m a
     · set k' := k - 2 ^ m
       have hk'_pos : 1 ≤ k' := by omega
       have hk'_lt : k' < k := by have : 1 ≤ 2 ^ m := Nat.one_le_pow _ _ (by decide); omega
@@ -215,22 +215,22 @@ lemma dyadic_block_prod (W : ℕ → GaussianInt)
         rw [this]; ring
       have hm'_ge : m + 1 ≤ padicValNat 2 k' :=
         (padicValNat_dvd_iff_le (by omega : k' ≠ 0)).mp h2m1_dvd_k'
-      have hsp : Finset.Ico a (a + k) =
-          Finset.Ico a (a + 2 ^ m) ∪ Finset.Ico (a + 2 ^ m) (a + 2 ^ m + k') := by
+      have hsp : Ico a (a + k) =
+          Ico a (a + 2 ^ m) ∪ Ico (a + 2 ^ m) (a + 2 ^ m + k') := by
         have : a + k = a + 2 ^ m + k' := by omega
         rw [this]
-        exact (Finset.Ico_union_Ico_eq_Ico (Nat.le_add_right a (2 ^ m))
+        exact (Ico_union_Ico_eq_Ico (Nat.le_add_right a (2 ^ m))
           (Nat.le_add_right (a + 2 ^ m) k')).symm
-      have hdisj : Disjoint (Finset.Ico a (a + 2 ^ m)) (Finset.Ico (a + 2 ^ m) (a + 2 ^ m + k')) :=
-        Finset.Ico_disjoint_Ico_consecutive a (a + 2 ^ m) (a + 2 ^ m + k')
-      rw [hsp, Finset.prod_union hdisj]
-      set z₁ := ∏ j ∈ Finset.Ico a (a + 2 ^ m), W j
-      set z₂ := ∏ j ∈ Finset.Ico (a + 2 ^ m) (a + 2 ^ m + k'), W j
-      obtain ⟨hre1, hd1, hnd1⟩ := dyadic_block_pow2 W hre him hper m a
+      have hdisj : Disjoint (Ico a (a + 2 ^ m)) (Ico (a + 2 ^ m) (a + 2 ^ m + k')) :=
+        Ico_disjoint_Ico_consecutive a (a + 2 ^ m) (a + 2 ^ m + k')
+      rw [hsp, prod_union hdisj]
+      set z₁ := ∏ j ∈ Ico a (a + 2 ^ m), W j
+      set z₂ := ∏ j ∈ Ico (a + 2 ^ m) (a + 2 ^ m + k'), W j
+      obtain ⟨hre1, hd1, hnd1⟩ := qd W hre him hper m a
       obtain ⟨hre2, hd2, _⟩ := ih k' hk'_lt (a + 2 ^ m) hk'_pos
       have hd2' : ((2 : ℤ) ^ (m + 3)) ∣ z₂.im :=
         (pow_dvd_pow (2 : ℤ) (by omega : m + 3 ≤ padicValNat 2 k' + 2)).trans hd2
-      simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+      simp only [re_mul, im_mul]
       refine ⟨?_, ?_, ?_⟩
       · have hev1 : Even z₁.im := even_iff_two_dvd.mpr
           ((dvd_pow_self (2 : ℤ) (by omega : m + 2 ≠ 0)).trans hd1)
@@ -258,8 +258,8 @@ lemma dyadic_block_prod (W : ℕ → GaussianInt)
           exact mul_left_cancel₀ hpos this
         exact (Int.not_even_iff_odd.mpr (hc_odd.mul hre2)) (even_iff_two_dvd.mpr h2_dvd)
 
-lemma prod_Ico_eight (f : ℕ → GaussianInt) (a : ℕ) :
-    ∏ j ∈ Finset.Ico a (a + 8), f j =
+lemma qf (f : ℕ → GaussianInt) (a : ℕ) :
+    ∏ j ∈ Ico a (a + 8), f j =
       f a * f (a + 1) * f (a + 2) * f (a + 3) * f (a + 4) * f (a + 5) * f (a + 6) * f (a + 7) := by
   have h1 : a + 8 = (a + 7) + 1 := by omega
   have h2 : a + 7 = (a + 6) + 1 := by omega
@@ -268,14 +268,14 @@ lemma prod_Ico_eight (f : ℕ → GaussianInt) (a : ℕ) :
   have h5 : a + 4 = (a + 3) + 1 := by omega
   have h6 : a + 3 = (a + 2) + 1 := by omega
   have h7 : a + 2 = (a + 1) + 1 := by omega
-  rw [h1, Finset.prod_Ico_succ_top (by omega), h2, Finset.prod_Ico_succ_top (by omega),
-    h3, Finset.prod_Ico_succ_top (by omega), h4, Finset.prod_Ico_succ_top (by omega),
-    h5, Finset.prod_Ico_succ_top (by omega), h6, Finset.prod_Ico_succ_top (by omega),
-    h7, Finset.prod_Ico_succ_top (by omega), Finset.prod_Ico_succ_top (by omega),
-    Finset.Ico_self, Finset.prod_empty, one_mul]
+  rw [h1, prod_Ico_succ_top (by omega), h2, prod_Ico_succ_top (by omega),
+    h3, prod_Ico_succ_top (by omega), h4, prod_Ico_succ_top (by omega),
+    h5, prod_Ico_succ_top (by omega), h6, prod_Ico_succ_top (by omega),
+    h7, prod_Ico_succ_top (by omega), prod_Ico_succ_top (by omega),
+    Ico_self, prod_empty, one_mul]
 
-lemma block8_zero_identity (k : ℕ) :
-    ∏ j ∈ Finset.Ico (8 * k + 1) (8 * k + 9), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+lemma qg (k : ℕ) :
+    ∏ j ∈ Ico (8 * k + 1) (8 * k + 9), (⟨1, (j : ℤ)⟩ : GaussianInt) =
       (⟨4, 0⟩ : GaussianInt) *
       ⟨-13975 + (-139680) * (k : ℤ) + (-134528) * (k : ℤ) ^ 2 + 2967552 * (k : ℤ) ^ 3 +
          14672896 * (k : ℤ) ^ 4 + 30965760 * (k : ℤ) ^ 5 + 33947648 * (k : ℤ) ^ 6 +
@@ -283,11 +283,11 @@ lemma block8_zero_identity (k : ℕ) :
        -11700 + (-299440) * (k : ℤ) + (-2515968) * (k : ℤ) ^ 2 + (-10103296) * (k : ℤ) ^ 3 +
          (-21934080) * (k : ℤ) ^ 4 + (-26378240) * (k : ℤ) ^ 5 + (-16515072) * (k : ℤ) ^ 6 +
          (-4194304) * (k : ℤ) ^ 7⟩ := by
-  rw [show 8 * k + 9 = (8 * k + 1) + 8 by omega, prod_Ico_eight]
-  ext <;> simp only [Zsqrtd.re_mul, Zsqrtd.im_mul] <;> push_cast <;> ring
+  rw [show 8 * k + 9 = (8 * k + 1) + 8 by omega, qf]
+  ext <;> simp only [re_mul, im_mul] <;> push_cast <;> ring
 
-lemma block8_three_identity (k : ℕ) :
-    ∏ j ∈ Finset.Ico (8 * k + 4) (8 * k + 12), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+lemma qh (k : ℕ) :
+    ∏ j ∈ Ico (8 * k + 4) (8 * k + 12), (⟨1, (j : ℤ)⟩ : GaussianInt) =
       (⟨4, 0⟩ : GaussianInt) *
       ⟨706745 + 9081120 * (k : ℤ) + 45249664 * (k : ℤ) ^ 2 + 119132160 * (k : ℤ) ^ 3 +
          184984576 * (k : ℤ) ^ 4 + 175472640 * (k : ℤ) ^ 5 + 100007936 * (k : ℤ) ^ 6 +
@@ -295,12 +295,12 @@ lemma block8_three_identity (k : ℕ) :
        -1690260 + (-14500144) * (k : ℤ) + (-51851520) * (k : ℤ) ^ 2 + (-100420096) * (k : ℤ) ^ 3 +
          (-113971200) * (k : ℤ) ^ 4 + (-75923456) * (k : ℤ) ^ 5 + (-27525120) * (k : ℤ) ^ 6 +
          (-4194304) * (k : ℤ) ^ 7⟩ := by
-  rw [show 8 * k + 12 = (8 * k + 4) + 8 by omega, prod_Ico_eight]
-  ext <;> simp only [Zsqrtd.re_mul, Zsqrtd.im_mul] <;> push_cast <;> ring
+  rw [show 8 * k + 12 = (8 * k + 4) + 8 by omega, qf]
+  ext <;> simp only [re_mul, im_mul] <;> push_cast <;> ring
 
-lemma gaussianInt_8k_structure (k : ℕ) :
+lemma qi (k : ℕ) :
     ∃ A B : ℤ,
-      ∏ j ∈ Finset.range (8 * k + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+      ∏ j ∈ range (8 * k + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
         ⟨(2 : ℤ) ^ (2 * k) * A, (2 : ℤ) ^ (2 * k) * B⟩ ∧
       Odd A ∧
       (k = 0 → B = 0) ∧
@@ -313,28 +313,28 @@ lemma gaussianInt_8k_structure (k : ℕ) :
      -11700 + (-299440) * (j : ℤ) + (-2515968) * (j : ℤ) ^ 2 + (-10103296) * (j : ℤ) ^ 3 +
        (-21934080) * (j : ℤ) ^ 4 + (-26378240) * (j : ℤ) ^ 5 + (-16515072) * (j : ℤ) ^ 6 +
        (-4194304) * (j : ℤ) ^ 7⟩
-  have hprod : ∏ j ∈ Finset.range (8 * k + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
-      (⟨(2 : ℤ) ^ (2 * k), 0⟩ : GaussianInt) * ∏ j ∈ Finset.Ico 0 k, W0 j := by
+  have hprod : ∏ j ∈ range (8 * k + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+      (⟨(2 : ℤ) ^ (2 * k), 0⟩ : GaussianInt) * ∏ j ∈ Ico 0 k, W0 j := by
     induction k with
     | zero => simp
     | succ k ih =>
-      have hsp : Finset.range (8 * (k + 1) + 1) =
-          Finset.range (8 * k + 1) ∪ Finset.Ico (8 * k + 1) (8 * k + 9) := by
-        ext x; simp only [Finset.mem_range, Finset.mem_union, Finset.mem_Ico]; omega
-      have hdisj : Disjoint (Finset.range (8 * k + 1)) (Finset.Ico (8 * k + 1) (8 * k + 9)) := by
-        rw [Finset.disjoint_left]; intro x hx1 hx2
-        rw [Finset.mem_range] at hx1; rw [Finset.mem_Ico] at hx2; omega
-      have hIco_succ : Finset.Ico 0 (k + 1) = insert k (Finset.Ico 0 k) := by
-        ext x; simp only [Finset.mem_Ico, Finset.mem_insert]; omega
-      rw [hsp, Finset.prod_union hdisj, ih, block8_zero_identity k,
-        hIco_succ, Finset.prod_insert (by simp)]
+      have hsp : range (8 * (k + 1) + 1) =
+          range (8 * k + 1) ∪ Ico (8 * k + 1) (8 * k + 9) := by
+        ext x; simp only [mem_range, mem_union, mem_Ico]; omega
+      have hdisj : Disjoint (range (8 * k + 1)) (Ico (8 * k + 1) (8 * k + 9)) := by
+        rw [disjoint_left]; intro x hx1 hx2
+        rw [mem_range] at hx1; rw [mem_Ico] at hx2; omega
+      have hIco_succ : Ico 0 (k + 1) = insert k (Ico 0 k) := by
+        ext x; simp only [mem_Ico, mem_insert]; omega
+      rw [hsp, prod_union hdisj, ih, qg k,
+        hIco_succ, prod_insert (by simp)]
       have hpow : (⟨(2 : ℤ) ^ (2 * (k + 1)), 0⟩ : GaussianInt) =
           (⟨(2 : ℤ) ^ (2 * k), 0⟩ : GaussianInt) * ⟨4, 0⟩ := by
-        ext <;> simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+        ext <;> simp only [re_mul, im_mul]
         · rw [show 2 * (k + 1) = 2 * k + 2 by omega, pow_add]; ring
         · ring
       rw [hpow]; ring
-  set Z := ∏ j ∈ Finset.Ico 0 k, W0 j
+  set Z := ∏ j ∈ Ico 0 k, W0 j
   have hre : ∀ j, Odd (W0 j).re := fun j => ⟨-6988 - 69840 * j - 67264 * j ^ 2 +
     1483776 * j ^ 3 + 7336448 * j ^ 4 + 15482880 * j ^ 5 + 16973824 * j ^ 6 +
     9437184 * j ^ 7 + 2097152 * j ^ 8, by simp only [W0]; ring⟩
@@ -365,17 +365,17 @@ lemma gaussianInt_8k_structure (k : ℕ) :
         (-1032192) * (6 * j ^ 5 + 15 * j ^ 4 * d + 20 * j ^ 3 * d ^ 2 + 15 * j ^ 2 * d ^ 3 + 6 * j * d ^ 4 + d ^ 5) +
         (-262144) * (7 * j ^ 6 + 21 * j ^ 5 * d + 35 * j ^ 4 * d ^ 2 + 35 * j ^ 3 * d ^ 3 + 21 * j ^ 2 * d ^ 4 + 7 * j * d ^ 5 + d ^ 6), by ring⟩
   refine ⟨Z.re, Z.im, ?_, ?_, ?_, ?_⟩
-  · rw [hprod]; ext <;> simp [Zsqrtd.re_mul, Zsqrtd.im_mul]
+  · rw [hprod]; ext <;> simp [re_mul, im_mul]
   · by_cases hk0 : k = 0
     · subst hk0; simp [Z]
-    · simpa [Z] using (dyadic_block_prod W0 hre him hper k 0 (by omega)).1
+    · simpa [Z] using (qe W0 hre him hper k 0 (by omega)).1
   · rintro rfl; simp [Z]
   · intro hk1
-    simpa [Z] using (dyadic_block_prod W0 hre him hper k 0 hk1).2
+    simpa [Z] using (qe W0 hre him hper k 0 hk1).2
 
-lemma gaussianInt_8k3_structure (k : ℕ) :
+lemma qj (k : ℕ) :
     ∃ A B : ℤ,
-      ∏ j ∈ Finset.range (8 * k + 4), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+      ∏ j ∈ range (8 * k + 4), (⟨1, (j : ℤ)⟩ : GaussianInt) =
         ⟨(2 : ℤ) ^ (2 * k + 1) * (-5 * A), (2 : ℤ) ^ (2 * k + 1) * (-5 * B)⟩ ∧
       Odd A ∧
       (k = 0 → B = 0) ∧
@@ -388,32 +388,32 @@ lemma gaussianInt_8k3_structure (k : ℕ) :
      -1690260 + (-14500144) * (j : ℤ) + (-51851520) * (j : ℤ) ^ 2 + (-100420096) * (j : ℤ) ^ 3 +
        (-113971200) * (j : ℤ) ^ 4 + (-75923456) * (j : ℤ) ^ 5 + (-27525120) * (j : ℤ) ^ 6 +
        (-4194304) * (j : ℤ) ^ 7⟩
-  have hbase3 : ∏ j ∈ Finset.range 4, (⟨1, (j : ℤ)⟩ : GaussianInt) = ⟨-10, 0⟩ := by
-    simp only [Finset.prod_range_succ, Finset.prod_range_zero]
-    ext <;> simp [Zsqrtd.re_mul, Zsqrtd.im_mul]
-  have hprod : ∏ j ∈ Finset.range (8 * k + 4), (⟨1, (j : ℤ)⟩ : GaussianInt) =
-      (⟨(2 : ℤ) ^ (2 * k + 1) * (-5), 0⟩ : GaussianInt) * ∏ j ∈ Finset.Ico 0 k, W3 j := by
+  have hbase3 : ∏ j ∈ range 4, (⟨1, (j : ℤ)⟩ : GaussianInt) = ⟨-10, 0⟩ := by
+    simp only [prod_range_succ, prod_range_zero]
+    ext <;> simp [re_mul, im_mul]
+  have hprod : ∏ j ∈ range (8 * k + 4), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+      (⟨(2 : ℤ) ^ (2 * k + 1) * (-5), 0⟩ : GaussianInt) * ∏ j ∈ Ico 0 k, W3 j := by
     induction k with
     | zero =>
       simpa using hbase3
     | succ k ih =>
-      have hsp : Finset.range (8 * (k + 1) + 4) =
-          Finset.range (8 * k + 4) ∪ Finset.Ico (8 * k + 4) (8 * k + 12) := by
-        ext x; simp only [Finset.mem_range, Finset.mem_union, Finset.mem_Ico]; omega
-      have hdisj : Disjoint (Finset.range (8 * k + 4)) (Finset.Ico (8 * k + 4) (8 * k + 12)) := by
-        rw [Finset.disjoint_left]; intro x hx1 hx2
-        rw [Finset.mem_range] at hx1; rw [Finset.mem_Ico] at hx2; omega
-      have hIco_succ : Finset.Ico 0 (k + 1) = insert k (Finset.Ico 0 k) := by
-        ext x; simp only [Finset.mem_Ico, Finset.mem_insert]; omega
-      rw [hsp, Finset.prod_union hdisj, ih, block8_three_identity k,
-        hIco_succ, Finset.prod_insert (by simp)]
+      have hsp : range (8 * (k + 1) + 4) =
+          range (8 * k + 4) ∪ Ico (8 * k + 4) (8 * k + 12) := by
+        ext x; simp only [mem_range, mem_union, mem_Ico]; omega
+      have hdisj : Disjoint (range (8 * k + 4)) (Ico (8 * k + 4) (8 * k + 12)) := by
+        rw [disjoint_left]; intro x hx1 hx2
+        rw [mem_range] at hx1; rw [mem_Ico] at hx2; omega
+      have hIco_succ : Ico 0 (k + 1) = insert k (Ico 0 k) := by
+        ext x; simp only [mem_Ico, mem_insert]; omega
+      rw [hsp, prod_union hdisj, ih, qh k,
+        hIco_succ, prod_insert (by simp)]
       have hpow : (⟨(2 : ℤ) ^ (2 * (k + 1) + 1) * (-5), 0⟩ : GaussianInt) =
           (⟨(2 : ℤ) ^ (2 * k + 1) * (-5), 0⟩ : GaussianInt) * ⟨4, 0⟩ := by
-        ext <;> simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+        ext <;> simp only [re_mul, im_mul]
         · rw [show 2 * (k + 1) + 1 = (2 * k + 1) + 2 by omega, pow_add]; ring
         · ring
       rw [hpow]; ring
-  set Z := ∏ j ∈ Finset.Ico 0 k, W3 j
+  set Z := ∏ j ∈ Ico 0 k, W3 j
   have hre : ∀ j, Odd (W3 j).re := fun j => ⟨353372 + 4540560 * j + 22624832 * j ^ 2 +
     59566080 * j ^ 3 + 92492288 * j ^ 4 + 87736320 * j ^ 5 + 50003968 * j ^ 6 +
     15728640 * j ^ 7 + 2097152 * j ^ 8, by simp only [W3]; ring⟩
@@ -444,16 +444,16 @@ lemma gaussianInt_8k3_structure (k : ℕ) :
         (-1720320) * (6 * j ^ 5 + 15 * j ^ 4 * d + 20 * j ^ 3 * d ^ 2 + 15 * j ^ 2 * d ^ 3 + 6 * j * d ^ 4 + d ^ 5) +
         (-262144) * (7 * j ^ 6 + 21 * j ^ 5 * d + 35 * j ^ 4 * d ^ 2 + 35 * j ^ 3 * d ^ 3 + 21 * j ^ 2 * d ^ 4 + 7 * j * d ^ 5 + d ^ 6), by ring⟩
   refine ⟨Z.re, Z.im, ?_, ?_, ?_, ?_⟩
-  · rw [hprod]; ext <;> simp [Zsqrtd.re_mul, Zsqrtd.im_mul] <;> ring
+  · rw [hprod]; ext <;> simp [re_mul, im_mul] <;> ring
   · by_cases hk0 : k = 0
     · subst hk0; simp [Z]
-    · simpa [Z] using (dyadic_block_prod W3 hre him hper k 0 (by omega)).1
+    · simpa [Z] using (qe W3 hre him hper k 0 (by omega)).1
   · rintro rfl; simp [Z]
   · intro hk1
-    simpa [Z] using (dyadic_block_prod W3 hre him hper k 0 hk1).2
+    simpa [Z] using (qe W3 hre him hper k 0 hk1).2
 
-lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
-  rw [a_eq_gaussianInt_im]
+lemma qk (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
+  rw [qb]
   set k := n / 8
   have hmod : n % 8 < 8 := Nat.mod_lt n (by decide)
   have hdiv : n = 8 * k + n % 8 := (Nat.div_add_mod n 8).symm
@@ -462,15 +462,15 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
   rcases hr with h0 | h1 | h2 | h3 | h4 | h5 | h6 | h7
   · have hk1 : 1 ≤ k := by omega
     rw [show n = 8 * k by omega]
-    obtain ⟨A, B, hZ, _, _, hB⟩ := gaussianInt_8k_structure k
+    obtain ⟨A, B, hZ, _, _, hB⟩ := qi k
     rw [hZ]
     simp only [ne_eq, mul_eq_zero, pow_eq_zero_iff', OfNat.ofNat_ne_zero, false_and, false_or]
     rintro rfl
     exact (hB hk1).2 (dvd_zero _)
-  · rw [show n = 8 * k + 1 by omega, Finset.prod_range_succ]
-    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := gaussianInt_8k_structure k
+  · rw [show n = 8 * k + 1 by omega, prod_range_succ]
+    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := qi k
     rw [hZ]
-    simp only [Zsqrtd.im_mul]
+    simp only [im_mul]
     have hBeven : Even B := by
       by_cases hk0 : k = 0
       · rw [hB0 hk0]; exact Even.zero
@@ -486,10 +486,10 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
     · exact absurd hpow (by positivity)
     · rw [hsum] at hodd
       exact (Int.not_even_iff_odd.mpr hodd) Even.zero
-  · rw [show n = 8 * k + 2 by omega, Finset.prod_range_succ, Finset.prod_range_succ]
-    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := gaussianInt_8k_structure k
+  · rw [show n = 8 * k + 2 by omega, prod_range_succ, prod_range_succ]
+    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := qi k
     rw [hZ]
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+    simp only [re_mul, im_mul]
     have hBeven : Even B := by
       by_cases hk0 : k = 0
       · rw [hB0 hk0]; exact Even.zero
@@ -510,7 +510,7 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
       exact (Int.not_even_iff_odd.mpr hodd) Even.zero
   · have hk1 : 1 ≤ k := by omega
     rw [show n = 8 * k + 3 by omega]
-    obtain ⟨A, B, hZ, _, _, hB⟩ := gaussianInt_8k3_structure k
+    obtain ⟨A, B, hZ, _, _, hB⟩ := qj k
     rw [hZ]
     intro hzero
     have hB0 : B = 0 := by
@@ -522,33 +522,33 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
     exact (hB hk1).2 (dvd_zero _)
   · rw [show n = 8 * k + 4 by omega]
     intro him0
-    have hsp : Finset.range (8 * (k + 1) + 1) =
-        Finset.range (8 * k + 5) ∪ Finset.Ico (8 * k + 5) (8 * k + 9) := by
-      ext x; simp only [Finset.mem_range, Finset.mem_union, Finset.mem_Ico]; omega
-    have hdisj : Disjoint (Finset.range (8 * k + 5)) (Finset.Ico (8 * k + 5) (8 * k + 9)) := by
-      rw [Finset.disjoint_left]; intro x hx1 hx2
-      rw [Finset.mem_range] at hx1; rw [Finset.mem_Ico] at hx2; omega
-    set z4 := ∏ j ∈ Finset.range (8 * k + 5), (⟨1, (j : ℤ)⟩ : GaussianInt)
-    have hprod8 : ∏ j ∈ Finset.range (8 * (k + 1) + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+    have hsp : range (8 * (k + 1) + 1) =
+        range (8 * k + 5) ∪ Ico (8 * k + 5) (8 * k + 9) := by
+      ext x; simp only [mem_range, mem_union, mem_Ico]; omega
+    have hdisj : Disjoint (range (8 * k + 5)) (Ico (8 * k + 5) (8 * k + 9)) := by
+      rw [disjoint_left]; intro x hx1 hx2
+      rw [mem_range] at hx1; rw [mem_Ico] at hx2; omega
+    set z4 := ∏ j ∈ range (8 * k + 5), (⟨1, (j : ℤ)⟩ : GaussianInt)
+    have hprod8 : ∏ j ∈ range (8 * (k + 1) + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
         z4 * ⟨2 * (715 + 3952 * (k : ℤ) + 7840 * (k : ℤ) ^ 2 + 6656 * (k : ℤ) ^ 3 + 2048 * (k : ℤ) ^ 4),
               2 * (-8 * ((k : ℤ) + 1) * (128 * ((k : ℤ) + 1) ^ 2 - 72 * ((k : ℤ) + 1) + 9))⟩ := by
-      rw [hsp, Finset.prod_union hdisj]
+      rw [hsp, prod_union hdisj]
       congr 1
-      have h4step : ∏ j ∈ Finset.Ico (8 * k + 5) (8 * k + 9), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+      have h4step : ∏ j ∈ Ico (8 * k + 5) (8 * k + 9), (⟨1, (j : ℤ)⟩ : GaussianInt) =
           ⟨1, (8 * k + 5 : ℤ)⟩ * ⟨1, (8 * k + 6 : ℤ)⟩ * ⟨1, (8 * k + 7 : ℤ)⟩ * ⟨1, (8 * k + 8 : ℤ)⟩ := by
-        rw [show 8 * k + 9 = (8 * k + 8) + 1 by omega, Finset.prod_Ico_succ_top (by omega),
-          show 8 * k + 8 = (8 * k + 7) + 1 by omega, Finset.prod_Ico_succ_top (by omega),
-          show 8 * k + 7 = (8 * k + 6) + 1 by omega, Finset.prod_Ico_succ_top (by omega),
-          show 8 * k + 6 = (8 * k + 5) + 1 by omega, Finset.prod_Ico_succ_top (by omega),
-          Finset.Ico_self, Finset.prod_empty, one_mul]
+        rw [show 8 * k + 9 = (8 * k + 8) + 1 by omega, prod_Ico_succ_top (by omega),
+          show 8 * k + 8 = (8 * k + 7) + 1 by omega, prod_Ico_succ_top (by omega),
+          show 8 * k + 7 = (8 * k + 6) + 1 by omega, prod_Ico_succ_top (by omega),
+          show 8 * k + 6 = (8 * k + 5) + 1 by omega, prod_Ico_succ_top (by omega),
+          Ico_self, prod_empty, one_mul]
         push_cast; rfl
       rw [h4step]
-      ext <;> simp only [Zsqrtd.re_mul, Zsqrtd.im_mul] <;> ring
-    obtain ⟨A, B, hZ8, _, _, hB8⟩ := gaussianInt_8k_structure (k + 1)
+      ext <;> simp only [re_mul, im_mul] <;> ring
+    obtain ⟨A, B, hZ8, _, _, hB8⟩ := qi (k + 1)
     rw [hprod8] at hZ8
     have hre8 := congr_arg Zsqrtd.re hZ8
     have him8 := congr_arg Zsqrtd.im hZ8
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul, him0, zero_mul, mul_zero, add_zero] at hre8 him8
+    simp only [re_mul, im_mul, him0, zero_mul, mul_zero, add_zero] at hre8 him8
     set Xg : ℤ := 715 + 3952 * (k : ℤ) + 7840 * (k : ℤ) ^ 2 + 6656 * (k : ℤ) ^ 3 + 2048 * (k : ℤ) ^ 4
     have hXg_odd : Odd Xg := ⟨357 + 1976 * k + 3920 * k ^ 2 + 3328 * k ^ 3 + 1024 * k ^ 4, by
       simp only [Xg]; ring⟩
@@ -583,10 +583,10 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
       rw [← him8, hc, hpow1, hpow2, hd_sub]
       ring
     exact (hB8 (by omega)).2 hB_dvd
-  · rw [show n = 8 * k + 5 by omega, Finset.prod_range_succ, Finset.prod_range_succ]
-    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := gaussianInt_8k3_structure k
+  · rw [show n = 8 * k + 5 by omega, prod_range_succ, prod_range_succ]
+    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := qj k
     rw [hZ]
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+    simp only [re_mul, im_mul]
     have hBeven : Even B := by
       by_cases hk0 : k = 0
       · rw [hB0 hk0]; exact Even.zero
@@ -606,10 +606,10 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
     · exact absurd hpow (by positivity)
     · rw [hsum] at hodd
       exact (Int.not_even_iff_odd.mpr hodd) Even.zero
-  · rw [show n = 8 * k + 6 by omega, Finset.prod_range_succ, Finset.prod_range_succ, Finset.prod_range_succ]
-    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := gaussianInt_8k3_structure k
+  · rw [show n = 8 * k + 6 by omega, prod_range_succ, prod_range_succ, prod_range_succ]
+    obtain ⟨A, B, hZ, hA, hB0, hB1⟩ := qj k
     rw [hZ]
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul]
+    simp only [re_mul, im_mul]
     have hBeven : Even B := by
       by_cases hk0 : k = 0
       · rw [hB0 hk0]; exact Even.zero
@@ -638,15 +638,15 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
       exact (Int.not_even_iff_odd.mpr hodd) Even.zero
   · rw [show n = 8 * k + 7 by omega]
     intro him0
-    obtain ⟨A, B, hZ8, _, _, hB8⟩ := gaussianInt_8k_structure (k + 1)
-    have hstep : ∏ j ∈ Finset.range (8 * (k + 1) + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
-        (∏ j ∈ Finset.range (8 * k + 8), (⟨1, (j : ℤ)⟩ : GaussianInt)) * ⟨1, (8 * k + 8 : ℤ)⟩ := by
-      rw [show 8 * (k + 1) + 1 = (8 * k + 8) + 1 by omega, Finset.prod_range_succ]
+    obtain ⟨A, B, hZ8, _, _, hB8⟩ := qi (k + 1)
+    have hstep : ∏ j ∈ range (8 * (k + 1) + 1), (⟨1, (j : ℤ)⟩ : GaussianInt) =
+        (∏ j ∈ range (8 * k + 8), (⟨1, (j : ℤ)⟩ : GaussianInt)) * ⟨1, (8 * k + 8 : ℤ)⟩ := by
+      rw [show 8 * (k + 1) + 1 = (8 * k + 8) + 1 by omega, prod_range_succ]
       push_cast; rfl
     rw [hstep] at hZ8
     have hre8 := congr_arg Zsqrtd.re hZ8
     have him8 := congr_arg Zsqrtd.im hZ8
-    simp only [Zsqrtd.re_mul, Zsqrtd.im_mul, him0, zero_mul, mul_zero, add_zero, mul_one] at hre8 him8
+    simp only [re_mul, im_mul, him0, zero_mul, mul_zero, add_zero, mul_one] at hre8 him8
     have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
     have hk1_dvd : ((2 : ℤ) ^ padicValNat 2 (k + 1)) ∣ ((k : ℤ) + 1) := by
       have : 2 ^ padicValNat 2 (k + 1) ∣ k + 1 := pow_padicValNat_dvd
@@ -664,7 +664,7 @@ lemma a_ne_zero_of_three_lt (n : ℕ) (hn : 3 < n) : OeisA105751.a n ≠ 0 := by
       rw [h8k, hd]; ring
     exact (hB8 (by omega)).2 hB_dvd
 
-end OMA.MollNonvanishing
+end OMA.MN
 
 theorem OMA.solution : OMA.R_OeisA105751_conjecture_variants_moll_p_mod_4_eq_1_R1.H2 :=
-  fun n hn => OMA.MollNonvanishing.a_ne_zero_of_three_lt n (by omega)
+  fun n hn => OMA.MN.qk n (by omega)

@@ -17,22 +17,21 @@ namespace OMA.OeisA399052Certificate
 open OMA.S_oeis_a399052
 
 /-- Repeated squaring. The fuel bounds the number of bits in the exponent. -/
-private def modPow (m a : ℕ) : ℕ → ℕ → ℕ
+def modPow (m a : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 1 % m
   | f + 1, e =>
     if e = 0 then 1 % m else
       let t := modPow m a f (e / 2)
       ((t * t) % m * (if e % 2 = 1 then a else 1)) % m
 
-private theorem modPow_correct (m a f e : ℕ) (h : e < 2 ^ f) :
+theorem modPow_correct (m a f e : ℕ) (h : e < 2 ^ f) :
     modPow m a f e = a ^ e % m := by
   induction f generalizing e with
   | zero =>
     have he : e = 0 := by simpa using h
     simp [modPow, he]
   | succ f ih =>
-    have h' : e / 2 < 2 ^ f := by
-      exact (Nat.div_lt_iff_lt_mul (by decide : 0 < 2)).mpr (by simpa [pow_succ] using h)
+    have h' : e / 2 < 2 ^ f := (Nat.div_lt_iff_lt_mul (by decide : 0 < 2)).mpr (by simpa [pow_succ] using h)
     by_cases hz : e = 0
     · simp [modPow, hz]
     rw [modPow, if_neg hz, ih _ h']
@@ -48,12 +47,12 @@ private structure Row where
   a : ℕ
   factors : List ℕ
 
-private def rowValid (known : List ℕ) (r : Row) : Bool :=
+def rowValid (known : List ℕ) (r : Row) : Bool :=
   decide (1 < r.p) && decide (r.p < 2 ^ 256) && decide (r.factors.prod = r.p - 1) &&
   decide (modPow r.p r.a 256 (r.p - 1) = 1) &&
   r.factors.all (fun q => known.contains q && decide (modPow r.p r.a 256 ((r.p - 1) / q) ≠ 1))
 
-private theorem row_sound {known : List ℕ} (hknown : ∀ q ∈ known, q.Prime)
+theorem row_sound {known : List ℕ} (hknown : ∀ q ∈ known, q.Prime)
     {r : Row} (hr : rowValid known r = true) : r.p.Prime := by
   simp only [rowValid, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     List.contains_iff_mem] at hr
@@ -71,11 +70,11 @@ private theorem row_sound {known : List ℕ} (hknown : ∀ q ∈ known, q.Prime)
   intro htest
   exact (htests q hmem).2 ((hpw _ ((Nat.div_le_self _ _).trans (by omega))).1 htest)
 
-private def valid (known : List ℕ) : List Row → Bool
+def valid (known : List ℕ) : List Row → Bool
   | [] => true
   | r :: rs => rowValid known r && valid (r.p :: known) rs
 
-private theorem valid_sound {known : List ℕ} {rows : List Row}
+theorem valid_sound {known : List ℕ} {rows : List Row}
     (hknown : ∀ p ∈ known, p.Prime) (h : valid known rows = true) :
     ∀ p ∈ rows.map Row.p ++ known, p.Prime := by
   induction rows generalizing known with
@@ -94,7 +93,7 @@ private theorem valid_sound {known : List ℕ} {rows : List Row}
     simp only [List.map_cons, List.mem_append, List.mem_cons] at hmem ⊢
     tauto
 
-private def small : List ℕ :=
+def small : List ℕ :=
   [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43,
    47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107,
    109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 179, 181, 191,
@@ -104,7 +103,7 @@ private def small : List ℕ :=
    593, 601, 607, 641, 653, 659, 661, 677, 709, 719, 727, 733, 743, 751,
    757, 821, 863, 911, 929, 937, 967, 983]
 
-private def block1 : List Row := [
+def block1 : List Row := [
   ⟨1163, 5, [2, 7, 83]⟩,
   ⟨1877, 2, [2, 2, 7, 67]⟩,
   ⟨15017, 3, [2, 2, 2, 1877]⟩,
@@ -119,9 +118,9 @@ private def block1 : List Row := [
   ⟨3234846617, 3, [2, 2, 2, 3917, 103231]⟩
 ]
 
-private def known1 : List ℕ := (block1.map Row.p).reverse ++ small
+def known1 : List ℕ := (block1.map Row.p).reverse ++ small
 
-private def block2 : List Row := [
+def block2 : List Row := [
   ⟨696497, 3, [2, 2, 2, 2, 101, 431]⟩,
   ⟨100280245067, 2, [2, 193, 373, 696497]⟩,
   ⟨279221, 3, [2, 2, 5, 23, 607]⟩,
@@ -136,9 +135,9 @@ private def block2 : List Row := [
   ⟨32708771, 2, [2, 5, 653, 5009]⟩
 ]
 
-private def known2 : List ℕ := (block2.map Row.p).reverse ++ known1
+def known2 : List ℕ := (block2.map Row.p).reverse ++ known1
 
-private def block3 : List Row := [
+def block3 : List Row := [
   ⟨303013, 2, [2, 2, 3, 3, 19, 443]⟩,
   ⟨6541380665835181, 10, [2, 2, 3, 5, 11, 303013, 32708771]⟩,
   ⟨41077, 2, [2, 2, 3, 3, 7, 163]⟩,
@@ -153,9 +152,9 @@ private def block3 : List Row := [
   ⟨16294579238595022531, 10, [2, 3, 5, 11, 5623, 661931, 13266257]⟩
 ]
 
-private def known3 : List ℕ := (block3.map Row.p).reverse ++ known2
+def known3 : List ℕ := (block3.map Row.p).reverse ++ known2
 
-private def block4 : List Row := [
+def block4 : List Row := [
   ⟨1319, 13, [2, 659]⟩,
   ⟨1013, 3, [2, 2, 11, 23]⟩,
   ⟨30391, 3, [2, 3, 5, 1013]⟩,
@@ -170,9 +169,9 @@ private def block4 : List Row := [
   ⟨1931093, 2, [2, 2, 482773]⟩
 ]
 
-private def known4 : List ℕ := (block4.map Row.p).reverse ++ known3
+def known4 : List ℕ := (block4.map Row.p).reverse ++ known3
 
-private def block5 : List Row := [
+def block5 : List Row := [
   ⟨2583907, 2, [2, 3, 13, 157, 211]⟩,
   ⟨878528381, 2, [2, 2, 5, 17, 2583907]⟩,
   ⟨3960405941549, 2, [2, 2, 7, 7, 23, 878528381]⟩,
@@ -187,9 +186,9 @@ private def block5 : List Row := [
   ⟨95479, 17, [2, 3, 15913]⟩
 ]
 
-private def known5 : List ℕ := (block5.map Row.p).reverse ++ known4
+def known5 : List ℕ := (block5.map Row.p).reverse ++ known4
 
-private def block6 : List Row := [
+def block6 : List Row := [
   ⟨381917, 2, [2, 2, 95479]⟩,
   ⟨3929160775540133527939931, 6, [2, 5, 7, 11, 1069, 381917, 1434929, 8710277]⟩,
   ⟨10601, 3, [2, 2, 2, 5, 5, 53]⟩,
@@ -204,9 +203,9 @@ private def block6 : List Row := [
   ⟨9859, 2, [2, 3, 31, 53]⟩
 ]
 
-private def known6 : List ℕ := (block6.map Row.p).reverse ++ known5
+def known6 : List ℕ := (block6.map Row.p).reverse ++ known5
 
-private def block7 : List Row := [
+def block7 : List Row := [
   ⟨28057, 5, [2, 2, 2, 3, 7, 167]⟩,
   ⟨872724245228039, 14, [2, 7, 19, 29, 409, 9859, 28057]⟩,
   ⟨8821, 2, [2, 2, 3, 3, 5, 7, 7]⟩,
@@ -221,9 +220,9 @@ private def block7 : List Row := [
   ⟨1608822383670336453949542277321, 103, [2, 2, 2, 3, 5, 17, 788638423367811987230167783]⟩
 ]
 
-private def known7 : List ℕ := (block7.map Row.p).reverse ++ known6
+def known7 : List ℕ := (block7.map Row.p).reverse ++ known6
 
-private def block8 : List Row := [
+def block8 : List Row := [
   ⟨22193, 3, [2, 2, 2, 2, 19, 73]⟩,
   ⟨66041, 3, [2, 2, 2, 5, 13, 127]⟩,
   ⟨2377477, 2, [2, 2, 3, 3, 66041]⟩,
@@ -238,9 +237,9 @@ private def block8 : List Row := [
   ⟨3008431889438965567471995877, 2, [2, 2, 3, 3, 3, 3, 2377477, 3905519847039329237]⟩
 ]
 
-private def known8 : List ℕ := (block8.map Row.p).reverse ++ known7
+def known8 : List ℕ := (block8.map Row.p).reverse ++ known7
 
-private def block9 : List Row := [
+def block9 : List Row := [
   ⟨133532257844637925677812008996523, 2, [2, 22193, 3008431889438965567471995877]⟩,
   ⟨78347, 2, [2, 43, 911]⟩,
   ⟨2037023, 5, [2, 13, 78347]⟩,
@@ -255,9 +254,9 @@ private def block9 : List Row := [
   ⟨125013043, 3, [2, 3, 3, 7, 11, 90197]⟩
 ]
 
-private def known9 : List ℕ := (block9.map Row.p).reverse ++ known8
+def known9 : List ℕ := (block9.map Row.p).reverse ++ known8
 
-private def block10 : List Row := [
+def block10 : List Row := [
   ⟨11884370948172775385325268800679163, 2, [2, 7, 7, 125013043, 187406117, 5176199832410899]⟩,
   ⟨51859, 3, [2, 3, 3, 43, 67]⟩,
   ⟨179137141, 2, [2, 2, 3, 5, 7, 7, 13, 43, 109]⟩,
@@ -272,9 +271,9 @@ private def block10 : List Row := [
   ⟨120371, 2, [2, 5, 12037]⟩
 ]
 
-private def known10 : List ℕ := (block10.map Row.p).reverse ++ known9
+def known10 : List ℕ := (block10.map Row.p).reverse ++ known9
 
-private def block11 : List Row := [
+def block11 : List Row := [
   ⟨2347, 3, [2, 3, 17, 23]⟩,
   ⟨41246567603, 2, [2, 73, 2347, 120371]⟩,
   ⟨1398283, 3, [2, 3, 241, 967]⟩,
@@ -289,9 +288,9 @@ private def block11 : List Row := [
   ⟨18131, 7, [2, 5, 7, 7, 37]⟩
 ]
 
-private def known11 : List ℕ := (block11.map Row.p).reverse ++ known10
+def known11 : List ℕ := (block11.map Row.p).reverse ++ known10
 
-private def block12 : List Row := [
+def block12 : List Row := [
   ⟨36263, 5, [2, 18131]⟩,
   ⟨5665747, 12, [2, 3, 31, 83, 367]⟩,
   ⟨1987, 2, [2, 3, 331]⟩,
@@ -306,9 +305,9 @@ private def block12 : List Row := [
   ⟨10169, 3, [2, 2, 2, 31, 41]⟩
 ]
 
-private def known12 : List ℕ := (block12.map Row.p).reverse ++ known11
+def known12 : List ℕ := (block12.map Row.p).reverse ++ known11
 
-private def block13 : List Row := [
+def block13 : List Row := [
   ⟨2293, 2, [2, 2, 3, 191]⟩,
   ⟨9173, 2, [2, 2, 2293]⟩,
   ⟨373120949, 2, [2, 2, 9173, 10169]⟩,
@@ -323,9 +322,9 @@ private def block13 : List Row := [
   ⟨124277, 2, [2, 2, 31069]⟩
 ]
 
-private def known13 : List ℕ := (block13.map Row.p).reverse ++ known12
+def known13 : List ℕ := (block13.map Row.p).reverse ++ known12
 
-private def block14 : List Row := [
+def block14 : List Row := [
   ⟨10639, 6, [2, 3, 3, 3, 197]⟩,
   ⟨106391, 23, [2, 5, 10639]⟩,
   ⟨1283188058797499707239798907670035824197533, 5, [2, 2, 3, 11, 106391, 124277, 735225779173222184690603205293]⟩,
@@ -340,9 +339,9 @@ private def block14 : List Row := [
   ⟨155153, 3, [2, 2, 2, 2, 9697]⟩
 ]
 
-private def known14 : List ℕ := (block14.map Row.p).reverse ++ known13
+def known14 : List ℕ := (block14.map Row.p).reverse ++ known13
 
-private def block15 : List Row := [
+def block15 : List Row := [
   ⟨4033979, 2, [2, 13, 155153]⟩,
   ⟨3797, 2, [2, 2, 13, 73]⟩,
   ⟨22783, 3, [2, 3, 3797]⟩,
@@ -357,9 +356,9 @@ private def block15 : List Row := [
   ⟨5693, 2, [2, 2, 1423]⟩
 ]
 
-private def known15 : List ℕ := (block15.map Row.p).reverse ++ known14
+def known15 : List ℕ := (block15.map Row.p).reverse ++ known14
 
-private def block16 : List Row := [
+def block16 : List Row := [
   ⟨110854703590671994192246444275074297, 3, [2, 2, 2, 67, 5693, 15913, 39821, 57330262035410421749]⟩,
   ⟨1117, 2, [2, 2, 3, 3, 31]⟩,
   ⟨6703, 5, [2, 3, 1117]⟩,
@@ -374,9 +373,9 @@ private def block16 : List Row := [
   ⟨8342550146621, 2, [2, 2, 5, 53, 7870330327]⟩
 ]
 
-private def known16 : List ℕ := (block16.map Row.p).reverse ++ known15
+def known16 : List ℕ := (block16.map Row.p).reverse ++ known15
 
-private def block17 : List Row := [
+def block17 : List Row := [
   ⟨2437, 2, [2, 2, 3, 7, 29]⟩,
   ⟨1432957, 5, [2, 2, 3, 7, 7, 2437]⟩,
   ⟨5731829, 2, [2, 2, 1432957]⟩,
@@ -391,9 +390,9 @@ private def block17 : List Row := [
   ⟨94642393303, 5, [2, 3, 3, 3, 17, 53, 443, 4391]⟩
 ]
 
-private def known17 : List ℕ := (block17.map Row.p).reverse ++ known16
+def known17 : List ℕ := (block17.map Row.p).reverse ++ known16
 
-private def block18 : List Row := [
+def block18 : List Row := [
   ⟨85869518155481779279339, 2, [2, 3, 94642393303, 151217502641]⟩,
   ⟨1889, 3, [2, 2, 2, 2, 2, 59]⟩,
   ⟨3779, 2, [2, 1889]⟩,
@@ -408,9 +407,9 @@ private def block18 : List Row := [
   ⟨361451, 2, [2, 5, 5, 7229]⟩
 ]
 
-private def known18 : List ℕ := (block18.map Row.p).reverse ++ known17
+def known18 : List ℕ := (block18.map Row.p).reverse ++ known17
 
-private def block19 : List Row := [
+def block19 : List Row := [
   ⟨719557, 2, [2, 2, 3, 61, 983]⟩,
   ⟨7195571, 2, [2, 5, 719557]⟩,
   ⟨489298829, 2, [2, 2, 17, 7195571]⟩,
@@ -425,9 +424,9 @@ private def block19 : List Row := [
   ⟨13985038057572181, 6, [2, 2, 3, 3, 5, 29, 47, 30241, 1884947]⟩
 ]
 
-private def known19 : List ℕ := (block19.map Row.p).reverse ++ known18
+def known19 : List ℕ := (block19.map Row.p).reverse ++ known18
 
-private def block20 : List Row := [
+def block20 : List Row := [
   ⟨1398503805757218101, 2, [2, 2, 5, 5, 13985038057572181]⟩,
   ⟨63871223696230475274413490023, 5, [2, 7, 23, 141835751, 1398503805757218101]⟩,
   ⟨36023908815105000242838968099460216033691851270505489, 7, [2, 2, 2, 2, 3, 37, 361451, 1795639, 489298829, 63871223696230475274413490023]⟩,
@@ -442,9 +441,9 @@ private def block20 : List Row := [
   ⟨3181, 7, [2, 2, 3, 5, 53]⟩
 ]
 
-private def known20 : List ℕ := (block20.map Row.p).reverse ++ known19
+def known20 : List ℕ := (block20.map Row.p).reverse ++ known19
 
-private def block21 : List Row := [
+def block21 : List Row := [
   ⟨11865131, 2, [2, 5, 373, 3181]⟩,
   ⟨2281, 7, [2, 2, 2, 3, 5, 19]⟩,
   ⟨36497, 3, [2, 2, 2, 2, 2281]⟩,
@@ -459,9 +458,9 @@ private def block21 : List Row := [
   ⟨32392807, 5, [2, 3, 113, 47777]⟩
 ]
 
-private def known21 : List ℕ := (block21.map Row.p).reverse ++ known20
+def known21 : List ℕ := (block21.map Row.p).reverse ++ known20
 
-private def block22 : List Row := [
+def block22 : List Row := [
   ⟨267713, 3, [2, 2, 2, 2, 2, 2, 47, 89]⟩,
   ⟨22487893, 2, [2, 2, 3, 7, 267713]⟩,
   ⟨39293, 2, [2, 2, 11, 19, 47]⟩,
@@ -476,9 +475,9 @@ private def block22 : List Row := [
   ⟨17741857121375200297287193362108701509524157531, 2, [2, 3, 5, 1069, 22487893, 32392807, 4328516953, 175454150042137693]⟩
 ]
 
-private def known22 : List ℕ := (block22.map Row.p).reverse ++ known21
+def known22 : List ℕ := (block22.map Row.p).reverse ++ known21
 
-private def block23 : List Row := [
+def block23 : List Row := [
   ⟨746091175469639660029437868307920534273791931663432265827, 2, [2, 3, 23, 304728967, 17741857121375200297287193362108701509524157531]⟩,
   ⟨11657, 3, [2, 2, 2, 31, 47]⟩,
   ⟨8221, 2, [2, 2, 3, 5, 137]⟩,
@@ -493,9 +492,9 @@ private def block23 : List Row := [
   ⟨13463, 5, [2, 53, 127]⟩
 ]
 
-private def known23 : List ℕ := (block23.map Row.p).reverse ++ known22
+def known23 : List ℕ := (block23.map Row.p).reverse ++ known22
 
-private def block24 : List Row := [
+def block24 : List Row := [
   ⟨114769409327, 5, [2, 11, 13, 41, 727, 13463]⟩,
   ⟨8362904754432926831517416650966405243724511250912177, 5, [2, 2, 2, 2, 3, 199, 547, 11657, 114769409327, 1196361882696086965313650293011]⟩,
   ⟨5503, 3, [2, 3, 7, 131]⟩,
@@ -510,9 +509,9 @@ private def block24 : List Row := [
   ⟨52757, 2, [2, 2, 11, 11, 109]⟩
 ]
 
-private def known24 : List ℕ := (block24.map Row.p).reverse ++ known23
+def known24 : List ℕ := (block24.map Row.p).reverse ++ known23
 
-private def block25 : List Row := [
+def block25 : List Row := [
   ⟨123581, 2, [2, 2, 5, 37, 167]⟩,
   ⟨988649, 3, [2, 2, 2, 123581]⟩,
   ⟨723691069, 6, [2, 2, 3, 61, 988649]⟩,
@@ -527,9 +526,9 @@ private def block25 : List Row := [
   ⟨47745419, 2, [2, 7, 17, 83, 2417]⟩
 ]
 
-private def known25 : List ℕ := (block25.map Row.p).reverse ++ known24
+def known25 : List ℕ := (block25.map Row.p).reverse ++ known24
 
-private def block26 : List Row := [
+def block26 : List Row := [
   ⟨62279784990453403216589613960380110372563521820075170989, 2, [2, 2, 3, 7, 95273, 47745419, 162991992519089623802967506927406475999061]⟩,
   ⟨17687583496858747420317883543975872106028785323944988711217979, 2, [2, 17, 8353, 62279784990453403216589613960380110372563521820075170989]⟩,
   ⟨1657, 11, [2, 2, 2, 3, 3, 23]⟩,
@@ -544,9 +543,9 @@ private def block26 : List Row := [
   ⟨48157, 5, [2, 2, 3, 4013]⟩
 ]
 
-private def known26 : List ℕ := (block26.map Row.p).reverse ++ known25
+def known26 : List ℕ := (block26.map Row.p).reverse ++ known25
 
-private def block27 : List Row := [
+def block27 : List Row := [
   ⟨3178363, 2, [2, 3, 11, 48157]⟩,
   ⟨72655104862220977, 5, [2, 2, 2, 2, 3, 3, 3, 3, 101, 174637, 3178363]⟩,
   ⟨2881123343762849301752401538083537, 10, [2, 2, 2, 2, 3, 3, 449929, 612053293, 72655104862220977]⟩,
@@ -561,9 +560,9 @@ private def block27 : List Row := [
   ⟨29063, 10, [2, 11, 1321]⟩
 ]
 
-private def known27 : List ℕ := (block27.map Row.p).reverse ++ known26
+def known27 : List ℕ := (block27.map Row.p).reverse ++ known26
 
-private def block28 : List Row := [
+def block28 : List Row := [
   ⟨9137, 3, [2, 2, 2, 2, 571]⟩,
   ⟨767509, 6, [2, 2, 3, 7, 9137]⟩,
   ⟨70297, 5, [2, 2, 2, 3, 29, 101]⟩,
@@ -578,9 +577,9 @@ private def block28 : List Row := [
   ⟨80537, 3, [2, 2, 2, 10067]⟩
 ]
 
-private def known28 : List ℕ := (block28.map Row.p).reverse ++ known27
+def known28 : List ℕ := (block28.map Row.p).reverse ++ known27
 
-private def block29 : List Row := [
+def block29 : List Row := [
   ⟨18523511, 13, [2, 5, 23, 80537]⟩,
   ⟨38767648929146517131538440137009052755871, 13, [2, 5, 41, 18523511, 144197429, 35400123939180001503353]⟩,
   ⟨9029, 2, [2, 2, 37, 61]⟩,
@@ -595,9 +594,9 @@ private def block29 : List Row := [
   ⟨34920327179, 2, [2, 11, 1587287599]⟩
 ]
 
-private def known29 : List ℕ := (block29.map Row.p).reverse ++ known28
+def known29 : List ℕ := (block29.map Row.p).reverse ++ known28
 
-private def block30 : List Row := [
+def block30 : List Row := [
   ⟨3375611, 7, [2, 5, 7, 7, 83, 83]⟩,
   ⟨96516901374050342861979631, 3, [2, 3, 5, 241, 269, 421, 3375611, 34920327179]⟩,
   ⟨1021, 10, [2, 2, 3, 5, 17]⟩,
@@ -611,11 +610,11 @@ private def block30 : List Row := [
   ⟨83294951893662609690425847675448128125490254797437431023480842004141, 2, [2, 2, 3, 3, 5, 1151, 402041470671216380395915859037784188268608238234566227548416073]⟩
 ]
 
-private def known30 : List ℕ := (block30.map Row.p).reverse ++ known29
+def known30 : List ℕ := (block30.map Row.p).reverse ++ known29
 
-private def certified : List ℕ := known30
+def certified : List ℕ := known30
 
-private def witnesses : Array (ℕ × ℕ × ℕ) := #[
+def witnesses : Array (ℕ × ℕ × ℕ) := #[
   (2, 2, 3),
   (3, 2, 5),
   (5, 2, 17),
@@ -658,269 +657,237 @@ private def witnesses : Array (ℕ × ℕ × ℕ) := #[
   (173, 9286, 83294951893662609690425847675448128125490254797437431023480842004141)
 ]
 
-private def entry (i : Fin 40) : ℕ × ℕ × ℕ :=
+def entry (i : Fin 40) : ℕ × ℕ × ℕ :=
   (witnesses[i.val]?).getD (0, 0, 0)
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem small_check : small.all (fun p => decide p.Prime) = true := by
+theorem small_check : small.all (fun p => decide p.Prime) = true := by
   decide +kernel
 
-private theorem known0_sound : ∀ p ∈ small, p.Prime := by
+theorem known0_sound : ∀ p ∈ small, p.Prime := by
   intro p hp
   exact of_decide_eq_true (List.all_eq_true.mp small_check p hp)
 
-private theorem known_extend {known : List ℕ} {block : List Row}
+theorem known_extend {known : List ℕ} {block : List Row}
     (hknown : ∀ p ∈ known, p.Prime) (hblock : valid known block = true) :
     ∀ p ∈ (block.map Row.p).reverse ++ known, p.Prime := by
   intro p hp
   exact valid_sound hknown hblock p (by simpa using hp)
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block1_check : valid small block1 = true := by
+theorem block1_check : valid small block1 = true := by
   decide +kernel
 
-private theorem known1_sound : ∀ p ∈ known1, p.Prime :=
+theorem known1_sound : ∀ p ∈ known1, p.Prime :=
   known_extend known0_sound block1_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block2_check : valid known1 block2 = true := by
+theorem block2_check : valid known1 block2 = true := by
   decide +kernel
 
-private theorem known2_sound : ∀ p ∈ known2, p.Prime :=
+theorem known2_sound : ∀ p ∈ known2, p.Prime :=
   known_extend known1_sound block2_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block3_check : valid known2 block3 = true := by
+theorem block3_check : valid known2 block3 = true := by
   decide +kernel
 
-private theorem known3_sound : ∀ p ∈ known3, p.Prime :=
+theorem known3_sound : ∀ p ∈ known3, p.Prime :=
   known_extend known2_sound block3_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block4_check : valid known3 block4 = true := by
+theorem block4_check : valid known3 block4 = true := by
   decide +kernel
 
-private theorem known4_sound : ∀ p ∈ known4, p.Prime :=
+theorem known4_sound : ∀ p ∈ known4, p.Prime :=
   known_extend known3_sound block4_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block5_check : valid known4 block5 = true := by
+theorem block5_check : valid known4 block5 = true := by
   decide +kernel
 
-private theorem known5_sound : ∀ p ∈ known5, p.Prime :=
+theorem known5_sound : ∀ p ∈ known5, p.Prime :=
   known_extend known4_sound block5_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block6_check : valid known5 block6 = true := by
+theorem block6_check : valid known5 block6 = true := by
   decide +kernel
 
-private theorem known6_sound : ∀ p ∈ known6, p.Prime :=
+theorem known6_sound : ∀ p ∈ known6, p.Prime :=
   known_extend known5_sound block6_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block7_check : valid known6 block7 = true := by
+theorem block7_check : valid known6 block7 = true := by
   decide +kernel
 
-private theorem known7_sound : ∀ p ∈ known7, p.Prime :=
+theorem known7_sound : ∀ p ∈ known7, p.Prime :=
   known_extend known6_sound block7_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block8_check : valid known7 block8 = true := by
+theorem block8_check : valid known7 block8 = true := by
   decide +kernel
 
-private theorem known8_sound : ∀ p ∈ known8, p.Prime :=
+theorem known8_sound : ∀ p ∈ known8, p.Prime :=
   known_extend known7_sound block8_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block9_check : valid known8 block9 = true := by
+theorem block9_check : valid known8 block9 = true := by
   decide +kernel
 
-private theorem known9_sound : ∀ p ∈ known9, p.Prime :=
+theorem known9_sound : ∀ p ∈ known9, p.Prime :=
   known_extend known8_sound block9_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block10_check : valid known9 block10 = true := by
+theorem block10_check : valid known9 block10 = true := by
   decide +kernel
 
-private theorem known10_sound : ∀ p ∈ known10, p.Prime :=
+theorem known10_sound : ∀ p ∈ known10, p.Prime :=
   known_extend known9_sound block10_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block11_check : valid known10 block11 = true := by
+theorem block11_check : valid known10 block11 = true := by
   decide +kernel
 
-private theorem known11_sound : ∀ p ∈ known11, p.Prime :=
+theorem known11_sound : ∀ p ∈ known11, p.Prime :=
   known_extend known10_sound block11_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block12_check : valid known11 block12 = true := by
+theorem block12_check : valid known11 block12 = true := by
   decide +kernel
 
-private theorem known12_sound : ∀ p ∈ known12, p.Prime :=
+theorem known12_sound : ∀ p ∈ known12, p.Prime :=
   known_extend known11_sound block12_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block13_check : valid known12 block13 = true := by
+theorem block13_check : valid known12 block13 = true := by
   decide +kernel
 
-private theorem known13_sound : ∀ p ∈ known13, p.Prime :=
+theorem known13_sound : ∀ p ∈ known13, p.Prime :=
   known_extend known12_sound block13_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block14_check : valid known13 block14 = true := by
+theorem block14_check : valid known13 block14 = true := by
   decide +kernel
 
-private theorem known14_sound : ∀ p ∈ known14, p.Prime :=
+theorem known14_sound : ∀ p ∈ known14, p.Prime :=
   known_extend known13_sound block14_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block15_check : valid known14 block15 = true := by
+theorem block15_check : valid known14 block15 = true := by
   decide +kernel
 
-private theorem known15_sound : ∀ p ∈ known15, p.Prime :=
+theorem known15_sound : ∀ p ∈ known15, p.Prime :=
   known_extend known14_sound block15_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block16_check : valid known15 block16 = true := by
+theorem block16_check : valid known15 block16 = true := by
   decide +kernel
 
-private theorem known16_sound : ∀ p ∈ known16, p.Prime :=
+theorem known16_sound : ∀ p ∈ known16, p.Prime :=
   known_extend known15_sound block16_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block17_check : valid known16 block17 = true := by
+theorem block17_check : valid known16 block17 = true := by
   decide +kernel
 
-private theorem known17_sound : ∀ p ∈ known17, p.Prime :=
+theorem known17_sound : ∀ p ∈ known17, p.Prime :=
   known_extend known16_sound block17_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block18_check : valid known17 block18 = true := by
+theorem block18_check : valid known17 block18 = true := by
   decide +kernel
 
-private theorem known18_sound : ∀ p ∈ known18, p.Prime :=
+theorem known18_sound : ∀ p ∈ known18, p.Prime :=
   known_extend known17_sound block18_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block19_check : valid known18 block19 = true := by
+theorem block19_check : valid known18 block19 = true := by
   decide +kernel
 
-private theorem known19_sound : ∀ p ∈ known19, p.Prime :=
+theorem known19_sound : ∀ p ∈ known19, p.Prime :=
   known_extend known18_sound block19_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block20_check : valid known19 block20 = true := by
+theorem block20_check : valid known19 block20 = true := by
   decide +kernel
 
-private theorem known20_sound : ∀ p ∈ known20, p.Prime :=
+theorem known20_sound : ∀ p ∈ known20, p.Prime :=
   known_extend known19_sound block20_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block21_check : valid known20 block21 = true := by
+theorem block21_check : valid known20 block21 = true := by
   decide +kernel
 
-private theorem known21_sound : ∀ p ∈ known21, p.Prime :=
+theorem known21_sound : ∀ p ∈ known21, p.Prime :=
   known_extend known20_sound block21_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block22_check : valid known21 block22 = true := by
+theorem block22_check : valid known21 block22 = true := by
   decide +kernel
 
-private theorem known22_sound : ∀ p ∈ known22, p.Prime :=
+theorem known22_sound : ∀ p ∈ known22, p.Prime :=
   known_extend known21_sound block22_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block23_check : valid known22 block23 = true := by
+theorem block23_check : valid known22 block23 = true := by
   decide +kernel
 
-private theorem known23_sound : ∀ p ∈ known23, p.Prime :=
+theorem known23_sound : ∀ p ∈ known23, p.Prime :=
   known_extend known22_sound block23_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block24_check : valid known23 block24 = true := by
+theorem block24_check : valid known23 block24 = true := by
   decide +kernel
 
-private theorem known24_sound : ∀ p ∈ known24, p.Prime :=
+theorem known24_sound : ∀ p ∈ known24, p.Prime :=
   known_extend known23_sound block24_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block25_check : valid known24 block25 = true := by
+theorem block25_check : valid known24 block25 = true := by
   decide +kernel
 
-private theorem known25_sound : ∀ p ∈ known25, p.Prime :=
+theorem known25_sound : ∀ p ∈ known25, p.Prime :=
   known_extend known24_sound block25_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block26_check : valid known25 block26 = true := by
+theorem block26_check : valid known25 block26 = true := by
   decide +kernel
 
-private theorem known26_sound : ∀ p ∈ known26, p.Prime :=
+theorem known26_sound : ∀ p ∈ known26, p.Prime :=
   known_extend known25_sound block26_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block27_check : valid known26 block27 = true := by
+theorem block27_check : valid known26 block27 = true := by
   decide +kernel
 
-private theorem known27_sound : ∀ p ∈ known27, p.Prime :=
+theorem known27_sound : ∀ p ∈ known27, p.Prime :=
   known_extend known26_sound block27_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block28_check : valid known27 block28 = true := by
+theorem block28_check : valid known27 block28 = true := by
   decide +kernel
 
-private theorem known28_sound : ∀ p ∈ known28, p.Prime :=
+theorem known28_sound : ∀ p ∈ known28, p.Prime :=
   known_extend known27_sound block28_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block29_check : valid known28 block29 = true := by
+theorem block29_check : valid known28 block29 = true := by
   decide +kernel
 
-private theorem known29_sound : ∀ p ∈ known29, p.Prime :=
+theorem known29_sound : ∀ p ∈ known29, p.Prime :=
   known_extend known28_sound block29_check
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem block30_check : valid known29 block30 = true := by
+theorem block30_check : valid known29 block30 = true := by
   decide +kernel
 
-private theorem known30_sound : ∀ p ∈ known30, p.Prime :=
+theorem known30_sound : ∀ p ∈ known30, p.Prime :=
   known_extend known29_sound block30_check
 
-private theorem certified_sound : ∀ p ∈ certified, p.Prime := known30_sound
+theorem certified_sound : ∀ p ∈ certified, p.Prime := known30_sound
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-private theorem witness_check : ∀ i : Fin 40,
+theorem witness_check : ∀ i : Fin 40,
     (entry i).1.Prime ∧ Nat.count Nat.Prime (entry i).1 = i.val ∧
     0 < (entry i).2.1 ∧ (entry i).2.1 % 2 = 0 ∧
     (entry i).2.1 < (entry i).1 ^ 2 ∧
@@ -928,7 +895,7 @@ private theorem witness_check : ∀ i : Fin 40,
     (entry i).2.2 ∈ certified := by
   decide +kernel
 
-private theorem finite_witness : OMA.R_oeis_a399052_R1.H1 := by
+theorem finite_witness : OMA.R_oeis_a399052_R1.H1 := by
   intro n hn h40
   let i : Fin 40 := ⟨n - 1, by omega⟩
   obtain ⟨hp, hi, hpos, heven, hbd, hadd, hmem⟩ := witness_check i
@@ -943,5 +910,5 @@ private theorem finite_witness : OMA.R_oeis_a399052_R1.H1 := by
 
 end OMA.OeisA399052Certificate
 
-theorem OMA.solution : OMA.R_oeis_a399052_R1.H1 := by
-  exact OMA.OeisA399052Certificate.finite_witness
+theorem OMA.solution : OMA.R_oeis_a399052_R1.H1 := OMA.OeisA399052Certificate.finite_witness
+

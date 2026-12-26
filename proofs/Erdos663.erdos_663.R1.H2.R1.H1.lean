@@ -12,7 +12,5 @@ theorem OMA.solution : OMA.R_Erdos663_erdos_663_R1_H2_R1.H1 := by
   have hlog := Real.log_lt_log (Real.exp_pos _) hexp
   rw [Real.log_exp, Real.log_pow] at hlog
   push_cast at hlog
-  have hrw : (1 + 1 / (m : ℝ)) * Real.log (n : ℝ) = (((m : ℝ) + 1) * Real.log (n : ℝ)) / (m : ℝ) := by
-    field_simp
-  rw [hrw, lt_div_iff₀ hmpos]
-  linarith [mul_comm (q : ℝ) (m : ℝ)]
+  field_simp
+  nlinarith [mul_comm (q : ℝ) (m : ℝ)]

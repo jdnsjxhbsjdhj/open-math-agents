@@ -22,8 +22,6 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R61.H1 := by
   refine ⟨⟨?_, ?_⟩, ?_, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
   all_goals try (ring_nf; simp only [hs]; ring_nf)
   ext i
-  fin_cases i
-  · simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, Fin.zero_eta, Fin.isValue]
-    rw [e10, e20, e30]; ring
-  · simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, Fin.mk_one, Fin.isValue]
-    rw [e11, e21, e31]; ring
+  fin_cases i <;>
+    simp only [PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, Fin.zero_eta, Fin.isValue, Fin.mk_one] <;>
+    first | (rw [e10, e20, e30]; ring) | (rw [e11, e21, e31]; ring)

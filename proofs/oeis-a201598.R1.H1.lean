@@ -21,12 +21,10 @@ theorem OMA.natLog3_le_realLog (n : ℕ) : ((Nat.log 3 n : ℕ) : ℝ) ≤ Real.
 
 theorem OMA.solution : OMA.R_oeis_a201598_R1.H1 := by
   rintro ⟨C, h⟩
-  refine ⟨(C : ℝ), fun p q hp hq hpq hr => ?_⟩
-  have h1 := h p q hp hq hpq hr
-  calc ((q : ℝ) - (p : ℝ)) = ((q - p : ℕ) : ℝ) := by
-        rw [Nat.cast_sub hpq.le]
-    _ ≤ ((C * Nat.log 3 p ^ 4 : ℕ) : ℝ) := by exact_mod_cast h1
-    _ = (C : ℝ) * ((Nat.log 3 p : ℕ) : ℝ) ^ 4 := by push_cast; ring
-    _ ≤ (C : ℝ) * Real.log (p : ℝ) ^ 4 := by
-      apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
-      exact pow_le_pow_left₀ (Nat.cast_nonneg _) (OMA.natLog3_le_realLog p) 4
+  refine ⟨C, fun p q hp hq hpq hr => ?_⟩
+  calc
+    (q : ℝ) - p = ((q - p : ℕ) : ℝ) := by rw [Nat.cast_sub hpq.le]
+    _ ≤ ((C * Nat.log 3 p ^ 4 : ℕ) : ℝ) := by exact_mod_cast h p q hp hq hpq hr
+    _ = _ := by push_cast; ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left
+      (pow_le_pow_left₀ (Nat.cast_nonneg _) (OMA.natLog3_le_realLog p) 4) (Nat.cast_nonneg _)

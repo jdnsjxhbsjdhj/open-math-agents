@@ -20,10 +20,10 @@ theorem OMA.solution : OMA.R_Erdos470_erdos_470_parts_i_R1_H1_R1.H1 := by
   have hmul : ArithmeticFunction.sigma 1 (c ^ 2) * ArithmeticFunction.sigma 1 (p ^ (2 * e)) * (p - 1) =
       (2 * (c ^ 2 * p ^ (2 * e)) - 1) * (p - 1) := by
     calc
-      ArithmeticFunction.sigma 1 (c ^ 2) * ArithmeticFunction.sigma 1 (p ^ (2 * e)) * (p - 1)
-          = ArithmeticFunction.sigma 1 (c ^ 2) * (ArithmeticFunction.sigma 1 (p ^ (2 * e)) * (p - 1)) := by ring
+      _ = ArithmeticFunction.sigma 1 (c ^ 2) *
+          (ArithmeticFunction.sigma 1 (p ^ (2 * e)) * (p - 1)) := by ring
       _ = ArithmeticFunction.sigma 1 (c ^ 2) * (p ^ (2 * e + 1) - 1) := by rw [hgeo]
-      _ = (2 * (c ^ 2 * p ^ (2 * e)) - 1) * (p - 1) := hbal
+      _ = _ := hbal
   have hsig := Nat.eq_of_mul_eq_mul_right (by omega : 0 < p - 1) hmul
   have hpos : 1 ≤ 2 * (c ^ 2 * p ^ (2 * e)) := by
     have : 1 ≤ c ^ 2 * p ^ (2 * e) := Nat.mul_pos (by nlinarith) (pow_pos hp.pos _)

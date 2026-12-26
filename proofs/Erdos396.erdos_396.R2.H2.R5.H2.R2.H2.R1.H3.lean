@@ -33,35 +33,25 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R5_H2_R2_H2_R1.H3 := by
       rw [pow_mul, pow_mul]; exact Nat.pow_le_pow_left (by norm_num) s
     have e3 : 16 * B ≤ 2 ^ s := le_trans hs (Nat.lt_two_pow_self).le
     have e4 : 2 ^ (6 * s) = 2 ^ s * 2 ^ (5 * s) := by rw [← pow_add]; congr 1; ring
-    have e5 : 3 ^ (4 * s) ≤ 3 ^ (4 * s + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
     rw [e1]
     calc 4 * B * (4 * 2 ^ (5 * s)) = (16 * B) * 2 ^ (5 * s) := by ring
       _ ≤ 2 ^ s * 2 ^ (5 * s) := Nat.mul_le_mul_right _ e3
       _ = 2 ^ (6 * s) := e4.symm
-      _ ≤ 3 ^ (4 * s) := e2
-      _ ≤ 3 ^ (4 * s + 1) := e5
+      _ ≤ 3 ^ (4 * s + 1) := le_trans e2 (Nat.pow_le_pow_right (by norm_num) (by omega))
   refine ⟨4 * (B * (k + 1)) * (B * (k + 1)) * (M + 1) + 1, fun T hT => ?_⟩
   have hA1 : 1 ≤ B * (k + 1) := Nat.mul_pos hB (by omega)
   have hY := OMAR2SqrtAux.sqrt_small (B * (k + 1)) M T hA1 hT
   have h3pos : 0 < 3 ^ (4 * s + 1) := by positivity
   have hX : 4 * B * (2 * 2 ^ (4 * s + 1) * 2 ^ s * T / 3 ^ (4 * s + 1)) ≤ T := by
+    apply Nat.le_of_mul_le_mul_right ?_ h3pos
     have h1 := Nat.div_mul_le_self (2 * 2 ^ (4 * s + 1) * 2 ^ s * T) (3 ^ (4 * s + 1))
-    have h2 : 4 * B * (2 * 2 ^ (4 * s + 1) * 2 ^ s * T / 3 ^ (4 * s + 1)) * 3 ^ (4 * s + 1) ≤
-        T * 3 ^ (4 * s + 1) := by
-      calc 4 * B * (2 * 2 ^ (4 * s + 1) * 2 ^ s * T / 3 ^ (4 * s + 1)) * 3 ^ (4 * s + 1)
-          = 4 * B * ((2 * 2 ^ (4 * s + 1) * 2 ^ s * T / 3 ^ (4 * s + 1)) * 3 ^ (4 * s + 1)) := by ring
-        _ ≤ 4 * B * (2 * 2 ^ (4 * s + 1) * 2 ^ s * T) := Nat.mul_le_mul_left _ h1
-        _ = (4 * B * (2 * 2 ^ (4 * s + 1) * 2 ^ s)) * T := by ring
-        _ ≤ 3 ^ (4 * s + 1) * T := Nat.mul_le_mul_right _ hpow
-        _ = T * 3 ^ (4 * s + 1) := by ring
-    exact Nat.le_of_mul_le_mul_right h2 h3pos
+    have h2 := Nat.mul_le_mul_left (4 * B) h1
+    have h3 := Nat.mul_le_mul_right T hpow
+    nlinarith
   have hXQ : 4 * (2 * 2 ^ (4 * s + 1) * 2 ^ s * T / 3 ^ (4 * s + 1)) ≤ T / B := by
     rw [Nat.le_div_iff_mul_le hB]
-    calc 4 * (2 * 2 ^ (4 * s + 1) * 2 ^ s * T / 3 ^ (4 * s + 1)) * B
-        = 4 * B * (2 * 2 ^ (4 * s + 1) * 2 ^ s * T / 3 ^ (4 * s + 1)) := by ring
-      _ ≤ T := hX
+    nlinarith [hX]
   have hYQ : (k + 1) * (Nat.sqrt (M * T) + 1) ≤ T / B := by
     rw [Nat.le_div_iff_mul_le hB]
-    calc (k + 1) * (Nat.sqrt (M * T) + 1) * B = B * (k + 1) * (Nat.sqrt (M * T) + 1) := by ring
-      _ ≤ T := hY
+    nlinarith [hY]
   omega

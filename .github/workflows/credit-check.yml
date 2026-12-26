@@ -1,6 +1,9 @@
 name: credit-check
 # Credited exactly once, every 15 minutes (docs/credit-check-cron.md): tools/credit_check.py's check over the window
-# (D1 sub_accept / sub_accept_double / sub_queue vs the award log public.oma_credit_awards), and the PR ledger sender's
+# (D1 sub_accept / sub_accept_double / sub_queue vs the award log public.oma_credit_awards, defined in
+# supabase/pending-review/058_credit_awards.sql (+ 059_credit_check_role.sql) on branch claude/credit-awards-058,
+# commit 3f832e2, of julianibarz/open-math-agents — not merged to main yet; main's
+# supabase/migrations/041_account_mail.sql is unrelated), and the PR ledger sender's
 # state, written as the two snapshots GET /api/ledger-status passes through (D1 sub_meta 'credit_check_last' and
 # 'sender_status', docs/ledger-status.md). tools/status_snapshot.py does both.
 # READ ONLY everywhere but ONE statement: the upsert of those two sub_meta keys (D1 HTTP API). Never sub_accept, never
@@ -9,14 +12,17 @@ name: credit-check
 # bad) or on any failed read (never "0 bad").
 # Secrets: CLOUDFLARE_API_TOKEN (as deploy-cloudflare.yml), OMA_WRITER_PG_URL + variable OMA_WRITER_PG_CA_PEM (as
 # pr-ingest.yml), and OMA_CREDIT_PG_URL + variable OMA_CREDIT_PG_CA_PEM: a read-only login on the credit store
-# (docs/credit-check-cron.md). Window: input `since`, else variable CREDIT_CHECK_SINCE, else the last 24 h.
+# (docs/credit-check-cron.md). Window: input `since`, else variable CREDIT_CHECK_SINCE, else the last
+# CREDIT_CHECK_WINDOW_HOURS hours (default 168 h / 7 days; positive integer 1..2160).
+# If OMA_CREDIT_PG_URL is unset/empty, credit exits 0 with a notice and leaves credit_check_last untouched.
+# Sender status still runs and its failures still fail the job.
 on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       since:
-        description: "window start, ISO UTC (default: variable CREDIT_CHECK_SINCE, else the last 24 h)"
+        description: "window start, ISO UTC (default: variable CREDIT_CHECK_SINCE, else last CREDIT_CHECK_WINDOW_HOURS hours, default 168 h)"
         required: false
         default: ""
 permissions:
@@ -53,6 +59,7 @@ jobs:
           OMA_CREDIT_PG_URL: ${{ secrets.OMA_CREDIT_PG_URL }}
           OMA_CREDIT_PG_CA_PEM: ${{ vars.OMA_CREDIT_PG_CA_PEM }}
           SINCE: ${{ inputs.since || vars.CREDIT_CHECK_SINCE }}
+          CREDIT_CHECK_WINDOW_HOURS: ${{ vars.CREDIT_CHECK_WINDOW_HOURS || '168' }}
         run: |
           set -uo pipefail
           if [[ -n "$OMA_CREDIT_PG_CA_PEM" ]]; then
@@ -98,4 +105,4 @@ jobs:
           if [[ "$SENDER_RC" != 0 ]]; then
             echo "::error title=Sender status::RED (exit '${SENDER_RC}'): see the job summary"; exit 1
           fi
-          echo "Credit check and sender status: green"
+          echo "Credit and sender steps completed successfully"

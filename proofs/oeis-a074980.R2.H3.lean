@@ -1,6 +1,4 @@
 import OMAReductions.R_oeis_a074980_R2
-import Mathlib
-
 /-!
 # A074980, negative Mordell curves
 
@@ -18,7 +16,7 @@ fraction m/n with m dividing h and 1 ≤ n ≤ d. This fixes z.
 namespace Neg
 
 /-- The box of possible pairs contains more than z points. -/
-private theorem box (z : ℤ) (hz : 0 < z) :
+theorem box (z : ℤ) (hz : 0 < z) :
     ∃ m n : ℤ, 0 ≤ m ∧ 0 ≤ n ∧ m^2 ≤ 16*z ∧ 16*n^2 ≤ z ∧ z < (m+1)*(n+1) := by
   let m : ℤ := ((16*z).toNat.sqrt : ℤ)
   let n : ℤ := m / 16
@@ -44,7 +42,7 @@ private theorem box (z : ℤ) (hz : 0 < z) :
     linarith only [hm2, h]
 
 /-- A collision modulo z gives j = ky + sz with both j and k small. -/
-private theorem collision (y z : ℤ) (hz : 0 < z) :
+theorem collision (y z : ℤ) (hz : 0 < z) :
     ∃ k s : ℤ, ((k*y+s*z) ≠ 0 ∨ k ≠ 0) ∧ (k*y+s*z)^2 ≤ 16*z ∧ 16*k^2 ≤ z := by
   obtain ⟨m, n, hm, hn, hm1, hn1, hc⟩ := box z hz
   let S := Finset.Icc 0 m ×ˢ Finset.Icc 0 n
@@ -117,7 +115,7 @@ def localOK (x A B : ℕ) : Bool :=
   !(x%9 == 2 || x%9 == 3 || x%9 == 4) ||
     A%9 == 0 || B%9 == 0 || B%9 == 1 || B%9 == 8
 
-private theorem residue_table : ∀ Y Z : Fin 9,
+theorem residue_table : ∀ Y Z : Fin 9,
     let y := (Y.val : ℤ)
     let z := (Z.val : ℤ)
     let x := z^3-y^2
@@ -130,15 +128,15 @@ private theorem residue_table : ∀ Y Z : Fin 9,
       a%9 = 0 ∨ b%9 = 0 ∨ b%9 = 1 ∨ b%9 = 8 := by
   decide +kernel
 
-private def residue9 (z : ℤ) : Fin 9 :=
+def residue9 (z : ℤ) : Fin 9 :=
   ⟨(z%9).toNat, by omega⟩
 
-private theorem residue9_eq (z : ℤ) : ((residue9 z).val : ℤ) ≡ z [ZMOD 9] := by
+theorem residue9_eq (z : ℤ) : ((residue9 z).val : ℤ) ≡ z [ZMOD 9] := by
   dsimp [residue9]
   rw [Int.toNat_of_nonneg (Int.emod_nonneg _ (by decide))]
   exact Int.mod_modEq z 9
 
-private theorem abs_ok {x a b : ℤ} (hx : 0 < x)
+theorem abs_ok {x a b : ℤ} (hx : 0 < x)
     (h : (x%9=2 ∨ x%9=3 ∨ x%9=4) →
        a%9=0 ∨ b%9=0 ∨ b%9=1 ∨ b%9=8) :
     localOK x.natAbs a.natAbs b.natAbs = true := by
@@ -182,7 +180,7 @@ multiplier to vanish and contributes a square to d. -/
 def ramOK (p x d a b : ℕ) : Bool :=
   x % p == 0 || a % p != 0 || b % p != 0 || d % (p*p) == 0
 
-private theorem lin_zero {p : ℕ} [Fact p.Prime] (hp : (8 : ZMod p) ≠ 0)
+theorem lin_zero {p : ℕ} [Fact p.Prime] (hp : (8 : ZMod p) ≠ 0)
     {x j k : ZMod p} (hx : x ≠ 0)
     (h₁ : j^3-3*x*j*k^2 = 0) (h₂ : 3*j^2*k-x*k^3 = 0) : k = 0 := by
   by_contra hk
@@ -230,7 +228,7 @@ end Neg
 namespace Neg
 
 /-- Cancel the common cube by writing S/d in lowest terms. -/
-private theorem reduceFraction (h g z S d : ℤ)
+theorem reduceFraction (h g z S d : ℤ)
     (hd : 1 ≤ d) (hS : S ≠ 0) (he : S * (3 * d^2 * z - 4 * g * S^2) = h * d^3) :
     ∃ m n : ℤ, m ∣ h ∧ 1 ≤ n ∧ n ≤ d ∧ m * (3 * n^2 * z - 4 * g * m^2) = h * n^3 := by
   let G : ℤ := S.gcd d
@@ -290,10 +288,10 @@ theorem finish (x h g y z j k d a b u v : ℤ) (hh : 0 < h) (hd : 1 ≤ d)
 end Neg
 
 namespace Neg
-private def allLt (m : ℕ) (f : ℕ → Bool) : Bool :=
+def allLt (m : ℕ) (f : ℕ → Bool) : Bool :=
   Nat.rec true (fun j rest => f j && rest) m
 
-private theorem allLt_spec {m : ℕ} {f : ℕ → Bool}
+theorem allLt_spec {m : ℕ} {f : ℕ → Bool}
     (h : allLt m f = true) {j : ℕ} (hj : j < m) : f j = true := by
   induction m with
   | zero => omega
@@ -305,10 +303,10 @@ private theorem allLt_spec {m : ℕ} {f : ℕ → Bool}
     · exact hl
     · exact ih hr lt
 
-private def anyLt (n : ℕ) (f : ℕ → Bool) : Bool :=
+def anyLt (n : ℕ) (f : ℕ → Bool) : Bool :=
   Nat.rec false (fun i r => f i || r) n
 
-private theorem any_spec {n : ℕ} {f : ℕ → Bool}
+theorem any_spec {n : ℕ} {f : ℕ → Bool}
     (h : anyLt n f = true) : ∃ i : ℕ, f i = true := by
   induction n with
   | zero => exact Bool.false_ne_true h |>.elim
@@ -319,27 +317,27 @@ private theorem any_spec {n : ℕ} {f : ℕ → Bool}
 
 /-- Look for the coordinates of a cube root. The cutoffs only
 limit only the witness search. -/
-private def cube (g h d A B : ℕ) : Bool :=
+def cube (g h d A B : ℕ) : Bool :=
   anyLt 7 fun u => anyLt 5 fun v =>
     u^2+g*v^2 == d &&
     ((u : ℤ)*(u^2-3*(g : ℤ)*v^2)).natAbs == A &&
     ((v : ℤ)*(3*u^2-(g : ℤ)*v^2)).natAbs == h*B
 
-private def enumD (x h g cap : ℕ) : Bool :=
+def enumD (x h g cap : ℕ) : Bool :=
   allLt (cap+1) fun d => allLt d fun B =>
     let T := d^3 - x*B^2
     let A := T.sqrt
     !(x*B^2 ≤ d^3) || A^2 != T || !(localOK x A B) ||
       !(ramOK 3 x d A B) || !(ramOK 5 x d A B) || cube g h d A B
 
-private def checkZ (x g h : ℕ) (m n : ℤ) : Bool :=
+def checkZ (x g h : ℕ) (m n : ℤ) : Bool :=
   let v : ℤ := 4*(g : ℤ)*m^3+(h : ℤ)*n^3
   let w : ℤ := 3*m*n^2
   let z := v / w
   let r : ℤ := z^3-(x : ℤ)
   w*z != v || (((r.toNat.sqrt : ℕ) : ℤ)^2 != r)
 
-private def enumMN (x h g cap : ℕ) : Bool :=
+def enumMN (x h g cap : ℕ) : Bool :=
   allLt h fun i => allLt cap fun j =>
     checkZ x g h (i+1) (j+1) && checkZ x g h (-(i+1 : ℤ)) (j+1)
 
@@ -349,7 +347,7 @@ def check (x h g : ℕ) : Bool :=
 end Neg
 
 namespace Neg
-private theorem cube_spec {g h d : ℕ} {a b : ℤ}
+theorem cube_spec {g h d : ℕ} {a b : ℤ}
     (hc : cube g h d a.natAbs b.natAbs = true) :
     ∃ u v : ℤ, u^2+g*v^2=(d : ℤ) ∧ u*(u^2-3*(g : ℤ)*v^2)=a ∧
       v*(3*u^2-(g : ℤ)*v^2)=h*b := by
@@ -369,7 +367,7 @@ private theorem cube_spec {g h d : ℕ} {a b : ℤ}
 end Neg
 namespace Neg
 
-private theorem fromD {x h g cap : ℕ} (a b d : ℤ)
+theorem fromD {x h g cap : ℕ} (a b d : ℤ)
     (hc : enumD x h g cap = true) (hcap : cap < x)
     (h1 : 1 ≤ d) (h2 : d.natAbs ≤ cap)
     (ht : a^2+(x : ℤ)*b^2=d^3)
@@ -396,7 +394,7 @@ private theorem fromD {x h g cap : ℕ} (a b d : ℤ)
   simp [ho,hT,Nat.sqrt_eq',hl,hr,hr'] at hv
   simpa only [hd] using cube_spec (a := a) (b := b) hv
 
-private theorem checkZ_no {x g h : ℕ} {m n z y : ℤ} (hm : m ≠ 0) (hn : 1 ≤ n)
+theorem checkZ_no {x g h : ℕ} {m n z y : ℤ} (hm : m ≠ 0) (hn : 1 ≤ n)
     (he : y^2+x=z^3) (hz : m*(3*n^2*z-4*(g : ℤ)*m^2)=h*n^3)
     (ht : checkZ x g h m n = true) : False := by
   have hn' : 0 < n := by omega
@@ -407,7 +405,7 @@ private theorem checkZ_no {x g h : ℕ} {m n z y : ℤ} (hm : m ≠ 0) (hn : 1 �
   simp [checkZ,hv,Int.mul_ediv_cancel_left z hw,show z^3-(x : ℤ)=y^2 by omega,
     hs,Nat.sqrt_eq'] at ht
 
-private theorem fromMN {x h g cap : ℕ} {m n z y : ℤ}
+theorem fromMN {x h g cap : ℕ} {m n z y : ℤ}
     (hc : enumMN x h g cap = true) (hh : 0 < h) (hm : m ∣ (h : ℤ)) (hn : 1 ≤ n)
     (hnc : n ≤ cap) (he : y^2+x=z^3)
     (hz : m*(3*n^2*z-4*(g : ℤ)*m^2)=h*n^3) : False := by
@@ -448,46 +446,26 @@ theorem noPoint (x h g y z : ℕ) (hc : check x h g = true) (heq : z^3=y^2+x) : 
     (by omega) hd (by exact_mod_cast hx) hn h₁ h₂ hu hv hw
   exact fromMN hf hh hm hlow (by omega) he hz'
 
-set_option maxHeartbeats 1500000 in
-private theorem case_50 : check 50 5 2 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_90 : check 90 3 10 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_102 : check 102 1 102 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_110 : check 110 1 110 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_122 : check 122 1 122 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_130 : check 130 1 130 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_182 : check 182 1 182 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_202 : check 202 1 202 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_238 : check 238 1 238 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_246 : check 246 1 246 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_254 : check 254 1 254 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_266 : check 266 1 266 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_278 : check 278 1 278 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_290 : check 290 1 290 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_310 : check 310 1 310 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_322 : check 322 1 322 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_326 : check 326 1 326 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_330 : check 330 1 330 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_354 : check 354 1 354 = true := by decide +kernel
-set_option maxHeartbeats 1500000 in
-private theorem case_374 : check 374 1 374 = true := by decide +kernel
+theorem case_50 : check 50 5 2 = true := by decide +kernel
+theorem case_90 : check 90 3 10 = true := by decide +kernel
+theorem case_102 : check 102 1 102 = true := by decide +kernel
+theorem case_110 : check 110 1 110 = true := by decide +kernel
+theorem case_122 : check 122 1 122 = true := by decide +kernel
+theorem case_130 : check 130 1 130 = true := by decide +kernel
+theorem case_182 : check 182 1 182 = true := by decide +kernel
+theorem case_202 : check 202 1 202 = true := by decide +kernel
+theorem case_238 : check 238 1 238 = true := by decide +kernel
+theorem case_246 : check 246 1 246 = true := by decide +kernel
+theorem case_254 : check 254 1 254 = true := by decide +kernel
+theorem case_266 : check 266 1 266 = true := by decide +kernel
+theorem case_278 : check 278 1 278 = true := by decide +kernel
+theorem case_290 : check 290 1 290 = true := by decide +kernel
+theorem case_310 : check 310 1 310 = true := by decide +kernel
+theorem case_322 : check 322 1 322 = true := by decide +kernel
+theorem case_326 : check 326 1 326 = true := by decide +kernel
+theorem case_330 : check 330 1 330 = true := by decide +kernel
+theorem case_354 : check 354 1 354 = true := by decide +kernel
+theorem case_374 : check 374 1 374 = true := by decide +kernel
 end Neg
 
 theorem OMA.solution : OMA.R_oeis_a074980_R2.H3 := by

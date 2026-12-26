@@ -13,24 +13,24 @@ open Finset
 theorem OMA.solution : type_of% @Erdos44.greedy_sidon_construction := by
   classical
   intro N _
-  obtain ⟨A, hA, hmax⟩ := exists_max_image ((Icc 1 N).powerset.filter fun A : Finset ℕ => IsSidon (A : Set ℕ)) card ⟨∅, by simp [IsSidon]⟩
-  rw [mem_filter, mem_powerset] at hA
-  refine ⟨A, hA.1, hA.2, ?_⟩
-  have cover : Icc 1 N ⊆ (A ×ˢ A ×ˢ A).image
+  obtain ⟨A, s, m⟩ := exists_max_image ((Icc 1 N).powerset.filter fun A : Finset ℕ => IsSidon (A : Set ℕ)) card ⟨∅, by simp [IsSidon]⟩
+  rw [mem_filter,mem_powerset] at s
+  refine ⟨A, s.1, s.2, ?_⟩
+  have w : Icc 1 N ⊆ (A ×ˢ A ×ˢ A).image
       (fun (a, b, c) => if a = b then (b + c) / 2 else b + c - a) := by
-    intro x hx
+    intro x i
     simp only [mem_image, Prod.exists, mem_product]
-    by_cases hxA : x ∈ A
-    · exact ⟨x, x, x, by simp [hxA], by simp; omega⟩
-    have fail : ¬ IsSidon ((insert x A : Finset ℕ) : Set ℕ) := by
+    by_cases u : x ∈ A
+    · exact ⟨x, x, x, by grind, by simp; omega⟩
+    have z : ¬ IsSidon ((insert x A : Finset ℕ) : Set ℕ) := by
       intro hs
-      have := hmax _ (mem_filter.2 ⟨mem_powerset.2 (insert_subset hx hA.1), hs⟩)
-      simp [card_insert_of_notMem hxA] at this
-    rw [coe_insert, Set.insert_eq, Set.union_comm, Set.IsSidon.insert hA.2] at fail
-    push Not at fail
-    obtain ⟨-, a, ha, b, hb, h⟩ := fail
+      have := m _ (mem_filter.2 ⟨mem_powerset.2 (insert_subset i s.1), hs⟩)
+      simp [card_insert_of_notMem u] at this
+    rw [coe_insert, Set.insert_eq, Set.union_comm, Set.IsSidon.insert s.2] at z
+    push Not at z
+    obtain ⟨-, a, j, b, k, h⟩ := z
     by_cases e : x + x = a + b
-    · exact ⟨a, a, b, by simp_all, by simp; omega⟩
-    obtain ⟨c, hc, he⟩ := h e
-    exact ⟨a, b, c, by simp_all, by split <;> grind⟩
-  simpa [card_product, pow_three] using (card_le_card cover).trans card_image_le
+    · exact ⟨a, a, b, by grind, by simp; omega⟩
+    obtain ⟨c, l, g⟩ := h e
+    exact ⟨a, b, c, by grind, by grind⟩
+  simpa [card_product, pow_three] using (card_le_card w).trans card_image_le

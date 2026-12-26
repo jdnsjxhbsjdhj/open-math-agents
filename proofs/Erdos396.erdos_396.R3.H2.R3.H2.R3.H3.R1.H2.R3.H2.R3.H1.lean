@@ -7,5 +7,6 @@ import OMAReductions.R_Erdos396_erdos_396_R3_H2_R3_H2_R3_H3_R1_H2_R3_H2_R3
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R3_H2_R3_H3_R1_H2_R3_H2_R3.H1 := by
   intro n k p hp hk
   rw [Nat.descFactorial_eq_prod_range, Nat.factorization_prod (fun i hi => by
-    rw [Finset.mem_range] at hi; omega), Finsupp.finset_sum_apply]
-  exact Finset.sum_congr rfl fun i _ => Nat.factorization_def _ hp
+    simp at hi
+    omega), Finsupp.finset_sum_apply]
+  simp_rw [Nat.factorization_def _ hp]

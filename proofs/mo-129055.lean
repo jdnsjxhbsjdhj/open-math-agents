@@ -108,15 +108,11 @@ private def projHom : DihedralGroup 15 →* DihedralGroup 5 where
         DihedralGroup.sr_mul_sr]
 
 private lemma projHom_surjective : Function.Surjective projHom := by
+  have h : ∀ j : ZMod 5, ZMod.castHom (by decide : 5 ∣ 15) (ZMod 5) (j.val : ZMod 15) = j :=
+    fun j => by rw [map_natCast, ZMod.natCast_zmod_val]
   rintro (j | j)
-  · refine ⟨DihedralGroup.r (j.val : ZMod 15), ?_⟩
-    change DihedralGroup.r (ZMod.castHom (by decide : 5 ∣ 15) (ZMod 5) (j.val : ZMod 15)) =
-      DihedralGroup.r j
-    rw [map_natCast, ZMod.natCast_zmod_val]
-  · refine ⟨DihedralGroup.sr (j.val : ZMod 15), ?_⟩
-    change DihedralGroup.sr (ZMod.castHom (by decide : 5 ∣ 15) (ZMod 5) (j.val : ZMod 15)) =
-      DihedralGroup.sr j
-    rw [map_natCast, ZMod.natCast_zmod_val]
+  · exact ⟨DihedralGroup.r (j.val : ZMod 15), congrArg DihedralGroup.r (h j)⟩
+  · exact ⟨DihedralGroup.sr (j.val : ZMod 15), congrArg DihedralGroup.sr (h j)⟩
 
 private def kerN : Subgroup (DihedralGroup 15) := projHom.ker
 
@@ -128,14 +124,11 @@ private noncomputable def quotientKerNEquiv :
 
 private lemma natCard_kerN : Nat.card kerN = 3 := by
   have hlag := Subgroup.card_mul_index kerN
-  have hidx : kerN.index = Nat.card (DihedralGroup 15 ⧸ kerN) := rfl
-  have hquot : Nat.card (DihedralGroup 15 ⧸ kerN) = Nat.card (DihedralGroup 5) :=
-    Nat.card_congr quotientKerNEquiv.toEquiv
+  have hquot : Nat.card (DihedralGroup 15 ⧸ kerN) = 10 := by
+    rw [Nat.card_congr quotientKerNEquiv.toEquiv, Nat.card_eq_fintype_card, DihedralGroup.card]
   have h15 : Nat.card (DihedralGroup 15) = 30 := by
     rw [Nat.card_eq_fintype_card, DihedralGroup.card]
-  have h5 : Nat.card (DihedralGroup 5) = 10 := by
-    rw [Nat.card_eq_fintype_card, DihedralGroup.card]
-  rw [hidx, hquot, h5, h15] at hlag
+  rw [show kerN.index = Nat.card (DihedralGroup 15 ⧸ kerN) from rfl, hquot, h15] at hlag
   omega
 
 end QuotientSetup
@@ -158,9 +151,7 @@ private lemma deg2Char_one (n : ℕ) [NeZero n] (ω : ℂ) : deg2Char n ω 1 = 2
 
 private lemma deg2Char_inv (n : ℕ) (ω : ℂ) : deg2Char n ω⁻¹ = deg2Char n ω := by
   ext g
-  cases g with
-  | r j => simp [deg2Char, add_comm]
-  | sr j => rfl
+  cases g <;> simp [deg2Char, add_comm]
 
 private lemma pow_zmod_add {n : ℕ} [NeZero n] {ω : ℂ} (hω : ω ^ n = 1) (i j : ZMod n) :
     ω ^ (i + j).val = ω ^ i.val * ω ^ j.val := by
@@ -464,63 +455,46 @@ private lemma deg2Char5_mem_pair {ω : ℂ} (hω5 : ω ^ 5 = 1) (hω1 : ω ≠ 1
       exact isPrimitiveRoot_ζ5.pow_eq_one
     rw [hinv, deg2Char_inv]
 
+private lemma ncard_pair_le_two {α : Type*} {s : Set α} {a b : α} (h : s ⊆ {a, b}) :
+    s.ncard ≤ 2 := by
+  calc s.ncard ≤ ({a, b} : Set α).ncard := Set.ncard_le_ncard h (by simp)
+    _ ≤ ({b} : Set α).ncard + 1 := Set.ncard_insert_le a {b}
+    _ = 2 := by simp
+
 private lemma irredCharMult_D10_le_two (d : ℕ) : irredCharMult (DihedralGroup 5) d ≤ 2 := by
   unfold irredCharMult
   by_cases hd1 : d = 1
   · subst hd1
     simp only [Nat.cast_one]
-    have hsub : {χ : DihedralGroup 5 → ℂ | IsIrredChar (DihedralGroup 5) χ ∧ χ 1 = (1 : ℂ)} ⊆
-        ({linChar 5 1, linChar 5 (-1)} : Set (DihedralGroup 5 → ℂ)) := by
-      rintro χ ⟨hχ, hdeg⟩
-      rcases dihedral_irredChar_classify (n := 5) (by decide) hχ with (rfl | rfl) | ⟨ω, _, _, rfl⟩
-      · simp
-      · simp
-      · rw [deg2Char_one] at hdeg
-        norm_num at hdeg
-    calc Set.ncard {χ : DihedralGroup 5 → ℂ | IsIrredChar (DihedralGroup 5) χ ∧ χ 1 = (1 : ℂ)}
-        ≤ Set.ncard ({linChar 5 1, linChar 5 (-1)} : Set (DihedralGroup 5 → ℂ)) :=
-          Set.ncard_le_ncard hsub (by simp)
-      _ ≤ 2 := by
-          calc Set.ncard ({linChar 5 1, linChar 5 (-1)} : Set (DihedralGroup 5 → ℂ))
-              ≤ Set.ncard ({linChar 5 (-1)} : Set (DihedralGroup 5 → ℂ)) + 1 :=
-                Set.ncard_insert_le _ _
-            _ = 2 := by simp
+    refine ncard_pair_le_two (a := linChar 5 1) (b := linChar 5 (-1)) ?_
+    rintro χ ⟨hχ, hdeg⟩
+    rcases dihedral_irredChar_classify (n := 5) (by decide) hχ with (rfl | rfl) | ⟨ω, _, _, rfl⟩
+    · simp
+    · simp
+    · rw [deg2Char_one] at hdeg
+      norm_num at hdeg
   · by_cases hd2 : d = 2
     · subst hd2
       simp only [Nat.cast_ofNat]
-      have hsub : {χ : DihedralGroup 5 → ℂ | IsIrredChar (DihedralGroup 5) χ ∧ χ 1 = (2 : ℂ)} ⊆
-          ({deg2Char 5 ζ5, deg2Char 5 (ζ5 ^ 2)} : Set (DihedralGroup 5 → ℂ)) := by
+      refine ncard_pair_le_two (a := deg2Char 5 ζ5) (b := deg2Char 5 (ζ5 ^ 2)) ?_
+      rintro χ ⟨hχ, hdeg⟩
+      rcases dihedral_irredChar_classify (n := 5) (by decide) hχ with
+        (rfl | rfl) | ⟨ω, hω5, hω1, rfl⟩
+      · rw [linChar_one] at hdeg; norm_num at hdeg
+      · rw [linChar_one] at hdeg; norm_num at hdeg
+      · rcases deg2Char5_mem_pair hω5 hω1 with h | h <;> simp [h]
+    · have h0 : {χ : DihedralGroup 5 → ℂ | IsIrredChar (DihedralGroup 5) χ ∧ χ 1 = (d : ℂ)} = ∅ := by
+        rw [Set.eq_empty_iff_forall_notMem]
         rintro χ ⟨hχ, hdeg⟩
-        rcases dihedral_irredChar_classify (n := 5) (by decide) hχ with
-          (rfl | rfl) | ⟨ω, hω5, hω1, rfl⟩
-        · rw [linChar_one] at hdeg; norm_num at hdeg
-        · rw [linChar_one] at hdeg; norm_num at hdeg
-        · rcases deg2Char5_mem_pair hω5 hω1 with h | h <;> simp [h]
-      calc Set.ncard {χ : DihedralGroup 5 → ℂ | IsIrredChar (DihedralGroup 5) χ ∧ χ 1 = (2 : ℂ)}
-          ≤ Set.ncard ({deg2Char 5 ζ5, deg2Char 5 (ζ5 ^ 2)} : Set (DihedralGroup 5 → ℂ)) :=
-            Set.ncard_le_ncard hsub (by simp)
-        _ ≤ 2 := by
-            calc Set.ncard ({deg2Char 5 ζ5, deg2Char 5 (ζ5 ^ 2)} : Set (DihedralGroup 5 → ℂ))
-                ≤ Set.ncard ({deg2Char 5 (ζ5 ^ 2)} : Set (DihedralGroup 5 → ℂ)) + 1 :=
-                  Set.ncard_insert_le _ _
-              _ = 2 := by simp
-    · have hempty :
-          {χ : DihedralGroup 5 → ℂ | IsIrredChar (DihedralGroup 5) χ ∧ χ 1 = (d : ℂ)} = ∅ := by
-        ext χ
-        simp only [Set.mem_empty_iff_false, iff_false]
-        rintro ⟨hχ, hdeg⟩
         rcases dihedral_irredChar_classify (n := 5) (by decide) hχ with (rfl | rfl) | ⟨ω, _, _, rfl⟩
         · rw [linChar_one] at hdeg
-          have : d = 1 := by exact_mod_cast hdeg.symm
-          exact hd1 this
+          exact hd1 (by exact_mod_cast hdeg.symm)
         · rw [linChar_one] at hdeg
-          have : d = 1 := by exact_mod_cast hdeg.symm
-          exact hd1 this
+          exact hd1 (by exact_mod_cast hdeg.symm)
         · rw [deg2Char_one] at hdeg
-          have : d = 2 := by exact_mod_cast hdeg.symm
-          exact hd2 this
-      rw [hempty, Set.ncard_empty]
-      exact Nat.zero_le 2
+          exact hd2 (by exact_mod_cast hdeg.symm)
+      rw [h0]
+      simp
 
 private lemma maxIrredCharMult_D10_le_two : maxIrredCharMult (DihedralGroup 5) ≤ 2 := by
   unfold maxIrredCharMult
@@ -650,9 +624,7 @@ private lemma repD30_character {ω : ℂ} (hω : ω ^ 15 = 1) :
   ext g
   rw [Representation.character, LinearMap.trace_eq_matrix_trace ℂ (Pi.basisFun ℂ (Fin 2)),
     Matrix.trace_fin_two]
-  cases g with
-  | r j => simp [repD30, deg2Char]
-  | sr j => simp [repD30, deg2Char]
+  cases g <;> simp [repD30, deg2Char]
 
 private lemma isIrredChar_deg2Char15 (k : Fin 7) :
     IsIrredChar (DihedralGroup 15) (deg2Char 15 (ζ15 ^ (k.val + 1))) := by
@@ -660,10 +632,7 @@ private lemma isIrredChar_deg2Char15 (k : Fin 7) :
     rw [pow_right_comm, isPrimitiveRoot_ζ15.pow_eq_one, one_pow]
   have hne : ζ15 ^ (k.val + 1) ≠ (ζ15 ^ (k.val + 1))⁻¹ := by
     intro heq
-    have hnz : ζ15 ^ (k.val + 1) ≠ 0 := by
-      intro h0
-      rw [h0, zero_pow (by decide : 15 ≠ 0)] at hpow
-      exact zero_ne_one hpow
+    have hnz : ζ15 ^ (k.val + 1) ≠ 0 := pow_ne_zero _ (Complex.exp_ne_zero _)
     have hsq : (ζ15 ^ (k.val + 1)) ^ 2 = 1 := by
       calc (ζ15 ^ (k.val + 1)) ^ 2
           = ζ15 ^ (k.val + 1) * ζ15 ^ (k.val + 1) := sq _
@@ -706,7 +675,6 @@ private lemma deg2Char15_injective :
   have hmem : ∀ k : Fin 7, 2 * Real.pi * ((k.val + 1 : ℕ) : ℝ) / 15 ∈ Set.Icc 0 Real.pi := by
     intro k
     have hk_le : ((k.val + 1 : ℕ) : ℝ) ≤ 7 := by exact_mod_cast (show k.val + 1 ≤ 7 by omega)
-    have hk_ge : (0 : ℝ) ≤ ((k.val + 1 : ℕ) : ℝ) := by positivity
     constructor
     · positivity
     · have hpi := Real.pi_pos
@@ -714,22 +682,17 @@ private lemma deg2Char15_injective :
   have hθ : 2 * Real.pi * ((k₁.val + 1 : ℕ) : ℝ) / 15 =
       2 * Real.pi * ((k₂.val + 1 : ℕ) : ℝ) / 15 :=
     Real.strictAntiOn_cos.injOn (hmem k₁) (hmem k₂) hcos
-  have hpi_ne : Real.pi ≠ 0 := Real.pi_ne_zero
   have hcast : ((k₁.val + 1 : ℕ) : ℝ) = ((k₂.val + 1 : ℕ) : ℝ) := by
     have h1 : 2 * Real.pi * ((k₁.val + 1 : ℕ) : ℝ) = 2 * Real.pi * ((k₂.val + 1 : ℕ) : ℝ) := by
       linarith
-    exact mul_left_cancel₀ (mul_ne_zero two_ne_zero hpi_ne) h1
+    exact mul_left_cancel₀ (mul_ne_zero two_ne_zero Real.pi_ne_zero) h1
   have hnat : k₁.val + 1 = k₂.val + 1 := by exact_mod_cast hcast
   exact Fin.ext (by omega)
 
 private lemma finite_isIrredChar_D30 :
     Set.Finite {χ : DihedralGroup 15 → ℂ | IsIrredChar (DihedralGroup 15) χ} := by
-  let S : Set (DihedralGroup 15 → ℂ) :=
-    {linChar 15 1, linChar 15 (-1)} ∪
-      Set.range (fun k : Fin 15 => deg2Char 15 (ζ15 ^ k.val))
-  have hS_fin : S.Finite :=
-    (Set.toFinite _).union (Set.finite_range _)
-  refine hS_fin.subset ?_
+  refine ((Set.toFinite {linChar 15 1, linChar 15 (-1)}).union
+    (Set.finite_range (fun k : Fin 15 => deg2Char 15 (ζ15 ^ k.val)))).subset ?_
   intro χ hχ
   rcases dihedral_irredChar_classify (n := 15) (by decide) hχ with (rfl | rfl) | ⟨ω, hω15, _, rfl⟩
   · left; simp
@@ -753,14 +716,8 @@ private lemma seven_le_maxIrredCharMult_D30 :
         {χ : DihedralGroup 15 → ℂ | IsIrredChar (DihedralGroup 15) χ ∧ χ 1 = (2 : ℂ)} := by
       rintro _ ⟨k, rfl⟩
       exact ⟨isIrredChar_deg2Char15 k, deg2Char_one 15 _⟩
-    calc 7 = Set.ncard (Set.univ : Set (Fin 7)) := by simp
-      _ = Set.ncard ((fun k : Fin 7 => deg2Char 15 (ζ15 ^ (k.val + 1))) '' Set.univ) :=
-          (Set.ncard_image_of_injective _ deg2Char15_injective).symm
-      _ = Set.ncard (Set.range (fun k : Fin 7 => deg2Char 15 (ζ15 ^ (k.val + 1)))) := by
-          rw [Set.image_univ]
-      _ ≤ Set.ncard {χ : DihedralGroup 15 → ℂ |
-            IsIrredChar (DihedralGroup 15) χ ∧ χ 1 = (2 : ℂ)} :=
-          Set.ncard_le_ncard hsub hfin2
+    simpa [Set.ncard_range_of_injective deg2Char15_injective] using
+      Set.ncard_le_ncard hsub hfin2
   exact le_trans h7_le (le_csSup hbdd ⟨2, rfl⟩)
 
 end LowerBoundD30

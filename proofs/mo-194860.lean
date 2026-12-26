@@ -1,12 +1,20 @@
 import OMAStatements.S_mo_194860
-import Mathlib
 
-open OMA.S_mo_194860 MeasureTheory in
+open MeasureTheory OMA.S_mo_194860
+
+lemma OMA.det_half (A : Plane →L[ℝ] Plane)
+    (h : ∀ u v, omega 2 (A u) (A v) = omega 1 u v) : A.det = 1 / 2 := by
+  have h1 := h (Pi.single 0 1) (Pi.single 1 1)
+  simp [omega] at h1
+  rw [ContinuousLinearMap.det, ← LinearMap.det_toMatrix', Matrix.det_fin_two]
+  simp only [LinearMap.toMatrix'_apply, ContinuousLinearMap.coe_coe]
+  linarith
+
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_194860.main) := by
-  intro h
+  intro H
   have hlag : ∀ T, lag 1 T ↔ lag 2 T := by
     intro T
-    simp only [lag, omega]
+    unfold lag omega
     constructor
     · rintro ⟨h1, h2⟩
       refine ⟨h1, fun u hu v hv => ?_⟩
@@ -16,34 +24,28 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_194860.main) := by
       refine ⟨h1, fun u hu v hv => ?_⟩
       have := h2 u hu v hv
       linarith
-  obtain ⟨f, g, hbij, -, -, -, hf, -, hω⟩ :=
-    h (Metric.ball 0 1) Metric.isOpen_ball 1 2 one_pos two_pos hlag
-  set U : Set Plane := Metric.ball 0 1 with hU
-  have hdet : ∀ x ∈ U, (fderiv ℝ f x).det = 1 / 2 := by
+  obtain ⟨f, g, hbij, -, -, -, hf, -, hom⟩ :=
+    H (Metric.ball 0 1) Metric.isOpen_ball 1 2 one_pos two_pos hlag
+  set U : Set Plane := Metric.ball 0 1
+  have hU : IsOpen U := Metric.isOpen_ball
+  have hd : ∀ x ∈ U, HasFDerivWithinAt f (fderiv ℝ f x) U x := by
     intro x hx
-    have h1 := hω x hx (Pi.single 0 1) (Pi.single 1 1)
-    simp only [omega] at h1
-    rw [ContinuousLinearMap.det, ← LinearMap.det_toMatrix', Matrix.det_fin_two]
-    simp only [LinearMap.toMatrix'_apply, ContinuousLinearMap.coe_coe]
-    simp at h1
-    linarith
-  have hderiv : ∀ x ∈ U, HasFDerivWithinAt f (fderiv ℝ f x) U x := by
+    have : DifferentiableAt ℝ f x :=
+      (hf.differentiableOn (by simp)).differentiableAt (hU.mem_nhds hx)
+    exact this.hasFDerivAt.hasFDerivWithinAt
+  have key := lintegral_abs_det_fderiv_eq_addHaar_image (μ := (volume : Measure Plane))
+    hU.measurableSet hd hbij.injOn
+  rw [hbij.image_eq] at key
+  have hdet : ∀ x ∈ U, ENNReal.ofReal |(fderiv ℝ f x).det| = ENNReal.ofReal (1/2) := by
     intro x hx
-    have hd : DifferentiableAt ℝ f x :=
-      (hf.differentiableOn (by simp)).differentiableAt (Metric.isOpen_ball.mem_nhds hx)
-    exact hd.hasFDerivAt.hasFDerivWithinAt
-  have hcv := lintegral_abs_det_fderiv_eq_addHaar_image (volume : Measure Plane)
-    Metric.isOpen_ball.measurableSet hderiv hbij.injOn
-  rw [hbij.image_eq] at hcv
-  have hconst : (∫⁻ x in U, ENNReal.ofReal |(fderiv ℝ f x).det| ∂volume) =
-      ∫⁻ x in U, ENNReal.ofReal (1 / 2) ∂volume := by
-    apply setLIntegral_congr_fun Metric.isOpen_ball.measurableSet
-    intro x hx
-    show ENNReal.ofReal |(fderiv ℝ f x).det| = ENNReal.ofReal (1 / 2)
-    rw [hdet x hx, abs_of_pos (by norm_num)]
-  rw [hconst, setLIntegral_const] at hcv
-  have hpos : volume U ≠ 0 := (Metric.measure_ball_pos volume (0 : Plane) one_pos).ne'
+    rw [OMA.det_half _ (hom x hx)]
+    norm_num
+  rw [setLIntegral_congr_fun hU.measurableSet hdet, setLIntegral_const] at key
+  have hpos : volume U ≠ 0 := (Metric.isOpen_ball.measure_ne_zero _ (by simp))
   have hfin : volume U ≠ ⊤ := measure_ball_lt_top.ne
-  have h3 : ENNReal.ofReal (1 / 2) * volume U = 1 * volume U := by rw [one_mul]; exact hcv
-  rw [ENNReal.mul_left_inj hpos hfin, ENNReal.ofReal_eq_one] at h3
-  norm_num at h3
+  have : ENNReal.ofReal (1/2) = 1 := by
+    have := ENNReal.mul_eq_right ?_ ?_ |>.mp key
+    · exact this
+    all_goals assumption
+  rw [ENNReal.ofReal_eq_one] at this
+  norm_num at this

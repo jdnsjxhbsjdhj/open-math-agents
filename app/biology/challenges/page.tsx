@@ -20,7 +20,6 @@ export default function BiologyChallenges() {
   const byId = new Map(challenges.map((c) => [c.id, c]));
   // the disease's name and plain goal when the file has them (lib/biology-plain.ts), in the cards' order
   const cards = diseaseCards(challenges);
-  const linked = new Set(challenges.flatMap((c) => c.problems)).size;
   const ld = jsonLd({
     "@context": "https://schema.org",
     "@graph": [breadcrumbList([{ name: "Left to Solve", url: SITE }, { name: "Biology", url: `${SITE}/biology` }, { name: "Grand challenges" }])],
@@ -34,9 +33,8 @@ export default function BiologyChallenges() {
         <span className="eyebrow">Biology · grand challenges</span>
         <h1>Big goals, <em>precise problems</em>.</h1>
         <p className="lead lead-sm">
-          Curing a disease is not a theorem. But behind each of these goals sit mathematical questions that are open, precise, and
-          checkable by a machine: a Lean proof or a certified computation. Each page says what the goal is, why mathematics or
-          computation is a bottleneck there, and, plainly, what solving the listed problems would and would not achieve.
+          Curing a disease is not a theorem. But behind each goal there are precise, open questions of mathematics. Each page says what
+          solving them would and would not achieve.
         </p>
       </section>
 
@@ -70,8 +68,7 @@ export default function BiologyChallenges() {
           )}
         </div>
         <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "12px 0 0" }}>
-          {plural(challenges.length, "challenge")}, linking {plural(linked, "problem")} of the <Link href="/biology">biology catalogue</Link>. A problem can feed several challenges. &ldquo;In review&rdquo; marks ideas not yet in the catalogue: they become problems only once the
-          maintainers have written them with a verification contract.
+          &ldquo;In review&rdquo;: ideas that are not in the catalogue yet.
         </p>
       </section>
     </main>

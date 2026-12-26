@@ -1,44 +1,31 @@
 import OMAStatements.S_mo_483548
-namespace OMA.P_mo_483548
-open OMA.S_mo_483548
 
-lemma unit_two {x : ZMod 2} (h : IsUnit x) : x = 1 := by
-  revert h; revert x; decide
+-- Disproof of mo-483548 by @YevhenDiachenko0. Statement by @bigdegenenergy (statements/mo-483548.lean, PR #301022).
+-- The first form fails: !![1,1;0,1] is a unit over F2 that does not commute with the companion matrix C.
+-- The second fails: C itself centralizes the torus, but C P = P diag(a,b) forces the first column of P to vanish
+-- (t^2 + t + 1 has no root in F2), contradicting det P a unit.
 
-lemma one_unit : IsUnit (1 : ZMod 2) := isUnit_one
-
-lemma comp_mem_torus : companion (ZMod 2) ∈ torusPoints (ZMod 2) := by
-  refine ⟨?_, rfl⟩
-  have : (companion (ZMod 2)).det = 1 := by decide
-  rw [this]; exact isUnit_one
-
-lemma comp_mem_cent : companion (ZMod 2) ∈ centralizerPoints (ZMod 2) := by
-  refine ⟨comp_mem_torus.1, ?_⟩
-  intro B _ f Y hY
-  have : (companion (ZMod 2)).map f = companion B := by
-    ext i j; fin_cases i <;> fin_cases j <;> simp [companion]
-  rw [this]; exact hY.2.symm
-
-lemma key : ∀ (P : Mat₂ (ZMod 2)) (a b : ZMod 2), P.det = 1 →
-    companion (ZMod 2) * P = P * !![a, 0; 0, b] → False := by
-  unfold companion; decide
-
-end OMA.P_mo_483548
-
-open OMA.S_mo_483548 OMA.P_mo_483548
-
-/-- Over F₂ the companion matrix C centralizes the torus but is not conjugate to a unit diagonal
-matrix (only the identity), and the unipotent [[1,1],[0,1]] is invertible but fails to commute with C. -/
+open OMA.S_mo_483548 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_483548.main) := by
   intro h
+  have hCdet : IsUnit (companion (ZMod 2)).det := by
+    rw [isUnit_iff_ne_zero]; simp [companion, Matrix.det_fin_two]
   rcases h with h1 | ⟨P, hP, h2⟩
-  · have hX : (!![1, 1; 0, 1] : Mat₂ (ZMod 2)) ∈ centralizerPoints (ZMod 2) := by
-      rw [h1 (ZMod 2) (RingHom.id _)]
-      have : (!![1, 1; 0, 1] : Mat₂ (ZMod 2)).det = 1 := by decide
-      rw [this]; exact isUnit_one
-    have := hX.2 (ZMod 2) (RingHom.id _) _ comp_mem_torus
-    simp only [RingHom.coe_id, Matrix.map_id] at this
-    revert this; unfold companion; decide
-  · obtain ⟨_, a, b, hab⟩ := (h2 (ZMod 2) (RingHom.id _) _).1 comp_mem_cent
-    simp only [RingHom.coe_id, Matrix.map_id] at hab
-    exact key P a b (unit_two hP) hab
+  · -- every unit would centralize the torus; !![1,1;0,1] does not commute with the companion matrix
+    have hX := (h1 (ZMod 2) (RingHom.id _) !![1, 1; 0, 1]).mpr (by simp [Matrix.det_fin_two])
+    have hc := hX.2 (ZMod 2) (RingHom.id _) (companion (ZMod 2)) ⟨hCdet, rfl⟩
+    have e := congrFun (congrFun hc 0) 0
+    simp [companion, Matrix.mul_apply, Fin.sum_univ_two] at e
+  · -- the companion matrix centralizes the torus, but has no eigenvalue in F₂
+    have hC : companion (ZMod 2) ∈ centralizerPoints (ZMod 2) := by
+      refine ⟨hCdet, fun B _ f Y hY => ?_⟩
+      have hm : (companion (ZMod 2)).map f = companion B := by
+        ext i j; fin_cases i <;> fin_cases j <;> simp [companion]
+      rw [hm]; exact hY.2.symm
+    obtain ⟨_, a, b, hab⟩ := (h2 (ZMod 2) (RingHom.id _) _).mp hC
+    have e00 := congrFun (congrFun hab 0) 0
+    have e10 := congrFun (congrFun hab 1) 0
+    simp [companion, Matrix.mul_apply, Fin.sum_univ_two] at e00 e10
+    rw [Matrix.det_fin_two, isUnit_iff_ne_zero] at hP
+    have key : ∀ x y z w a : ZMod 2, y = x * a → x + y = y * a → x * w - z * y = 0 := by decide
+    exact hP (key _ _ _ _ a e00 e10)

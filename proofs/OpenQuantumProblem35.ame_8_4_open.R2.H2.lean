@@ -55,11 +55,7 @@ theorem OMA.solution : OMA.R_OpenQuantumProblem35_ame_8_4_open_R2.H2 := by
       AddCircle.toCircle (Φ (e u)) * (AddCircle.toCircle (Φ (e v)))⁻¹ *
         AddCircle.toCircle ((1 : ℝ) : AddCircle (2 : ℝ)) := by
     have h' := congrArg AddCircle.toCircle hsplit
-    first
-      | (simp only [sub_eq_add_neg, AddCircle.toCircle_add, AddCircle.toCircle_neg] at h'; exact h')
-      | (rw [← AddCircle.toCircle_neg, ← AddCircle.toCircle_neg, ← AddCircle.toCircle_add,
-          ← AddCircle.toCircle_add, ← AddCircle.toCircle_add, ← sub_eq_add_neg, ← sub_eq_add_neg,
-          hsplit]; done)
+    simpa only [sub_eq_add_neg, AddCircle.toCircle_add, AddCircle.toCircle_neg] using h'
   have key : ((AddCircle.toCircle (Φ (e x)) : Circle) : ℂ) *
         star ((AddCircle.toCircle (Φ (e y)) : Circle) : ℂ) =
       -(((AddCircle.toCircle (Φ (e u)) : Circle) : ℂ) *

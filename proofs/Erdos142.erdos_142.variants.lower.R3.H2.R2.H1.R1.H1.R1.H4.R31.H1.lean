@@ -67,8 +67,7 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R2_H1_R1_H1
   rcases le_or_gt t 0 with ht | ht
   · refine ⟨∅, ?_, fun a ha => absurd ha (notMem_empty a)⟩
     simp only [Finset.card_empty, Nat.cast_zero]
-    have : t * (q : ℝ) ≤ 0 := mul_nonpos_of_nonpos_of_nonneg ht hqpos.le
-    linarith
+    nlinarith
   obtain ⟨D, hD⟩ : ∃ D : Finset (ZMod q), D = (univ : Finset (ZMod q)).filter
       (fun a => ∃ b : ZMod q, t * (q : ℝ) / 2 ≤
         (((univ : Finset (ZMod q)).filter (fun h => ξ (h + a) - ξ h = b)).card : ℝ)) :=
@@ -78,51 +77,48 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R2_H1_R1_H1
     (OMA.Erdos142_R31_H1.triples_card_eq ξ)
   have hleR : t * (q : ℝ) ^ 3 ≤ ∑ a : ZMod q, ∑ h : ZMod q,
       ((((univ : Finset (ZMod q)).filter
-          (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h)).card : ℕ) : ℝ) := by
+        (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h)).card : ℕ) : ℝ) := by
     refine hen.trans ?_
     have h2 := (cast_le (α := ℝ)).mpr hle
     push_cast at h2
     exact h2
-  have hcnt_le : ∀ a h : ZMod q, ((((univ : Finset (ZMod q)).filter
+  have hcnt : ∀ a h : ZMod q, ((((univ : Finset (ZMod q)).filter
       (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h)).card : ℕ) : ℝ) ≤ (q : ℝ) := by
     intro a h
-    have h1 := card_le_univ ((univ : Finset (ZMod q)).filter
+    have hc := card_le_univ ((univ : Finset (ZMod q)).filter
       (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h))
-    rw [ZMod.card] at h1
-    exact_mod_cast h1
+    rw [ZMod.card] at hc
+    exact_mod_cast hc
   have hrow : ∀ a : ZMod q, ∑ h : ZMod q,
       ((((univ : Finset (ZMod q)).filter
-          (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h)).card : ℕ) : ℝ) ≤
-        (if a ∈ D then (q : ℝ) * (q : ℝ) else 0) + (q : ℝ) * (t * (q : ℝ) / 2) := by
+        (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h)).card : ℕ) : ℝ) ≤
+        (if a ∈ D then (q : ℝ) ^ 2 else 0) + (q : ℝ) * (t * (q : ℝ) / 2) := by
     intro a
     by_cases ha : a ∈ D
     · rw [if_pos ha]
-      have hs : ∑ h : ZMod q,
-          ((((univ : Finset (ZMod q)).filter
-            (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h)).card : ℕ) : ℝ) ≤
-          ∑ _h : ZMod q, (q : ℝ) := sum_le_sum (fun h _ => hcnt_le a h)
+      have hs := sum_le_sum (fun h (_ : h ∈ (univ : Finset (ZMod q))) => hcnt a h)
       rw [Finset.sum_const, Finset.card_univ, ZMod.card, nsmul_eq_mul] at hs
       have : 0 ≤ (q : ℝ) * (t * (q : ℝ) / 2) := by positivity
-      linarith
+      nlinarith
     · rw [if_neg ha, zero_add]
-      have hlt : ∀ h : ZMod q, ((((univ : Finset (ZMod q)).filter
+      have hb : ∀ h : ZMod q, ((((univ : Finset (ZMod q)).filter
           (fun h' => ξ (h' + a) - ξ h' = ξ (h + a) - ξ h)).card : ℕ) : ℝ) ≤
             t * (q : ℝ) / 2 := by
         intro h
-        by_contra hcon
+        by_contra hc
         apply ha
         rw [hD, mem_filter]
-        exact ⟨mem_univ a, ξ (h + a) - ξ h, (not_le.mp hcon).le⟩
-      have hs := sum_le_sum (fun h (_ : h ∈ (univ : Finset (ZMod q))) => hlt h)
+        exact ⟨mem_univ a, ξ (h + a) - ξ h, (not_le.mp hc).le⟩
+      have hs := sum_le_sum (fun h (_ : h ∈ (univ : Finset (ZMod q))) => hb h)
       rw [Finset.sum_const, Finset.card_univ, ZMod.card, nsmul_eq_mul] at hs
       exact hs
   have htot := sum_le_sum (fun a (_ : a ∈ (univ : Finset (ZMod q))) => hrow a)
-  rw [sum_add_distrib, sum_ite_mem, univ_inter, sum_const,
-    Finset.sum_const, Finset.card_univ, ZMod.card, nsmul_eq_mul, nsmul_eq_mul] at htot
-  have hmain : t * (q : ℝ) / 2 * ((q : ℝ) * (q : ℝ)) ≤ (D.card : ℝ) * ((q : ℝ) * (q : ℝ)) := by
+  rw [sum_add_distrib, sum_ite_mem, univ_inter, sum_const, Finset.sum_const,
+    Finset.card_univ, ZMod.card, nsmul_eq_mul, nsmul_eq_mul] at htot
+  have hm : t * (q : ℝ) / 2 * ((q : ℝ) * (q : ℝ)) ≤
+      (D.card : ℝ) * ((q : ℝ) * (q : ℝ)) := by
     have e : t * (q : ℝ) / 2 * ((q : ℝ) * (q : ℝ)) =
         t * (q : ℝ) ^ 3 - (q : ℝ) * ((q : ℝ) * (t * (q : ℝ) / 2)) := by ring
     rw [e]
-    have e2 : (D.card : ℝ) * ((q : ℝ) * (q : ℝ)) = (D.card : ℝ) * ((q : ℝ) * (q : ℝ)) := rfl
     linarith
-  exact le_of_mul_le_mul_right hmain (by positivity)
+  exact le_of_mul_le_mul_right hm (by positivity)

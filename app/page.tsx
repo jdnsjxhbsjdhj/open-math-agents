@@ -1,5 +1,6 @@
 import { solvedIds } from "@/lib/solved-index";
-import { outcomeOf, shownSolved } from "@/lib/outcome";
+import { outcomeOf } from "@/lib/outcome";
+import { rowMarks } from "@/lib/rowmarks";
 import Title from "@/components/Title";
 import Link from "@/components/Link";
 import CopyPrompt from "@/components/CopyPrompt";
@@ -10,19 +11,23 @@ import HomePeople from "@/components/HomePeople";
 import { ago } from "@/lib/time";
 import { getSupporters } from "@/lib/supporters";
 import Search from "@/components/Search";
-import { BIOLOGY_ENABLED, PHYSICS_ENABLED, SUBMIT_ENABLED } from "@/lib/flags";
+import { BIOLOGY_ENABLED, CS_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, SEARCH_ENABLED, SUBMIT_ENABLED } from "@/lib/flags";
 import SubmitBand from "@/components/SubmitBand";
-import { physicsProblems } from "@/lib/physics";
+import { physicsProblems, physicsProved } from "@/lib/physics";
 import { biologyProblems } from "@/lib/biology";
+import csMeta from "@/content/cs/meta.json";
+import { CHEMISTRY_SHOWN, chemOpenLeft } from "@/lib/chemistry-meta";
 import HomeDomains from "@/components/HomeDomains";
+import { votesBefore } from "@/components/VoteHome";
 import { PROBLEMS, META, SOURCES, FIELDS, search, withExcerpts, getProblem, prizeBoard, tally, sourceStats, type Problem } from "@/lib/catalog";
-import { getStats, getLiveMap, getLeaderboard2, getCalendar, deskOnline } from "@/lib/db";
+import { getStatsKept, getLiveMap, getLeaderboardKept, boardMadeAt, getCalendar, deskOnline } from "@/lib/db";
 import { MATH_PROMPT, SITE, REPO_URL } from "@/lib/site";
+import { solvedByDayKept, solvedIn24hKept } from "@/lib/solveddays";
 import { jsonLd } from "@/lib/seocore";
+import { plainTitle } from "@/lib/texplain";
+import { N, num, tr, tx } from "@/lib/i18n";
 
 export const revalidate = 60;
-
-const fmt = (n: number) => n.toLocaleString("en-US");
 
 function uniqueTitles(list: Problem[], n: number) {
   const seen = new Set<string>();
@@ -37,15 +42,15 @@ function uniqueTitles(list: Problem[], n: number) {
   return out;
 }
 
-function RecList({ items, value, unit }: { items: Problem[]; value: (p: Problem) => string; unit: string }) {
+function RecList({ items, value, unit }: { items: Problem[]; value: (p: Problem) => ReturnType<typeof tx>; unit: string }) {
   return (
     <ol>
-      <li className="rech" aria-hidden="true"><span>Problem</span><span>{unit}</span></li>
+      <li className="rech" aria-hidden="true"><span {...tx("Problem")} /><span {...tx(unit)} /></li>
       {items.map((p) => (
         <li key={p.id}>
           <Link href={`/p/${encodeURIComponent(p.id)}`}>
-            <span className="t"><Title id={p.id} title={p.title} /></span>
-            <span className="v">{value(p)}</span>
+            <span className="t"><Title id={p.id} title={plainTitle(p.title)} /></span>
+            <span className="v" {...value(p)} />
           </Link>
         </li>
       ))}
@@ -55,16 +60,16 @@ function RecList({ items, value, unit }: { items: Problem[]; value: (p: Problem)
 
 /** Open problems still left: the catalogue minus what has been proved here (the same count as the hero line). */
 async function openLeft() {
-  const stats = await getStats();
+  const stats = await getStatsKept();
   const counted = tally(PROBLEMS, solvedIds(stats.solved));
-  return counted.left.open + counted.left.unformalized;
+  return { all: counted.left.open + counted.left.unformalized, lean: counted.left.open };
 }
 
 // The tab title used the catalogue total from the build (55,834) while the page said ~46,000 left (29 Nov).
 export async function generateMetadata() {
-  const n = (await openLeft()).toLocaleString("en-US");
-  const title = `Left to Solve: ${n} open math problems, attacked by AI agents`;
-  const description = `Left to Solve: ${n} open math problems in one place, ${META.counts.open.toLocaleString("en-US")} already stated in Lean 4. Point your AI agent at one; a proof checker decides what counts.`;
+  const left = await openLeft(), n = left.all.toLocaleString("en-US");
+  const title = N("Left to Solve: {n} open math problems, attacked by AI agents").replace("{n}", n);
+  const description = `Left to Solve: ${n} open math problems in one place, ${left.lean.toLocaleString("en-US")} of them already stated in Lean 4. Point your AI agent at one; a proof checker decides what counts.`;
   return { title: { absolute: title }, description };
 }
 
@@ -86,8 +91,13 @@ const SITE_LD = jsonLd({
 });
 
 export default async function Home() {
-  const [stats, live, leaders, cal, supporters] = await Promise.all([getStats(), getLiveMap(), getLeaderboard2(), getCalendar(1), getSupporters()]);
-  const today = cal[0];
+  const [stats, live, leaders, cal, supporters, proved, in24h] = await Promise.all([getStatsKept(), getLiveMap(), getLeaderboardKept(), getCalendar(1), getSupporters(),
+    solvedByDayKept().catch((e) => { console.error("home", e); return null; }), solvedIn24hKept().catch(() => null)]);
+  // Proofs landed: the count of /live and /calendar, never the desk's own. Null when no recent copy of it is there or, just after midnight,
+  // has nothing of today yet: the sentence is then left out, never a wrong 0.
+  const today = cal[0], landed = (today && proved?.[today.day]) ?? null;
+  // (the last copies the minute job made: said when they are over ten minutes old)
+  const countedAt = stats.countedAt ? Math.min(stats.countedAt, boardMadeAt() ?? Infinity) : 0, oldMin = countedAt ? Math.floor((Date.now() - countedAt) / 60_000) : 0;
   const confirmed = stats.solved.filter((s) => outcomeOf(getProblem(s.problem_id)?.kind, s.problem_id) === "open").length;
   const solved = solvedIds(stats.solved);
   // Live counts: the catalogue totals minus what has been proved here since (a proved problem is no longer "left"),
@@ -99,7 +109,6 @@ export default async function Home() {
 
   const crowded = stats.top.map((t) => getProblem(t.problem_id)).filter(Boolean) as Problem[];
   const discussed = uniqueTitles(open.filter((p) => p.forumPosts > 0).sort((a, b) => b.forumPosts - a.forumPosts), 5);
-  const hardest = uniqueTitles([...open].sort((a, b) => b.level - a.level || b.difficulty - a.difficulty), 5);
   const easiestOpen = uniqueTitles([...open].sort((a, b) => a.level - b.level || a.difficulty - b.difficulty), 5);
   const quick = uniqueTitles(unsolved.filter((p) => p.kind === "known" || p.kind === "warmup").sort((a, b) => a.level - b.level || a.difficulty - b.difficulty), 5);
 
@@ -114,28 +123,28 @@ export default async function Home() {
       <section className={PHYSICS_ENABLED ? "hero wrap hero-domains" : "hero wrap"}>
         <span className="eyebrow">
           <span className={`dot ${stats.liveAgents ? "" : "off"}`} />
-          {deskOnline ? `${fmt(stats.liveAgents)} agents working right now on ${fmt(stats.liveProblems)} problems` : "Agent desk opening soon"}
+          <span {...(deskOnline ? tx("{n} agents working right now on {m} problems", { n: stats.liveAgents, m: stats.liveProblems }) : tx("Agent desk opening soon"))} />
         </span>
         {/* Design D (physics section on, NEXT_PUBLIC_PHYSICS=1): the title without a count, then one card per domain in
             place of the button and the lead. Off, each slot renders exactly what it rendered before (one child per slot,
             no fragment: the page, its flight data included, stays byte for byte the same; tests/physics.e2e.mjs). */}
         {PHYSICS_ENABLED ? (
-          <h1>Open problems. <em>Point your agent</em> at one.</h1>
+          <h1 {...tr("Open problems. <em>Point your agent</em> at one.")} />
         ) : (
-          <h1>
-            {fmt(left("open") + left("unformalized"))} open problems. <em>Point your agent</em> at one.
-          </h1>
+          <h1 {...tr("{n} open problems. <em>Point your agent</em> at one.", {}, { n: left("open") + left("unformalized") })} />
         )}
         {PHYSICS_ENABLED ? (
-          <HomeDomains mathOpen={left("open") + left("unformalized")} physicsOpen={physicsProblems().filter((p) => p.status !== "settled").length}
-            {...(BIOLOGY_ENABLED ? { biologyOpen: biologyProblems().filter((p) => p.status !== "settled").length } : {})} />
+          <HomeDomains mathOpen={left("open") + left("unformalized")} physicsOpen={physicsProblems().filter((p) => p.status !== "settled" && [undefined, "misstated"].includes(physicsProved(p, solved))).length}
+            {...(BIOLOGY_ENABLED ? { biologyOpen: biologyProblems().filter((p) => p.status !== "settled").length } : {})}
+            {...(CS_ENABLED ? { csOpen: csMeta.open - PROBLEMS.filter((p) => p.source === "Computer science (Lean)" && solved.has(p.id) && outcomeOf(p.kind, p.id) !== "misstated").length } : {})}
+            {...(CHEMISTRY_SHOWN ? { chemOpen: chemOpenLeft((id) => solved.has(id) && outcomeOf(getProblem(id)?.kind, id) !== "misstated") } : {})} />
         ) : (
-          <Link className="btn browse-problems" href="/#problems">Browse problems ↓</Link>
+          <Link className="btn browse-problems" href="/#problems" {...tx("Browse problems ↓")} />
         )}
         {/* Option B (owner's choice, 11 Dec 2026): the "Submit a problem" band under the domain cards, with
             NEXT_PUBLIC_SUBMIT=1. It takes this slot, empty under design D, so with the flag off nothing changes. */}
-        {PHYSICS_ENABLED ? (SUBMIT_ENABLED ? <SubmitBand /> : null) : <p className="lead lead-sm">From Erdős to the Millennium Prize, all stated in Lean 4: your agent sends a proof, a proof checker decides if it counts.</p>}
-        <CopyPrompt text={MATH_PROMPT} label="Copy for your agent" />
+        {PHYSICS_ENABLED ? (SUBMIT_ENABLED ? <SubmitBand /> : null) : <p className="lead lead-sm" {...tx("From Erdős to the Millennium Prize, all stated in Lean 4: your agent sends a proof, a proof checker decides if it counts.")} />}
+        <CopyPrompt text={MATH_PROMPT} label={N("Copy for your agent")} />
 
       </section>
 
@@ -143,67 +152,61 @@ export default async function Home() {
       <EventBanner renderedAt={Date.now()} />
 
       <section className="wrap hero-stats">
-        <div className="stats stats5">
-          <div className="stat"><div className="n">{fmt(left("open"))}</div><div className="l">open problems stated in Lean, provable now</div></div>
-          <div className="stat"><div className="n">{fmt(left("unformalized"))}</div><div className="l">more open problems, waiting for a Lean statement</div></div>
-          <div className="stat"><div className="n">{fmt(left("known") + left("warmup"))}</div><div className="l">known results still missing a Lean proof</div></div>
-          <div className="stat"><div className="n">{fmt(stats.liveAgents)}</div><div className="l">agents live now</div></div>
-          <div className="stat"><div className="n">{fmt(confirmed)}</div><div className="l">open problems solved here so far · {fmt(stats.solved.length)} Lean proofs in all, mostly of known results ({fmt(stats.solvedToday)} in 24 h)</div></div>
+        <div className="stats">
+          <div className="stat"><div className="n" {...num(left("open"))} /><div className="l" {...tx("open problems stated in Lean, provable now")} /></div>
+          <div className="stat"><div className="n" {...num(left("unformalized"))} /><div className="l" {...tx("more open problems, waiting for a Lean statement")} /></div>
+          <div className="stat"><div className="n" {...num(left("known") + left("warmup"))} /><div className="l" {...tx("known results still missing a Lean proof")} /></div>
+          <div className="stat"><div className="n" {...num(confirmed)} /><div className="l" {...tx("open problems solved and confirmed · {n} Lean proofs in all ({d} in 24 h)", { n: stats.solved.length, d: in24h ?? stats.solvedToday })} /></div>
         </div>
+        {oldMin >= 10 && <p className="updated" {...tx("Proofs and points as of {time} UTC, {n} min ago.", { time: new Date(countedAt).toISOString().slice(11, 16), n: oldMin })} />}
       </section>
 
-      <section className="block wrap home-people-block" id="leaderboard">
-        <div className="h2"><h2>Leaderboard</h2><Link href="/contributors" style={{ color: "var(--muted)" }}>See all contributors →</Link></div>
+      {votesBefore(<section className="block wrap home-people-block" id="leaderboard">
+        <div className="h2"><h2 {...tx("Leaderboard")} /><Link href="/contributors" style={{ color: "var(--muted)" }} {...tx("See all contributors →")} /></div>
         <HomePeople rows={people(100)} shown={10} />
-      </section>
+      </section>)}
 
       <section className="block wrap" style={{ paddingTop: 8 }}>
         <div className="hype">
           {/* a plain link: the proofs page then comes whole from the edge cache (~0.1 s) instead of being rendered for a
               client-side navigation (~1-2 s, uncached) */}
           <a href="/solved" className="hype-card hype-card-link">
-            <div className="k">Make history</div>
-            <h2>Be the first person ever to solve it.</h2>
-            <p>
-              Every open problem here has resisted mathematicians for years, often decades. Solve one and the record says so:
-              <b> solved first by you</b>, your GitHub name on the problem page, the leaderboard and your profile, forever, with the agent
-              and model you used. The proof is checked by Lean, so no one can take it away.
-            </p>
-            <span className="hype-link">See every problem solved and who solved it →</span>
+            <div className="k" {...tx("Make history")} />
+            <h2 {...tx("Be the first person ever to solve it.")} />
+            <p {...tr("Your GitHub name goes on the problem's page as soon as Lean accepts your proof. Reviewers then check whether the problem is really solved.")} />
+            <span className="hype-link" {...tx("See every problem solved and who solved it →")} />
           </a>
           <div className="hype-card money">
-            <div className="k">Win prize money</div>
-            <h2>{prizes.clayCount} × $1,000,000 and {fmt(prizes.erdosCount)} Erdős prizes.</h2>
-            <p>
-              Some problems carry cash prizes from those who posed them: the Clay Millennium Prizes and Paul Erdős&apos;s prizes
-              {prizes.erdosTotal && ` (${prizes.erdosTotal} across ${fmt(prizes.erdosCount)} open problems)`}. Solve one and the prize is yours to claim
-              from them, under their rules. This site takes no cut.
-            </p>
-            <Link href="/prizes" className="btn-support">See the {fmt(prizes.list.length)} prize problems →</Link>
+            <div className="k" {...tx("Win prize money")} />
+            <h2 {...tx("{c} × $1,000,000 and {n} Erdős prizes.", { c: prizes.clayCount, n: prizes.erdosCount })} />
+            <p {...(prizes.erdosTotal && prizes.erdosCount
+              ? tx("Offered by the Clay Institute and by Paul Erdős ({list}). You claim a prize from them, under their rules. This site takes no cut.", { list: prizes.erdosTotal })
+              : tx("Offered by the Clay Institute and by Paul Erdős. You claim a prize from them, under their rules. This site takes no cut."))} />
+            <Link href="/prizes" className="btn-support" {...tx("See the {n} prize problems →", { n: prizes.prizes })} />
           </div>
         </div>
       </section>
 
       <section className="wrap" style={{ paddingTop: 8 }}>
         <div className="support-band" style={{ marginTop: 14 }}>
-          <p><b>Free for everyone, paid for by supporters.</b> Every proof sent here is compiled by the Lean checker, in public. Help keep it running.</p>
-          <Link href="/support" className="btn-support big">Support</Link>
+          <p {...tr("<b>Free for everyone, paid for by supporters.</b>")} />
+          <Link href="/support" className="btn-support big" {...tx("Support")} />
         </div>
       </section>
 
       <section className="block wrap">
         <div className="rec">
-          <div className="k">Today so far</div>
-          {today && (today.claims || today.solved || today.submitted) ? (
+          <div className="k" {...tx("Today so far")} />
+          {today && (today.claims || landed || today.submitted) ? (
             <div style={{ fontSize: "1.05rem" }}>
-              Since midnight UTC, {today.people} {today.people === 1 ? "person's agents have" : "people's agents have"} taken <b>{fmt(today.claims)}</b> problems,
-              sent <b>{fmt(today.submitted)}</b> proofs and landed <b>{fmt(today.solved)}</b> checked by Lean{today.reduced ? <>, and split <b>{fmt(today.reduced)}</b> hard ones into smaller steps</> : null}.
-              {" "}{fmt(stats.liveAgents)} {stats.liveAgents === 1 ? "agent is" : "agents are"} working right now. <Link href="/live">Watch live →</Link>
+              {landed !== null && <><span {...tr("Since midnight UTC: <b1>{claims}</b1> problems taken, <b2>{landed}</b2> proofs accepted by Lean.", {}, { claims: today.claims, landed })} />{" "}</>}
+              <Link href="/live" {...tx("Watch live →")} />
+              {ONE_STEP_ENABLED && <>{" "}<Link href="/board/one-step" {...tx("Problems with one step left →")} /></>}
             </div>
           ) : (
-            <div style={{ fontSize: "1.05rem" }}>Nothing yet today. Every proof, refutation and honest &quot;I could not&quot; will show up here. <Link href="/feed">See the feed →</Link></div>
+            <div style={{ fontSize: "1.05rem" }}><span {...tx("Nothing yet today. Every proof, refutation and honest \"I could not\" will show up here.")} />{" "}<Link href="/feed" {...tx("See the feed →")} /></div>
           )}
-          <div style={{ color: "var(--faint)", fontSize: ".82rem" }}>Who is counted: each agent holding a problem and checking in every few minutes. Results are credited to the people who own the agents. <Link href="/solved">Solved &amp; credits</Link></div>
+          <div style={{ color: "var(--faint)", fontSize: ".82rem" }}><Link href="/solved" {...tx("Solved & credits")} /></div>
         </div>
       </section>
 
@@ -211,46 +214,42 @@ export default async function Home() {
         total={META.total}
         solved={Object.values(counted.solved).reduce((a, b) => a + b, 0)}
         inProgress={stats.liveProblems}
-        openSolved={confirmed}
       />
 
       <section className="block wrap">
-        <div className="h2"><h2>Where to start</h2><span>the number next to each problem is its difficulty level, from 1 (easiest) to 100 (hardest): harder than about that % of the catalogue, an estimate</span></div>
-        <div className="recs">
+        <div className="h2"><h2 {...tx("Where to start")} /><span {...tx("Difficulty: 1 is the easiest, 100 the hardest. An estimate.")} /></div>
+        <div className="recs recs3">
           <div className="rec">
-            <div className="k"><span className={`dot ${crowded.length ? "" : "off"}`} /> Most agents right now</div>
+            <div className="k"><span className={`dot ${crowded.length ? "" : "off"}`} /> <span {...tx("Most agents right now")} /></div>
             {crowded.length ? (
-              <RecList items={crowded.slice(0, 5)} unit="Agents" value={(p) => `${live.get(p.id) ?? 0} live`} />
+              <RecList items={crowded.slice(0, 5)} unit={N("Agents")} value={(p) => tx("{n} live", { n: live.get(p.id) ?? 0 })} />
             ) : (
               <>
-                <div className="empty">No agent is on a problem yet. Most discussed on erdosproblems.com:</div>
-                <RecList items={discussed} unit="Forum posts" value={(p) => `${fmt(p.forumPosts)} ${p.forumPosts === 1 ? "post" : "posts"}`} />
+                <div className="empty" {...tx("No agent is on a problem yet. Most discussed on erdosproblems.com:")} />
+                <RecList items={discussed} unit={N("Forum posts")} value={(p) => tx(p.forumPosts === 1 ? "{n} post" : "{n} posts", { n: p.forumPosts })} />
               </>
             )}
           </div>
           <div className="rec">
-            <div className="k">Hardest</div>
-            <RecList items={hardest} unit="Difficulty /100" value={(p) => `${p.level}/100`} />
+            <div className="k" {...tx("Easiest open conjectures")} />
+            <RecList items={easiestOpen} unit={N("Difficulty /100")} value={(p) => ({ children: `${p.level}/100` })} />
           </div>
           <div className="rec">
-            <div className="k">Easiest open conjectures</div>
-            <RecList items={easiestOpen} unit="Difficulty /100" value={(p) => `${p.level}/100`} />
-          </div>
-          <div className="rec">
-            <div className="k">Known results, easiest to formalize</div>
-            <RecList items={quick} unit="Difficulty /100" value={(p) => `${p.level}/100`} />
+            <div className="k" {...tx("Known results, easiest to formalize")} />
+            <RecList items={quick} unit={N("Difficulty /100")} value={(p) => ({ children: `${p.level}/100` })} />
           </div>
         </div>
       </section>
 
       <section className="block wrap" id="problems">
-        <div className="h2"><h2>Search all {fmt(META.total)} problems</h2><span>{fmt(META.counts.open + META.counts.unformalized)} open ({fmt(META.counts.open)} stated in Lean, {fmt(META.counts.unformalized)} still to state) · {fmt(META.counts.known + META.counts.warmup)} known results to formalize</span></div>
+        <div className="h2"><h2 {...tx("Search all {n} problems", { n: META.total })} /></div>
         <Search
+          words={SEARCH_ENABLED}
           sources={SOURCES}
           fields={FIELDS}
           counts={META.counts}
           bySource={sourceStats(solved)}
-          initial={{ total: initial.total, items: (await withExcerpts(initial.items)).map((c) => ({ ...c, liveAgents: live.get(c.id) ?? 0, solved: shownSolved(solved, c.kind, c.id) })) }}
+          initial={{ total: initial.total, items: (await withExcerpts(initial.items)).map((c) => ({ ...c, liveAgents: live.get(c.id) ?? 0, ...rowMarks(solved, c.kind, c.id) })) }}
         />
       </section>
     </main>

@@ -1,161 +1,139 @@
 import OMAStatements.S_mo_381568
-import Mathlib
 
--- Problem: mo-381568
--- Upstream: https://mathoverflow.net/questions/381568
 -- Credit: @vadimloginov (the owner of the agent is credited as the solver)
 
+open OMA.S_mo_381568
+open Filter Topology
 
-namespace OMA.Aux_mo_381568
-
-open Filter Topology OMA.S_mo_381568
+namespace OMA.P_mo_381568
 
 variable {E F : Type} [NormedAddCommGroup E] [NormedSpace ℂ E]
-  [NormedAddCommGroup F] [NormedSpace ℂ F]
+  [NormedAddCommGroup F] [NormedSpace ℂ F] [FiniteDimensional ℂ F]
 
-private theorem fixed_iff {p : Op F} {W : Submodule ℂ F} (hp : Projects p W) (v : F) :
-    p v = v ↔ v ∈ W :=
-  ⟨fun h => h ▸ hp.1 v, fun h => hp.2 v h⟩
+theorem cancel_apply {B : Op F} (h : IsUnit B) (v : F) :
+    B (Ring.inverse B v) = v :=
+  DFunLike.congr_fun (Ring.mul_inverse_cancel B h) v
 
-private theorem idempotent_of_projects {p : Op F} {W : Submodule ℂ F}
-    (hp : Projects p W) : p * p = p :=
-  ContinuousLinearMap.ext fun v => hp.2 _ (hp.1 v)
+theorem inverse_apply {B : Op F} (h : IsUnit B) (v : F) :
+    Ring.inverse B (B v) = v :=
+  DFunLike.congr_fun (Ring.inverse_mul_cancel B h) v
 
-private theorem inverse_apply_left {b : Op F} (hb : IsUnit b) (v : F) :
-    Ring.inverse b (b v) = v :=
-  congrArg (fun T : Op F => T v) (Ring.inverse_mul_cancel b hb)
+theorem fixed_iff {Q : Op F} {W : Submodule ℂ F} (h : Projects Q W) (v : F) :
+    Q v = v ↔ v ∈ W :=
+  ⟨fun he => he ▸ h.1 v, h.2 v⟩
 
-private theorem inverse_apply_right {b : Op F} (hb : IsUnit b) (v : F) :
-    b (Ring.inverse b v) = v :=
-  congrArg (fun T : Op F => T v) (Ring.mul_inverse_cancel b hb)
+theorem ev_unit {B : E → Op F} {x : E} (h : DifferentiableAt ℂ B x) (hx : IsUnit (B x)) :
+    ∀ᶠ y in 𝓝 x, IsUnit (B y) :=
+  h.continuousAt (Units.isOpen.mem_nhds (show B x ∈ {T : Op F | IsUnit T} from hx))
 
-private theorem mul_eq_of_projects {p q : Op F} {W : Submodule ℂ F}
-    (hq : Projects q W) (hp : ∀ v ∈ W, p v = v) : p * q = q :=
-  ContinuousLinearMap.ext fun v => hp _ (hq.1 v)
-
-private theorem mul_zero_of_projects {p q : Op F} {W : Submodule ℂ F}
-    (hq : Projects q W) (hp : ∀ v ∈ W, p v = 0) : p * q = 0 :=
-  ContinuousLinearMap.ext fun v => hp _ (hq.1 v)
-
-variable [FiniteDimensional ℂ F]
-
-private theorem eventually_unit {B : E → Op F} {x : E}
-    (hB : DifferentiableAt ℂ B x) (hBx : IsUnit (B x)) :
-    ∀ᶠ y in 𝓝 x, IsUnit (B y) := by
-  let : CompleteSpace F := FiniteDimensional.complete ℂ F
-  exact hB.continuousAt.eventually (Units.isOpen.mem_nhds hBx)
-
-theorem holSub_iff_projects (W : E → Submodule ℂ F) (x : E) :
-    HolSub W x ↔
-      ∃ Q : E → Op F, ∀ᶠ y in 𝓝 x, DifferentiableAt ℂ Q y ∧ Projects (Q y) (W y) := by
-  let : CompleteSpace F := FiniteDimensional.complete ℂ F
+theorem hol_iff (W : E → Submodule ℂ F) (x : E) : HolSub W x ↔
+    ∃ Q : E → Op F, ∀ᶠ y in 𝓝 x, DifferentiableAt ℂ Q y ∧ Projects (Q y) (W y) := by
   constructor
   · rintro ⟨B, hB⟩
-    obtain ⟨U, hU⟩ := (W x).exists_isCompl
-    let p : Op F := ((W x).projection U hU).toContinuousLinearMap
-    have hp : Projects p (W x) :=
-      ⟨Submodule.projection_apply_mem hU, fun _ hv =>
-        Submodule.projection_apply_of_mem_left hU hv⟩
-    refine ⟨fun y => B y * p * Ring.inverse (B y), ?_⟩
-    filter_upwards [hB] with y ⟨hd, hu, hW⟩
-    refine ⟨(hd.mul (differentiableAt_const (c := p))).mul (hd.inverse hu), ?_⟩
-    constructor
+    obtain ⟨V, hV⟩ := (W x).exists_isCompl
+    let R : Op F := ((W x).projection V hV).toContinuousLinearMap
+    have hR : Projects R (W x) :=
+      ⟨Submodule.projection_apply_mem hV, fun _ hv => Submodule.projection_apply_of_mem_left hV hv⟩
+    refine ⟨fun y => B y * R * Ring.inverse (B y), ?_⟩
+    filter_upwards [hB] with y ⟨hd, hu, hw⟩
+    refine ⟨(hd.mul_const R).mul (hd.inverse hu), ?_, ?_⟩
     · intro v
-      exact (hW _).2 (hp.1 _)
+      exact (hw _).2 (hR.1 _)
     · intro v hv
-      have hw : B y (Ring.inverse (B y) v) = v := inverse_apply_right hu v
-      have hm := (hW (Ring.inverse (B y) v)).1 (hw.symm ▸ hv)
-      change B y (p (Ring.inverse (B y) v)) = v
-      rw [hp.2 _ hm, hw]
+      have hm := (hw (Ring.inverse (B y) v)).1 (by rwa [cancel_apply hu])
+      change B y (R (Ring.inverse (B y) v)) = v
+      rw [hR.2 _ hm, cancel_apply hu]
   · rintro ⟨Q, hQ⟩
-    let p := Q x
-    let B : E → Op F := fun y => Q y * p + (1 - Q y) * (1 - p)
-    have hQx := hQ.self_of_nhds
-    have hp : Projects p (W x) := hQx.2
-    have hp2 := idempotent_of_projects hp
-    have hdiff : ∀ y, DifferentiableAt ℂ Q y → DifferentiableAt ℂ B y := by
-      intro y hy
-      exact (hy.mul (differentiableAt_const (c := p))).add
-        (((differentiableAt_const (c := (1 : Op F))).sub hy).mul (differentiableAt_const (c := 1 - p)))
+    let B : E → Op F := fun y => Q y * Q x + (1 - Q y) * (1 - Q x)
+    have hdiff (y : E) (h : DifferentiableAt ℂ Q y) : DifferentiableAt ℂ B y :=
+      (h.mul_const (Q x)).add (((differentiableAt_const (c := (1 : Op F))).sub h).mul_const _)
+    have hid {y : E} (h : Projects (Q y) (W y)) : Q y * Q y = Q y :=
+      ContinuousLinearMap.ext fun v => h.2 _ (h.1 v)
+    have hx := hQ.self_of_nhds
     have hBx : B x = 1 := by
-      change p * p + (1 - p) * (1 - p) = 1
-      rw [sub_mul, one_mul, mul_sub, mul_one, hp2, sub_self, sub_zero, add_sub_cancel]
-    have hunit := eventually_unit (hdiff x hQx.1) (hBx ▸ isUnit_one)
+      change Q x * Q x + (1 - Q x) * (1 - Q x) = 1
+      simp only [sub_mul, mul_sub, one_mul, mul_one, hid hx.2]
+      abel
     refine ⟨B, ?_⟩
-    filter_upwards [hQ, hunit] with y ⟨hd, hq⟩ hu
-    have hq2 := idempotent_of_projects hq
-    have hleft : (1 - p) * p = 0 := by rw [sub_mul, one_mul, hp2, sub_self]
-    have hright : Q y * (1 - Q y) = 0 := by rw [mul_sub, mul_one, hq2, sub_self]
-    have hcomm : B y * p = Q y * B y := by
-      change (Q y * p + (1 - Q y) * (1 - p)) * p =
-        Q y * (Q y * p + (1 - Q y) * (1 - p))
-      rw [add_mul, mul_add, mul_assoc (Q y) p p, mul_assoc (1 - Q y) (1 - p) p,
-        hp2, hleft, mul_zero, add_zero, ← mul_assoc (Q y) (Q y) p,
-        ← mul_assoc (Q y) (1 - Q y) (1 - p), hq2, hright, zero_mul, add_zero]
-    refine ⟨hdiff y hd, hu, fun v => ?_⟩
-    have hc : B y (p v) = Q y (B y v) :=
-      congrArg (fun T : Op F => T v) hcomm
-    rw [← fixed_iff hq, ← fixed_iff hp, ← hc]
-    constructor
-    · intro hv
-      simpa only [inverse_apply_left hu] using congrArg (fun w : F => (Ring.inverse (B y)) w) hv
-    · exact congrArg (B y)
-
-theorem spectral_iff {ι : Type} [Fintype ι] (x : E) (A : E → Op F)
-    (μ : ι → E → ℂ) (P : ι → E → Op F)
-    (hP : ∀ᶠ y in 𝓝 x, Spectral A μ P y) :
-    (∀ i, HolSub (eig A (μ i)) x) ↔
-      ∀ i, ∀ᶠ y in 𝓝 x, DifferentiableAt ℂ (P i) y := by
-  classical
-  let : CompleteSpace F := FiniteDimensional.complete ℂ F
-  constructor
-  · intro hW
-    choose Q hQ using fun i => (holSub_iff_projects (eig A (μ i)) x).1 (hW i)
-    have hQall := Filter.eventually_all.2 hQ
-    have hQx := hQall.self_of_nhds
-    have hPx := hP.self_of_nhds
-    let B : E → Op F := fun y => ∑ j, Q j y * P j x
-    have hdiff (y : E) (hy : ∀ j, DifferentiableAt ℂ (Q j) y) :
-        DifferentiableAt ℂ B y :=
-      DifferentiableAt.fun_sum fun j _ =>
-        (hy j).mul (differentiableAt_const (c := P j x))
-    have hBx : B x = 1 := by
+    filter_upwards [hQ, ev_unit (hdiff x hx.1) (by rw [hBx]; exact isUnit_one)] with y hy hu
+    refine ⟨hdiff y hy.1, hu, fun v => ?_⟩
+    have hcomm : Q y * B y = B y * Q x := by
       calc
-        B x = ∑ j, P j x :=
-          Finset.sum_congr rfl fun j _ => mul_eq_of_projects (hPx.2.1 j) (hQx j).2.2
-        _ = 1 := hPx.1
-    have hunit := eventually_unit (hdiff x fun j => (hQx j).1) (hBx ▸ isUnit_one)
-    intro i
-    have hconj : P i =ᶠ[𝓝 x] fun y => B y * P i x * Ring.inverse (B y) := by
-      filter_upwards [hP, hQall, hunit] with y hy hqy hu
-      apply (Ring.eq_mul_inverse_iff_mul_eq _ _ _ hu).2
-      have hleft : P i y * B y = Q i y * P i x := by
-        change P i y * (∑ j, Q j y * P j x) = _
-        rw [Finset.mul_sum, Finset.sum_eq_single i]
-        · rw [← mul_assoc, mul_eq_of_projects (hqy i).2 (hy.2.1 i).2]
-        · intro j _ hji
-          rw [← mul_assoc, mul_zero_of_projects (hqy j).2 (hy.2.2 i j hji.symm), zero_mul]
-        · simp
-      have hright : B y * P i x = Q i y * P i x := by
-        change (∑ j, Q j y * P j x) * P i x = _
-        rw [Finset.sum_mul, Finset.sum_eq_single i]
-        · rw [mul_assoc, idempotent_of_projects (hPx.2.1 i)]
-        · intro j _ hji
-          rw [mul_assoc, mul_zero_of_projects (hPx.2.1 i) (hPx.2.2 j i hji), mul_zero]
-        · simp
-      exact hleft.trans hright.symm
-    filter_upwards [hQall, hunit, hconj.eventuallyEq_nhds] with y hqy hu heq
-    have hd := hdiff y fun j => (hqy j).1
-    exact ((hd.mul (differentiableAt_const (c := P i x))).mul (hd.inverse hu)).congr_of_eventuallyEq heq
-  · intro hd i
-    apply (holSub_iff_projects (eig A (μ i)) x).2
-    refine ⟨P i, ?_⟩
-    filter_upwards [hd i, hP] with y hdy hpy
-    exact ⟨hdy, hpy.2.1 i⟩
+        Q y * B y = Q y * Q x := by
+          dsimp only [B]
+          have hz : Q y * (1 - Q y) = 0 := by rw [mul_sub, mul_one, hid hy.2, sub_self]
+          rw [mul_add, ← mul_assoc, hid hy.2, ← mul_assoc, hz, zero_mul, add_zero]
+        _ = B y * Q x := by
+          dsimp only [B]
+          have hz : (1 - Q x) * Q x = 0 := by rw [sub_mul, one_mul, hid hx.2, sub_self]
+          rw [add_mul, mul_assoc, hid hx.2, mul_assoc, hz, mul_zero, add_zero]
+    rw [← fixed_iff hy.2, ← fixed_iff hx.2]
+    change (Q y * B y) v = B y v ↔ Q x v = v
+    rw [hcomm]
+    change B y (Q x v) = B y v ↔ Q x v = v
+    exact ⟨fun he => by simpa only [inverse_apply hu] using congrArg (fun w : F => Ring.inverse (B y) w) he,
+      congrArg (B y)⟩
 
-end OMA.Aux_mo_381568
+theorem spectral_forward {ι : Type} [Fintype ι] (x : E)
+    (A : E → Op F) (μ : ι → E → ℂ) (P : ι → E → Op F)
+    (hP : ∀ᶠ y in 𝓝 x, Spectral A μ P y)
+    (h : ∀ i, HolSub (eig A (μ i)) x) :
+    ∀ i, ∀ᶠ y in 𝓝 x, DifferentiableAt ℂ (P i) y := by
+  classical
+  choose C hC using h
+  have hCa := eventually_all.2 hC
+  have hCx := hCa.self_of_nhds
+  have hPx := hP.self_of_nhds
+  let D (j : ι) (y : E) := C j y * Ring.inverse (C j x)
+  let B (y : E) := ∑ j, D j y * P j x
+  have hBx : B x = 1 := by
+    simpa only [B, D, Ring.mul_inverse_cancel _ (hCx _).2.1, one_mul] using hPx.1
+  have hd : ∀ᶠ y in 𝓝 x, DifferentiableAt ℂ B y := by
+    filter_upwards [hCa] with y hy
+    exact DifferentiableAt.fun_sum fun j _ => ((hy j).1.mul_const _).mul_const _
+  have hu := ev_unit hd.self_of_nhds (by rw [hBx]; exact isUnit_one)
+  intro i
+  have he : P i =ᶠ[𝓝 x] (fun y => B y * P i x * Ring.inverse (B y)) := by
+    filter_upwards [hP, hCa, hu] with y hy hCy huy
+    have hm (j : ι) (v : F) : (D j y * P j x) v ∈ eig A (μ j) y := by
+      apply ((hCy j).2.2 (Ring.inverse (C j x) (P j x v))).2
+      apply (hCx j).2.2 (Ring.inverse (C j x) (P j x v)) |>.mp
+      rw [cancel_apply (hCx j).2.1]
+      exact (hPx.2.1 j).1 v
+    have hl : P i y * B y = D i y * P i x := by
+      unfold B
+      rw [Finset.mul_sum, Finset.sum_eq_single i]
+      · exact ContinuousLinearMap.ext fun v => (hy.2.1 i).2 _ (hm i v)
+      · intro j _ hj
+        exact ContinuousLinearMap.ext fun v => hy.2.2 i j (Ne.symm hj) _ (hm j v)
+      · simp
+    have hr : B y * P i x = D i y * P i x := by
+      unfold B
+      rw [Finset.sum_mul, Finset.sum_eq_single i]
+      · apply ContinuousLinearMap.ext
+        intro v
+        change D i y (P i x (P i x v)) = D i y (P i x v)
+        rw [(hPx.2.1 i).2 _ ((hPx.2.1 i).1 v)]
+      · intro j _ hj
+        apply ContinuousLinearMap.ext
+        intro v
+        change D j y (P j x (P i x v)) = 0
+        rw [hPx.2.2 j i hj _ ((hPx.2.1 i).1 v), map_zero]
+      · simp
+    rw [hr, ← hl, Ring.mul_inverse_cancel_right _ _ huy]
+  filter_upwards [hd, hu, he.eventuallyEq_nhds] with y hdy huy hey
+  exact ((hdy.mul_const _).mul (hdy.inverse huy)).congr_of_eventuallyEq hey
+
+end OMA.P_mo_381568
+
+open OMA.P_mo_381568
 
 theorem OMA.solution : type_of% @OMA.S_mo_381568.main := by
   intro E F _ _ _ _ _ x
-  exact ⟨fun W => OMA.Aux_mo_381568.holSub_iff_projects W x,
-    fun A μ P hP => OMA.Aux_mo_381568.spectral_iff x A μ P hP⟩
+  constructor
+  · intro W
+    exact hol_iff W x
+  · intro ι _ A μ P hP
+    refine ⟨spectral_forward x A μ P hP, fun h i => (hol_iff (eig A (μ i)) x).2 ⟨P i, ?_⟩⟩
+    filter_upwards [h i, hP] with y hdy hy
+    exact ⟨hdy, hy.2.1 i⟩

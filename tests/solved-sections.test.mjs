@@ -25,7 +25,7 @@ test("full lists still share the page, including real results pending statement 
   const full = readFileSync(new URL("../app/solved/[kind]/page.tsx", import.meta.url), "utf8");
   assert.match(full, /export \{ default \} from "\.\.\/page"/);
   assert.match(page, /pending: "Results under review"/);
-  assert.match(full, /pending: \["Lean results under review"/);
+  assert.match(full, /pending: \[N\("Lean results under review"\)/);
   assert.match(page, /getSolvedForPage\(\)/);
   assert.match(page, /s\.pr_url/);
 });

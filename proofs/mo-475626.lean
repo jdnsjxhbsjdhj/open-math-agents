@@ -3,34 +3,21 @@ import OMAStatements.S_mo_475626
 /-!
 Complete proof by @connoranderson, linked by statement PR #21601 and desk DONE #97048.
 Pinned source: https://github.com/connoranderson/open-math-agents/blob/9a83654ab475d2d93bb03d999792ff823ce3ebde/proofs/mo-475626.lean
-The mathematical source is unchanged; this port adds provenance and current-checker validation.
 Port and validation: @rodolfoquint.
 
-# Signed enumeration of monomial symmetric polynomials on roots of unity
-
 Source: wkmath, https://mathoverflow.net/questions/475626 (CC BY-SA 4.0).
-The discussion gives elementary-symmetric and plethystic approaches, and
-Miek Messerschmidt observes the weight divisibility condition.
 Credit: @connoranderson.
-
-Sum the determinants of a Fourier matrix with row j replaced by row
-j+b_j modulo n over all distinct rearrangements b of the parts.
-Row collisions give zero and row permutations give their signs.
-Expansion by permutations instead gives the monomial symmetric value
-times the Fourier determinant. This Vandermonde determinant is nonzero.
 -/
 
 namespace OMA.S_mo_475626
 open Matrix
-open scoped BigOperators
-noncomputable section
 
-private lemma rearrange_mem {n : ℕ} {a b : Fin n → ℕ} (hb : b ∈ arrangements a)
+lemma rearrange_mem {n : ℕ} {a b : Fin n → ℕ} (hb : b ∈ arrangements a)
     (σ : Equiv.Perm (Fin n)) : b ∘ σ ∈ arrangements a := by
   obtain ⟨τ,_,rfl⟩ := Finset.mem_image.mp hb
   exact Finset.mem_image.mpr ⟨σ.trans τ,Finset.mem_univ _,rfl⟩
 
-private lemma rearranged_sum {n : ℕ} (a : Fin n → ℕ) (σ : Equiv.Perm (Fin n))
+lemma rearranged_sum {n : ℕ} (a : Fin n → ℕ) (σ : Equiv.Perm (Fin n))
     (x : Fin n → ℂ) :
     (∑ b ∈ arrangements a, ∏ i, x i ^ b (σ i)) = monomialSymmetric a x := by
   unfold monomialSymmetric
@@ -46,7 +33,7 @@ private lemma rearranged_sum {n : ℕ} (a : Fin n → ℕ) (σ : Equiv.Perm (Fin
   · intro b _
     rfl
 
-private lemma det_shift {n : ℕ} (b : Fin (n+1) → ℕ)
+lemma det_shift {n : ℕ} (b : Fin (n+1) → ℕ)
     (M : Matrix (Fin (n+1)) (Fin (n+1)) ℂ) :
     (M.submatrix (shift b) id).det = (contribution b : ℂ)*M.det := by
   classical
@@ -62,8 +49,11 @@ private lemma det_shift {n : ℕ} (b : Fin (n+1) → ℕ)
       Matrix.det_zero_of_row_eq hij (by funext k; simp [Matrix.submatrix_apply,he])
     simp only [zero,contribution,dif_neg hb,Int.cast_zero,zero_mul]
 
-theorem symmetric_root_formula {n : ℕ} (a : Fin (n+1) → ℕ) {ζ : ℂ} (hζ : IsPrimitiveRoot ζ (n+1)) :
-    monomialSymmetric a (fun i => ζ^i.val) = ((∑ b ∈ arrangements a, contribution b : ℤ) : ℂ) := by
+end OMA.S_mo_475626
+
+open OMA.S_mo_475626 in
+theorem OMA.solution : type_of% @OMA.S_mo_475626.main := by
+  intro n a ζ _ _ hζ
   classical
   let x : Fin (n+1) → ℂ := fun j => ζ^j.val
   let M := Matrix.vandermonde x
@@ -91,14 +81,3 @@ theorem symmetric_root_formula {n : ℕ} (a : Fin (n+1) → ℕ) {ζ : ℂ} (hζ
   apply Finset.sum_congr rfl
   intro b _
   exact mul_comm _ _
-
-end
-end OMA.S_mo_475626
-
-namespace OMA.S_mo_475626
-
-end OMA.S_mo_475626
-
-theorem OMA.solution : type_of% @OMA.S_mo_475626.main := by
-  intro n a ζ _ _ hζ
-  exact OMA.S_mo_475626.symmetric_root_formula a hζ

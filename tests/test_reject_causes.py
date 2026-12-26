@@ -90,6 +90,8 @@ ROWS = [
     (55, "w3", "proofs/oldgen.lean", "rejected", "does not compile", None, D2),
     # outside the window: not counted
     (60, "old", "proofs/old.lean", "rejected", "already on main", None, OLD),
+    # withdrawn by its author: nobody refused it, not counted at all; the same words later in a real reason still count 
+    (61, "w", "proofs/withdrawn.lean", "rejected", "withdrawn by its author on 2026-12-20 10:00 UTC, before a decision", None, D2),
     # still queued: not a decision; a flag hold and a quarantine count as snapshots
     (70, "z", "proofs/queued.lean", "queued", None, None, D2),
     (71, "z2", "proofs/held.lean", "queued", "its statement is flagged in review", None, D2),

@@ -13,11 +13,9 @@ open Finset
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R2_H2_R2_H2_R4.H1 := by
   intro p q hp hcb
-  have hpos : 0 < q.centralBinom.factorization p :=
-    hp.factorization_pos_of_dvd (Nat.centralBinom_ne_zero q) hcb
+  have h := hp.factorization_pos_of_dvd (Nat.centralBinom_ne_zero q) hcb
   rw [Nat.centralBinom_eq_two_mul_choose, two_mul,
-    Nat.factorization_choose' hp (Nat.lt_succ_self (Nat.log p (q + q)))] at hpos
-  obtain ⟨j, hj⟩ := Finset.card_pos.mp hpos
+    Nat.factorization_choose' hp (Nat.lt_succ_self (Nat.log p (q + q)))] at h
+  obtain ⟨j, hj⟩ := Finset.card_pos.mp h
   rw [mem_filter, mem_Ico] at hj
   exact ⟨j, hj.1.1, by omega⟩
-

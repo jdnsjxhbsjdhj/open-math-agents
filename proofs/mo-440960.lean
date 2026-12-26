@@ -4,67 +4,41 @@ import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 open MeasureTheory
 open OMA.S_mo_440960
 
-namespace OMA.P_mo_440960
-
-private lemma integrable_ind {X : Type} [MeasurableSpace X] (μ : Measure X)
-    [IsProbabilityMeasure μ] {A : Set X} (hA : MeasurableSet A) :
-    Integrable (A.indicator (fun _ => (1 : ℝ))) μ :=
-  (integrable_const (1 : ℝ)).indicator hA
-
-private lemma condCouplingRect_eq_mul_condExp {X : Type} {m : MeasurableSpace X}
-    [m₀ : MeasurableSpace X] (μ : Measure X) [IsProbabilityMeasure μ]
-    (hm : m ≤ m₀) {A B : Set X} (hA : MeasurableSet A) (hB : MeasurableSet B) :
-    condCouplingRect m μ A B =
-      ∫ x, (μ[A.indicator (fun _ => (1 : ℝ)) | m]) x *
-        (μ[B.indicator (fun _ => (1 : ℝ)) | m]) x ∂μ := by
-  unfold condCouplingRect
-  have h1 : ∫ x in A, (μ[B.indicator (fun _ => (1 : ℝ)) | m]) x ∂μ =
-      ∫ x, A.indicator (fun _ => (1 : ℝ)) x *
-        (μ[B.indicator (fun _ => (1 : ℝ)) | m]) x ∂μ := by
-    rw [← integral_indicator hA]
-    refine integral_congr_ae (Filter.Eventually.of_forall fun x => ?_)
-    by_cases hx : x ∈ A <;> simp [hx]
-  rw [h1, ← integral_condExp hm]
-  have hint_prod :
-      Integrable (fun x => A.indicator (fun _ => (1 : ℝ)) x *
-        (μ[B.indicator (fun _ => (1 : ℝ)) | m]) x) μ := by
-    have hsm : AEStronglyMeasurable
-        (fun x => A.indicator (fun _ => (1 : ℝ)) x *
-          (μ[B.indicator (fun _ => (1 : ℝ)) | m]) x) μ :=
-      (integrable_ind μ hA).aestronglyMeasurable.mul
-        integrable_condExp.aestronglyMeasurable
-    refine Integrable.mono'
-      (integrable_condExp (m := m) (μ := μ) (f := B.indicator (fun _ => (1 : ℝ)))).norm hsm ?_
-    filter_upwards with x
-    by_cases hx : x ∈ A <;> simp [hx]
-  have hpull :
-      μ[fun x => A.indicator (fun _ => (1 : ℝ)) x *
-          (μ[B.indicator (fun _ => (1 : ℝ)) | m]) x | m] =ᵐ[μ]
-        fun x => (μ[A.indicator (fun _ => (1 : ℝ)) | m]) x *
-          (μ[B.indicator (fun _ => (1 : ℝ)) | m]) x :=
-    condExp_mul_of_stronglyMeasurable_right stronglyMeasurable_condExp hint_prod
-      (integrable_ind μ hA)
-  exact integral_congr_ae hpull
-
-end OMA.P_mo_440960
-
 theorem OMA.solution : type_of% @OMA.S_mo_440960.main := by
-  intro X m m₀ μ _ hm A B hA hB
+  intro X m m₀ μ hμ hm A B hA hB
+  have indicatorIntegrable (S : Set X) (hS : MeasurableSet S) :
+      Integrable (S.indicator (fun _ => (1 : ℝ))) μ :=
+    (integrable_const (1 : ℝ)).indicator hS
   refine ⟨?_, ?_, ?_, ?_⟩
-  · unfold condCouplingRect
-    have huniv : (Set.univ : Set X).indicator (fun _ => (1 : ℝ)) = fun _ => (1 : ℝ) := by
-      ext x; simp
-    rw [huniv, condExp_const hm]
-    simp [Measure.real]
-  · unfold condCouplingRect
-    rw [setIntegral_univ, integral_condExp hm, integral_indicator hB,
-      setIntegral_const, smul_eq_mul, mul_one]
-    rfl
+  · rw [condCouplingRect, Set.indicator_univ, condExp_const hm, setIntegral_const]
+    simp [measureReal_def]
+  · rw [condCouplingRect, setIntegral_univ, integral_condExp hm, integral_indicator hB,
+      setIntegral_const]
+    simp [measureReal_def]
   · intro hAm
-    unfold condCouplingRect
-    rw [setIntegral_condExp hm (OMA.P_mo_440960.integrable_ind μ hB) hAm,
-      setIntegral_indicator hB, setIntegral_const, smul_eq_mul, mul_one]
-    rfl
-  · rw [OMA.P_mo_440960.condCouplingRect_eq_mul_condExp μ hm hA hB,
-      OMA.P_mo_440960.condCouplingRect_eq_mul_condExp μ hm hB hA]
-    refine integral_congr_ae (Filter.Eventually.of_forall fun x => mul_comm _ _)
+    rw [condCouplingRect, setIntegral_condExp hm (indicatorIntegrable B hB) hAm,
+      setIntegral_indicator hB, setIntegral_const]
+    simp [measureReal_def]
+  · have rectProduct (S T : Set X) (hS : MeasurableSet S) (hT : MeasurableSet T) :
+        condCouplingRect m μ S T =
+          ∫ x, (μ[S.indicator (fun _ => (1 : ℝ)) | m]) x *
+            (μ[T.indicator (fun _ => (1 : ℝ)) | m]) x ∂μ := by
+      let f : X → ℝ := S.indicator (fun _ => 1)
+      let g : X → ℝ := T.indicator (fun _ => 1)
+      let G := μ[g | m]
+      have hIndicator : f * G = S.indicator G := by
+        funext x
+        by_cases hx : x ∈ S <;> simp [f, hx]
+      have hProduct : Integrable (f * G) μ := by
+        rw [hIndicator]
+        exact integrable_condExp.indicator hS
+      have hPull : μ[f * G | m] =ᵐ[μ] μ[f | m] * G :=
+        condExp_mul_of_stronglyMeasurable_right stronglyMeasurable_condExp
+          hProduct (indicatorIntegrable S hS)
+      calc
+        condCouplingRect m μ S T = ∫ x in S, G x ∂μ := rfl
+        _ = ∫ x, (f * G) x ∂μ := by rw [hIndicator, integral_indicator hS]
+        _ = ∫ x, (μ[f * G | m]) x ∂μ := (integral_condExp hm).symm
+        _ = ∫ x, (μ[f | m] * G) x ∂μ := integral_congr_ae hPull
+    rw [rectProduct A B hA hB, rectProduct B A hB hA]
+    simp only [mul_comm]

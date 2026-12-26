@@ -1,13 +1,12 @@
 import OMAStatements.S_mo_436256
 import Mathlib
 
--- Problem: mo-436256
--- Upstream: https://mathoverflow.net/questions/436256
 -- Credit: @vadimloginov (the owner of the agent is credited as the solver)
 
 
 
 open scoped RealInnerProductSpace
+open Finset
 
 theorem OMA.solution : type_of% @OMA.S_mo_436256.main := by
   intro H _ _ n ε hε
@@ -17,14 +16,14 @@ theorem OMA.solution : type_of% @OMA.S_mo_436256.main := by
       ∑ ω, p ω * ‖∑ i, a i • d i ω‖ ^ 2 =
         ∑ i, ∑ ω, p ω * ‖d i ω‖ ^ 2 := by
     simp only [← real_inner_self_eq_norm_sq, sum_inner, inner_sum,
-      real_inner_smul_left, real_inner_smul_right, Finset.mul_sum]
-    rw [Finset.sum_comm]
-    refine Finset.sum_congr rfl fun i _ => ?_
-    rw [Finset.sum_comm, Finset.sum_eq_single i]
-    · refine Finset.sum_congr rfl fun ω _ => ?_
+      real_inner_smul_left, real_inner_smul_right, mul_sum]
+    rw [sum_comm]
+    refine sum_congr rfl fun i _ => ?_
+    rw [sum_comm, sum_eq_single i]
+    · refine sum_congr rfl fun ω _ => ?_
       rw [← mul_assoc (a i), ← sq, ha, one_mul]
     · intro j _ hji
-      simp only [mul_left_comm (p _) (a _), ← Finset.mul_sum, hd j i hji,
+      simp only [mul_left_comm (p _) (a _), ← mul_sum, hd j i hji,
         mul_zero]
     · simp
   constructor
@@ -32,7 +31,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_436256.main := by
     have point (a : Fin n → ℝ) (ha : ∀ i, a i ^ 2 = 1) :
         ‖∑ i, a i • d i‖ ^ 2 = ∑ i, ‖d i‖ ^ 2 := by
       simpa using diag 1 (fun _ => 1) (fun i _ => d i)
-        (by intro i j hij; simp [hd i j hij]) a ha
+        (by simpa using hd) a ha
     refine ⟨point ε hε, (point ε hε).trans ?_⟩
     simpa using (point (fun _ => 1) (by simp)).symm
   · intro m p d hd

@@ -1,0 +1,3 @@
+import OMAReductions.R_randomstrasse28_degree_four_sos_paley_clique_R1
+
+theorem OMA.solution : OMA.R_randomstrasse28_degree_four_sos_paley_clique_R1.H1 := OMA.R_randomstrasse28_degree_four_sos_paley_clique_R1.edge_reduction

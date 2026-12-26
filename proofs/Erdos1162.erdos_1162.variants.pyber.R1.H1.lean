@@ -77,26 +77,23 @@ open Equiv OMA.Erdos1162LowerBoundH1 in
 theorem OMA.solution : OMA.R_Erdos1162_erdos_1162_variants_pyber_R1.H1 := by
   unfold OMA.R_Erdos1162_erdos_1162_variants_pyber_R1.H1
   intro n
-  have hcard : Fintype.card ((Fin (n / 2 / 2) ⊕ Fin (n / 2 - n / 2 / 2)) × ZMod 2) ≤
+  have hc : Fintype.card ((Fin (n / 2 / 2) ⊕ Fin (n / 2 - n / 2 / 2)) × ZMod 2) ≤
       Fintype.card (Fin n) := by
-    simp only [Fintype.card_prod, Fintype.card_sum, Fintype.card_fin, ZMod.card]
+    simp [Fintype.card_prod, Fintype.card_sum]
     omega
-  obtain ⟨ι⟩ := Function.Embedding.nonempty_of_card_le hcard
-  let F : (Fin (n / 2 - n / 2 / 2) → Fin (n / 2 / 2) → ZMod 2) → Subgroup (Perm (Fin n)) :=
-    fun M => ((AddSubgroup.toSubgroup (graph _ _ M)).map (T _)).map (Perm.viaEmbeddingHom ι)
-  have hF : Function.Injective F := by
-    intro M M' h
-    apply graph_injective
-    apply AddSubgroup.toSubgroup.injective
-    apply Subgroup.map_injective (T_injective _)
-    exact Subgroup.map_injective (Perm.viaEmbeddingHom_injective ι) h
+  obtain ⟨ι⟩ := Function.Embedding.nonempty_of_card_le hc
+  let F M := ((AddSubgroup.toSubgroup (graph _ _ M)).map (T _)).map
+    (Perm.viaEmbeddingHom ι)
+  have hF : Function.Injective F := fun M M' h =>
+    graph_injective _ _ (AddSubgroup.toSubgroup.injective
+      (Subgroup.map_injective (T_injective _)
+        (Subgroup.map_injective (Perm.viaEmbeddingHom_injective ι) h)))
   have : Finite (Subgroup (Perm (Fin n))) :=
     Finite.of_injective (fun H : Subgroup (Perm (Fin n)) => (H : Set (Perm (Fin n))))
       SetLike.coe_injective
   have hle := Nat.card_le_card_of_injective F hF
   unfold Erdos1162.f
-  calc 2 ^ ((n / 2 / 2) * (n / 2 - n / 2 / 2))
-        = Nat.card (Fin (n / 2 - n / 2 / 2) → Fin (n / 2 / 2) → ZMod 2) := by
-          rw [Nat.card_eq_fintype_card, Fintype.card_fun, Fintype.card_fun, ZMod.card,
-            Fintype.card_fin, Fintype.card_fin, ← pow_mul]
+  calc
+    _ = Nat.card (Fin (n / 2 - n / 2 / 2) → Fin (n / 2 / 2) → ZMod 2) := by
+      simp [Nat.card_eq_fintype_card, Fintype.card_fun, ← pow_mul]
     _ ≤ _ := hle

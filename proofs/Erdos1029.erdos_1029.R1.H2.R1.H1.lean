@@ -27,21 +27,18 @@ theorem OMA.solution : OMA.R_Erdos1029_erdos_1029_R1_H2_R1.H1 := by
         intro T hTS
         by_cases hne : (S \ T).Nonempty
         · obtain ⟨j, hj⟩ := hne
-          have hjS : j ∈ S := (mem_sdiff.mp hj).1
-          have hjT : j ∉ T := (mem_sdiff.mp hj).2
+          obtain ⟨hjS, hjT⟩ := mem_sdiff.mp hj
           have hih := ih (S.erase j) (erase_ssubset hjS) ((erase_subset j S).trans hSI)
           have hTe : T ⊆ S.erase j := fun a ha => mem_erase.mpr ⟨fun h => hjT (h ▸ ha), hTS ha⟩
-          have h1 := hih.1 T hTe
           have h2 := hih.2 j (hSI hjS) (notMem_erase j S)
           have hsd : S \ T = insert j (S.erase j \ T) := by
             ext a; simp only [mem_sdiff, mem_insert, mem_erase]; grind
-          have h1xj : 0 ≤ 1 - x j := by linarith [(hx j (hSI hjS)).2]
           rw [hsd, prod_insert (by simp), mul_assoc]
           rw [show W S = W (S.erase j) - B j (S.erase j) by rw [← hWin, insert_erase hjS]]
-          nlinarith [mul_le_mul_of_nonneg_left h1 h1xj]
-        · rw [not_nonempty_iff_eq_empty.mp hne, prod_empty, one_mul]
-          have : T = S := subset_antisymm hTS (sdiff_eq_empty_iff_subset.mp (not_nonempty_iff_eq_empty.mp hne))
-          rw [this]
+          exact (mul_le_mul_of_nonneg_left (hih.1 T hTe)
+            (sub_nonneg.mpr (hx j (hSI hjS)).2.le)).trans (by linarith)
+        · have he := not_nonempty_iff_eq_empty.mp hne
+          rw [he, prod_empty, one_mul, subset_antisymm hTS (sdiff_eq_empty_iff_subset.mp he)]
       refine ⟨hratio, fun i hi hiS => ?_⟩
       let T := S \ Γ i
       have hTS : T ⊆ S := sdiff_subset
@@ -56,27 +53,22 @@ theorem OMA.solution : OMA.R_Erdos1029_erdos_1029_R1_H2_R1.H1 := by
         by_contra h; exact haT (mem_sdiff.mpr ⟨haS, h⟩)
       have hprod : ∏ j ∈ Γ i, (1 - x j) ≤ ∏ j ∈ S \ T, (1 - x j) := by
         rw [← prod_sdiff hsub]
-        have hnn : 0 ≤ ∏ j ∈ S \ T, (1 - x j) :=
-          prod_nonneg fun j hj => by linarith [(hx j (hSI (sdiff_subset hj))).2]
-        have hle : ∏ j ∈ Γ i \ (S \ T), (1 - x j) ≤ 1 := prod_le_one
-          (fun j hj => by linarith [(hx j (hΓ i hi (mem_sdiff.mp hj).1)).2])
-          (fun j hj => by linarith [(hx j (hΓ i hi (mem_sdiff.mp hj).1)).1])
-        nlinarith
-      have hWT : 0 ≤ W T := sum_nonneg fun ω _ => hw ω
-      have hxi : 0 ≤ x i := (hx i hi).1
-      calc B i S ≤ p i * W T := hB1.trans hB2
-        _ ≤ (x i * ∏ j ∈ Γ i, (1 - x j)) * W T := mul_le_mul_of_nonneg_right (hp i hi) hWT
-        _ ≤ (x i * ∏ j ∈ S \ T, (1 - x j)) * W T :=
-          mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hprod hxi) hWT
-        _ = x i * ((∏ j ∈ S \ T, (1 - x j)) * W T) := by ring
-        _ ≤ x i * W S := mul_le_mul_of_nonneg_left (hratio T hTS) hxi
+        apply mul_le_of_le_one_left
+        · exact prod_nonneg fun j hj => sub_nonneg.mpr (hx j (hSI (sdiff_subset hj))).2.le
+        · exact prod_le_one
+            (fun j hj => sub_nonneg.mpr (hx j (hΓ i hi (sdiff_subset hj))).2.le)
+            (fun j hj => sub_le_self _ (hx j (hΓ i hi (sdiff_subset hj))).1)
+      have hxi := (hx i hi).1
+      refine (hB1.trans hB2).trans ((mul_le_mul_of_nonneg_right
+        ((hp i hi).trans (mul_le_mul_of_nonneg_left hprod hxi))
+        (show 0 ≤ W T from sum_nonneg fun ω _ => hw ω)).trans ?_)
+      rw [mul_assoc]
+      exact mul_le_mul_of_nonneg_left (hratio T hTS) hxi
   have hfin := (hclaim I subset_rfl).1 ∅ (empty_subset I)
   rw [sdiff_empty] at hfin
   have hWI : 0 < W I := lt_of_lt_of_le
-    (mul_pos (prod_pos fun j hj => by linarith [(hx j hj).2]) (by simpa [W] using hpos)) hfin
+    (mul_pos (prod_pos fun j hj => sub_pos.mpr (hx j hj).2) (by simpa [W] using hpos)) hfin
   by_contra h
   have hempty : univ.filter (fun ω : Fin M => ∀ j ∈ I, ω ∉ E j) = ∅ :=
     eq_empty_iff_forall_notMem.mpr fun ω hω => h ⟨ω, (mem_filter.mp hω).2⟩
-  dsimp [W] at hWI
-  rw [hempty, sum_empty] at hWI
-  exact lt_irrefl _ hWI
+  simp [W, hempty] at hWI

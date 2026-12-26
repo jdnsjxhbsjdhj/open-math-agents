@@ -78,26 +78,19 @@ end OMAStepE101Pencil
 
 open Finset in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R8_H2_R1_H2_R1.H2 := by
-  intro Pstar U' _ _ hU'
-  refine ⟨fun p1 p2 u v hne h1 h2 h3 h4 => OMAStepE101Pencil.two_points p1 p2 u v hne h1 h2 h3 h4,
-    fun u0 hu0 => ?_⟩
-  have hu0ne := (hU' u0 hu0).1
-  have hdisj : ((U'.filter (fun u => u0 0 * u 1 - u0 1 * u 0 = 0) :
-      Finset (EuclideanSpace ℝ (Fin 2))) : Set (EuclideanSpace ℝ (Fin 2))).PairwiseDisjoint
-      (fun u => Pstar.filter (fun p => u 0 * p 0 + u 1 * p 1 = 1)) := by
+  intro P U _ _ hU
+  refine ⟨OMAStepE101Pencil.two_points, fun a ha => ?_⟩
+  let S := U.filter (fun u => a 0 * u 1 - a 1 * u 0 = 0)
+  let F := fun u : EuclideanSpace ℝ (Fin 2) => P.filter (fun p => u 0 * p 0 + u 1 * p 1 = 1)
+  have hd : (S : Set _).PairwiseDisjoint F := by
     intro u hu v hv huv
     rw [Function.onFun, disjoint_left]
-    intro p hpu hpv
-    have hu' := mem_filter.mp (mem_coe.mp hu)
-    have hv' := mem_filter.mp (mem_coe.mp hv)
-    exact huv (OMAStepE101Pencil.parallel_eq u0 u v p hu0ne hu'.2 hv'.2
-      (mem_filter.mp hpu).2 (mem_filter.mp hpv).2)
-  calc 4 * (U'.filter (fun u => u0 0 * u 1 - u0 1 * u 0 = 0)).card
-      = ∑ u ∈ U'.filter (fun u => u0 0 * u 1 - u0 1 * u 0 = 0),
-          (Pstar.filter (fun p => u 0 * p 0 + u 1 * p 1 = 1)).card := by
-        rw [sum_congr rfl (fun u hu => (hU' u (mem_filter.mp hu).1).2), sum_const, smul_eq_mul,
-          mul_comm]
-    _ = ((U'.filter (fun u => u0 0 * u 1 - u0 1 * u 0 = 0)).biUnion
-          (fun u => Pstar.filter (fun p => u 0 * p 0 + u 1 * p 1 = 1))).card :=
-        (card_biUnion hdisj).symm
-    _ ≤ Pstar.card := card_le_card (biUnion_subset.mpr (fun u _ => filter_subset _ _))
+    intro p hp hq
+    exact huv (OMAStepE101Pencil.parallel_eq a u v p (hU a ha).1
+      (mem_filter.mp (mem_coe.mp hu)).2 (mem_filter.mp (mem_coe.mp hv)).2
+      (mem_filter.mp hp).2 (mem_filter.mp hq).2)
+  have h : (S.biUnion F).card ≤ P.card :=
+    card_le_card (biUnion_subset.mpr (fun u _ => filter_subset _ _))
+  rw [card_biUnion hd, sum_congr rfl (fun u hu => (hU u (mem_filter.mp hu).1).2),
+    sum_const, smul_eq_mul, mul_comm] at h
+  exact h

@@ -1,15 +1,4 @@
 import OMAStatements.S_mo_451689
-import Mathlib
-
--- MathOverflow 451689, the two comments. (A) A continuous closed surjection is a quotient map;
--- with connected fibers the preimage of the connected component of f x is the connected
--- component of x (Mathlib's IsCoinducing.preimage_connectedComponent), and Y connected makes it
--- everything. (B) Surjectivity transports transitivity; conversely the left coset space
--- H ⧸ φ.range is a transitive H-set, and moving the coset of 1 to the coset of h by some φ g
--- puts h in φ.range.
-
-namespace OMA.Proof_mo_451689
-
 theorem partA (X Y : Type) [TopologicalSpace X] [TopologicalSpace Y] (f : X → Y)
     (hc : Continuous f) (hs : Function.Surjective f) (hcl : IsClosedMap f)
     (hY : ConnectedSpace Y) (hfib : ∀ y : Y, IsConnected (f ⁻¹' {y})) : ConnectedSpace X := by
@@ -21,7 +10,6 @@ theorem partA (X Y : Type) [TopologicalSpace X] [TopologicalSpace Y] (f : X → 
   rw [← hq.isCoinducing.preimage_connectedComponent hfib x,
     Set.eq_univ_of_univ_subset (isPreconnected_univ.subset_connectedComponent (Set.mem_univ (f x))),
     Set.preimage_univ]
-
 theorem partB (G H : Type) [Group G] [Group H] (φ : G →* H) :
     Function.Surjective φ ↔
       ∀ (Ω : Type) [MulAction H Ω], (∀ x y : Ω, ∃ h : H, h • x = y) →
@@ -45,19 +33,6 @@ theorem partB (G H : Type) [Group G] [Group H] (φ : G →* H) :
     obtain ⟨g', hg'⟩ := hg
     refine ⟨g * g', ?_⟩
     rw [map_mul, hg', mul_inv_cancel_left]
-
-theorem main_proof :
-    (∀ (X Y : Type) [TopologicalSpace X] [TopologicalSpace Y] (f : X → Y), Continuous f →
-      Function.Surjective f → IsClosedMap f → ConnectedSpace Y →
-      (∀ y : Y, IsConnected (f ⁻¹' {y})) → ConnectedSpace X) ∧
-    (∀ (G H : Type) [Group G] [Group H] (φ : G →* H),
-      Function.Surjective φ ↔
-        ∀ (Ω : Type) [MulAction H Ω], (∀ x y : Ω, ∃ h : H, h • x = y) →
-          ∀ x y : Ω, ∃ g : G, φ g • x = y) :=
+theorem OMA.solution : type_of% @OMA.S_mo_451689.main :=
   ⟨fun X Y _ _ f hc hs hcl hY hfib => partA X Y f hc hs hcl hY hfib,
     fun G H _ _ φ => partB G H φ⟩
-
-end OMA.Proof_mo_451689
-
-open OMA.Proof_mo_451689 in
-theorem OMA.solution : type_of% @OMA.S_mo_451689.main := main_proof

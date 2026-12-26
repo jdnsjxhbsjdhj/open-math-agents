@@ -1,6 +1,4 @@
 import OMAReductions.R_Erdos644_erdos_644_parts_ii_R1_H1_R1
-import Mathlib
-open Finset
 
 /-! Any three uniform edges on fewer than `3*k` vertices admit a two-point transversal. -/
 open Finset
@@ -18,7 +16,7 @@ theorem OMA.solution : OMA.R_Erdos644_erdos_644_parts_ii_R1_H1_R1.H1 := by
   · obtain ⟨a,b,_,hab⟩ := card_eq_two.mp h
     obtain ⟨x,hx⟩ := hne a (by simp [hab]); obtain ⟨y,hy⟩ := hne b (by simp [hab]); subst E
     refine ⟨{x,y}, card_le_two, ?_⟩
-    simp only [mem_coe, mem_insert, mem_singleton]; grind
+    grind
   · obtain ⟨a,b,c,_,_,_,habc⟩ := card_eq_three.mp h
     have ha := hu a (by simp [habc]); have hb := hu b (by simp [habc]); have hc := hu c (by simp [habc])
     obtain ⟨x,hx⟩ := hne a (by simp [habc]); obtain ⟨y,hy⟩ := hne b (by simp [habc]); obtain ⟨z,hz⟩ := hne c (by simp [habc]); subst E
@@ -30,10 +28,10 @@ theorem OMA.solution : OMA.R_Erdos644_erdos_644_parts_ii_R1_H1_R1.H1 := by
           omega
         · obtain ⟨w,hw,hv⟩ := not_disjoint_iff.mp d₃
           refine ⟨{x,w},card_le_two,?_⟩
-          simp only [mem_coe,mem_insert,mem_singleton]; grind
+          grind
       · obtain ⟨w,hw,hv⟩ := not_disjoint_iff.mp d₂
         refine ⟨{y,w},card_le_two,?_⟩
-        simp only [mem_coe,mem_insert,mem_singleton]; grind
+        grind
     · obtain ⟨w,hw,hv⟩ := not_disjoint_iff.mp d₁
       refine ⟨{z,w},card_le_two,?_⟩
-      simp only [mem_coe,mem_insert,mem_singleton]; grind
+      grind

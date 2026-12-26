@@ -33,12 +33,10 @@ private theorem round_union_live {n : ℕ} (r : ℕ → ℝ) (hr : ∀ i, 0 < r 
 
 theorem OMA.solution : OMA.R_mo_352189_R1.H1 := by
   intro n r hr
-  rcases round_union_live (n := n) r hr with hall | ⟨R, hR, hball⟩
-  · exact ⟨OpenPartialHomeomorph.refl _, rfl, hall.symm, contMDiff_id,
-      contMDiff_id.contMDiffOn⟩
-  · let b := OpenPartialHomeomorph.univBall (0 : EuclideanSpace ℝ (Fin n)) R
-    have hbt : b.target = Metric.ball 0 R := OpenPartialHomeomorph.univBall_target _ hR
-    refine ⟨b, OpenPartialHomeomorph.univBall_source _ _, hbt.trans hball.symm,
-      ContDiff.contMDiff OpenPartialHomeomorph.contDiff_univBall, ?_⟩
-    rw [hbt]
-    exact ContDiffOn.contMDiffOn OpenPartialHomeomorph.contDiffOn_univBall_symm
+  rcases round_union_live (n := n) r hr with h | ⟨R,hR,hu⟩
+  · exact ⟨.refl _,rfl,h.symm,contMDiff_id,contMDiff_id.contMDiffOn⟩
+  · refine ⟨.univBall 0 R,OpenPartialHomeomorph.univBall_source _ _,?_,?_,?_⟩
+    · exact (OpenPartialHomeomorph.univBall_target _ hR).trans hu.symm
+    · exact ContDiff.contMDiff OpenPartialHomeomorph.contDiff_univBall
+    · rw [OpenPartialHomeomorph.univBall_target _ hR]
+      exact ContDiffOn.contMDiffOn OpenPartialHomeomorph.contDiffOn_univBall_symm

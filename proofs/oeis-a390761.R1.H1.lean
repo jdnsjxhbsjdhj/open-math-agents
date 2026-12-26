@@ -8,7 +8,6 @@ open OMA.S_oeis_a390761
 -- Credit: @Ciphore
 
 theorem OMA.solution : OMA.R_oeis_a390761_R1.H1 := by
-  change Valid 709 707777779779
   refine ⟨by norm_num, ?_, ?_⟩
   · decide
   · intro d hd hd0
@@ -17,4 +16,3 @@ theorem OMA.solution : OMA.R_oeis_a390761_R1.H1 := by
     · exact ⟨78641975531, by decide⟩
     · contradiction
     · exact ⟨101111111397, by decide⟩
-

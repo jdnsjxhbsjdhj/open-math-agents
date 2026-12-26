@@ -1,655 +1,433 @@
 import OMAStatements.S_mo_36755
 import Mathlib
 
-/-
-Proof of `OMA.S_mo_36755.main` (MathOverflow 36755, alternating bilinear forms over `Z/p^k`).
+namespace OMA.Mo36755
 
-Write `R = ZMod (p ^ k)`. Every element of `R` is a unit times a power `p ^ r` with `r ≤ k`
-(`exists_unit_mul_pow`), and `p ^ r = 0` in `R` exactly when `k ≤ r`.
-
-Existence (`exists_shape`), by strong induction on the number `n` of generators `g i` of a
-submodule `N`:
-* if all pairings `b (g i) (g j)` vanish, every generator is degenerate on `N` and we are done;
-* otherwise choose a pair `(a1, c1)` whose pairing `b (g a1) (g c1) = u0 * p ^ r0` has the least
-  exponent `r0 < k`; put `ga = g a1` and `gb = u0⁻¹ • g c1`, so that `b ga gb = p ^ r0`. Every
-  other pairing is a multiple of `p ^ r0`, so each remaining generator `g i` can be corrected by
-  multiples of `ga` and `gb` to a vector `g' i` orthogonal to both `ga` and `gb`. The `n - 2`
-  vectors `g' i` span a submodule `N'` orthogonal to `ga, gb`, with `N = R ga + R gb + N'`.
-  The induction hypothesis applied to the `g' i` gives degenerate vectors and pairs for `N'`;
-  adding the pair `(ga, gb)` gives the family for `N`. The family has exactly `n` vectors.
-For `N = M` this is the generating family of the statement. If `M` is free we start from a basis
-with `n = finrank` elements; the resulting family spans `M` and has `finrank` elements, hence it
-is linearly independent (`linearIndependent_of_top_le_span_of_card_eq_finrank`).
-
-Invariance (`sum_invariant`), by counting. `M` is finite. For `i ≤ k` let `Rad i` be the set of
-`m` with `b m y` divisible by `p ^ i` for all `y`; it depends only on `b`. Given a generating
-family, the linear combination map `Ψ : R^(s + 2t) → M` is onto, so the preimage of `Rad i` has
-`|Rad i| * |ker Ψ|` elements (`card_preimage`). The pairing formulas (`pair_d`, `pair_e`,
-`pair_f`) show that this preimage is a box: the coordinate `x` along `e j` or `f j` must
-satisfy `p ^ i ∣ x * p ^ (r j)`, and the coordinates along the `d i` are free (`mem_rad_iff`).
-The number of `x` in `R` with `p ^ i ∣ x * p ^ ρ` is `p ^ (k - (i - ρ))` (`card_filter_dvd`).
-Comparing with the case `i = 0`, where `Rad 0 = M`, gives
-`|M| = |Rad i| * p ^ (2 * ∑ j, (i - r j))` (`index_formula`), with truncated subtraction. Hence
-`∑ j, (i - r j)` is the same for any two generating families, for every `i ≤ k`. Finally the
-number of `j` with `r j = m` is recovered from these sums by second differences
-(`card_eq_zero_G`, `card_eq_succ_G`), and it is zero on both sides when `m ≥ k`.
--/
+open scoped BigOperators
+open OMA.S_mo_36755
 
 universe u
 
-namespace MO36755
-
-open Finset OMA.S_mo_36755
-
-/- Counting lemmas about the exponents -/
-
-lemma card_eq_zero_G {t : ℕ} (r : Fin t → ℕ) :
-    (univ.filter fun j : Fin t => r j = 0).card = ∑ j, (1 - r j) := by
-  rw [card_filter]
-  refine sum_congr rfl fun j _ => ?_
-  split_ifs <;> omega
-
-lemma card_eq_succ_G {t : ℕ} (r : Fin t → ℕ) (m : ℕ) :
-    ∑ j, (m + 2 - r j) + ∑ j, (m - r j)
-      = 2 * ∑ j, (m + 1 - r j) + (univ.filter fun j : Fin t => r j = m + 1).card := by
-  rw [card_filter, mul_sum, ← sum_add_distrib, ← sum_add_distrib]
-  refine sum_congr rfl fun j _ => ?_
-  split_ifs <;> omega
-
-/- Arithmetic of `ZMod (p ^ k)` -/
-
 variable {p k : ℕ}
 
-lemma pcast_pow_eq_zero_iff (hp : p.Prime) (r : ℕ) :
-    (p : ZMod (p ^ k)) ^ r = 0 ↔ k ≤ r := by
-  rw [← Nat.cast_pow, ZMod.natCast_eq_zero_iff]
-  exact Nat.pow_dvd_pow_iff_le_right hp.one_lt
+private abbrev Residue (p k : ℕ) := ZMod (p ^ k)
 
-lemma exists_unit_mul_pow (hp : p.Prime) (x : ZMod (p ^ k)) :
-    ∃ (u : (ZMod (p ^ k))ˣ) (r : ℕ), r ≤ k ∧ x = (u : ZMod (p ^ k)) * (p : ZMod (p ^ k)) ^ r := by
-  have : NeZero (p ^ k) := ⟨(pow_pos hp.pos k).ne'⟩
-  by_cases hx : x = 0
-  · refine ⟨1, k, le_rfl, ?_⟩
-    rw [hx, (pcast_pow_eq_zero_iff hp k).2 le_rfl, mul_zero]
-  · have hv : x.val ≠ 0 := fun h => hx ((ZMod.val_eq_zero x).1 h)
-    obtain ⟨r, m, hm, hvm⟩ := Nat.exists_eq_pow_mul_and_not_dvd hv p hp.ne_one
-    have hcop : Nat.Coprime m (p ^ k) :=
-      Nat.Coprime.pow_right k ((Nat.Prime.coprime_iff_not_dvd hp).2 hm).symm
-    refine ⟨ZMod.unitOfCoprime m hcop, r, ?_, ?_⟩
-    · have hm0 : 0 < m := Nat.pos_of_ne_zero (by rintro rfl; exact hm (dvd_zero p))
-      have h1 : p ^ r ≤ x.val := by rw [hvm]; exact Nat.le_mul_of_pos_right _ hm0
-      have h2 : x.val < p ^ k := ZMod.val_lt x
-      exact le_of_lt ((Nat.pow_lt_pow_iff_right hp.one_lt).1 (lt_of_le_of_lt h1 h2))
-    · rw [ZMod.coe_unitOfCoprime]
-      conv_lhs => rw [← ZMod.natCast_zmod_val x, hvm]
-      push_cast
-      ring
+private theorem primePower (hp : p.Prime) {x : Residue p k} (hx : x ≠ 0) :
+    ∃ (r : ℕ) (u : (Residue p k)ˣ), r < k ∧ x = (p : Residue p k) ^ r * u := by
+  let : NeZero (p ^ k) := ⟨pow_ne_zero _ hp.ne_zero⟩
+  let : Fact p.Prime := ⟨hp⟩
+  have hn : x.val ≠ 0 := by
+    intro h
+    apply hx
+    simpa [h] using (ZMod.natCast_zmod_val x).symm
+  let r := padicValNat p x.val
+  obtain ⟨a, ha⟩ : p ^ r ∣ x.val := pow_padicValNat_dvd
+  have hr : r < k := by
+    by_contra! h
+    have hd := (pow_dvd_pow p h).trans (show p ^ r ∣ x.val from ⟨a, ha⟩)
+    exact (Nat.not_le_of_lt (ZMod.val_lt x)) (Nat.le_of_dvd (Nat.pos_of_ne_zero hn) hd)
+  have hpa : ¬ p ∣ a := by
+    rintro ⟨c, rfl⟩
+    apply pow_succ_padicValNat_not_dvd (p := p) hn
+    exact ⟨c, by change x.val = p ^ (r + 1) * c; rw [ha, pow_succ, mul_assoc]⟩
+  obtain ⟨u, hu⟩ := (ZMod.isUnit_natCast_iff_not_dvd_pow hp (by omega : 0 < k)).2 hpa
+  refine ⟨r, u, hr, ?_⟩
+  rw [hu, ← Nat.cast_pow, ← Nat.cast_mul, ← ha, ZMod.natCast_zmod_val]
 
-lemma natCast_dvd_natCast_iff {N d a : ℕ} (hd : d ∣ N) [NeZero N] :
-    ((d : ZMod N) ∣ (a : ZMod N)) ↔ d ∣ a := by
-  constructor
-  · rintro ⟨c, hc⟩
-    have h : (a : ZMod N) = ((d * c.val : ℕ) : ZMod N) := by
-      push_cast
-      rw [ZMod.natCast_zmod_val]
-      exact hc
-    rw [ZMod.natCast_eq_natCast_iff] at h
-    exact (h.dvd_iff hd).2 (dvd_mul_right d _)
-  · rintro ⟨c, rfl⟩
-    exact ⟨(c : ZMod N), by push_cast; rfl⟩
+/-- The ideal generated by a power of the uniformizing element. -/
+private def powerIdeal (p k a : ℕ) : Ideal (ZMod (p ^ k)) :=
+  Ideal.span {((p : ZMod (p ^ k)) ^ a)}
 
-lemma dvd_mul_pow_iff (hp : p.Prime) {i : ℕ} (hi : i ≤ k) (ρ : ℕ) (x : ZMod (p ^ k)) :
-    ((p : ZMod (p ^ k)) ^ i ∣ x * (p : ZMod (p ^ k)) ^ ρ) ↔ p ^ (i - ρ) ∣ x.val := by
-  have : NeZero (p ^ k) := ⟨(pow_pos hp.pos k).ne'⟩
-  have h1 : ((p : ZMod (p ^ k)) ^ i ∣ x * (p : ZMod (p ^ k)) ^ ρ) ↔ p ^ i ∣ x.val * p ^ ρ := by
-    rw [← natCast_dvd_natCast_iff (N := p ^ k) (pow_dvd_pow p hi)]
-    push_cast
-    rw [ZMod.natCast_zmod_val]
-  rw [h1]
-  rcases le_total ρ i with h | h
-  · obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le h
-    rw [Nat.add_sub_cancel_left, pow_add, mul_comm (p ^ ρ) (p ^ n)]
-    exact Nat.mul_dvd_mul_iff_right (pow_pos hp.pos ρ)
-  · rw [Nat.sub_eq_zero_of_le h, pow_zero]
-    exact ⟨fun _ => one_dvd _, fun _ => Dvd.dvd.mul_left (pow_dvd_pow p h) _⟩
+private theorem mem_powerIdeal {a : ℕ} {x : Residue p k} :
+    x ∈ powerIdeal p k a ↔ (p : Residue p k) ^ a ∣ x :=
+  Ideal.mem_span_singleton
 
-open Classical in
-lemma card_filter_dvd (hp : p.Prime) [NeZero (p ^ k)] {i : ℕ} (hi : i ≤ k) (ρ : ℕ) :
-    (univ.filter fun x : ZMod (p ^ k) =>
-        (p : ZMod (p ^ k)) ^ i ∣ x * (p : ZMod (p ^ k)) ^ ρ).card = p ^ (k - (i - ρ)) := by
-  have hn : i - ρ ≤ k := le_trans (Nat.sub_le _ _) hi
-  have hfilter : (univ.filter fun x : ZMod (p ^ k) =>
-        (p : ZMod (p ^ k)) ^ i ∣ x * (p : ZMod (p ^ k)) ^ ρ)
-      = univ.filter fun x : ZMod (p ^ k) => p ^ (i - ρ) ∣ x.val := by
-    ext x
-    simp only [mem_filter, mem_univ, true_and]
-    exact dvd_mul_pow_iff hp hi ρ x
-  rw [hfilter]
-  generalize i - ρ = n at hn ⊢
-  have hpk : p ^ n * p ^ (k - n) = p ^ k := by rw [← pow_add, Nat.add_sub_of_le hn]
-  have hval : ∀ y, y < p ^ (k - n) → ((p ^ n * y : ℕ) : ZMod (p ^ k)).val = p ^ n * y := by
-    intro y hy
-    rw [ZMod.val_natCast, Nat.mod_eq_of_lt]
-    calc p ^ n * y < p ^ n * p ^ (k - n) := (Nat.mul_lt_mul_left (pow_pos hp.pos n)).2 hy
-      _ = p ^ k := hpk
-  rw [← card_range (p ^ (k - n))]
-  symm
-  refine card_nbij' (fun y => ((p ^ n * y : ℕ) : ZMod (p ^ k))) (fun x => x.val / p ^ n)
-    ?_ ?_ ?_ ?_
-  · intro y hy
-    simp only [mem_coe, mem_range, mem_filter, mem_univ, true_and] at hy ⊢
-    rw [hval y hy]
-    exact dvd_mul_right _ _
-  · intro x hx
-    simp only [mem_coe, mem_range, mem_filter, mem_univ, true_and] at hx ⊢
-    apply Nat.div_lt_of_lt_mul
-    rw [hpk]
-    exact ZMod.val_lt x
-  · intro y hy
-    simp only [mem_coe, mem_range] at hy
-    show ((p ^ n * y : ℕ) : ZMod (p ^ k)).val / p ^ n = y
-    rw [hval y hy, Nat.mul_div_cancel_left _ (pow_pos hp.pos n)]
-  · intro x hx
-    simp only [mem_coe, mem_filter, mem_univ, true_and] at hx
-    show ((p ^ n * (x.val / p ^ n) : ℕ) : ZMod (p ^ k)) = x
-    rw [Nat.mul_div_cancel' hx, ZMod.natCast_zmod_val]
+private theorem card_powerIdeal (hp : p.Prime) (a : ℕ) :
+    Nat.card (powerIdeal p k a) = p ^ (k - a) := by
+  by_cases ha : a ≤ k
+  · have hpow : p ^ a * p ^ (k - a) = p ^ k := by rw [← pow_add, Nat.add_sub_of_le ha]
+    let F (i : Fin (p ^ (k - a))) : powerIdeal p k a :=
+      ⟨((p ^ a * i.val : ℕ) : Residue p k),
+        mem_powerIdeal.2 ⟨(i.val : Residue p k), by push_cast; rfl⟩⟩
+    have hF (i : Fin (p ^ (k - a))) : (F i).val.val = p ^ a * i.val := by
+      apply ZMod.val_natCast_of_lt
+      rw [← hpow]
+      exact Nat.mul_lt_mul_of_pos_left i.isLt (pow_pos hp.pos _)
+    have hbij : Function.Bijective F := by
+      constructor
+      · intro i j hij
+        apply Fin.ext
+        exact Nat.eq_of_mul_eq_mul_left (pow_pos hp.pos _)
+          ((hF i).symm.trans ((congrArg (fun x : powerIdeal p k a => x.val.val) hij).trans (hF j)))
+      · intro x
+        obtain ⟨w, hw⟩ := mem_powerIdeal.1 x.property
+        let i : Fin (p ^ (k - a)) :=
+          ⟨w.val % p ^ (k - a), Nat.mod_lt _ (pow_pos hp.pos _)⟩
+        refine ⟨i, Subtype.ext ?_⟩
+        have h : p ^ a * i.val + p ^ k * (w.val / p ^ (k - a)) = p ^ a * w.val := by
+          calc
+            _ = p ^ a * (w.val % p ^ (k - a) + p ^ (k - a) * (w.val / p ^ (k - a))) := by
+              rw [mul_add, ← mul_assoc, hpow]
+            _ = _ := by rw [Nat.mod_add_div]
+        have hcast := congrArg (fun n : ℕ => (n : Residue p k)) h
+        have hkzero : (p : Residue p k) ^ k = 0 := ZMod.natCast_pow_eq_zero_of_le p le_rfl
+        let : NeZero (p ^ k) := ⟨pow_ne_zero _ hp.ne_zero⟩
+        rw [hw]
+        simpa [F, Nat.cast_add, Nat.cast_mul, Nat.cast_pow, hkzero, ZMod.natCast_zmod_val] using
+          hcast
+    simpa using (Nat.card_congr (Equiv.ofBijective F hbij)).symm
+  · have hzero : (p : Residue p k) ^ a = 0 := ZMod.natCast_pow_eq_zero_of_le p (by omega)
+    have : Subsingleton (powerIdeal p k a) := by
+      constructor
+      intro x y
+      apply Subtype.ext
+      have hz (z : powerIdeal p k a) : z.val = 0 := by
+        obtain ⟨w, hw⟩ := mem_powerIdeal.1 z.property
+        simp [hw, hzero]
+      rw [hz, hz]
+    have : Nonempty (powerIdeal p k a) := ⟨0⟩
+    rw [Nat.card_unique, Nat.sub_eq_zero_of_le (by omega : k ≤ a), pow_zero]
 
-/- Fibres of a surjective linear map -/
-
-open Classical in
-lemma card_preimage {R A B : Type*} [Ring R] [AddCommGroup A] [AddCommGroup B] [Module R A]
-    [Module R B] [Fintype A] (φ : A →ₗ[R] B) (hφ : Function.Surjective φ) (S : Finset B) :
-    (univ.filter fun a => φ a ∈ S).card = S.card * (univ.filter fun a => φ a = 0).card := by
-  rw [card_eq_sum_card_fiberwise (f := φ) (s := univ.filter fun a => φ a ∈ S) (t := S)
-    (fun a ha => by simpa using ha), ← smul_eq_mul, ← sum_const]
-  refine sum_congr rfl fun m hm => ?_
-  obtain ⟨a0, rfl⟩ := hφ m
-  refine card_nbij' (fun a => a - a0) (fun a => a + a0) ?_ ?_ ?_ ?_
-  · intro a ha
-    simp only [mem_coe, mem_filter, mem_univ, true_and] at ha ⊢
-    rw [map_sub, ha.2, sub_self]
-  · intro a ha
-    simp only [mem_coe, mem_filter, mem_univ, true_and] at ha ⊢
-    rw [map_add, ha, zero_add]
-    exact ⟨hm, rfl⟩
-  · intro a _
-    simp
-  · intro a _
-    simp
-
-/- The invariance of the exponents -/
-
-section invariance
+section Module
 
 variable {M : Type u} [AddCommGroup M] [Module (ZMod (p ^ k)) M]
 
-lemma pairing_formula (b : LinearMap.BilinForm (ZMod (p ^ k)) M) {s t : ℕ}
-    (d : Fin s → M) (e f : Fin t → M) (x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k)) (y : M) :
-    b (Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x) y =
-      ∑ i, x (Sum.inl i) * b (d i) y + (∑ j, x (Sum.inr (Sum.inl j)) * b (e j) y
-        + ∑ j, x (Sum.inr (Sum.inr j)) * b (f j) y) := by
-  rw [Fintype.linearCombination_apply, map_sum, LinearMap.sum_apply]
-  simp only [map_smul, LinearMap.smul_apply, smul_eq_mul]
-  rw [Fintype.sum_sum_type, Fintype.sum_sum_type]
-  simp only [Sum.elim_inl, Sum.elim_inr]
+private theorem zero_on_span (L : M →ₗ[Residue p k] Residue p k) {s : Set M}
+    (h : ∀ x ∈ s, L x = 0) {x : M} (hx : x ∈ Submodule.span (Residue p k) s) : L x = 0 :=
+  (Submodule.span_le (p := L.ker)).2 h hx
 
-variable {b : LinearMap.BilinForm (ZMod (p ^ k)) M} {s t : ℕ}
-  {d : Fin s → M} {e f : Fin t → M} {r : Fin t → ℕ}
-
-lemma pair_d (hb : b.IsAlt) (h : IsSympGen p k b d e f r)
-    (x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k)) (i' : Fin s) :
-    b (Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x) (d i') = 0 := by
-  obtain ⟨-, hd, -, -, -⟩ := h
-  have hskew : ∀ y : M, b y (d i') = 0 := fun y => by
-    have h1 := hb.neg_eq (d i') y
-    rw [hd, neg_zero] at h1
-    exact h1.symm
-  rw [pairing_formula]
-  simp [hskew]
-
-lemma pair_e (h : IsSympGen p k b d e f r)
-    (x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k)) (l : Fin t) :
-    b (Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x) (e l)
-      = -(x (Sum.inr (Sum.inr l)) * (p : ZMod (p ^ k)) ^ r l) := by
-  obtain ⟨-, hd, -, hpair, hcross⟩ := h
-  rw [pairing_formula]
-  have h1 : ∑ i, x (Sum.inl i) * b (d i) (e l) = 0 :=
-    sum_eq_zero fun i _ => by rw [hd, mul_zero]
-  have h2 : ∑ j, x (Sum.inr (Sum.inl j)) * b (e j) (e l) = 0 :=
-    sum_eq_zero fun j _ => by
-      by_cases hjl : j = l
-      · rw [hjl, (hpair l).1, mul_zero]
-      · rw [(hcross j l hjl).1, mul_zero]
-  have h3 : ∑ j, x (Sum.inr (Sum.inr j)) * b (f j) (e l)
-      = x (Sum.inr (Sum.inr l)) * b (f l) (e l) :=
-    sum_eq_single l (fun j _ hjl => by rw [(hcross j l hjl).2.2.1, mul_zero])
-      (fun hl => absurd (mem_univ l) hl)
-  rw [h1, h2, h3, (hpair l).2.2.1]
-  ring
-
-lemma pair_f (h : IsSympGen p k b d e f r)
-    (x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k)) (l : Fin t) :
-    b (Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x) (f l)
-      = x (Sum.inr (Sum.inl l)) * (p : ZMod (p ^ k)) ^ r l := by
-  obtain ⟨-, hd, -, hpair, hcross⟩ := h
-  rw [pairing_formula]
-  have h1 : ∑ i, x (Sum.inl i) * b (d i) (f l) = 0 :=
-    sum_eq_zero fun i _ => by rw [hd, mul_zero]
-  have h2 : ∑ j, x (Sum.inr (Sum.inr j)) * b (f j) (f l) = 0 :=
-    sum_eq_zero fun j _ => by
-      by_cases hjl : j = l
-      · rw [hjl, (hpair l).2.2.2, mul_zero]
-      · rw [(hcross j l hjl).2.2.2, mul_zero]
-  have h3 : ∑ j, x (Sum.inr (Sum.inl j)) * b (e j) (f l)
-      = x (Sum.inr (Sum.inl l)) * b (e l) (f l) :=
-    sum_eq_single l (fun j _ hjl => by rw [(hcross j l hjl).2.1, mul_zero])
-      (fun hl => absurd (mem_univ l) hl)
-  rw [h1, h2, h3, (hpair l).2.1]
-  ring
-
-lemma surj_of_isSympGen (h : IsSympGen p k b d e f r) :
-    Function.Surjective (Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f))) := by
-  rw [← LinearMap.range_eq_top, Fintype.range_linearCombination, Set.Sum.elim_range,
-    Set.Sum.elim_range, ← Set.union_assoc]
-  exact h.1
-
-lemma mem_rad_iff (hp : p.Prime) (hb : b.IsAlt) (h : IsSympGen p k b d e f r) (i : ℕ)
-    (x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k)) :
-    (∀ y, (p : ZMod (p ^ k)) ^ i ∣
-        b (Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x) y) ↔
-      ∀ a, (p : ZMod (p ^ k)) ^ i ∣
-        x a * (p : ZMod (p ^ k)) ^ (Sum.elim (fun _ => k) (Sum.elim r r) a) := by
-  constructor
-  · intro H a
-    rcases a with i' | j | j
-    · simp only [Sum.elim_inl]
-      rw [(pcast_pow_eq_zero_iff hp k).2 le_rfl, mul_zero]
-      exact dvd_zero _
-    · simp only [Sum.elim_inl, Sum.elim_inr]
-      have := H (f j)
-      rwa [pair_f h] at this
-    · simp only [Sum.elim_inr]
-      have := H (e j)
-      rw [pair_e h] at this
-      exact (dvd_neg).1 this
-  · intro H y
-    obtain ⟨x', rfl⟩ := surj_of_isSympGen h y
-    rw [Fintype.linearCombination_apply (v := Sum.elim d (Sum.elim e f)) (f := x'), map_sum]
-    refine dvd_sum fun a _ => ?_
-    rw [map_smul, smul_eq_mul]
-    apply Dvd.dvd.mul_left
-    rcases a with i' | j | j
-    · simp only [Sum.elim_inl]
-      rw [pair_d hb h]
-      exact dvd_zero _
-    · simp only [Sum.elim_inl, Sum.elim_inr]
-      rw [pair_e h]
-      exact (dvd_neg).2 (H (Sum.inr (Sum.inr j)))
-    · simp only [Sum.elim_inr]
-      rw [pair_f h]
-      exact H (Sum.inr (Sum.inl j))
-
-open Classical in
-lemma index_formula (hp : p.Prime) [NeZero (p ^ k)] [Fintype M] (hb : b.IsAlt)
-    (h : IsSympGen p k b d e f r) {i : ℕ} (hi : i ≤ k) :
-    Fintype.card M = (univ.filter fun m : M => ∀ y, (p : ZMod (p ^ k)) ^ i ∣ b m y).card
-      * p ^ (2 * ∑ j, (i - r j)) := by
-  have hsurj := surj_of_isSympGen h
-  have hκpos : 0 < (univ.filter fun x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k) =>
-      Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x = 0).card :=
-    card_pos.2 ⟨0, by simp⟩
-  have hcount : ∀ i', i' ≤ k →
-      (univ.filter fun m : M => ∀ y, (p : ZMod (p ^ k)) ^ i' ∣ b m y).card *
-        (univ.filter fun x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k) =>
-          Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x = 0).card
-      = ∏ a : Fin s ⊕ (Fin t ⊕ Fin t),
-          p ^ (k - (i' - Sum.elim (fun _ => k) (Sum.elim r r) a)) := by
-    intro i' hi'
-    rw [← card_preimage _ hsurj]
-    have hset : (univ.filter fun x : Fin s ⊕ (Fin t ⊕ Fin t) → ZMod (p ^ k) =>
-          Fintype.linearCombination (ZMod (p ^ k)) (Sum.elim d (Sum.elim e f)) x ∈
-            univ.filter fun m : M => ∀ y, (p : ZMod (p ^ k)) ^ i' ∣ b m y)
-        = Fintype.piFinset fun a => univ.filter fun z : ZMod (p ^ k) =>
-            (p : ZMod (p ^ k)) ^ i' ∣
-              z * (p : ZMod (p ^ k)) ^ (Sum.elim (fun _ => k) (Sum.elim r r) a) := by
-      ext x
-      simp only [mem_filter, mem_univ, true_and, Fintype.mem_piFinset]
-      exact mem_rad_iff hp hb h i' x
-    rw [hset, Fintype.card_piFinset]
-    exact prod_congr rfl fun a _ => card_filter_dvd hp hi' _
-  have h0 := hcount 0 (Nat.zero_le k)
-  have hi' := hcount i hi
-  have huniv : (univ.filter fun m : M => ∀ y, (p : ZMod (p ^ k)) ^ 0 ∣ b m y) = univ := by
-    ext m
-    simp
-  rw [huniv, card_univ] at h0
-  have hprod : ∏ a : Fin s ⊕ (Fin t ⊕ Fin t),
-        p ^ (k - (0 - Sum.elim (fun _ => k) (Sum.elim r r) a))
-      = (∏ a : Fin s ⊕ (Fin t ⊕ Fin t),
-          p ^ (k - (i - Sum.elim (fun _ => k) (Sum.elim r r) a))) * p ^ (2 * ∑ j, (i - r j)) := by
-    have e1 : ∀ a : Fin s ⊕ (Fin t ⊕ Fin t),
-        p ^ (k - (0 - Sum.elim (fun _ => k) (Sum.elim r r) a))
-          = p ^ (k - (i - Sum.elim (fun _ => k) (Sum.elim r r) a))
-            * p ^ (i - Sum.elim (fun _ => k) (Sum.elim r r) a) := by
-      intro a
-      rw [← pow_add]
-      congr 1
-      omega
-    rw [prod_congr rfl fun a _ => e1 a, prod_mul_distrib]
-    congr 1
-    rw [prod_pow_eq_pow_sum]
-    congr 1
-    rw [Fintype.sum_sum_type, Fintype.sum_sum_type]
-    simp only [Sum.elim_inl, Sum.elim_inr]
-    have hz : ∑ _x : Fin s, (i - k) = 0 := by
-      rw [Nat.sub_eq_zero_of_le hi]
-      simp
-    rw [hz]
-    ring
-  rw [hprod, ← hi'] at h0
-  refine Nat.eq_of_mul_eq_mul_right hκpos ?_
-  rw [h0]
-  ring
-
-lemma sum_invariant (hp : p.Prime) [Finite M] (hb : b.IsAlt)
-    (h : IsSympGen p k b d e f r) {s' t' : ℕ} {d' : Fin s' → M} {e' f' : Fin t' → M}
-    {r' : Fin t' → ℕ} (h' : IsSympGen p k b d' e' f' r') {i : ℕ} (hi : i ≤ k) :
-    ∑ j, (i - r j) = ∑ j, (i - r' j) := by
+private theorem pivot (hp : p.Prime) {ι : Type*} (v : ι → M)
+    (b : LinearMap.BilinForm (Residue p k) M) (h : ∃ i j, b (v i) (v j) ≠ 0) :
+    ∃ (r : ℕ) (i j : ι) (u : (Residue p k)ˣ), r < k ∧
+      b (v i) (v j) = (p : Residue p k) ^ r * u ∧ b (v i) (v j) ≠ 0 ∧
+      ∀ a c, (p : Residue p k) ^ r ∣ b (v a) (v c) := by
   classical
-  have : NeZero (p ^ k) := ⟨(pow_pos hp.pos k).ne'⟩
-  letI := Fintype.ofFinite M
-  have h1 := index_formula hp hb h hi
-  have h2 := index_formula hp hb h' hi
-  rw [h1] at h2
-  have hpos : 0 < (univ.filter fun m : M => ∀ y, (p : ZMod (p ^ k)) ^ i ∣ b m y).card :=
-    card_pos.2 ⟨0, by simp⟩
-  have h3 := Nat.eq_of_mul_eq_mul_left hpos h2
-  have h4 := Nat.pow_right_injective hp.two_le h3
-  omega
+  let P (r : ℕ) := ∃ (i j : ι) (u : (Residue p k)ˣ), r < k ∧
+    b (v i) (v j) = (p : Residue p k) ^ r * u ∧ b (v i) (v j) ≠ 0
+  have hex : ∃ r, P r := by
+    obtain ⟨i, j, hij⟩ := h
+    obtain ⟨r, u, hr, hu⟩ := primePower hp hij
+    exact ⟨r, i, j, u, hr, hu, hij⟩
+  obtain ⟨i, j, u, hr, hu, hn⟩ := Nat.find_spec hex
+  refine ⟨Nat.find hex, i, j, u, hr, hu, hn, fun a c => ?_⟩
+  by_cases haz : b (v a) (v c) = 0
+  · rw [haz]
+    exact dvd_zero _
+  obtain ⟨m, w, hm, hw⟩ := primePower hp haz
+  rw [hw]
+  exact (pow_dvd_pow _ (Nat.find_min' hex ⟨a, c, w, hm, hw, haz⟩)).trans
+    (dvd_mul_right _ _)
 
-end invariance
-
-/- Existence -/
-
-section existence
-
-variable {M : Type u} [AddCommGroup M] [Module (ZMod (p ^ k)) M]
-
-/-- The shape of the question's generating family, relative to a submodule `N`. -/
-def Shape (p k : ℕ) {M : Type u} [AddCommGroup M] [Module (ZMod (p ^ k)) M]
-    (b : LinearMap.BilinForm (ZMod (p ^ k)) M) (N : Submodule (ZMod (p ^ k)) M) {s t : ℕ}
-    (d : Fin s → M) (e f : Fin t → M) (r : Fin t → ℕ) : Prop :=
-  Submodule.span (ZMod (p ^ k)) (Set.range d ∪ Set.range e ∪ Set.range f) = N ∧
-  (∀ (i : Fin s), ∀ x ∈ N, b (d i) x = 0) ∧
-  (∀ j : Fin t, r j < k) ∧
-  (∀ j : Fin t, b (e j) (e j) = 0 ∧ b (e j) (f j) = (p : ZMod (p ^ k)) ^ r j ∧
-    b (f j) (e j) = -(p : ZMod (p ^ k)) ^ r j ∧ b (f j) (f j) = 0) ∧
-  (∀ j l : Fin t, j ≠ l →
-    b (e j) (e l) = 0 ∧ b (e j) (f l) = 0 ∧ b (f j) (e l) = 0 ∧ b (f j) (f l) = 0)
-
-lemma exists_shape (hp : p.Prime) (b : LinearMap.BilinForm (ZMod (p ^ k)) M) (hb : b.IsAlt) :
-    ∀ (n : ℕ) (ι : Type) [Fintype ι], Fintype.card ι = n → ∀ g : ι → M,
-      ∃ (s t : ℕ) (d : Fin s → M) (e f : Fin t → M) (r : Fin t → ℕ),
-        s + 2 * t = n ∧ Shape p k b (Submodule.span (ZMod (p ^ k)) (Set.range g)) d e f r := by
+/-- The radical vectors are orthogonal to the span of the given tuple. -/
+private theorem decompose (hp : p.Prime) (b : LinearMap.BilinForm (Residue p k) M) (hb : b.IsAlt)
+    (n : ℕ) (v : Fin n → M) :
+    ∃ (s t : ℕ) (d : Fin s → M) (e f : Fin t → M) (r : Fin t → ℕ),
+      s + 2 * t = n ∧
+      Submodule.span (Residue p k) (Set.range d ∪ Set.range e ∪ Set.range f) =
+        Submodule.span (Residue p k) (Set.range v) ∧
+      (∀ i x, x ∈ Submodule.span (Residue p k) (Set.range v) → b (d i) x = 0) ∧
+      (∀ j, r j < k) ∧
+      (∀ j, b (e j) (e j) = 0 ∧ b (e j) (f j) = (p : Residue p k) ^ r j ∧
+        b (f j) (e j) = -(p : Residue p k) ^ r j ∧ b (f j) (f j) = 0) ∧
+      (∀ j l, j ≠ l →
+        b (e j) (e l) = 0 ∧ b (e j) (f l) = 0 ∧ b (f j) (e l) = 0 ∧ b (f j) (f l) = 0) := by
   classical
-  intro n
   induction n using Nat.strong_induction_on with
-  | _ n ih =>
-  intro ι _ hcard g
-  have hskew : ∀ x y : M, b x y = -b y x := fun x y => (hb.neg_eq y x).symm
-  choose u ν hν hx using exists_unit_mul_pow (k := k) hp
-  by_cases hall : ∀ a c, b (g a) (g c) = 0
-  · -- all pairings vanish: every generator is degenerate
-    refine ⟨n, 0, g ∘ (Fintype.equivFinOfCardEq hcard).symm, Fin.elim0, Fin.elim0, Fin.elim0,
-      by omega, ?_, ?_, fun j => j.elim0, fun j => j.elim0, fun j => j.elim0⟩
-    · have h1 : Set.range (Fin.elim0 : Fin 0 → M) = ∅ := Set.range_eq_empty _
-      rw [h1, Set.union_empty, Set.union_empty,
-        (Fintype.equivFinOfCardEq hcard).symm.surjective.range_comp g]
-    · intro i x hx'
-      have hle : Submodule.span (ZMod (p ^ k)) (Set.range g)
-          ≤ LinearMap.ker (b ((g ∘ (Fintype.equivFinOfCardEq hcard).symm) i)) := by
-        rw [Submodule.span_le]
-        rintro _ ⟨c, rfl⟩
-        exact hall _ _
-      exact hle hx'
-  · simp only [not_forall] at hall
-    obtain ⟨a0, c0, hne0⟩ := hall
-    obtain ⟨⟨a1, c1⟩, -, hmin⟩ := Finset.exists_min_image (Finset.univ : Finset (ι × ι))
-      (fun q => ν (b (g q.1) (g q.2))) ⟨(a0, c0), Finset.mem_univ _⟩
-    -- a nonzero element has exponent below `k`
-    have hνlt : ∀ x : ZMod (p ^ k), x ≠ 0 → ν x < k := by
-      intro x hx0
-      by_contra hcon
-      apply hx0
-      rw [hx x, (pcast_pow_eq_zero_iff hp _).2 (not_lt.1 hcon), mul_zero]
-    have hβ := hx (b (g a1) (g c1))
-    have hr0k : ν (b (g a1) (g c1)) < k :=
-      lt_of_le_of_lt (hmin (a0, c0) (Finset.mem_univ _)) (hνlt _ hne0)
-    have hdiv : ∀ a c, ∃ z, b (g a) (g c) = z * (p : ZMod (p ^ k)) ^ ν (b (g a1) (g c1)) := by
-      intro a c
-      refine ⟨(u (b (g a) (g c)) : ZMod (p ^ k)) *
-        (p : ZMod (p ^ k)) ^ (ν (b (g a) (g c)) - ν (b (g a1) (g c1))), ?_⟩
-      rw [mul_assoc, pow_sub_mul_pow _ (hmin (a, c) (Finset.mem_univ _))]
-      exact hx _
-    choose z hz using hdiv
-    generalize ν (b (g a1) (g c1)) = r0 at hβ hr0k hz
-    generalize u (b (g a1) (g c1)) = u0 at hβ
-    have hpr0 : (p : ZMod (p ^ k)) ^ r0 ≠ 0 := fun h0 =>
-      absurd ((pcast_pow_eq_zero_iff hp r0).1 h0) (not_le.2 hr0k)
-    have hne : a1 ≠ c1 := by
+  | h n ih =>
+    by_cases hz : ∀ i j, b (v i) (v j) = 0
+    · refine ⟨n, 0, v, Fin.elim0, Fin.elim0, Fin.elim0, by simp, ?_,
+        fun i x hx => zero_on_span (b (v i)) (by rintro _ ⟨j, rfl⟩; exact hz i j) hx,
+        (fun j => j.elim0), (fun j => j.elim0), (fun j => j.elim0)⟩
+      simp
+    push Not at hz
+    obtain ⟨m, i, j, u, hm, hij, hn, hd⟩ := pivot hp v b hz
+    have hne : i ≠ j := by
       rintro rfl
-      rw [hb.self_eq_zero] at hβ
-      exact hpr0 ((Units.mul_right_eq_zero u0).1 hβ.symm)
-    -- the new hyperbolic pair
-    obtain ⟨ga, hga⟩ : ∃ ga : M, ga = g a1 := ⟨_, rfl⟩
-    obtain ⟨gb, hgb⟩ : ∃ gb : M, gb = ((u0⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) • g c1 :=
-      ⟨_, rfl⟩
-    have hgab : b ga gb = (p : ZMod (p ^ k)) ^ r0 := by
-      rw [hga, hgb, map_smul, smul_eq_mul, hβ, Units.inv_mul_cancel_left]
-    have hgba : b gb ga = -(p : ZMod (p ^ k)) ^ r0 := by rw [hskew, hgab]
-    have hgc1 : g c1 = (u0 : ZMod (p ^ k)) • gb := by
-      rw [hgb, smul_smul, Units.mul_inv, one_smul]
-    -- the corrected remaining generators
-    let ι' := {i : ι // i ≠ a1 ∧ i ≠ c1}
-    let g' : ι' → M := fun i =>
-      g i.1 + z i.1 a1 • gb - (((u0⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) * z i.1 c1) • ga
-    have h1 : ∀ i : ι', b (g' i) ga = 0 := by
-      intro i
-      simp only [g', map_add, map_sub, map_smul, LinearMap.add_apply, LinearMap.sub_apply,
-        LinearMap.smul_apply, smul_eq_mul]
-      rw [hgba, hb.self_eq_zero, hga, hz i.1 a1]
-      ring
-    have h2 : ∀ i : ι', b (g' i) gb = 0 := by
-      intro i
-      simp only [g', map_add, map_sub, map_smul, LinearMap.add_apply, LinearMap.sub_apply,
-        LinearMap.smul_apply, smul_eq_mul]
-      rw [hgab, hb.self_eq_zero]
-      have h3 : b (g i.1) gb = ((u0⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) * z i.1 c1
-          * (p : ZMod (p ^ k)) ^ r0 := by
-        rw [hgb, map_smul, smul_eq_mul, hz i.1 c1, mul_assoc]
-      rw [h3]
-      ring
-    have hN'a : ∀ x ∈ Submodule.span (ZMod (p ^ k)) (Set.range g'), b x ga = 0 := by
-      intro x hx'
-      induction hx' using Submodule.span_induction with
-      | mem x hx'' => obtain ⟨i, rfl⟩ := hx''; exact h1 i
-      | zero => simp
-      | add x y _ _ hx1 hy1 => rw [map_add, LinearMap.add_apply, hx1, hy1, add_zero]
-      | smul c x _ hx1 => rw [map_smul, LinearMap.smul_apply, hx1, smul_zero]
-    have hN'b : ∀ x ∈ Submodule.span (ZMod (p ^ k)) (Set.range g'), b x gb = 0 := by
-      intro x hx'
-      induction hx' using Submodule.span_induction with
-      | mem x hx'' => obtain ⟨i, rfl⟩ := hx''; exact h2 i
-      | zero => simp
-      | add x y _ _ hx1 hy1 => rw [map_add, LinearMap.add_apply, hx1, hy1, add_zero]
-      | smul c x _ hx1 => rw [map_smul, LinearMap.smul_apply, hx1, smul_zero]
-    have hcard' : Fintype.card ι' + 2 = n := by
-      have hfil : (Finset.univ.filter fun i : ι => i ≠ a1 ∧ i ≠ c1)
-          = (Finset.univ.erase a1).erase c1 := by
-        ext i
-        simp [and_comm]
-      have h2n : 2 ≤ n := by
-        rw [← hcard]
-        exact Fintype.one_lt_card_iff.2 ⟨a1, c1, hne⟩
-      rw [Fintype.card_subtype, hfil,
-        Finset.card_erase_of_mem (Finset.mem_erase.2 ⟨hne.symm, Finset.mem_univ _⟩),
-        Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ, hcard]
-      omega
-    obtain ⟨s, t, d, e, f, r, hst, hspan, hdeg, hrk, hpair, hcross⟩ :=
-      ih (Fintype.card ι') (by omega) ι' rfl g'
-    have hd_mem : ∀ i, d i ∈ Submodule.span (ZMod (p ^ k)) (Set.range g') := fun i =>
-      hspan.le (Submodule.subset_span (Or.inl (Or.inl ⟨i, rfl⟩)))
-    have he_mem : ∀ j, e j ∈ Submodule.span (ZMod (p ^ k)) (Set.range g') := fun j =>
-      hspan.le (Submodule.subset_span (Or.inl (Or.inr ⟨j, rfl⟩)))
-    have hf_mem : ∀ j, f j ∈ Submodule.span (ZMod (p ^ k)) (Set.range g') := fun j =>
-      hspan.le (Submodule.subset_span (Or.inr ⟨j, rfl⟩))
-    -- every old generator is a combination of the new pair and the corrected generators
-    have hkey : ∀ i : ι, ∃ (c1' c2' : ZMod (p ^ k)) (y : M),
-        y ∈ Submodule.span (ZMod (p ^ k)) (Set.range g') ∧ g i = c1' • ga + c2' • gb + y := by
-      intro i
-      by_cases hia : i = a1
-      · exact ⟨1, 0, 0, Submodule.zero_mem _, by rw [hia, hga]; simp⟩
-      by_cases hic : i = c1
-      · exact ⟨0, u0, 0, Submodule.zero_mem _, by rw [hic, zero_smul, zero_add, add_zero, hgc1]⟩
-      · refine ⟨((u0⁻¹ : (ZMod (p ^ k))ˣ) : ZMod (p ^ k)) * z i c1, -z i a1, g' ⟨i, hia, hic⟩,
-          Submodule.subset_span ⟨_, rfl⟩, ?_⟩
-        simp only [g', neg_smul]
-        abel
-    have hga_mem : ga ∈ Submodule.span (ZMod (p ^ k)) (Set.range g) := by
-      rw [hga]
-      exact Submodule.subset_span ⟨a1, rfl⟩
-    have hgb_mem : gb ∈ Submodule.span (ZMod (p ^ k)) (Set.range g) := by
-      rw [hgb]
-      exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨c1, rfl⟩)
-    have hN'le : Submodule.span (ZMod (p ^ k)) (Set.range g')
-        ≤ Submodule.span (ZMod (p ^ k)) (Set.range g) := by
-      rw [Submodule.span_le]
-      rintro _ ⟨i, rfl⟩
-      exact Submodule.sub_mem _ (Submodule.add_mem _ (Submodule.subset_span ⟨i.1, rfl⟩)
-        (Submodule.smul_mem _ _ hgb_mem)) (Submodule.smul_mem _ _ hga_mem)
-    refine ⟨s, t + 1, d, Fin.cons ga e, Fin.cons gb f, Fin.cons r0 r, by omega, ?_, ?_, ?_, ?_, ?_⟩
-    · -- the span
-      have hga2 : ga ∈ Submodule.span (ZMod (p ^ k))
-          (Set.range d ∪ Set.range (Fin.cons ga e : Fin (t + 1) → M)
-            ∪ Set.range (Fin.cons gb f : Fin (t + 1) → M)) :=
-        Submodule.subset_span (Or.inl (Or.inr ⟨0, by simp⟩))
-      have hgb2 : gb ∈ Submodule.span (ZMod (p ^ k))
-          (Set.range d ∪ Set.range (Fin.cons ga e : Fin (t + 1) → M)
-            ∪ Set.range (Fin.cons gb f : Fin (t + 1) → M)) :=
-        Submodule.subset_span (Or.inr ⟨0, by simp⟩)
-      have hN'2 : Submodule.span (ZMod (p ^ k)) (Set.range g') ≤ Submodule.span (ZMod (p ^ k))
-          (Set.range d ∪ Set.range (Fin.cons ga e : Fin (t + 1) → M)
-            ∪ Set.range (Fin.cons gb f : Fin (t + 1) → M)) := by
-        rw [← hspan]
-        apply Submodule.span_mono
-        rintro x ((⟨i, rfl⟩ | ⟨j, rfl⟩) | ⟨j, rfl⟩)
-        · exact Or.inl (Or.inl ⟨i, rfl⟩)
-        · exact Or.inl (Or.inr ⟨j.succ, by simp⟩)
-        · exact Or.inr ⟨j.succ, by simp⟩
-      apply le_antisymm
-      · rw [Submodule.span_le]
-        rintro x ((⟨i, rfl⟩ | ⟨j, rfl⟩) | ⟨j, rfl⟩)
-        · exact hN'le (hd_mem i)
-        · rcases Fin.eq_zero_or_eq_succ j with rfl | ⟨j, rfl⟩
-          · simpa using hga_mem
-          · simpa using hN'le (he_mem j)
-        · rcases Fin.eq_zero_or_eq_succ j with rfl | ⟨j, rfl⟩
-          · simpa using hgb_mem
-          · simpa using hN'le (hf_mem j)
-      · rw [Submodule.span_le]
-        rintro _ ⟨i, rfl⟩
-        obtain ⟨c1', c2', y, hy, hgi⟩ := hkey i
-        rw [hgi]
-        exact Submodule.add_mem _ (Submodule.add_mem _ (Submodule.smul_mem _ _ hga2)
-          (Submodule.smul_mem _ _ hgb2)) (hN'2 hy)
-    · -- degenerate vectors
-      intro i x hx'
-      have hle : Submodule.span (ZMod (p ^ k)) (Set.range g) ≤ LinearMap.ker (b (d i)) := by
-        rw [Submodule.span_le]
-        rintro _ ⟨i', rfl⟩
-        obtain ⟨c1', c2', y, hy, hgi⟩ := hkey i'
-        show b (d i) (g i') = 0
-        rw [hgi, map_add, map_add, map_smul, map_smul, hN'a _ (hd_mem i), hN'b _ (hd_mem i),
-          hdeg i y hy]
-        simp
-      exact hle hx'
-    · intro j
-      rcases Fin.eq_zero_or_eq_succ j with rfl | ⟨j, rfl⟩
-      · simpa using hr0k
-      · simpa using hrk j
-    · intro j
-      rcases Fin.eq_zero_or_eq_succ j with rfl | ⟨j, rfl⟩
-      · simp only [Fin.cons_zero]
-        exact ⟨hb.self_eq_zero ga, hgab, hgba, hb.self_eq_zero gb⟩
-      · simp only [Fin.cons_succ]
-        exact hpair j
-    · intro j l hjl
-      rcases Fin.eq_zero_or_eq_succ j with rfl | ⟨j, rfl⟩ <;>
-        rcases Fin.eq_zero_or_eq_succ l with rfl | ⟨l, rfl⟩
-      · exact absurd rfl hjl
-      · simp only [Fin.cons_zero, Fin.cons_succ]
-        refine ⟨?_, ?_, ?_, ?_⟩
-        · rw [hskew, hN'a _ (he_mem l), neg_zero]
-        · rw [hskew, hN'a _ (hf_mem l), neg_zero]
-        · rw [hskew, hN'b _ (he_mem l), neg_zero]
-        · rw [hskew, hN'b _ (hf_mem l), neg_zero]
-      · simp only [Fin.cons_zero, Fin.cons_succ]
-        exact ⟨hN'a _ (he_mem j), hN'b _ (he_mem j), hN'a _ (hf_mem j), hN'b _ (hf_mem j)⟩
-      · simp only [Fin.cons_succ]
-        exact hcross j l (fun h => hjl (by rw [h]))
+      exact hn (hb (v i))
+    cases n with
+    | zero => exact Fin.elim0 i
+    | succ n =>
+      obtain ⟨j', hj'⟩ := Fin.exists_succAbove_eq hne.symm
+      cases n with
+      | zero => exact Fin.elim0 j'
+      | succ n =>
+        let a := v i
+        let c := (↑u⁻¹ : Residue p k) • v j
+        have hac : b a c = (p : Residue p k) ^ m := by
+          rw [LinearMap.BilinForm.smul_right, hij, mul_left_comm]
+          simp
+        have hca : b c a = -(p : Residue p k) ^ m := by rw [← hb.neg_eq, hac]
+        let w (l : Fin n) := v (i.succAbove (j'.succAbove l))
+        have hA (l : Fin n) : (p : Residue p k) ^ m ∣ b a (w l) := hd i _
+        have hC (l : Fin n) : (p : Residue p k) ^ m ∣ b c (w l) := by
+          change (p : Residue p k) ^ m ∣ b ((↑u⁻¹ : Residue p k) • v j) (w l)
+          rw [LinearMap.BilinForm.smul_left]
+          exact dvd_mul_of_dvd_right (hd j _) _
+        choose A hA using hA
+        choose C hC using hC
+        let z (l : Fin n) := w l + C l • a - A l • c
+        have haz (l : Fin n) : b a (z l) = 0 := by
+          simp [z, hA l, hac, hb a, mul_comm]
+        have hcz (l : Fin n) : b c (z l) = 0 := by
+          simp [z, hC l, hca, hb c, mul_comm]
+        have hor (x : M) (hx : x ∈ Submodule.span (Residue p k) (Set.range z)) :
+            b a x = 0 ∧ b c x = 0 :=
+          ⟨zero_on_span (b a) (by rintro _ ⟨l, rfl⟩; exact haz l) hx,
+           zero_on_span (b c) (by rintro _ ⟨l, rfl⟩; exact hcz l) hx⟩
+        obtain ⟨s, t, d, e, f, r, hcount, hspan, hrad, hr, hpair, horth⟩ :=
+          ih n (by omega) z
+        have hmem {x : M} (hx : x ∈ Set.range d ∪ Set.range e ∪ Set.range f) :
+            x ∈ Submodule.span (Residue p k) (Set.range z) :=
+          hspan ▸ Submodule.subset_span hx
+        have hdm (l : Fin s) := hmem (x := d l) (Or.inl (Or.inl ⟨l, rfl⟩))
+        have hem (l : Fin t) := hmem (x := e l) (Or.inl (Or.inr ⟨l, rfl⟩))
+        have hfm (l : Fin t) := hmem (x := f l) (Or.inr ⟨l, rfl⟩)
+        let S := Submodule.span (Residue p k) (Set.range v)
+        have hv (l : Fin (n + 2)) : v l ∈ S := Submodule.subset_span ⟨l, rfl⟩
+        have haS : a ∈ S := hv i
+        have hcS : c ∈ S := S.smul_mem _ (hv j)
+        have hzS : Submodule.span (Residue p k) (Set.range z) ≤ S := by
+          apply Submodule.span_le.2
+          rintro _ ⟨l, rfl⟩
+          exact S.sub_mem (S.add_mem (hv _) (S.smul_mem _ haS)) (S.smul_mem _ hcS)
+        have hspan' : Submodule.span (Residue p k)
+            (Set.range d ∪ Set.range (Fin.cons a e) ∪ Set.range (Fin.cons c f)) = S := by
+          let T := Submodule.span (Residue p k)
+            (Set.range d ∪ Set.range (Fin.cons a e) ∪ Set.range (Fin.cons c f))
+          change T = S
+          have haT : a ∈ T := Submodule.subset_span (Or.inl (Or.inr ⟨0, rfl⟩))
+          have hcT : c ∈ T := Submodule.subset_span (Or.inr ⟨0, rfl⟩)
+          have hsmall : Submodule.span (Residue p k) (Set.range z) ≤ T := by
+            rw [← hspan]
+            apply Submodule.span_le.2
+            rintro _ ((⟨l, rfl⟩ | ⟨l, rfl⟩) | ⟨l, rfl⟩)
+            · exact Submodule.subset_span (Or.inl (Or.inl ⟨l, rfl⟩))
+            · exact Submodule.subset_span (Or.inl (Or.inr ⟨l.succ, rfl⟩))
+            · exact Submodule.subset_span (Or.inr ⟨l.succ, rfl⟩)
+          apply le_antisymm
+          · apply Submodule.span_le.2
+            rintro _ ((⟨l, rfl⟩ | ⟨l, rfl⟩) | ⟨l, rfl⟩)
+            · exact hzS (hdm l)
+            · exact Fin.cases haS (fun l => hzS (hem l)) l
+            · exact Fin.cases hcS (fun l => hzS (hfm l)) l
+          · apply Submodule.span_le.2
+            suffices ∀ l, v l ∈ T by rintro _ ⟨l, rfl⟩; exact this l
+            rw [Fin.forall_iff_succAbove i, Fin.forall_iff_succAbove j']
+            refine ⟨haT, ?_, ?_⟩
+            · have h := T.smul_mem (u : Residue p k) hcT
+              simpa [c, smul_smul, hj'] using h
+            · intro l
+              have h := T.sub_mem (T.add_mem (hsmall (Submodule.subset_span ⟨l, rfl⟩))
+                (T.smul_mem (A l) hcT)) (T.smul_mem (C l) haT)
+              simpa [z, w] using h
+        refine ⟨s, t + 1, d, Fin.cons a e, Fin.cons c f, Fin.cons m r, by omega, hspan',
+          ?_, ?_, ?_, ?_⟩
+        · intro l x hx
+          change x ∈ S at hx
+          rw [← hspan'] at hx
+          apply zero_on_span (b (d l)) _ hx
+          rintro _ ((⟨q, rfl⟩ | ⟨q, rfl⟩) | ⟨q, rfl⟩)
+          · exact hrad l _ (hdm q)
+          · refine Fin.cases ?_ (fun q => hrad l _ (hem q)) q
+            change b (d l) a = 0
+            rw [← hb.neg_eq a (d l), (hor _ (hdm l)).1, neg_zero]
+          · refine Fin.cases ?_ (fun q => hrad l _ (hfm q)) q
+            change b (d l) c = 0
+            rw [← hb.neg_eq c (d l), (hor _ (hdm l)).2, neg_zero]
+        · exact Fin.cases hm hr
+        · exact Fin.cases ⟨hb _, hac, hca, hb _⟩ hpair
+        · intro l q
+          refine Fin.cases (Fin.cases (by simp) (fun q _ => ?_) q)
+            (fun l => Fin.cases (fun _ => ?_) (fun q h => horth l q (by simpa using h)) q) l
+          · exact ⟨(hor _ (hem q)).1, (hor _ (hfm q)).1,
+              (hor _ (hem q)).2, (hor _ (hfm q)).2⟩
+          · obtain ⟨hea, hec⟩ := hor _ (hem l)
+            obtain ⟨hfa, hfc⟩ := hor _ (hfm l)
+            simp [← hb.neg_eq a (e l), ← hb.neg_eq c (e l),
+              ← hb.neg_eq a (f l), ← hb.neg_eq c (f l), hea, hec, hfa, hfc]
 
-end existence
+/-- Evaluation on the paired generators gives two copies of the corresponding ideal. -/
+private theorem card_scaled_range (hp : p.Prime) (b : LinearMap.BilinForm (Residue p k) M)
+    (hb : b.IsAlt)
+    {s t : ℕ} {d : Fin s → M} {e f : Fin t → M} {r : Fin t → ℕ}
+    (h : IsSympGen p k b d e f r) (q : ℕ) :
+    Nat.card (LinearMap.range ((p : Residue p k) ^ q • b)) =
+      p ^ (2 * ∑ j, (k - (q + r j))) := by
+  classical
+  obtain ⟨hspan, hrad, _, hpair, horth⟩ := h
+  let L : LinearMap.BilinForm (Residue p k) M := (p : Residue p k) ^ q • b
+  let I (j : Fin t) : Submodule (Residue p k) (Residue p k) := powerIdeal p k (q + r j)
+  let eval (j : Fin t) : M →ₗ[Residue p k] Residue p k × Residue p k :=
+    (L.flip (e j)).prod (L.flip (f j))
+  have hd (x : M) (i : Fin s) : L x (d i) = 0 := by
+    change (p : Residue p k) ^ q * b x (d i) = 0
+    rw [← hb.neg_eq (d i) x, hrad i x, neg_zero, mul_zero]
+  have hblock (i j : Fin t) (A B : Residue p k) :
+      eval j (B • e i - A • f i) =
+        if i = j then ((p : Residue p k) ^ (q + r j) * A, (p : Residue p k) ^ (q + r j) * B)
+        else (0, 0) := by
+    change ((p : Residue p k) ^ q * b (B • e i - A • f i) (e j),
+      (p : Residue p k) ^ q * b (B • e i - A • f i) (f j)) = _
+    simp only [LinearMap.BilinForm.sub_left, LinearMap.BilinForm.smul_left]
+    by_cases hij : i = j
+    · subst i
+      obtain ⟨hee, hef, hfe, hff⟩ := hpair j
+      simp only [hee, hef, hfe, hff, mul_zero, sub_zero, mul_neg, zero_sub, neg_neg, pow_add]
+      congr 1 <;> ring
+    · obtain ⟨hee, hef, hfe, hff⟩ := horth i j hij
+      simp [hij, hee, hef, hfe, hff]
+  have hmem (x : M) (j : Fin t) : eval j x ∈ (I j).prod (I j) := by
+    have hx : x ∈ Submodule.span (Residue p k) (Set.range d ∪ Set.range e ∪ Set.range f) := by
+      simp [hspan]
+    refine (Submodule.span_le (p := ((I j).prod (I j)).comap (eval j))).2 ?_ hx
+    rintro _ ((⟨i, rfl⟩ | ⟨i, rfl⟩) | ⟨i, rfl⟩)
+    · change L (d i) (e j) ∈ I j ∧ L (d i) (f j) ∈ I j
+      change ((p : Residue p k) ^ q * b (d i) (e j)) ∈ I j ∧
+        ((p : Residue p k) ^ q * b (d i) (f j)) ∈ I j
+      simp [hrad]
+    · change eval j (e i) ∈ (I j).prod (I j)
+      have he := hblock i j 0 1
+      simp only [one_smul, zero_smul, sub_zero] at he
+      rw [he]
+      split
+      · exact ⟨mem_powerIdeal.2 (dvd_mul_right _ _), mem_powerIdeal.2 (dvd_mul_right _ _)⟩
+      · exact Submodule.zero_mem _
+    · change eval j (f i) ∈ (I j).prod (I j)
+      have hf := hblock i j (-1) 0
+      simp only [zero_smul, neg_smul, one_smul, sub_neg_eq_add, zero_add] at hf
+      rw [hf]
+      split
+      · exact ⟨mem_powerIdeal.2 (dvd_mul_right _ _), mem_powerIdeal.2 (dvd_mul_right _ _)⟩
+      · exact Submodule.zero_mem _
+  let F (g : LinearMap.range L) (j : Fin t) : I j × I j :=
+    ⟨⟨g.val (e j), by
+        obtain ⟨x, hx⟩ := g.property
+        rw [← hx]
+        exact (hmem x j).1⟩,
+     ⟨g.val (f j), by
+        obtain ⟨x, hx⟩ := g.property
+        rw [← hx]
+        exact (hmem x j).2⟩⟩
+  have hF : Function.Bijective F := by
+    constructor
+    · rintro ⟨g, x, rfl⟩ ⟨g', y, rfl⟩ heq
+      apply Subtype.ext
+      apply LinearMap.ext
+      intro z
+      have hz : z ∈ Submodule.span (Residue p k) (Set.range d ∪ Set.range e ∪ Set.range f) := by
+        simp [hspan]
+      have hzero := zero_on_span (L x - L y) ?_ hz
+      · exact sub_eq_zero.mp hzero
+      · rintro _ ((⟨i, rfl⟩ | ⟨i, rfl⟩) | ⟨i, rfl⟩)
+        · simp [hd]
+        · exact sub_eq_zero.mpr (congrArg (fun z => (z i).1.val) heq)
+        · exact sub_eq_zero.mpr (congrArg (fun z => (z i).2.val) heq)
+    · intro g
+      have hA (j : Fin t) := mem_powerIdeal.1 (g j).1.property
+      have hB (j : Fin t) := mem_powerIdeal.1 (g j).2.property
+      choose A hA using hA
+      choose B hB using hB
+      let x : M := ∑ i, (B i • e i - A i • f i)
+      refine ⟨⟨L x, x, rfl⟩, ?_⟩
+      funext j
+      have heval : eval j x = ((g j).1.val, (g j).2.val) := by
+        rw [show x = ∑ i, (B i • e i - A i • f i) from rfl, map_sum, Finset.sum_eq_single j]
+        · rw [hblock, if_pos rfl]
+          exact Prod.ext (hA j).symm (hB j).symm
+        · intro i _ hij
+          simp [hblock, hij]
+        · simp
+      exact Prod.ext (Subtype.ext (congrArg Prod.fst heval))
+        (Subtype.ext (congrArg Prod.snd heval))
+  change Nat.card (LinearMap.range L) = _
+  rw [Nat.card_congr (Equiv.ofBijective F hF), Nat.card_pi]
+  simp only [Nat.card_prod, I, card_powerIdeal hp, ← pow_add, ← two_mul,
+    Finset.prod_pow_eq_pow_sum, Finset.mul_sum]
 
-end MO36755
+private theorem sum_drop {t : ℕ} (r : Fin t → ℕ) (k q : ℕ) :
+    (∑ j, (k - (q + r j))) =
+      (∑ j, (k - ((q + 1) + r j))) + (Finset.univ.filter fun j => q + r j < k).card := by
+  have hcount : (∑ j, if q + r j < k then 1 else 0) =
+      (Finset.univ.filter fun j => q + r j < k).card :=
+    Finset.sum_boole (fun j => q + r j < k) Finset.univ
+  rw [← hcount, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun j _ => by split <;> omega
+
+/-- Successive differences of the image exponents give the cumulative multiplicities. -/
+private theorem multiplicities (hp : p.Prime) (b : LinearMap.BilinForm (Residue p k) M)
+    (hb : b.IsAlt)
+    {s t : ℕ} {d : Fin s → M} {e f : Fin t → M} {r : Fin t → ℕ}
+    {s' t' : ℕ} {d' : Fin s' → M} {e' f' : Fin t' → M} {r' : Fin t' → ℕ}
+    (h : IsSympGen p k b d e f r) (h' : IsSympGen p k b d' e' f' r') (m : ℕ) :
+    (Finset.univ.filter (fun j => r j = m)).card =
+      (Finset.univ.filter (fun j => r' j = m)).card := by
+  have hs (q : ℕ) : (∑ j, (k - (q + r j))) = ∑ j, (k - (q + r' j)) := by
+    have hh := Nat.pow_right_injective hp.two_le
+      ((card_scaled_range hp b hb h q).symm.trans (card_scaled_range hp b hb h' q))
+    omega
+  have hcounts (n : ℕ) (hn : n ≤ k) :
+      (Finset.univ.filter (fun j => r j < n)).card =
+        (Finset.univ.filter (fun j => r' j < n)).card := by
+    let q := k - n
+    have hq := sum_drop r k q
+    have hq' := sum_drop r' k q
+    have hp₁ (x : ℕ) : (q + x < k) = (x < n) := propext (by dsimp [q]; omega)
+    simp only [hp₁] at hq hq'
+    have h₀ := hs q
+    have h₁ := hs (q + 1)
+    omega
+  by_cases hm : m < k
+  · have step {l : ℕ} (a : Fin l → ℕ) :
+        (Finset.univ.filter (fun j => a j = m)).card +
+          (Finset.univ.filter (fun j => a j < m)).card =
+          (Finset.univ.filter (fun j => a j < m + 1)).card := by
+      have hh := Finset.card_filter_add_card_filter_not (p := fun j => a j = m)
+        (s := Finset.univ.filter (fun j => a j < m + 1))
+      rw [Finset.filter_filter, Finset.filter_filter] at hh
+      have he (j : Fin l) : (a j < m + 1 ∧ a j = m) ↔ a j = m := by omega
+      have hl (j : Fin l) : (a j < m + 1 ∧ ¬ a j = m) ↔ a j < m := by omega
+      simpa only [he, hl] using hh
+    have h₀ := hcounts m (by omega)
+    have h₁ := hcounts (m + 1) (by omega)
+    have h₂ := step r
+    have h₃ := step r'
+    omega
+  · have he (j : Fin t) : r j ≠ m := ne_of_lt (lt_of_lt_of_le (h.2.2.1 j) (by omega))
+    have he' (j : Fin t') : r' j ≠ m := ne_of_lt (lt_of_lt_of_le (h'.2.2.1 j) (by omega))
+    simp [he, he']
+
+private theorem exists_generators [Module.Finite (ZMod (p ^ k)) M]
+    (hp : p.Prime) (hk : 1 ≤ k) (b : LinearMap.BilinForm (Residue p k) M) (hb : b.IsAlt) :
+    ∃ (s t : ℕ) (d : Fin s → M) (e f : Fin t → M) (r : Fin t → ℕ),
+      IsSympGen p k b d e f r ∧
+        (Module.Free (Residue p k) M →
+          LinearIndependent (Residue p k) (Sum.elim d (Sum.elim e f))) := by
+  classical
+  have pick : ∃ (n : ℕ) (v : Fin n → M),
+      Submodule.span (Residue p k) (Set.range v) = ⊤ ∧
+        (Module.Free (Residue p k) M → n = Module.finrank (Residue p k) M) := by
+    by_cases h : Module.Free (Residue p k) M
+    · let : Module.Free (Residue p k) M := h
+      let : Fact (1 < p ^ k) := ⟨one_lt_pow₀ hp.one_lt (by omega)⟩
+      let basis := Module.finBasis (Residue p k) M
+      exact ⟨_, basis, basis.span_eq, fun _ => rfl⟩
+    · obtain ⟨n, v, hv⟩ := Module.Finite.exists_fin (R := Residue p k) (M := M)
+      exact ⟨n, v, hv, fun hf => (h hf).elim⟩
+  obtain ⟨n, v, hv, hn⟩ := pick
+  obtain ⟨s, t, d, e, f, r, hcount, hspan, hrad, hr, hpair, horth⟩ := decompose hp b hb n v
+  rw [hv] at hspan hrad
+  refine ⟨s, t, d, e, f, r,
+    ⟨hspan, fun i x => hrad i x Submodule.mem_top, hr, hpair, horth⟩, fun hf => ?_⟩
+  apply linearIndependent_of_top_le_span_of_card_eq_finrank
+  · rw [Set.Sum.elim_range, Set.Sum.elim_range, ← Set.union_assoc, hspan]
+  · simpa [Fintype.card_sum, two_mul, ← Nat.add_assoc] using hcount.trans (hn hf)
+
+end Module
+
+end OMA.Mo36755
 
 theorem OMA.solution : type_of% @OMA.S_mo_36755.main := by
   intro p k hp hk M _ _ _ b hb
-  have : NeZero (p ^ k) := ⟨(pow_pos hp.pos k).ne'⟩
-  have : Fact (1 < p ^ k) := ⟨Nat.one_lt_pow (by omega) hp.one_lt⟩
-  refine ⟨?_, ?_⟩
-  · -- existence
-    by_cases hfree : Module.Free (ZMod (p ^ k)) M
-    · obtain ⟨s, t, d, e, f, r, hst, hspan, hdeg, hrk, hpair, hcross⟩ :=
-        MO36755.exists_shape hp b hb (Module.finrank (ZMod (p ^ k)) M)
-          (Fin (Module.finrank (ZMod (p ^ k)) M)) (Fintype.card_fin _)
-          (Module.finBasis (ZMod (p ^ k)) M)
-      rw [Module.Basis.span_eq] at hspan hdeg
-      refine ⟨s, t, d, e, f, r,
-        ⟨hspan, fun i x => hdeg i x Submodule.mem_top, hrk, hpair, hcross⟩, fun _ => ?_⟩
-      apply linearIndependent_of_top_le_span_of_card_eq_finrank
-      · rw [Set.Sum.elim_range, Set.Sum.elim_range, ← Set.union_assoc, hspan]
-      · simp only [Fintype.card_sum, Fintype.card_fin]
-        omega
-    · obtain ⟨n, g, hg⟩ := Module.Finite.exists_fin (R := ZMod (p ^ k)) (M := M)
-      obtain ⟨s, t, d, e, f, r, hst, hspan, hdeg, hrk, hpair, hcross⟩ :=
-        MO36755.exists_shape hp b hb n (Fin n) (Fintype.card_fin _) g
-      rw [hg] at hspan hdeg
-      exact ⟨s, t, d, e, f, r,
-        ⟨hspan, fun i x => hdeg i x Submodule.mem_top, hrk, hpair, hcross⟩,
-        fun h => absurd h hfree⟩
-  · -- invariance of the exponents
-    intro s t d e f r s' t' d' e' f' r' h h' m
-    have : Finite M := Module.finite_of_finite (ZMod (p ^ k))
-    have key : ∀ i, i ≤ k → ∑ j, (i - r j) = ∑ j, (i - r' j) := fun i hi =>
-      MO36755.sum_invariant hp hb h h' hi
-    rcases lt_or_ge m k with hm | hm
-    · cases m with
-      | zero =>
-        rw [MO36755.card_eq_zero_G, MO36755.card_eq_zero_G]
-        exact key 1 hk
-      | succ m =>
-        have hA := MO36755.card_eq_succ_G r m
-        have hB := MO36755.card_eq_succ_G r' m
-        rw [key (m + 2) (by omega), key m (by omega), key (m + 1) (by omega)] at hA
-        omega
-    · have e1 : (Finset.univ.filter fun j : Fin t => r j = m) = ∅ := by
-        apply Finset.filter_eq_empty_iff.2
-        intro j _ hj
-        have := h.2.2.1 j
-        omega
-      have e2 : (Finset.univ.filter fun j : Fin t' => r' j = m) = ∅ := by
-        apply Finset.filter_eq_empty_iff.2
-        intro j _ hj
-        have := h'.2.2.1 j
-        omega
-      rw [e1, e2, Finset.card_empty, Finset.card_empty]
+  refine ⟨OMA.Mo36755.exists_generators hp hk b hb, ?_⟩
+  intro s t d e f r s' t' d' e' f' r' h h' m
+  exact OMA.Mo36755.multiplicities hp b hb h h' m

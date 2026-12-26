@@ -1,13 +1,14 @@
 import OMAStatements.S_mse_3754342
 
+-- The merged proof uses the same fixed-point idea with inputs 2 and 2.
+-- At 1/1 every appended digit is zero, so the quotient is the constant function 1.
 open OMA.S_mse_3754342 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mse_3754342.main) := by
   intro h
-  have f n : ⌊(10 : ℝ)^n⌋ = 10^n := by exact_mod_cast Int.floor_intCast (R := ℝ) (10^n)
-  have d n : denominator 2 2 n = 2 := by
-    induction n <;> norm_num [denominator, decimalDigit, f, *]
-    simp [Int.pow_succ]
-  obtain ⟨L, hL, hi⟩ := h 2 2 (by decide) (by decide)
-  exact hi ⟨1, (tendsto_nhds_unique hL (by
-    convert tendsto_const_nhds (x := ((1 : ℚ) : ℝ)) using 1
-    ext n; norm_num [quotient,d])).symm⟩
+  have floor_pow (n : ℕ) := Int.floor_intCast (R := ℝ) (10 ^ n)
+  push_cast at floor_pow
+  have fixed n : denominator 1 1 n = 1 := by
+    induction n <;> simp [denominator, decimalDigit, *]
+    simp [pow_succ]
+  have constant n : quotient 1 1 n = 1 := by simp [quotient, fixed]
+  simpa [funext constant, tendsto_const_nhds_iff] using h 1 1 (by decide) (by decide)

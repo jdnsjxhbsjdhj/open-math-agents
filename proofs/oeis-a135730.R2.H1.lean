@@ -45,9 +45,4 @@ theorem OMA.solution : OMA.R_oeis_a135730_R2.H1 := by
   rcases h n hn with h0 | h1
   · omega
   · obtain ⟨t, ht⟩ := ReachCore.reach_sound _ _ _ _ h1
-    refine ⟨t, ?_⟩
-    simp only [Bool.or_eq_true, beq_iff_eq] at ht
-    rcases ht with (h | h) | h
-    · exact Or.inl h
-    · exact Or.inr (Or.inl h)
-    · exact Or.inr (Or.inr h)
+    exact ⟨t, by simpa only [Bool.or_eq_true, beq_iff_eq, or_assoc] using ht⟩

@@ -1,12 +1,7 @@
 import OMAStatements.S_mo_109284
 import Mathlib
 
-/-!
-Compare the three sums one crossing at a time. Only crossings between
-the two distinguished arcs contribute to their differences.
--/
-
-open OMA.S_mo_109284 in
+open OMA.S_mo_109284 Strand in
 theorem OMA.solution : type_of% @OMA.S_mo_109284.main := by
   have sums (cs : List Crossing) :
       othersSelfWrithe true false cs - othersSelfWrithe false false cs = interArcWrithe cs ∧
@@ -29,8 +24,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_109284.main := by
       rw [List.map_cons, List.map_cons, List.sum_cons, ih, List.map_cons, List.sum_cons]
       simp only [rev, flip]
       split_ifs <;> ring
-  have van (cs : List Crossing) (h : ∀ c ∈ cs, ¬((c.s1 = Strand.p1 ∧ c.s2 = Strand.p2) ∨
-      (c.s1 = Strand.p2 ∧ c.s2 = Strand.p1))) : interArcWrithe cs = 0 := by
+  have van (cs : List Crossing) (h : ∀ c ∈ cs, ¬((c.s1 = p1 ∧ c.s2 = p2) ∨
+      (c.s1 = p2 ∧ c.s2 = p1))) : interArcWrithe cs = 0 := by
     induction cs with
     | nil => rfl
     | cons c cs ih =>
@@ -48,11 +43,9 @@ theorem OMA.solution : type_of% @OMA.S_mo_109284.main := by
     have hi : interArcWrithe (cs.map rev) = -interArcWrithe cs := by
       rw [← (sums _).1, ← (sums cs).1, mir, mir]
       omega
-    refine ⟨rfl, ?_, mir a false cs, mir (!a) false cs, mir true true cs, hi⟩
-    change ((if a then s.flip.val else 0) + othersSelfWrithe a false (cs.map rev) =
-      -((if a then s.val else 0) + othersSelfWrithe a false cs))
-    rw [mir, flip]
-    cases a <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+    refine ⟨rfl, ?_, mir .., mir .., mir .., hi⟩
+    show _ + othersSelfWrithe a false (cs.map rev) = -(_ + _)
+    cases a <;> simp [mir, flip, FocusedLink.mirror] <;> omega
   · intro cs extra h
     have hz := van extra (by
       rintro ⟨a,b,s⟩ hc

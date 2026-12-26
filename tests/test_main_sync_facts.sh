@@ -33,7 +33,8 @@ lint=$(git -C "$fx/seed" rev-parse "$c1:tools/lint.py")
 
 # 1. a full clone: everything read; large_proofs.txt absent (null); no stop; the flags of both files, sorted, once each
 got=$(sync "$fx/seed" "$c1" "$fx/o1")
-want=$(jq -nc --arg l "$lint" '{landStop: false, rules: {"tools/lint.py": $l, "tools/large_proofs.txt": null}, flagged: ["s1", "s2", "s9"]}')
+want=$(jq -nc --arg l "$lint" '{landStop: false, rules: {"tools/lint.py": $l, "tools/large_proofs.txt": null}, flagged: ["s1", "s2", "s9"],
+  catalogue: {"content/proposals": null, "content/physics/problems": null}}')
 [[ $(jq -S . <<< "$got") == "$(jq -S . <<< "$want")" ]] || fail "1. full clone: $got"
 
 # 2. the stop on main, large_proofs.txt added, a review file whose "flagged" is not an object: flagged left out
@@ -62,6 +63,18 @@ here_blob content/open_review.json || here_blob content/community_review.json &&
 for p in content/open_review.json content/community_review.json; do git -C "$fx/ws" cat-file blob "$c1:$p" > /dev/null 2>&1; done
 jq -e '.flagged == ["s1", "s2", "s9"]' <<< "$(sync "$fx/ws" "$c1" "$fx/o6")" > /dev/null || fail "6. blobs present: flagged not sent"
 
+# 6b. the catalogue folders: their tree ids (a physics problem added: its folder's id; content/proposals absent: null),
+# also in a blob-less clone (trees only)
+mkdir -p "$fx/seed/content/physics/problems"; echo '{"verify": "lean"}' > "$fx/seed/content/physics/problems/foo.json"; c5=$(commit five)
+pt=$(git -C "$fx/seed" rev-parse "$c5:content/physics/problems")
+jq -e --arg t "$pt" '.catalogue == {"content/proposals": null, "content/physics/problems": $t}' <<< "$(sync "$fx/seed" "$c5" "$fx/o6b")" > /dev/null ||
+  fail "6b. catalogue tree ids"
+git -C "$fx/ws" fetch -q origin 2>/dev/null
+jq -e --arg t "$pt" '.catalogue["content/physics/problems"] == $t' <<< "$(sync "$fx/ws" "$c5" "$fx/o6c")" > /dev/null || fail "6c. catalogue in a blob-less clone"
+# (a file where a folder should be: unknown, left out)
+git -C "$fx/seed" rm -q -r content/physics/problems; mkdir -p "$fx/seed/content/physics"; echo x > "$fx/seed/content/physics/problems"; c6=$(commit six)
+jq -e 'has("catalogue") | not' <<< "$(sync "$fx/seed" "$c6" "$fx/o6d")" > /dev/null || fail "6d. a catalogue path that is not a folder: sent"
+
 # 7. the last chunk only, in chunks of 1 entry
 MAIN_SYNC_CHUNK=1 python3 -I "$here/tools/main_sync.py" "$fx/seed" "$c1" - "$fx/o7" sync-facts-7 2026-12-19T10:00:00Z > /dev/null
 n=$(ls "$fx/o7"/*.json | wc -l)
@@ -74,7 +87,8 @@ if node --version > /dev/null 2>&1; then
   site=$(node --experimental-strip-types --no-warnings -e '
     import("'"$here"'/lib/mainindex.ts").then((m) => { const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
       console.log(JSON.stringify(m.parseMainSync(b).facts)); });' "$(ls "$fx/o1"/*.json | sort | tail -1)" 2>&1)
-  [[ $(jq -c . <<< "$site") == "$(jq -nc --arg l "$lint" '{landStop: false, rules: ("tools/lint.py=" + $l + ";tools/large_proofs.txt=-"), flagged: ["s1", "s2", "s9"]}')" ]] ||
+  [[ $(jq -c . <<< "$site") == "$(jq -nc --arg l "$lint" '{landStop: false, rules: ("tools/lint.py=" + $l + ";tools/large_proofs.txt=-"), flagged: ["s1", "s2", "s9"],
+    catalogue: "content/proposals=-;content/physics/problems=-"}')" ]] ||
     fail "8. the site's parse: $site"
 fi
 

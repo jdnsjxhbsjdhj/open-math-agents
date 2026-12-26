@@ -1,0 +1,82 @@
+import OMAStatements.S_mo_415486
+import Mathlib.Data.Fintype.EquivFin
+
+open OMA.S_mo_415486
+
+namespace OMA.P_mo_415486
+
+theorem sup_step {α : Type} [Lattice α] (c : LatticeCon α) {a b a' b' : α} (t : α) (h : c.r a b) (ha : a ⊔ t = a') (hb : b ⊔ t = b') : c.r a' b' := ha ▸ hb ▸ c.sup h (c.refl t)
+theorem inf_step {α : Type} [Lattice α] (c : LatticeCon α) {a b a' b' : α} (t : α) (h : c.r a b) (ha : a ⊓ t = a') (hb : b ⊓ t = b') : c.r a' b' := ha ▸ hb ▸ c.inf h (c.refl t)
+
+def A : Type := Fin 28
+def Asup (a b : Fin 28) : Fin 28 := ⟨(475469669309083218316722055996858175360567234934358077358435451541169874052762108970237101897666911411091719927334317719421057796283341459224697334672345141421717090752160407912059505229168441075920593985827556598498419994061253796866725334448497330996553137057642383784076188580827627299334645069489057880027483312369601582552312368143018250668516275633383984943947813885184719870381583347177052676567525214766043576043491093628433688806772122227985845857756667004696611845008832134762869938295214963635752301263834222763594673070318758909794279839279974147208971523060500373037564304813553432257613428157218535709544034097660661271509263421491046669955559104404296357499690484215395288015691083002616322191960822348479774580426167571671904874301751967693130560587476854381963815844663232001433725936764796389428813844366842668154977247596031058821373380816400318134881598357158158048198626563938230996215291688495364725299736825904694475998246885966723659310065192986614644211737739382552133511016839959080042499524979058099249271769539099961860604553797747802439917269540549877529856327623623977804272692777303093263381980349409789453247157257118349128141621867185876162109446203646432212609755448770724006083740713485859510750152506500104975992684837647333695106713816572740529547975148504480295546109898256475868908042028635616953702476004805971021096962043005758460590234076810926430974609287475668668526633024 >>> (6 * (a.val * 28 + b.val))) % 64 % 28, Nat.mod_lt _ (by decide)⟩
+def Ainf (a b : Fin 28) : Fin 28 := ⟨(475190145693969118835054376951592532694276484061382066826564093100497105077815744787783829249093227092711798921704389006983421571691367684545220982688849792111622516008542777789697645870744671192508860327829506860282864375581110734634561296033505582285343575577790473996524194164811428151233290727258619871336235323262696055489642276949664515902120873788429060016177298484421479472402730130189318198265954803468011332622566424105981837333894535463296099568178174678185475763031902189261887257916774199304324762488164630096506240567721307592032115340654137861739001314153884905560882276675237183050459117893157258287723163527856955835481762441562180441952892117863847327187757725967653339723491959837212590217394725941148865895971799230261702500733888872968363262852036279678960005160659277962630644152599642777388677382558356161070555921149397120825038496116384809313098184198144585146329017615934064461294942251029805883342219230083787227006795987065423711116634851360021233565382003689729755220395091777180236765316937275976521980097104787498552420396349831548409159658745425941378927179646002532243557839310274304634861070843686937927497136008429432871153753926725821160768193891954114127152793407041578868731797020486401957204126604838651657294898710202361036057655078103718844330507031149181438945521742117880547856297775461642111240781873604680594467039570547721307766223607306806447721068360094115207917338624 >>> (6 * (a.val * 28 + b.val))) % 64 % 28, Nat.mod_lt _ (by decide)⟩
+instance : Max A := ⟨Asup⟩
+instance : Min A := ⟨Ainf⟩
+instance : DecidableEq A := inferInstanceAs (DecidableEq (Fin 28))
+instance : Fintype A := inferInstanceAs (Fintype (Fin 28))
+instance : OfNat A k := inferInstanceAs (OfNat (Fin 28) k)
+instance latA : Lattice A := Lattice.mk' (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+instance : Finite A := inferInstanceAs (Finite (Fin 28))
+theorem sdA : Semidistributive A := by unfold Semidistributive; decide +kernel
+
+theorem A_fwd (c : LatticeCon A) (h : c.r (3 : A) 1) : c.r (5 : A) 2 := by
+  have h1 : c.r (25 : A) 18 := sup_step c (16 : A) h (by decide) (by decide)
+  have h2 : c.r (5 : A) 2 := inf_step c (5 : A) h1 (by decide) (by decide)
+  exact h2
+theorem A_bwd (c : LatticeCon A) (h : c.r (5 : A) 2) : c.r (3 : A) 1 := by
+  have h1 : c.r (23 : A) 18 := sup_step c (15 : A) h (by decide) (by decide)
+  have h2 : c.r (7 : A) 2 := inf_step c (7 : A) h1 (by decide) (by decide)
+  have h3 : c.r (10 : A) 6 := sup_step c (6 : A) h2 (by decide) (by decide)
+  have h4 : c.r (8 : A) 5 := inf_step c (8 : A) h3 (by decide) (by decide)
+  have h5 : c.r (8 : A) 2 := c.trans h4 h
+  have h6 : c.r (12 : A) 4 := sup_step c (1 : A) h5 (by decide) (by decide)
+  have h7 : c.r (3 : A) 1 := inf_step c (3 : A) h6 (by decide) (by decide)
+  exact h7
+theorem A_vac : ∀ j p : A, Lower j p → (14 : A) ⊔ j = j → (1 : A) ⊔ j = j → False := by unfold Lower; decide +kernel
+theorem A_inter : Intermediate A := by
+  refine ⟨sdA, ?_⟩
+  intro j p k q hj _ Pj _ _
+  exact (A_vac j p hj (Pj (14 : A) 0 (by unfold Lower; decide +kernel) (by decide +kernel)) (Pj (1 : A) 0 (by unfold Lower; decide +kernel) (by decide +kernel))).elim
+theorem A_notCU : ¬ CongruenceUniform A := by
+  rintro ⟨_, h⟩
+  have := h (3 : A) 1 5 2 (by unfold Lower; decide +kernel) (by unfold Lower; decide +kernel) trivial trivial (fun c => ⟨A_fwd c, A_bwd c⟩)
+  exact absurd this (by decide)
+
+def B : Type := Fin 15
+def Bsup (a b : Fin 15) : Fin 15 := ⟨(5461118905784785097857525173588762881743629855083727783168503616550399821167313874456534448534655514785962054493850366942862411676685701729742995163663760890315312435024084699844127867860329719745917677284201534040030384381825597079499484832325423743197816876197860495666703446830057331481095985519864220171555095573379349638963234496439899947576776023355445816011307014154806854936054410279428777520668736 >>> (6 * (a.val * 15 + b.val))) % 64 % 15, Nat.mod_lt _ (by decide)⟩
+def Binf (a b : Fin 15) : Fin 15 := ⟨(5454927160993645885728435013414151846329772285173904394684970543299555242856375663845993716276860757266880809503189248374843397852407286583308674457755032362712445092788869162085071040360179222179581594179908156889613865918186852506782540930522930535198759285696274621055077263116842432427017360014419190016676351287463627023964615075602090579895194688142156243460485416528308167783466860029988950501228544 >>> (6 * (a.val * 15 + b.val))) % 64 % 15, Nat.mod_lt _ (by decide)⟩
+instance : Max B := ⟨Bsup⟩
+instance : Min B := ⟨Binf⟩
+instance : DecidableEq B := inferInstanceAs (DecidableEq (Fin 15))
+instance : Fintype B := inferInstanceAs (Fintype (Fin 15))
+instance : OfNat B k := inferInstanceAs (OfNat (Fin 15) k)
+instance latB : Lattice B := Lattice.mk' (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+instance : Finite B := inferInstanceAs (Finite (Fin 15))
+theorem sdB : Semidistributive B := by unfold Semidistributive; decide +kernel
+
+theorem B_fwd (c : LatticeCon B) (h : c.r (4 : B) 2) : c.r (6 : B) 3 := by
+  have h1 : c.r (12 : B) 5 := sup_step c (3 : B) h (by decide) (by decide)
+  have h2 : c.r (6 : B) 3 := inf_step c (6 : B) h1 (by decide) (by decide)
+  exact h2
+theorem B_bwd (c : LatticeCon B) (h : c.r (6 : B) 3) : c.r (4 : B) 2 := by
+  have h1 : c.r (10 : B) 5 := sup_step c (2 : B) h (by decide) (by decide)
+  have h2 : c.r (8 : B) 3 := inf_step c (8 : B) h1 (by decide) (by decide)
+  have h3 : c.r (11 : B) 7 := sup_step c (7 : B) h2 (by decide) (by decide)
+  have h4 : c.r (9 : B) 6 := inf_step c (9 : B) h3 (by decide) (by decide)
+  have h5 : c.r (9 : B) 3 := c.trans h4 h
+  have h6 : c.r (13 : B) 5 := sup_step c (2 : B) h5 (by decide) (by decide)
+  have h7 : c.r (4 : B) 2 := inf_step c (4 : B) h6 (by decide) (by decide)
+  exact h7
+theorem B_notInter : ¬ Intermediate B := by
+  rintro ⟨_, h⟩
+  have := h (4 : B) 2 6 3 (by unfold Lower; decide +kernel) (by unfold Lower; decide +kernel) (by unfold AboveSocle Lower; decide +kernel) (by unfold AboveSocle Lower; decide +kernel) (fun c => ⟨B_fwd c, B_bwd c⟩)
+  exact absurd this (by decide)
+
+end OMA.P_mo_415486
+
+theorem OMA.solution : type_of% @OMA.S_mo_415486.main := by
+  refine ⟨fun L _ _ h => ⟨h.1, fun j p k q hj hk _ _ hc => h.2 j p k q hj hk trivial trivial hc⟩,
+    fun L _ _ h => h.1,
+    ⟨OMA.P_mo_415486.A, inferInstance, inferInstance, OMA.P_mo_415486.A_inter, OMA.P_mo_415486.A_notCU⟩,
+    ⟨OMA.P_mo_415486.B, inferInstance, inferInstance, OMA.P_mo_415486.sdB, OMA.P_mo_415486.B_notInter⟩⟩

@@ -18,7 +18,6 @@ theorem OMA.solution : OMA.R_Erdos839_erdos_839_parts_i_R2.H1 := by
     intro N
     obtain ⟨n, hn, hM⟩ := h a ha1 hmono hfree M (max N 1)
     refine ⟨n, le_of_max_le_left hn, ?_⟩
-    have hn1 : 1 ≤ n := le_of_max_le_right hn
     have hn0 : (n : ℝ≥0∞) ≠ 0 := by exact_mod_cast (show n ≠ 0 by omega)
     rw [ENNReal.le_div_iff_mul_le (Or.inl hn0) (Or.inl (ENNReal.natCast_ne_top n))]
     exact_mod_cast hM

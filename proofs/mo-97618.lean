@@ -37,15 +37,11 @@ def φ₀ : G₀ ≃g G₀ where
 
 theorem phi_apply (v : Fin 10) : φ₀ v = v + 5 := rfl
 
-theorem phi_coe : (⇑φ₀ : Fin 10 → Fin 10) = fun v => v + 5 := rfl
-
-theorem add_five_five (k : Fin 10) : k + 5 + 5 = k := by revert k; decide
-
 theorem disproof : ¬ (type_of% @OMA.S_mo_97618.main) := by
   intro h
   obtain ⟨M, hM, hψ⟩ := h (Fin 10) G₀ {0, 1, 2, 3, 4} {5, 6, 7, 8, 9} 3 le_rfl
     (by intro v; fin_cases v <;> decide) (by decide) (by decide) (by decide) (by decide) φ₀
-    (by rw [phi_coe]; decide) (by intro v; rw [phi_apply, phi_apply]; revert v; decide)
+    (by decide) (by intro v; rw [phi_apply, phi_apply]; revert v; decide)
   rw [SimpleGraph.Subgraph.isPerfectMatching_iff] at hM
   obtain ⟨a, ha, hua⟩ := hM 0
   obtain ⟨b, hb, hub⟩ := hM 1
@@ -55,25 +51,12 @@ theorem disproof : ¬ (type_of% @OMA.S_mo_97618.main) := by
   have key : ∀ k : Fin 10, (k = 7 ∨ k = 8 ∨ k = 9) → k ≠ a → k ≠ b → False := by
     intro k hk hka hkb
     obtain ⟨w, hw, -⟩ := hM k
-    have h0 : w ≠ 0 := by
-      rintro rfl
-      exact hka (hua k hw.symm)
-    have h1 : w ≠ 1 := by
-      rintro rfl
-      exact hkb (hub k hw.symm)
-    have hG := M.adj_sub hw
-    have hw5 : w = k + 5 := by
-      have nbk : ∀ k : Fin 10, (k = 7 ∨ k = 8 ∨ k = 9) → ∀ w, G₀.Adj k w →
-          w = 0 ∨ w = 1 ∨ w = k + 5 := by decide
-      rcases nbk k hk w hG with h | h | h
-      · exact absurd h h0
-      · exact absurd h h1
-      · exact h
-    apply hψ s(k, w) (SimpleGraph.Subgraph.mem_edgeSet.mpr hw)
-    rw [Sym2.map_mk, phi_apply, phi_apply, hw5]
-    rw [add_five_five, Sym2.eq_swap]
-    rw [← hw5]
-    exact SimpleGraph.Subgraph.mem_edgeSet.mpr hw
+    rcases (by decide : ∀ k : Fin 10, (k = 7 ∨ k = 8 ∨ k = 9) → ∀ w, G₀.Adj k w →
+      w = 0 ∨ w = 1 ∨ w = k + 5) k hk w (M.adj_sub hw) with rfl | rfl | rfl
+    · exact hka (hua k hw.symm)
+    · exact hkb (hub k hw.symm)
+    · exact hψ s(k, k + 5) hw (by rw [Sym2.map_mk, phi_apply, phi_apply,
+        (by decide : ∀ k : Fin 10, k + 5 + 5 = k) k, Sym2.eq_swap]; exact hw)
   have hab : a ≠ b := by
     rintro rfl
     obtain ⟨z, -, hz⟩ := hM a

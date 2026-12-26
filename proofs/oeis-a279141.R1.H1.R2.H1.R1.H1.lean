@@ -3,128 +3,107 @@ import Mathlib
 
 -- Source: https://github.com/lefttosolve2/open-math-agents/blob/18dee70e17e6ee753191519246ad9dfc0472e19a/proofs/oeis-a279144.R1.H2.R2.H1.R1.H1.lean#L76-L114 (via LTS Wiki)
 -- Credit: @kent234535 for the finite-window evaluator and its correctness proof.
--- Adapted by @saphitv to A279141, reduction by @bobcy2015.
-/- Credit: the reduction oeis-a279144.R1.H2.R2.H1.R1 is by @josephabickel; the statement
-oeis-a279144 is by @clementtrecourt.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/cf6301851d11f36de39cf1633e29d82c1e61d1db/proofs/oeis-a279144.R1.H2.R2.H1.R1.H1.lean#L76-L114 (via LTS Wiki)
 
-The automaton state after `t` steps agrees with its background value outside the square
-`[-t, t] × [-t, t]`. We store that square as a list of rows together with the background
-value, define one step of the rule on this window, and prove by induction on `t` that the
-window evaluator agrees with `cell 137` at every site. The kernel then evaluates the window
-at the requested generations (`decide +kernel`).
+/-!
+A memoized evaluation of `cell`. `bg t` is the state of a cell far from the origin. A cell with
+`|i| + |j| > t` has `cell code t i j = bg t`, because all its neighbours are far at time `t - 1`.
+`arr code t` stores the states in the square `[-t, t]²`, computed from `arr code (t - 1)`.
+`cell_eq` proves `cell code t i j = lk t (arr code t) i j`, so a finite claim about `cell`
+reduces to a kernel computation on `arr`.
 -/
 
-namespace OMA.A279141Window
+namespace OMA.Q8A279141
 
 open OMA.S_oeis_a279141
 
-/-- The local rule of Wolfram code 137 on the von Neumann neighbourhood. -/
-def rule (c n1 n2 n3 n4 : Bool) : Bool :=
-  Nat.testBit 137 (c.toNat + 2 * (n1.toNat + n2.toNat + n3.toNat + n4.toNat))
+def rule (code : ℕ) (c n1 n2 n3 n4 : Bool) : Bool :=
+  code.testBit (c.toNat + 2 * (n1.toNat + n2.toNat + n3.toNat + n4.toNat))
 
-/-- Read a state stored as the square `[-r, r] × [-r, r]` plus a background value `b`. -/
-def get (g : List (List Bool)) (r : ℕ) (b : Bool) (i j : ℤ) : Bool :=
-  if -(r : ℤ) ≤ i ∧ i ≤ r ∧ -(r : ℤ) ≤ j ∧ j ≤ r then
-    (g.getD (i + r).toNat []).getD (j + r).toNat b
-  else b
+def bg (code : ℕ) : ℕ → Bool
+  | 0 => false
+  | t + 1 => rule code (bg code t) (bg code t) (bg code t) (bg code t) (bg code t)
 
-/-- One step of the automaton, producing the square of radius `r + 1`. -/
-def step (g : List (List Bool)) (r : ℕ) (b : Bool) : List (List Bool) :=
-  (List.range (2 * r + 3)).map fun (a : ℕ) => (List.range (2 * r + 3)).map fun (c : ℕ) =>
-    rule (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1)))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1) + 1) ((c : ℤ) - ((r : ℤ) + 1)))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1) - 1) ((c : ℤ) - ((r : ℤ) + 1)))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) + 1))
-      (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) - 1))
+abbrev far (t : ℕ) (i j : ℤ) : Prop :=
+  (t : ℤ) < i + j ∨ (t : ℤ) < i - j ∨ (t : ℤ) < -i + j ∨ (t : ℤ) < -i - j
 
-/-- The state after `t` steps: the square of radius `t` and the background value. -/
-def state : ℕ → List (List Bool) × Bool
-  | 0 => ([[true]], false)
-  | t + 1 => (step (state t).1 t (state t).2,
-      rule (state t).2 (state t).2 (state t).2 (state t).2 (state t).2)
+def lk (code t : ℕ) (A : List (List Bool)) (i j : ℤ) : Bool :=
+  if far t i j then bg code t else (A.getD (i + t).toNat []).getD (j + t).toNat false
 
-theorem getD_map_range {α : Type} (f : ℕ → α) (n k : ℕ) (d : α) (hk : k < n) :
-    ((List.range n).map f).getD k d = f k := by
-  rw [List.getD_eq_getElem _ _ (by simpa using hk)]
-  simp
+def grid (n : ℕ) (f : ℕ → ℕ → Bool) : List (List Bool) :=
+  (List.range n).map fun a => (List.range n).map fun b => f a b
 
-theorem get_out {g : List (List Bool)} {r : ℕ} {b : Bool} {i j : ℤ}
-    (h : ¬ (-(r : ℤ) ≤ i ∧ i ≤ r ∧ -(r : ℤ) ≤ j ∧ j ≤ r)) : get g r b i j = b := by
-  unfold get
-  rw [if_neg h]
+def F (code t : ℕ) (A : List (List Bool)) (a b : ℕ) : Bool :=
+  rule code (lk code t A ((a : ℤ) - (t + 1 : ℕ)) ((b : ℤ) - (t + 1 : ℕ)))
+    (lk code t A ((a : ℤ) - (t + 1 : ℕ) + 1) ((b : ℤ) - (t + 1 : ℕ)))
+    (lk code t A ((a : ℤ) - (t + 1 : ℕ) - 1) ((b : ℤ) - (t + 1 : ℕ)))
+    (lk code t A ((a : ℤ) - (t + 1 : ℕ)) ((b : ℤ) - (t + 1 : ℕ) + 1))
+    (lk code t A ((a : ℤ) - (t + 1 : ℕ)) ((b : ℤ) - (t + 1 : ℕ) - 1))
 
-theorem get_in {g : List (List Bool)} {r : ℕ} {b : Bool} {i j : ℤ}
-    (h : -(r : ℤ) ≤ i ∧ i ≤ r ∧ -(r : ℤ) ≤ j ∧ j ≤ r) :
-    get g r b i j = (g.getD (i + r).toNat []).getD (j + r).toNat b := by
-  unfold get
+def arr (code : ℕ) : ℕ → List (List Bool)
+  | 0 => [[true]]
+  | t + 1 => grid (2 * t + 3) (F code t (arr code t))
+
+lemma getD_grid (n : ℕ) (f : ℕ → ℕ → Bool) (a b : ℕ) (ha : a < n) (hb : b < n) :
+    ((grid n f).getD a []).getD b false = f a b := by
+  simp [grid, List.getD_eq_getElem?_getD, ha, hb]
+
+lemma lk_far {code t : ℕ} {A : List (List Bool)} {i j : ℤ} (h : far t i j) :
+    lk code t A i j = bg code t := by
+  unfold lk
   rw [if_pos h]
 
-theorem getD_getD_step (g : List (List Bool)) (r : ℕ) (b d : Bool) (a c : ℕ)
-    (ha : a < 2 * r + 3) (hc : c < 2 * r + 3) :
-    ((step g r b).getD a []).getD c d =
-      rule (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1)))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1) + 1) ((c : ℤ) - ((r : ℤ) + 1)))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1) - 1) ((c : ℤ) - ((r : ℤ) + 1)))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) + 1))
-        (get g r b ((a : ℤ) - ((r : ℤ) + 1)) ((c : ℤ) - ((r : ℤ) + 1) - 1)) := by
-  unfold step
-  rw [getD_map_range _ _ _ _ ha, getD_map_range _ _ _ _ hc]
+lemma cell_succ (code t : ℕ) (i j : ℤ) :
+    cell code (t + 1) i j = rule code (cell code t i j) (cell code t (i + 1) j)
+      (cell code t (i - 1) j) (cell code t i (j + 1)) (cell code t i (j - 1)) := rfl
 
-theorem cell_succ (t : ℕ) (i j : ℤ) :
-    cell 137 (t + 1) i j = rule (cell 137 t i j) (cell 137 t (i + 1) j) (cell 137 t (i - 1) j)
-      (cell 137 t i (j + 1)) (cell 137 t i (j - 1)) := rfl
-
--- Source: https://github.com/lefttosolve2/open-math-agents/blob/cf6301851d11f36de39cf1633e29d82c1e61d1db/proofs/oeis-a279144.R1.H2.R2.H1.R1.H1.lean#L76-L114 (via LTS Wiki)
-theorem key : ∀ t : ℕ, ∀ i j : ℤ, cell 137 t i j = get (state t).1 t (state t).2 i j := by
-  intro t
-  induction t with
-  | zero =>
-    intro i j
-    show decide (i = 0 ∧ j = 0) = get [[true]] 0 false i j
-    by_cases h : (-((0 : ℕ) : ℤ) ≤ i ∧ i ≤ ((0 : ℕ) : ℤ) ∧ -((0 : ℕ) : ℤ) ≤ j ∧ j ≤ ((0 : ℕ) : ℤ))
+theorem cell_eq (code : ℕ) : ∀ t : ℕ, ∀ i j : ℤ, cell code t i j = lk code t (arr code t) i j
+  | 0, i, j => by
+    unfold lk
+    split_ifs with hf
+    · have : ¬ (i = 0 ∧ j = 0) := by omega
+      simp [cell, bg, this]
     · have hi : i = 0 := by omega
       have hj : j = 0 := by omega
-      subst hi
-      subst hj
-      decide
-    · rw [get_out h]
-      have : ¬ (i = 0 ∧ j = 0) := by omega
-      simp [this]
-  | succ t ih =>
-    intro i j
-    rw [cell_succ, ih, ih, ih, ih, ih]
-    show _ = get (step (state t).1 t (state t).2) (t + 1)
-      (rule (state t).2 (state t).2 (state t).2 (state t).2 (state t).2) i j
-    generalize (state t).1 = g
-    generalize (state t).2 = b
-    by_cases h : (-((t + 1 : ℕ) : ℤ) ≤ i ∧ i ≤ ((t + 1 : ℕ) : ℤ) ∧
-        -((t + 1 : ℕ) : ℤ) ≤ j ∧ j ≤ ((t + 1 : ℕ) : ℤ))
-    · obtain ⟨a, rfl⟩ : ∃ a : ℕ, i = (a : ℤ) - ((t : ℤ) + 1) :=
-        ⟨(i + ((t : ℤ) + 1)).toNat, by omega⟩
-      obtain ⟨c, rfl⟩ : ∃ c : ℕ, j = (c : ℤ) - ((t : ℤ) + 1) :=
-        ⟨(j + ((t : ℤ) + 1)).toNat, by omega⟩
-      have ha : a < 2 * t + 3 := by omega
-      have hc : c < 2 * t + 3 := by omega
-      have e1 : ((a : ℤ) - ((t : ℤ) + 1) + ((t + 1 : ℕ) : ℤ)).toNat = a := by omega
-      have e2 : ((c : ℤ) - ((t : ℤ) + 1) + ((t + 1 : ℕ) : ℤ)).toNat = c := by omega
-      rw [get_in h, e1, e2, getD_getD_step _ _ _ _ _ _ ha hc]
-    · have h0 : ¬ (-(t : ℤ) ≤ i ∧ i ≤ t ∧ -(t : ℤ) ≤ j ∧ j ≤ t) := by omega
-      have h1 : ¬ (-(t : ℤ) ≤ i + 1 ∧ i + 1 ≤ t ∧ -(t : ℤ) ≤ j ∧ j ≤ t) := by omega
-      have h2 : ¬ (-(t : ℤ) ≤ i - 1 ∧ i - 1 ≤ t ∧ -(t : ℤ) ≤ j ∧ j ≤ t) := by omega
-      have h3 : ¬ (-(t : ℤ) ≤ i ∧ i ≤ t ∧ -(t : ℤ) ≤ j + 1 ∧ j + 1 ≤ t) := by omega
-      have h4 : ¬ (-(t : ℤ) ≤ i ∧ i ≤ t ∧ -(t : ℤ) ≤ j - 1 ∧ j - 1 ≤ t) := by omega
-      rw [get_out h, get_out h0, get_out h1, get_out h2, get_out h3, get_out h4]
+      subst hi hj
+      rfl
+  | t + 1, i, j => by
+    rw [cell_succ, cell_eq code t i j, cell_eq code t (i + 1) j, cell_eq code t (i - 1) j,
+      cell_eq code t i (j + 1), cell_eq code t i (j - 1)]
+    by_cases hf : far (t + 1) i j
+    · have h0 : far t i j := by omega
+      have h1 : far t (i + 1) j := by omega
+      have h2 : far t (i - 1) j := by omega
+      have h3 : far t i (j + 1) := by omega
+      have h4 : far t i (j - 1) := by omega
+      rw [lk_far h0, lk_far h1, lk_far h2, lk_far h3, lk_far h4, lk_far hf]
+      rfl
+    · have hi0 : 0 ≤ i + ((t + 1 : ℕ) : ℤ) := by omega
+      have hj0 : 0 ≤ j + ((t + 1 : ℕ) : ℤ) := by omega
+      have hia : ((i + ((t + 1 : ℕ) : ℤ)).toNat : ℤ) = i + ((t + 1 : ℕ) : ℤ) :=
+        Int.toNat_of_nonneg hi0
+      have hjb : ((j + ((t + 1 : ℕ) : ℤ)).toNat : ℤ) = j + ((t + 1 : ℕ) : ℤ) :=
+        Int.toNat_of_nonneg hj0
+      have ha : (i + ((t + 1 : ℕ) : ℤ)).toNat < 2 * t + 3 := by push_cast at hf hia ⊢; omega
+      have hb : (j + ((t + 1 : ℕ) : ℤ)).toNat < 2 * t + 3 := by push_cast at hf hjb ⊢; omega
+      have e : lk code (t + 1) (arr code (t + 1)) i j =
+          F code t (arr code t) (i + ((t + 1 : ℕ) : ℤ)).toNat (j + ((t + 1 : ℕ) : ℤ)).toNat := by
+        unfold lk
+        rw [if_neg hf]
+        exact getD_grid _ _ _ _ ha hb
+      rw [e]
+      unfold F
+      rw [hia, hjb]
+      simp only [add_sub_cancel_right]
 
-end OMA.A279141Window
+end OMA.Q8A279141
 
-set_option maxHeartbeats 6000000 in
+set_option maxHeartbeats 0 in
 theorem OMA.solution : OMA.R_oeis_a279141_R1_H1_R2_H1_R1.H1 := by
-  intro t x hp hxt ht
-  simp only [OMA.A279141Window.key]
-  have checked : ∀ u : Fin 25, ∀ v : Fin 10, v.val + 15 ≤ u.val →
-      OMA.A279141Window.get (OMA.A279141Window.state (u.val + 2)).1 (u.val + 2)
-        (OMA.A279141Window.state (u.val + 2)).2 (v.val : ℤ) 4 =
-      OMA.A279141Window.get (OMA.A279141Window.state u.val).1 u.val
-        (OMA.A279141Window.state u.val).2 (v.val : ℤ) 4 := by
+  have key : ∀ t : ℕ, t < 25 → ∀ x : ℕ, x < 25 → x % 2 = 0 → x + 15 ≤ t →
+      OMA.Q8A279141.lk 137 (t + 2) (OMA.Q8A279141.arr 137 (t + 2)) (x : ℤ) 4 =
+        OMA.Q8A279141.lk 137 t (OMA.Q8A279141.arr 137 t) (x : ℤ) 4 := by
     decide +kernel
-  exact checked ⟨t, by omega⟩ ⟨x, by omega⟩ hxt
+  intro t x hx hxt ht
+  rw [OMA.Q8A279141.cell_eq, OMA.Q8A279141.cell_eq]
+  exact key t (by omega) x (by omega) hx hxt

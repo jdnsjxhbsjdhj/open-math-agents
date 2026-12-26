@@ -20,15 +20,11 @@ theorem OMA.solution : OMA.R_oeis_a185104_R1.H1 := by
   rw [show repunit 19 = 1111111111111111111 by norm_num [repunit]]
   refine lucas_primality 1111111111111111111 3 (by reduce_mod_char) ?_
   intro q hq hdvd
-  have hmem : q ∈ [2, 3, 3, 5, 7, 11, 13, 19, 37, 52579, 333667] := by
-    apply a185104_mem_of_dvd_prod q hq
-    · intro r hr
-      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> norm_num
-    · have e : (1111111111111111111 - 1 : ℕ) = [2, 3, 3, 5, 7, 11, 13, 19, 37, 52579, 333667].prod := by
-        norm_num
-      rw [← e]
-      exact hdvd
+  have hmem : q ∈ [2, 3, 3, 5, 7, 11, 13, 19, 37, 52579, 333667] :=
+    a185104_mem_of_dvd_prod q hq _ (by norm_num) (by
+      rw [← show (1111111111111111111 - 1 : ℕ) =
+        [2, 3, 3, 5, 7, 11, 13, 19, 37, 52579, 333667].prod by norm_num]
+      exact hdvd)
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at hmem
   rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     (reduce_mod_char; decide)

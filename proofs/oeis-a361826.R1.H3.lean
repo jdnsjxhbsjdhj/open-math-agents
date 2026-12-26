@@ -11,16 +11,12 @@ theorem OMA.solution : OMA.R_oeis_a361826_R1.H3 := by
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn
   have hpi := Real.pi_pos
   set f : ℝ → ℝ := fun x => (n : ℝ) * Real.cos x - Real.sqrt x with hf
-  have hcont : ContinuousOn f (Set.Icc 0 (π / 2)) := by
-    apply Continuous.continuousOn
-    fun_prop
+  have hcont : ContinuousOn f (Set.Icc 0 (π / 2)) := by fun_prop
   have hanti : StrictAntiOn f (Set.Icc 0 (π / 2)) := by
     intro a ha b hb hab
-    have h1 : Real.cos b < Real.cos a :=
-      Real.cos_lt_cos_of_nonneg_of_le_pi ha.1 (by linarith [hb.2]) hab
-    have h2 : Real.sqrt a ≤ Real.sqrt b := Real.sqrt_le_sqrt hab.le
     simp only [hf]
-    nlinarith
+    nlinarith [Real.cos_lt_cos_of_nonneg_of_le_pi ha.1 (by linarith [hb.2]) hab,
+      Real.sqrt_le_sqrt hab.le]
   have h0 : (0 : ℝ) ∈ Set.Icc (f (π / 2)) (f 0) := by
     simp only [hf, Real.cos_pi_div_two, Real.cos_zero, Real.sqrt_zero, mul_zero, mul_one, zero_sub,
       sub_zero, Set.mem_Icc]

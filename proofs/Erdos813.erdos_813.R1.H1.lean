@@ -68,35 +68,30 @@ end OMA.Aux_Erdos813_erdos_813_R1_H1
 
 open Filter Asymptotics OMA.Aux_Erdos813_erdos_813_R1_H1 in
 theorem OMA.solution : OMA.R_Erdos813_erdos_813_R1.H1 := by
-  rintro ⟨⟨a, K₁, N₁, ha, hK₁, h1⟩, ⟨b, K₂, N₂, hb, hK₂, h2⟩⟩
-  have ha' : (0 : ℝ) < a := by exact_mod_cast ha
-  have hb' : (0 : ℝ) < b := by exact_mod_cast (by omega : 0 < b)
+  rintro ⟨⟨a, K₁, N₁, ha, _, h1⟩, ⟨b, K₂, N₂, hb, _, h2⟩⟩
   refine ⟨1 / (a : ℝ), by positivity, 1 / (b : ℝ), by positivity, ?_, ?_⟩
   · refine IsBigO.of_bound (K₁ : ℝ) ?_
     filter_upwards [eventually_ge_atTop N₁] with n hn
     obtain ⟨G, hG, hGk⟩ := h_mem n
     obtain ⟨C, hC, hCb⟩ := h1 n hn G ((seven_iff G).1 hG)
-    have hCl : G.IsClique (C : Set (Fin n)) :=
-      fun u hu v hv huv => hC u (Finset.mem_coe.1 hu) v (Finset.mem_coe.1 hv) huv
     have hCc : C.card ≤ Erdos813.h n := by
-      rw [← hGk]; exact SimpleGraph.IsClique.card_le_cliqueNum (tc := hCl)
+      rw [← hGk]
+      exact SimpleGraph.IsClique.card_le_cliqueNum (tc := fun u hu v hv huv =>
+        hC u (Finset.mem_coe.1 hu) v (Finset.mem_coe.1 hv) huv)
     have hlow := low_real n a (K₁ * C.card) ha hCb
     rw [Real.norm_of_nonneg (Real.rpow_nonneg (Nat.cast_nonneg n) _),
       Real.norm_of_nonneg (Nat.cast_nonneg _)]
-    calc (n : ℝ) ^ (1 / 3 + 1 / (a : ℝ) : ℝ) ≤ ((K₁ * C.card : ℕ) : ℝ) := hlow
-      _ ≤ (K₁ : ℝ) * (Erdos813.h n : ℝ) := by
-        push_cast
-        gcongr
+    exact hlow.trans (by push_cast; gcongr)
   · refine IsBigO.of_bound (K₂ : ℝ) ?_
     filter_upwards [eventually_ge_atTop N₂] with n hn
     obtain ⟨G, hG, hGb⟩ := h2 n hn
     obtain ⟨s, hs⟩ := G.exists_isNClique_cliqueNum
-    have hle : Erdos813.h n ≤ G.cliqueNum := Nat.sInf_le ⟨G, (seven_iff G).2 hG, rfl⟩
+    have hle : Erdos813.h n ≤ G.cliqueNum :=
+      Nat.sInf_le ⟨G, (seven_iff G).2 hG, rfl⟩
     have hb2 := hGb s (fun u hu v hv huv =>
       hs.isClique (Finset.mem_coe.2 hu) (Finset.mem_coe.2 hv) huv)
     rw [hs.card_eq] at hb2
     have hup := up_real n b K₂ G.cliqueNum hb hb2
     rw [Real.norm_of_nonneg (Real.rpow_nonneg (Nat.cast_nonneg n) _),
       Real.norm_of_nonneg (Nat.cast_nonneg _)]
-    calc (Erdos813.h n : ℝ) ≤ (G.cliqueNum : ℝ) := by exact_mod_cast hle
-      _ ≤ (K₂ : ℝ) * (n : ℝ) ^ (1 / 2 - 1 / (b : ℝ) : ℝ) := hup
+    exact (Nat.cast_le.2 hle).trans hup

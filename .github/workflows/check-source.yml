@@ -1,0 +1,133 @@
+# Saves main's tools/ and data/ on main as the artifact check-source, so that a pull request's check needs no Git read
+# of this repository: GitHub limits those per repository. Every run saves one copy of both folders (~28 MB). check-proof
+# takes the last run's and compares every file with the ids of main's Git trees; if this job is late, it reads the files
+# that changed from main itself. The copy also holds the list of all of main's files with their ids (index.json): with
+# what changed since, it gives the id of main's tree or it is not used. Trusted: runs code from main only.
+name: check-source
+on:
+  push:
+    branches: [main]
+    paths: ["tools/**", "data/**", ".github/check_source.py", ".github/workflows/check-source.yml"]
+  schedule:
+    # a push made with GITHUB_TOKEN starts no workflow
+    - cron: "8,23,38,53 * * * *"
+  workflow_dispatch:
+    inputs:
+      chain:
+        description: "set by the chain's own dispatch (below); leave empty"
+        required: false
+        default: ""
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  # The chain (CHECK_SOURCE_CHAIN=1; unset: pace and next are skipped and save runs as before): GitHub's cron here fired
+  # 3 times in 9 hours on 26 Dec, and proofs/ is past what GitHub's tree listing gives whole, so check-proof faulted on
+  # ~90% of pull requests until a copy was saved again. A push made by a workflow starts no workflow, but a
+  # workflow_dispatch it sends does. A run the chain started (input chain=1) first waits until 15 minutes after it
+  # began; then it starts the next run and saves, side by side, and ends. The wait is in the NEW run, before it has
+  # saved anything: check-proof takes a copy only from a run that concluded success (check_source.py main_artifact), so
+  # a run that waited after saving kept its copy unusable for 15 minutes (review, 26 Dec). The cron (still on) and any
+  # push or hand dispatch run at once and start a chain run; of two runs about to dispatch, only the newest does.
+  pace:
+    if: ${{ github.repository == 'lefttosolve2/open-math-agents' && github.ref == 'refs/heads/main' && inputs.chain == '1' && vars.CHECK_SOURCE_CHAIN == '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 15 minutes after this run began
+        run: |
+          # (only a full UTC time is read: an empty or date-only answer, which date -d takes as midnight, or no answer in
+          # 30 s, waits the whole 15 minutes)
+          now=$(date +%s)
+          began=$(timeout 30 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.run_started_at' 2>/dev/null) &&
+            [[ $began =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] &&
+            began=$(date -u -d "$began" +%s 2>/dev/null) && [[ $began =~ ^[0-9]+$ ]] && (( began <= now )) || began=$now
+          w=$(( began + 900 - now )); if (( w > 900 )); then w=900; fi
+          if (( w > 0 )); then sleep "$w"; fi
+  save:
+    needs: pace
+    if: ${{ github.repository == 'lefttosolve2/open-math-agents' && (github.ref == 'refs/heads/main' && !cancelled() && (needs.pace.result == 'success' || needs.pace.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    # (the job's own group, as the workflow's was: one save at a time, at most one waiting; the chain's wait, above, is
+    # another job, so it never holds this lock)
+    concurrency:
+      group: check-source
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OMA_COMPARE_SPLIT: ${{ vars.OMA_COMPARE_SPLIT }}  # "0": a failed comparison of main is not asked in halves (check_source.py)
+    steps:
+      - name: Main's tools/ and data/ trees
+        timeout-minutes: 15
+        run: |
+          mkdir -p "$RUNNER_TEMP/check-source"
+          curl -sSf --retry 8 --retry-all-errors --retry-max-time 900 -K - -H "Accept: application/vnd.github.raw+json" \
+            -o "$RUNNER_TEMP/check-source/check_source.py" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/.github/check_source.py?ref=$GITHUB_SHA" \
+            <<< "header = \"Authorization: Bearer $GH_TOKEN\""
+          python3 -I "$RUNNER_TEMP/check-source/check_source.py" main
+      - name: The last copy, and the files it lacks
+        timeout-minutes: 5
+        run: python3 -I "$RUNNER_TEMP/check-source/check_source.py" trusted
+      - name: The list of main's files
+        # (above check_source.py's own 600 s limit on its Git read of main)
+        timeout-minutes: 12
+        run: python3 -I "$RUNNER_TEMP/check-source/check_source.py" index index.json
+      - name: One archive (an artifact alone keeps no file modes)
+        timeout-minutes: 1
+        run: tar -czf check-source.tar.gz tools data index.json
+      - uses: actions/upload-artifact@v4
+        timeout-minutes: 3
+        with:
+          name: check-source
+          path: check-source.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+  # Started beside save, so this run ends when both have. A dispatch refused for ~4 minutes gives up with a warning
+  # and leaves the run green (continue-on-error: a red run's copy is not used); the cron starts the chain again.
+  next:
+    needs: pace
+    if: ${{ github.repository == 'lefttosolve2/open-math-agents' && (github.ref == 'refs/heads/main' && vars.CHECK_SOURCE_CHAIN == '1' && !cancelled() && (needs.pace.result == 'success' || needs.pace.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    continue-on-error: true
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHAIN: ${{ inputs.chain }}
+    steps:
+      - name: The next run
+        run: |
+          # (a NEWER run of check-source on main queued or running, a cron one say: that one starts the next, so there is
+          # only ever one chain, and of two runs about to dispatch the newer always does; only run ids are counted, from a
+          # listing that answered. A listing that failed (an error body, an HTML 502, no answer in 30 s) proves nothing:
+          # a run the chain started goes on and dispatches, so the chain it belongs to lives on, one run per 15 minutes;
+          # any other run (cron, push, hand dispatch) starts no chain then. So an outage of the listing never adds a
+          # chain: at most the chains already running, normally one, about 4 dispatches an hour (review, 26 Dec))
+          others=0 failed=0
+          for st in queued in_progress; do
+            if ids=$(timeout 30 gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check-source.yml/runs?branch=main&status=$st&per_page=20" \
+                       --jq ".workflow_runs[] | select(.id > $GITHUB_RUN_ID) | .id" 2>/dev/null); then
+              others=$(( others + $(grep -cE '^[0-9]+$' <<< "$ids" || :) ))
+            else
+              failed=1
+            fi
+          done
+          if (( others > 0 )); then echo "check-source: a newer run is queued or running: it starts the next one"; exit 0; fi
+          if (( failed )) && [[ $CHAIN != 1 ]]; then
+            echo "check-source: the list of runs could not be read; not started by the chain, so this run starts none"; exit 0
+          fi
+          for d in 30 60 120 0; do
+            if timeout 30 gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/check-source.yml/dispatches" \
+                 -f ref=main -f 'inputs[chain]=1' > "$RUNNER_TEMP/dispatch.out" 2>&1; then exit 0; fi
+            echo "check-source: dispatch refused: $(head -c 300 "$RUNNER_TEMP/dispatch.out" | tr -s '\r\n' '  ')"
+            if (( d > 0 )); then sleep "$d"; fi
+          done
+          echo "::warning::check-source: the next run could not be started; the cron starts the chain again"
+          exit 1

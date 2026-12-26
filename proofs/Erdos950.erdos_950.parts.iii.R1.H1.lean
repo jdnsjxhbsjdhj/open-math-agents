@@ -89,36 +89,30 @@ theorem OMA.solution : OMA.R_Erdos950_erdos_950_parts_iii_R1.H1 := by
   intro h
   rw [Asymptotics.isLittleO_iff]
   intro c hc
-  obtain ⟨N₀, hN⟩ := h (⌈4 / c⌉₊ + 1) (by omega)
-  have hmR : 4 / c < ((⌈4 / c⌉₊ + 1 : ℕ) : ℝ) := by
+  let m : ℕ := ⌈4 / c⌉₊ + 1
+  obtain ⟨N₀, hN⟩ := h m (by dsimp [m]; omega)
+  have hmR : 4 / c < (m : ℝ) := by
+    dsimp [m]
     push_cast
     linarith [Nat.le_ceil (4 / c)]
-  have hmc : 4 < ((⌈4 / c⌉₊ + 1 : ℕ) : ℝ) * c := by
-    rwa [div_lt_iff₀ hc] at hmR
-  have hm0 : (0 : ℝ) < ((⌈4 / c⌉₊ + 1 : ℕ) : ℝ) := by positivity
+  have hmc : 4 < (m : ℝ) * c := (div_lt_iff₀ hc).mp hmR
+  have hm0 : (0 : ℝ) < (m : ℝ) := by positivity
   rw [Filter.eventually_atTop]
   refine ⟨max N₀ 16, fun n hn => ?_⟩
-  have hn1 : N₀ ≤ n := le_of_max_le_left hn
-  have hn2 : 16 ≤ n := le_of_max_le_right hn
-  have key := hN n hn1
-  have keyR : ((⌈4 / c⌉₊ + 1 : ℕ) : ℝ) *
+  have key := hN n (le_of_max_le_left hn)
+  have keyR : (m : ℝ) *
       (∑ d ∈ (Icc 1 n).filter (fun d => Nat.Prime (n - d)), (1 : ℝ) / (d : ℝ)) ≤
       ((Nat.log 2 (Nat.log 2 n) : ℕ) : ℝ) := by
     have h1 := (Rat.cast_le (K := ℝ)).mpr key
     push_cast at h1 ⊢
     exact h1
   rw [← f_eq] at keyR
-  have hb := loglog_bound n hn2
+  have hb := loglog_bound n (le_of_max_le_right hn)
   have hf0 : 0 ≤ Erdos950.f n := by
     rw [f_eq]
-    apply sum_nonneg
-    intro d _
     positivity
   have hll0 : 0 ≤ log (log n) := by
-    have := Nat.cast_nonneg (α := ℝ) (Nat.log 2 (Nat.log 2 n))
-    linarith
+    linarith [Nat.cast_nonneg (α := ℝ) (Nat.log 2 (Nat.log 2 n))]
   rw [norm_of_nonneg hf0, norm_of_nonneg hll0]
-  have h1 : ((⌈4 / c⌉₊ + 1 : ℕ) : ℝ) * Erdos950.f n ≤
-      ((⌈4 / c⌉₊ + 1 : ℕ) : ℝ) * (c * log (log n)) := by
-    nlinarith [mul_nonneg (sub_nonneg.mpr hmc.le) hll0]
-  exact le_of_mul_le_mul_left h1 hm0
+  apply le_of_mul_le_mul_left ?_ hm0
+  nlinarith [mul_nonneg (sub_nonneg.mpr hmc.le) hll0]

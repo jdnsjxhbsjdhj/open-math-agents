@@ -11,9 +11,9 @@ theorem OMA.solution : OMA.R_Green31_green_31_variants_abelian_R3_H2_R1.H2 := by
   intro K _ _
   classical
   by_cases h2 : (2 : K) = 0
-  · refine ⟨Finset.univ.image (fun x : K => (x, x ^ 3)), ?_, ?_⟩
+  · refine ⟨Finset.univ.image fun x : K => (x, x ^ 3), ?_, ?_⟩
     · intro a b c d ha hb hc hd h
-      simp only [Finset.mem_coe, Finset.mem_image, Finset.mem_univ, true_and] at ha hb hc hd
+      simp at ha hb hc hd
       obtain ⟨x, rfl⟩ := ha
       obtain ⟨y, rfl⟩ := hb
       obtain ⟨z, rfl⟩ := hc
@@ -37,10 +37,10 @@ theorem OMA.solution : OMA.R_Green31_green_31_variants_abelian_R3_H2_R1.H2 := by
         · have hxw : x = w := by linear_combination h
           subst hxw
           exact Or.inr (Or.inl ⟨rfl, by rw [add_sub_cancel_right]⟩)
-    · rw [Finset.card_image_of_injective _ (fun x y hxy => (Prod.mk.inj hxy).1), Finset.card_univ]
-  · refine ⟨Finset.univ.image (fun x : K => (x, x ^ 2)), ?_, ?_⟩
+    · rw [Finset.card_image_of_injective _ (fun _ _ h => congrArg Prod.fst h), Finset.card_univ]
+  · refine ⟨Finset.univ.image fun x : K => (x, x ^ 2), ?_, ?_⟩
     · intro a b c d ha hb hc hd h
-      simp only [Finset.mem_coe, Finset.mem_image, Finset.mem_univ, true_and] at ha hb hc hd
+      simp at ha hb hc hd
       obtain ⟨x, rfl⟩ := ha
       obtain ⟨y, rfl⟩ := hb
       obtain ⟨z, rfl⟩ := hc
@@ -58,4 +58,4 @@ theorem OMA.solution : OMA.R_Green31_green_31_variants_abelian_R3_H2_R1.H2 := by
       · have hxw : x = w := by linear_combination h
         subst hxw
         exact Or.inr (Or.inl ⟨rfl, by rw [add_sub_cancel_right]⟩)
-    · rw [Finset.card_image_of_injective _ (fun x y hxy => (Prod.mk.inj hxy).1), Finset.card_univ]
+    · rw [Finset.card_image_of_injective _ (fun _ _ h => congrArg Prod.fst h), Finset.card_univ]

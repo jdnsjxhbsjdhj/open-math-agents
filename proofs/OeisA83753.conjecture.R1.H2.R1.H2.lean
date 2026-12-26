@@ -8,7 +8,5 @@ A finite check over 60 * 3 = 180 cases, following the pattern of
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 200000 in
 theorem OMA.solution : OMA.R_OeisA83753_conjecture_R1_H2_R1.H2 := by
-  intro x e hx40 hx100 he _hodd
-  rcases he with rfl | rfl | rfl <;>
-    interval_cases x <;>
-    (unfold OeisA83753.IsDecimalPalindrome; decide)
+  intro x e hx40 hx100 he _
+  rcases he with rfl | rfl | rfl <;> interval_cases x <;> decide

@@ -26,16 +26,14 @@ theorem OMA.solution : type_of% @OMA.S_mo_255281.main := by
       ext e
       simp only [Finset.mem_image, Finset.mem_univ, true_and, Finset.mem_filter,
         Sym2.mem_iff_exists]
-      constructor
-      · rintro ⟨j, hj⟩
-        exact ⟨j, hj.symm⟩
-      · rintro ⟨j, hj⟩
-        exact ⟨j, hj.symm⟩
+      exact exists_congr fun _ => eq_comm
     rw [Finset.sum_congr rfl (fun e _ => h1 e), ← Finset.sum_filter, ← himg,
       Finset.sum_image (fun x _ y _ h => Sym2.congr_right.1 h)]
   refine ⟨
     { toFun := fun a => ⟨fun i j => a.1 s(i, j), ?_, ?_, ?_, ?_⟩
-      invFun := fun b => ⟨Sym2.lift ⟨fun i j => b.1 i j, b.2.1⟩, ?_, ?_⟩
+      invFun := fun b =>
+        have hz : ∀ e ∉ G.edgeSet, Sym2.lift ⟨fun i j => b.1 i j, b.2.1⟩ e = 0 := ?_
+        ⟨Sym2.lift ⟨fun i j => b.1 i j, b.2.1⟩, hz, ?_⟩
       left_inv := fun a => Subtype.ext (funext fun e => Sym2.ind (fun x y => rfl) e)
       right_inv := fun b => Subtype.ext (funext fun i => funext fun j => rfl) },
     fun _ _ _ => rfl⟩
@@ -58,14 +56,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_255281.main := by
       intro h
       rw [Sym2.lift_mk]
       exact b.2.2.1 x y (fun hadj => h (G.mem_edgeSet.2 hadj))
-  · have hz : ∀ e ∉ G.edgeSet, Sym2.lift ⟨fun i j => b.1 i j, b.2.1⟩ e = 0 := by
-      intro e
-      induction e using Sym2.ind with
-      | h x y =>
-        intro h
-        rw [Sym2.lift_mk]
-        exact b.2.2.1 x y (fun hadj => h (G.mem_edgeSet.2 hadj))
-    funext v
+  · funext v
     rw [key _ hz v]
     simp only [Sym2.lift_mk, Pi.zero_apply]
     exact b.2.2.2.1 v

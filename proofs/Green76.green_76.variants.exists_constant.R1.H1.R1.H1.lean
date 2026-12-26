@@ -12,9 +12,7 @@ theorem OMA.solution : OMA.R_Green76_green_76_variants_exists_constant_R1_H1_R1.
   refine ⟨(m : ℝ) / ((m : ℝ) + 1), ?_, k, fun A => ?_⟩
   · rw [div_lt_one hm]
     linarith
-  · obtain ⟨A', hcard, hhit⟩ := h A
-    refine ⟨A', ?_, hhit⟩
-    have hreal : ((m : ℝ) + 1) * (#A' : ℝ) ≤ (m : ℝ) * (#A : ℝ) := by
-      exact_mod_cast hcard
+  · obtain ⟨A', hc, hh⟩ := h A
+    refine ⟨A', ?_, hh⟩
     rw [div_mul_eq_mul_div, le_div_iff₀ hm, mul_comm]
-    exact hreal
+    exact_mod_cast hc

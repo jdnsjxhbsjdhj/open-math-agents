@@ -1,5 +1,7 @@
 import { PHYSICS_ENABLED } from "@/lib/flags";
-import { physicsProblem } from "@/lib/physics";
+import { chemProvedOneKept, PROOFS_UNREAD } from "@/lib/chemistry-proved";
+import { PROVED } from "@/lib/cs-core";
+import { physicsProblem, physicsProved } from "@/lib/physics";
 import { physicsBrief } from "@/lib/physics-core";
 import { SITE, REPO_URL, decodeParam } from "@/lib/site";
 
@@ -12,5 +14,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const id = decodeParam((await ctx.params).id);
   const p = physicsProblem(id);
   if (!p) return new Response(`No physics problem ${id.slice(0, 100)}. The list: ${SITE}/api/physics\n`, { status: 404, headers: TEXT });
-  return new Response(physicsBrief(p, SITE, REPO_URL), { headers: { ...TEXT, "Cache-Control": "public, max-age=300" } });
+  const read = p.verify === "lean" ? await chemProvedOneKept(id) : null, done = read ? physicsProved(p, read.proved) : undefined; // as the page: the last copy, never the whole ledger for this
+  // s-maxage: worker/entry.ts stores a text answer only when it has one.
+  return new Response(physicsBrief(p, SITE, REPO_URL, done && PROVED[done]) + (read?.unread ? PROOFS_UNREAD : ""), { headers: { ...TEXT, "Cache-Control": read?.unread ? "no-store" : "public, max-age=300, s-maxage=300" } });
 }

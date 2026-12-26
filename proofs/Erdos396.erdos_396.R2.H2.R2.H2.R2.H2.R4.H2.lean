@@ -11,10 +11,8 @@ so a strict digit-sum drop forces `0 < padicValNat p q.centralBinom` and hence `
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R2_H2_R2_H2_R4.H2 := by
   intro p q hp hlt
   have : Fact p.Prime := ⟨hp⟩
-  have hleg := sub_one_mul_padicValNat_choose_eq_sub_sum_digits' (p := p) (k := q) (n := q)
-  have hpos_val : 1 ≤ padicValNat p ((q + q).choose q) := by grind
+  have := sub_one_mul_padicValNat_choose_eq_sub_sum_digits' (p := p) (k := q) (n := q)
   rw [Nat.centralBinom_eq_two_mul_choose, two_mul]
-  have hdvd1 : p ^ 1 ∣ (q + q).choose q :=
-    (padicValNat_dvd_iff_le (Nat.choose_pos (by omega)).ne').mpr hpos_val
+  have hd : p ^ 1 ∣ (q + q).choose q :=
+    (padicValNat_dvd_iff_le (Nat.choose_pos (by omega)).ne').mpr (by grind)
   grind
-

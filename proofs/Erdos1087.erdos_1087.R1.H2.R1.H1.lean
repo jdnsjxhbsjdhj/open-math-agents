@@ -28,20 +28,19 @@ end Erdos1087Bridge
 open Erdos1087 in
 theorem OMA.solution : OMA.R_Erdos1087_erdos_1087_R1_H2_R1.H1 := by
   intro h ε hε _
-  have hm3 : 3 ≤ max 3 ⌈1 / ε⌉₊ := le_max_left _ _
-  have hmε : 1 ≤ ((max 3 ⌈1 / ε⌉₊ : ℕ) : ℝ) * ε := by
-    have : 1 / ε ≤ ((max 3 ⌈1 / ε⌉₊ : ℕ) : ℝ) :=
-      (Nat.le_ceil _).trans (by exact_mod_cast le_max_right _ _)
-    rw [div_le_iff₀ hε] at this
-    linarith
-  obtain ⟨C, N, hC, hN⟩ := h _ hm3
+  let m := max 3 ⌈1 / ε⌉₊
+  have hm3 : 3 ≤ m := le_max_left _ _
+  have hmε : 1 ≤ (m : ℝ) * ε := by
+    apply (div_le_iff₀ hε).mp
+    exact (Nat.le_ceil _).trans (by exact_mod_cast le_max_right 3 ⌈1 / ε⌉₊)
+  obtain ⟨C, N, hC, hN⟩ := h m hm3
   apply Asymptotics.IsBigO.of_bound (C : ℝ)
   rw [Filter.eventually_atTop]
   refine ⟨max N 1, fun n hn => ?_⟩
   have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast le_of_max_le_right hn
-  have hb := hN n (le_of_max_le_left hn)
-  have hr : ((f n : ℕ) : ℝ) ^ (max 3 ⌈1 / ε⌉₊) ≤
-      (C : ℝ) * (n : ℝ) ^ (3 * (max 3 ⌈1 / ε⌉₊) + 1) := by exact_mod_cast hb
+  have hr : ((f n : ℕ) : ℝ) ^ m ≤
+      (C : ℝ) * (n : ℝ) ^ (3 * m + 1) := by
+    exact_mod_cast hN n (le_of_max_le_left hn)
   rw [Real.norm_natCast, Real.norm_of_nonneg (by positivity)]
-  exact Erdos1087Bridge.key _ _ _ ε _ (by omega) hmε (by positivity) hn1
+  exact Erdos1087Bridge.key _ _ _ ε m (by omega) hmε (by positivity) hn1
     (by exact_mod_cast hC) hr

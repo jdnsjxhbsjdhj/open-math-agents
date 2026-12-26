@@ -14,14 +14,13 @@ theorem OMA.solution : OMA.R_Erdos1093_erdos_1093_parts_i_R2.H1 := by
   rw [Erdos1093.deficiency, card_eq_one] at hdef
   obtain ⟨i, hi⟩ := hdef
   have himem : i ∈ (range k).filter (fun j => n - j ∈ Nat.smoothNumbers (k + 1)) := by
-    rw [hi]
-    exact mem_singleton_self i
-  have hik := mem_range.mp (mem_filter.mp himem).1
-  have hiSmooth := Nat.mem_smoothNumbers'.mp (mem_filter.mp himem).2
+    simpa [hi]
+  rcases mem_filter.mp himem with ⟨hik, hs⟩
+  have hik := mem_range.mp hik
   have hcop : (n - i).Coprime (n.choose k) := by
     refine Nat.coprime_of_dvd' fun p hp hpi hpc => ?_
-    have hpSmall := hiSmooth p hp hpi
-    have hpLarge := hchoose p hp hpc
+    have := Nat.mem_smoothNumbers'.mp hs p hp hpi
+    have := hchoose p hp hpc
     omega
   have hdvd : n - i ∣ n.descFactorial k := by
     rw [Nat.descFactorial_eq_prod_range]

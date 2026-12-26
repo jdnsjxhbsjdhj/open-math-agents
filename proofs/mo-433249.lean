@@ -13,21 +13,14 @@ theorem OMA.solution : type_of% @OMA.S_mo_433249.main := by
       simp only [closureBracket] at e1 e2
       have e1' : d = c * d ^ 2 := by linear_combination e1
       have e2' : d ^ 2 = c * d := by linear_combination e2
-      have hd : d ≠ 0 := by
-        intro h0
-        apply h
-        simp [closureBracket, h0]
-      have hcd : c * d = 1 := by
-        apply mul_left_cancel₀ hd
-        linear_combination -e1'
+      have hd : d ≠ 0 := fun h0 => h (by simp [closureBracket, h0])
+      have hcd : c * d = 1 := mul_left_cancel₀ hd (by linear_combination -e1')
       linear_combination e2' + hcd
     · intro h
       refine ⟨⟨1, 0, ?_⟩, d, ?_⟩
       · intro h0
         simp only [closureBracket] at h0
-        have h2 : d ^ 2 = 0 := by linear_combination h0
-        rw [h2] at h
-        exact zero_ne_one h
+        exact zero_ne_one (by linear_combination h - h0 : (0 : ℂ) = 1)
       · intro x y u v
         simp only [closureBracket]
         linear_combination (-(y * u * d)) * h
@@ -51,9 +44,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_433249.main := by
     norm_num at h3
   · rintro ⟨h12, h4⟩
     have hm : (a ^ 4 - 1) * (a ^ 8 + a ^ 4 + 1) = 0 := by linear_combination h12
-    have hne : a ^ 4 - 1 ≠ 0 := fun h => h4 (sub_eq_zero.1 h)
-    have H0 := (mul_eq_zero.1 hm).resolve_left hne
-    have H : (a ^ 2) ^ 4 + (a ^ 2) ^ 2 + 1 = 0 := by linear_combination H0
-    have h5 : (a ^ 2) ^ 2 * ((-(a ^ 2 + w)) ^ 2) = (a ^ 2) ^ 2 * 1 := by
-      linear_combination H + (2 * (a ^ 2) ^ 2 + a ^ 2 * w + 1) * hbw
-    exact mul_left_cancel₀ (pow_ne_zero 2 hb) h5
+    have H0 := (mul_eq_zero.1 hm).resolve_left fun h => h4 (sub_eq_zero.1 h)
+    exact mul_left_cancel₀ (pow_ne_zero 2 hb) (by
+      linear_combination H0 + (2 * (a ^ 2) ^ 2 + a ^ 2 * w + 1) * hbw : (a ^ 2) ^ 2 * ((-(a ^ 2 + w)) ^ 2) = (a ^ 2) ^ 2 * 1)

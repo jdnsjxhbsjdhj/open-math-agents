@@ -1,47 +1,37 @@
 import OMAStatements.S_mo_263444
-import Mathlib
+
 -- Credit: @pankajarm
 
-theorem OMA.mo263444_aux (p : ℕ) (hp : 2 < p) (K : Type) [Field K] [CharP K p]
-    (q : K →+ (Fin (p - 1) → K))
-    (hker : ∀ x : K, q x = 0 ↔ ∃ a : K, a ^ p = x)
-    (hsurj : Function.Surjective q)
-    (f : (Fin (p - 1) → K) →+ (Fin (p - 1) → K)) (hf : Function.Surjective f)
-    (hlin : ∀ (a : K) (v : Fin (p - 1) → K), f (a • v) = (a ^ p) • f v) : False := by
-  have hpos : 0 < p - 1 := by omega
-  let i0 : Fin (p - 1) := ⟨0, hpos⟩
-  -- K is imperfect
-  obtain ⟨t, ht⟩ : ∃ t : K, ¬ ∃ a : K, a ^ p = t := by
-    by_contra h
-    push Not at h
-    obtain ⟨x, hx⟩ := hsurj (fun _ => 1)
-    have : q x = 0 := (hker x).2 (h x)
-    rw [this] at hx
-    have := congrFun hx i0
-    simp at this
-  let g : (Fin (p - 1) → K) →ₗ[K] (Fin (p - 1) → K) :=
-    ∑ i, (LinearMap.proj i : (Fin (p - 1) → K) →ₗ[K] K).smulRight (f (Pi.single i 1))
-  have hg : ∀ v, g v = ∑ i, v i • f (Pi.single i 1) := by
-    intro v; simp [g]
-  have hfg : ∀ v : Fin (p - 1) → K, f v = g (fun i => v i ^ p) := by
-    intro v
-    rw [hg]
-    conv_lhs => rw [show v = ∑ i, v i • (Pi.single i 1 : Fin (p - 1) → K) by
-      ext j; simp [Finset.sum_apply, Pi.single_apply]]
-    rw [map_sum]
-    simp only [hlin]
-  have gsurj : Function.Surjective g := by
-    intro u
-    obtain ⟨v, hv⟩ := hf u
-    exact ⟨_, (hfg v).symm.trans hv⟩
-  have ginj : Function.Injective g := LinearMap.injective_iff_surjective.mpr gsurj
-  obtain ⟨v, hv⟩ := hf (g (Pi.single i0 t))
-  rw [hfg] at hv
-  have := congrFun (ginj hv) i0
-  simp at this
-  exact ht ⟨v i0, this⟩
+open OMA.S_mo_263444
+open scoped BigOperators
 
 theorem OMA.solution : type_of% @OMA.S_mo_263444.main := by
-  intro p hp K _ _ V q _ hker hsurj
-  rintro ⟨f, hf, hlin⟩
-  exact OMA.mo263444_aux p hp K q hker hsurj f hf hlin
+  classical
+  intro p hp K _ _ V q _ hker hq hf
+  obtain ⟨f, hsurj, hsmul⟩ := hf
+  let I := Fin (p - 1)
+  let e (i : I) : I → K := Pi.single i 1
+  let g : (I → K) →ₗ[K] (I → K) :=
+    ∑ i : I, (LinearMap.proj (R := K) (φ := fun _ : I => K) i).smulRight (f (e i))
+  have hfactor (v : I → K) : g (fun i => v i ^ p) = f v := by
+    have hv : (∑ i : I, v i • e i) = v := by
+      simpa only [e, ← Pi.single_smul, smul_eq_mul, mul_one] using
+        (LinearMap.sum_single_apply (fun _ : I => K) v)
+    calc
+      g (fun i => v i ^ p) = ∑ i : I, f (v i • e i) := by
+        simp only [g, LinearMap.sum_apply, LinearMap.smulRight_apply,
+          LinearMap.proj_apply, hsmul]
+      _ = f v := by rw [← map_sum, hv]
+  have hg : Function.Injective g := LinearMap.injective_iff_surjective.mpr (by
+    intro v
+    obtain ⟨w, hw⟩ := hsurj v
+    exact ⟨fun i => w i ^ p, (hfactor w).trans hw⟩)
+  let i : I := ⟨0, by change 0 < p - 1; omega⟩
+  obtain ⟨x, hx⟩ := hq (e i)
+  obtain ⟨w, hw⟩ := hsurj (g (fun _ => x))
+  have hwx : (fun j : I => w j ^ p) = fun _ => x :=
+    hg ((hfactor w).trans hw)
+  have hx0 : q x = 0 := (hker x).mpr ⟨w i, congrFun hwx i⟩
+  have he0 : e i = 0 := hx.symm.trans hx0
+  have hi : (1 : K) = 0 := by simpa [e] using congrFun he0 i
+  exact one_ne_zero hi

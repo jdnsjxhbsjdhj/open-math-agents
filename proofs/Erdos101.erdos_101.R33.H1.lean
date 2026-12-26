@@ -83,48 +83,35 @@ open EuclideanGeometry AffineSubspace R33Triangle
 open scoped Classical
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R33.H1 := by
-  classical
   intro S B hS hcap hB
   obtain ⟨a, ha, b, hb, hab⟩ := Finset.one_lt_card.mp (show 1 < S.card by omega)
-  obtain ⟨c, hc, hcline⟩ := off_line S hS hcap a b
-  have hD := mt (line_iff a b c hab).mpr hcline
-  have hac : a ≠ c := by
-    rintro rfl
-    exact hcline (left_mem_affineSpan_pair ℝ a b)
-  have hbc : b ≠ c := by
-    rintro rfl
-    exact hcline (right_mem_affineSpan_pair ℝ a b)
-  let x (p : ℝ²) := area b c p / area a b c
-  let y (p : ℝ²) := area c a p / area a b c
-  let z (p : ℝ²) := area a b p / area a b c
+  obtain ⟨c, hc, hl⟩ := off_line S hS hcap a b
+  have hd := mt (line_iff a b c hab).mpr hl
+  have hac : a ≠ c := by rintro rfl; apply hd; unfold area; ring
+  have hbc : b ≠ c := by rintro rfl; apply hd; unfold area; ring
+  let x p := area b c p / area a b c
+  let y p := area c a p / area a b c
+  let z p := area a b p / area a b c
   have coords (p : ℝ²) : x p + y p + z p = 1 ∧
       x p * a 0 + y p * b 0 + z p * c 0 = p 0 ∧
       x p * a 1 + y p * b 1 + z p * c 1 = p 1 := by
     dsimp only [x, y, z]
-    refine ⟨?_, ?_, ?_⟩ <;> field_simp [hD] <;> unfold area <;> ring
+    refine ⟨?_, ?_, ?_⟩ <;> field_simp [hd] <;> unfold area <;> ring
   let T := B.filter (fun L => a ∉ L ∧ b ∉ L ∧ c ∉ L)
-  have normalized (L : AffineSubspace ℝ ℝ²) : ∃ β γ : ℝ, L ∈ T →
+  have norm : ∀ L ∈ T, ∃ β γ : ℝ,
       β ≠ 0 ∧ γ ≠ 0 ∧ ∀ p : ℝ², p ∈ L ↔ x p + β * y p + γ * z p = 0 := by
-    by_cases hL : L ∈ T
-    · obtain ⟨hLB, haL, hbL, hcL⟩ := Finset.mem_filter.mp hL
-      obtain ⟨⟨u, _, v, _, huv, rfl⟩, _⟩ := hB L hLB
-      let f := area u v
-      have ha' : f a ≠ 0 := mt (line_iff u v a huv).mpr haL
-      have hb' : f b ≠ 0 := mt (line_iff u v b huv).mpr hbL
-      have hc' : f c ≠ 0 := mt (line_iff u v c huv).mpr hcL
-      refine ⟨f b / f a, f c / f a, fun _ => ⟨div_ne_zero hb' ha', div_ne_zero hc' ha', ?_⟩⟩
-      intro p
-      obtain ⟨hs, h₀, h₁⟩ := coords p
-      have key : f p / f a = x p + f b / f a * y p + f c / f a * z p := by
-        have he : x p * f a + y p * f b + z p * f c = f p :=
-          area_affine u v a b c p (x p) (y p) (z p) hs h₀ h₁
-        rw [← he]
-        field_simp [ha'] <;> ring
-      rw [← key, line_iff u v p huv]
-      change f p = 0 ↔ f p / f a = 0
-      simp [div_eq_zero_iff, ha']
-    · exact ⟨0, 0, fun h => (hL h).elim⟩
-  choose β γ hnorm using normalized
+    intro L h
+    obtain ⟨hL, haL, hbL, hcL⟩ := Finset.mem_filter.mp h
+    obtain ⟨⟨u, _, v, _, huv, rfl⟩, _⟩ := hB L hL
+    have hn (p : ℝ²) := mt (line_iff u v p huv).mpr
+    have h := hn a haL
+    refine ⟨_, _, div_ne_zero (hn b hbL) h, div_ne_zero (hn c hcL) h, ?_⟩
+    intro p
+    obtain ⟨hs, h₀, h₁⟩ := coords p
+    rw [line_iff u v p huv, ← area_affine u v a b c p _ _ _ hs h₀ h₁]
+    field_simp [h]
+    constructor <;> intro he <;> linear_combination he
+  choose! β γ hn using norm
   refine ⟨a, b, c, x, y, z, T, β, γ, ha, hb, hc, hab, hac, hbc, coords,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, hnorm⟩ <;>
-    dsimp only [x, y, z] <;> field_simp [hD] <;> unfold area <;> ring
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, hn⟩ <;>
+    dsimp only [x, y, z] <;> field_simp [hd] <;> unfold area <;> ring

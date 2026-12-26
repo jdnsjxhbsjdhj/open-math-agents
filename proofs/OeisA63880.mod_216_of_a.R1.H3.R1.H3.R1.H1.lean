@@ -12,15 +12,13 @@ open scoped ArithmeticFunction.sigma
 
 theorem OMA.solution : OMA.R_OeisA63880_mod_216_of_a_R1_H3_R1_H3_R1.H1 := by
   intro t ht _ hsq _
-  have ht0 : t ≠ 0 := by omega
+  have htpos : 0 < t := by omega
   have hu : usigma t = σ 1 t := by
     rw [usigma, ArithmeticFunction.sigma_one_apply, unitaryDivisors]
     congr 1
     apply Finset.filter_true_of_mem
     intro d hd
-    have hdt : d ∣ t := Nat.dvd_of_mem_divisors hd
-    have hmul : d * (t / d) = t := Nat.mul_div_cancel' hdt
-    rw [← hmul] at hsq
+    rw [← Nat.mul_div_cancel' (Nat.dvd_of_mem_divisors hd)] at hsq
     exact (Nat.squarefree_mul_iff.mp hsq).1
   have hpos : 0 < σ 1 t := by positivity
   omega

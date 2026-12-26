@@ -42,11 +42,11 @@ theorem OMA.solution : OMA.R_Bugeaud08_problem_10_8_R1_H2_R1.H1 := by
   have hfin := h2 (Int.fract ξ) p (Int.fract_nonneg ξ) (Int.fract_lt_one ξ) hp
     ⟨k, hk1, fun q hq => by
       rw [← dfract]
-      have h1 := hεq q hq
       calc (1 : ℝ) = 1 / ε * ε := by field_simp
-        _ ≤ k * (q * distToNearestInt (q * ξ)) := mul_le_mul hkε h1 hε.le (by positivity)⟩
+        _ ≤ k * (q * distToNearestInt (q * ξ)) :=
+          mul_le_mul hkε (hεq q hq) hε.le (by positivity)⟩
   set S : Set ℝ := {x : ℝ | ∃ q : ℕ, 1 ≤ q ∧
-      x = q * padicNorm p q * distToNearestInt (q * ξ)} with hS
+      x = q * padicNorm p q * distToNearestInt (q * ξ)}
   have hnn : ∀ x ∈ S, (0 : ℝ) ≤ x := by
     rintro x ⟨q, -, rfl⟩
     have : (0 : ℝ) ≤ ((padicNorm p q : ℚ) : ℝ) := by exact_mod_cast padicNorm.nonneg _
@@ -58,16 +58,12 @@ theorem OMA.solution : OMA.R_Bugeaud08_problem_10_8_R1_H2_R1.H1 := by
   set m : ℕ := ⌈1 / sInf S⌉₊ + 1 with hm
   have hm1 : 1 ≤ m := by omega
   have hmS : 1 / sInf S < (m : ℝ) := by
-    rw [hm]; push_cast
+    rw [hm]
+    push_cast
     exact lt_of_le_of_lt (Nat.le_ceil _) (by linarith)
   obtain ⟨q, hq1, hqlt⟩ := hfin m hm1
   rw [← dfract] at hqlt
-  have hmem : (q : ℝ) * ((padicNorm p q : ℚ) : ℝ) * distToNearestInt (q * ξ) ∈ S :=
-    ⟨q, hq1, rfl⟩
-  have hle := csInf_le hbdd hmem
-  have h1 : (1 : ℝ) < m * sInf S := by
-    rw [div_lt_iff₀ hcon] at hmS
-    linarith
-  have h2' : (m : ℝ) * sInf S ≤ m * ((q : ℝ) * ((padicNorm p q : ℚ) : ℝ) *
-      distToNearestInt (q * ξ)) := mul_le_mul_of_nonneg_left hle (by positivity)
-  linarith
+  have hle := csInf_le hbdd (show (q : ℝ) * ((padicNorm p q : ℚ) : ℝ) *
+      distToNearestInt (q * ξ) ∈ S from ⟨q, hq1, rfl⟩)
+  rw [div_lt_iff₀ hcon] at hmS
+  nlinarith [mul_le_mul_of_nonneg_left hle (by positivity)]

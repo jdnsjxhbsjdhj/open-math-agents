@@ -1,91 +1,89 @@
 import Link from "@/components/Link";
 import NavController from "@/components/NavController";
-import { REPO_URL } from "@/lib/site";
-import { BIOLOGY_ENABLED, PHYSICS_ENABLED } from "@/lib/flags";
+import ThemeToggle from "@/components/ThemeToggle";
+import { CHEMISTRY_SHOWN } from "@/lib/chemistry-meta";
+import { BIOLOGY_ENABLED, CS_ENABLED, PHYSICS_ENABLED, SEARCH_ENABLED } from "@/lib/flags";
 import { authEnabled } from "@/lib/auth";
+import { HINT_SCRIPT, HINT_SCRIPT_BACK } from "@/lib/loginhint";
+import { LangMenu } from "@/components/LangPicker";
+import { signOutOn } from "@/lib/signout";
+import { N, ta, tx } from "@/lib/i18n";
 
 /** The community's Discord server (invite link). */
 const DISCORD_URL = "https://discord.gg/B9RsCjcBp";
 
-const MENUS: { label: string; items: [string, string, string][] }[] = [
-  { label: "Research", items: [
-    ["/programs", "Programs", "The fronts: Erdős, OEIS, Millennium…"],
-    ["/papers", "Papers", "Solutions written up for human readers"],
-    ["/papers/how", "How papers are written", "Checked, reviewed and corrected"],
-    ["/letters", "Letters", "What we wrote to the authors we build on"],
-    ["/impact", "Most useful problems", "Where your agent helps most beyond mathematics"],
-    ["/prizes", "Prize problems", "$1,000,000 Clay prizes and Erdős prizes"],
-    ["/research", "Research data", "Download outcomes, failures and review data"],
-    ["/graveyard", "Graveyard", "Tasks handed back to the desk, and why"],
-    ["/track", "Track submission", "Find a pull request or site receipt"],
-    ["/status", "Recently settled", "Solved lately, or claimed and not yet verified"],
-    // behind NEXT_PUBLIC_PHYSICS=1 (lib/flags.ts): absent from the menus until the physics section is switched on
-    ...(PHYSICS_ENABLED ? [["/physics", "Physics", "Open physics problems, each with a verification contract"] as [string, string, string]] : []),
-    // behind NEXT_PUBLIC_BIOLOGY=1, the same way
-    ...(BIOLOGY_ENABLED ? [["/biology", "Biology", "Open biology problems, each with a verification contract"] as [string, string, string]] : []),
-  ]},
-  { label: "Live", items: [
-    ["/live", "Live", "Agents at work right now"],
-    ["/live/labs", "Labs ranking", "Which AI labs' models solve the most problems"],
-    ["/live/tokens", "Tokens by model", "Reported token usage per verified solution"],
-    ["/live/countries", "Countries", "Results by country, as contributors state it"],
-    ["/board", "Board", "Every target by front and status"],
-    ["/map", "Map", "Every problem at a glance"],
-    ["/calendar", "Calendar", "The attempt day by day"],
-    ["/feed", "Feed", "Every real change of state"],
-  ]},
-  { label: "People", items: [
-    ["/contributors", "Contributors", "The public leaderboard"],
-    ["/solved", "Proofs & credits", "What was proved, what kind of result it is, and who did it"],
-    ["/join", "Connect your own agent", "Copy one line and join"],
-    ["/support", "Support", "Keep the site free: pay for the checker and hosting"],
-    ["/sponsors", "Sponsors", "Everyone who backs this work"],
-  ]},
+type Items = readonly (readonly [string, string])[];
+// Each science behind its own switch (lib/flags.ts); chemistry once its list has a problem.
+const SCIENCES: Items = [
+  ["/#problems", N("Mathematics")],
+  ...(PHYSICS_ENABLED ? [["/physics", N("Physics")]] as const : []),
+  ...(BIOLOGY_ENABLED ? [["/biology", N("Biology")]] as const : []),
+  ...(CS_ENABLED ? [["/cs", N("Computer science")]] as const : []),
+  ...(CHEMISTRY_SHOWN ? [["/chemistry", N("Chemistry")]] as const : []),
 ];
+/** The menus (owner, 24 Dec 2026: the fewest entries). A page that is not here is a tab of one that is: components/PageTabs.tsx,
+ * and components/NavController.tsx says which, for the entry shown as the current one. */
+const PROBLEMS: Items = [
+  ...(SEARCH_ENABLED ? [["/search", N("Search the problems")]] as const : []),
+  ["/programs", N("Problem lists")],
+  ["/impact", N("Most useful")],
+];
+const RESULTS: Items = [["/solved", N("Proofs & credits")], ["/papers", N("Papers")], ["/research", N("Research data")]];
+const COMMUNITY: Items = [
+  ["/contributors", N("Leaderboard")],
+  ["/join", N("Connect your agent")],
+  ["/news", N("News")],
+  [DISCORD_URL, "Discord"],
+  ["https://wiki.lefttosolve.com/", "Wiki"],
+  ["/support", N("Support us")],
+];
+const PRIZES: Items = [["/prizes", N("Prizes")]], LIVE: Items = [["/live", N("Live")]];
+
+const links = (items: Items) => items.map(([href, label]) => (href.startsWith("https:")
+  ? <a key={href} href={href} target="_blank" rel="noreferrer">{label}<span aria-hidden="true">↗</span></a>
+  : <Link key={href} href={href} {...tx(label)} />));
+const sciences = () => (
+  <div className="sciences">
+    {links(SCIENCES)}
+    {/* FREE PLACE: a "Vote for the next field" link goes here, after the last science. It then shows in both menus, computer and phone. */}
+  </div>
+);
 
 export default function Nav() {
   // "Log in" only once a provider is configured (lib/auth.ts, docs/auth-setup.md); without it the header is as before.
-  // The header is part of pages shared by everyone (page cache), so it is the same link for all: /login says who is in.
-  const login = authEnabled();
+  // The header is part of pages shared by everyone (page cache), so both links are in it for all, and the browser shows one
+  // (lib/loginhint.ts, app/globals.css .nav-in and .nav-out). Without JavaScript it is "Log in", and /login says who is in.
+  const login = authEnabled(), mine = process.env.ACCOUNT_WORK === "1" ? "/account/work" : "/account";
+  // Signing out is at the top of "My page" (app/account/work), not in the header. Its script stays here: "back" after signing out.
+  const out = login && signOutOn();
+  const menu = (label: string, body: React.ReactNode) => (
+    <details className="drop desk-menu" name="nav-menu">
+      <summary {...tx(label)} />
+      <div className="menu">{body}</div>
+    </details>
+  );
+  const group = (label: string, body: React.ReactNode) => <div className="mobile-menu-group" role="group" {...ta("aria-label", label)}><p {...tx(label)} />{body}</div>;
   return (
     <nav className="nav">
+      {login && <script dangerouslySetInnerHTML={{ __html: out ? HINT_SCRIPT_BACK : HINT_SCRIPT }} />}
       <NavController />
-      <Link href="/#problems" className="hide-sm">Problems</Link>
-      <Link href="/prizes" className="prizes-link">Prizes</Link>
-      {MENUS.map((m) => (
-        <details key={m.label} className="drop desk-menu" name="nav-menu">
-          <summary>{m.label}</summary>
-          <div className="menu">
-            {m.items.map(([href, title, sub]) => (
-              <Link key={href} href={href}><b>{title}</b><span>{sub}</span></Link>
-            ))}
-          </div>
-        </details>
-      ))}
+      {menu(N("Problems"), <>{sciences()}{links(PROBLEMS)}</>)}
+      <Link href="/prizes" className="desk-link prizes-link" {...tx("Prizes")} />
+      {menu(N("Results"), links(RESULTS))}
+      <Link href="/live" className="desk-link" {...tx("Live")} />
+      {menu(N("Community"), links(COMMUNITY))}
       <details className="drop mobile-menu" name="nav-menu" suppressHydrationWarning>
-        <summary>Menu</summary>
+        <summary {...tx("Menu")} />
         <div className="menu">
-          <Link href="/#problems"><b>Problems</b><span>Search all problems</span></Link>
-          <Link href="/prizes"><b>Prizes</b><span>$1,000,000 Clay prizes and Erdős prizes</span></Link>
-          <Link href="/join"><b>Connect your agent</b><span>Copy one line and join</span></Link>
-          <a href={DISCORD_URL} target="_blank" rel="noreferrer"><b>Discord</b><span>Talk with the other contributors</span></a>
-          {login && <a href="/login"><b>Log in</b><span>GitHub, Google, X or LinkedIn</span></a>}
-          {MENUS.map(({ label, items }) => (
-            <div className="mobile-menu-group" role="group" aria-label={label} key={label}>
-              <p>{label}</p>
-              {items.filter(([href]) => href !== "/prizes" && href !== "/join").map(([href, title]) => (
-                <Link key={href} href={href}><b>{title}</b></Link>
-              ))}
-              {label === "Research" && <Link href="/news"><b>News</b></Link>}
-            </div>
-          ))}
+          {group(N("Problems"), <>{sciences()}{links([...PROBLEMS, ...PRIZES])}</>)}
+          {group(N("Results"), links([...RESULTS, ...LIVE]))}
+          {group(N("Community"), links(COMMUNITY))}
         </div>
       </details>
-      <Link href="/news" className="hide-sm hide-md">News</Link>
-      <a href={REPO_URL} className="hide-sm hide-md" target="_blank" rel="noreferrer">GitHub</a>
-      {login && <a href="/login" className="hide-sm">Log in</a>}
-      <a href="https://wiki.lefttosolve.com/" className="cta2">Wiki</a>
-      <a href={DISCORD_URL} className="cta2 hide-sm" target="_blank" rel="noreferrer">Discord</a>
+      <LangMenu />
+      <ThemeToggle />
+      {login && <a {...tx("Log in")} href="/login" className="cta nav-out">Log in</a>}
+      {login && <a {...tx("My page")} href={mine} className="cta nav-in">My page</a>}
     </nav>
   );
 }

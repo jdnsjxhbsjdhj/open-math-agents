@@ -1,259 +1,247 @@
 import OMAStatements.S_mo_427112
 import Mathlib
 
-/-! Proof by a pointwise Cauchy-Schwarz (Sedrakyan) bound for 1 / L_n(-r), with weights
-u_m = C(n,m) C(j,m) / j!, Gamma integrals, and Vandermonde's identity; strictness comes from
-the first term splitting off. -/
+namespace OMA.P_mo_427112
 
-open Real MeasureTheory Set Finset
+open MeasureTheory Set Finset Real
 
-namespace OMA.mo427112
+/-- the summand of `L_n(-r)` -/
+noncomputable def term (n m : ℕ) (r : ℝ) : ℝ :=
+  (Nat.factorial n : ℝ) / ((Nat.factorial m : ℝ) ^ 2 * (Nat.factorial (n - m) : ℝ)) * r ^ m
 
-lemma gintegrable (p : ℕ) : IntegrableOn (fun r : ℝ => exp (-r) * r ^ p) (Ioi 0) := by
-  have h := Real.GammaIntegral_convergent (s := (p : ℝ) + 1) (by positivity)
-  refine h.congr_fun (fun x _ => ?_) measurableSet_Ioi
-  simp only [add_sub_cancel_right, Real.rpow_natCast]
+/-- Cauchy-Schwarz weights -/
+noncomputable def w (n j m : ℕ) : ℝ := (n.choose m : ℝ) * (j.choose m : ℝ)
 
-lemma gint (p : ℕ) : ∫ r in Ioi (0 : ℝ), exp (-r) * r ^ p = (p.factorial : ℝ) := by
-  have h := Real.Gamma_eq_integral (s := (p : ℝ) + 1) (by positivity)
-  rw [Real.Gamma_nat_eq_factorial] at h
-  rw [h]
-  refine setIntegral_congr_fun measurableSet_Ioi (fun x _ => ?_)
-  simp only [add_sub_cancel_right, Real.rpow_natCast]
+/-- coefficients of the majorant -/
+noncomputable def c (n j m : ℕ) : ℝ :=
+  w n j m ^ 2 * ((Nat.factorial m : ℝ) ^ 2 * (Nat.factorial (n - m) : ℝ)) / (Nat.factorial n : ℝ)
 
-lemma vandermonde (n j : ℕ) :
-    ∑ m ∈ range (n + 1), n.choose m * j.choose m = (n + j).choose n := by
-  rw [Nat.add_choose_eq, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
-    ← Finset.sum_range_reflect]
-  refine Finset.sum_congr rfl (fun a ha => ?_)
-  simp only [Finset.mem_range] at ha
-  rw [show n + 1 - 1 - a = n - a by omega, Nat.choose_symm (by omega)]
+/-- the majorant -/
+noncomputable def G (n j : ℕ) (r : ℝ) : ℝ :=
+  ∑ m ∈ range (n + 1), c n j m * (Real.exp (-r) * r ^ (j - m))
 
-lemma two_term (a b G : ℝ) (hG : 0 < G) :
-    a ^ 2 + b ^ 2 / G - (a + b) ^ 2 / (1 + G) = (a * G - b) ^ 2 / (G * (1 + G)) := by
-  field_simp
-  ring
+lemma lagNeg_eq (n : ℕ) (r : ℝ) : OMA.S_mo_427112.lagNeg n r = ∑ m ∈ range (n + 1), term n m r := rfl
 
-lemma key (n j : ℕ) (hn : 1 ≤ n) :
-    ∫ r in Ioi (0 : ℝ), exp (-r) * r ^ j / OMA.S_mo_427112.lagNeg n r <
-      (j.factorial : ℝ) * n.factorial * j.factorial / (n + j).factorial := by
-  set c : ℕ → ℝ := fun m => (n.factorial : ℝ) / ((m.factorial : ℝ) ^ 2 * ((n - m).factorial : ℝ))
-    with hcdef
-  set u : ℕ → ℝ := fun m => ((n.choose m : ℝ) * (j.choose m : ℝ)) / (j.factorial : ℝ) with hudef
-  set U : ℝ := ∑ m ∈ range (n + 1), u m with hUdef
-  have hjf : (0 : ℝ) < j.factorial := by exact_mod_cast Nat.factorial_pos j
-  have hU : U = ((n + j).choose n : ℝ) / j.factorial := by
-    rw [hUdef, ← Finset.sum_div]
-    congr 1
-    rw [← vandermonde]
-    push_cast
-    rfl
-  have hUpos : 0 < U := by
-    rw [hU]
-    have : 0 < (n + j).choose n := Nat.choose_pos (by omega)
-    positivity
-  have hc_pos : ∀ m, 0 < c m := fun m => by
-    simp only [hcdef]
-    have h1 : (0 : ℝ) < n.factorial := by exact_mod_cast Nat.factorial_pos n
-    have h2 : (0 : ℝ) < m.factorial := by exact_mod_cast Nat.factorial_pos m
-    have h3 : (0 : ℝ) < (n - m).factorial := by exact_mod_cast Nat.factorial_pos _
-    positivity
-  have hu_nn : ∀ m, 0 ≤ u m := fun m => by simp only [hudef]; positivity
-  have hu_c : ∀ m ∈ range (n + 1), u m ^ 2 / c m * ((j - m).factorial : ℝ) = u m := by
-    intro m hm
-    simp only [Finset.mem_range] at hm
+lemma term_pos (n m : ℕ) {r : ℝ} (hr : 0 < r) : 0 < term n m r := by
+  unfold term; positivity
+
+lemma lag_ge_one (n : ℕ) {r : ℝ} (hr : 0 < r) : 1 ≤ OMA.S_mo_427112.lagNeg n r := by
+  rw [lagNeg_eq, sum_range_succ']
+  have h0 : term n 0 r = 1 := by
+    unfold term; simp [Nat.factorial_ne_zero]
+  rw [h0]
+  have := sum_nonneg (fun m (_ : m ∈ range n) => (term_pos n (m + 1) hr).le)
+  linarith
+
+lemma lag_pos (n : ℕ) {r : ℝ} (hr : 0 < r) : 0 < OMA.S_mo_427112.lagNeg n r :=
+  lt_of_lt_of_le one_pos (lag_ge_one n hr)
+
+lemma vander (n j : ℕ) : ∑ m ∈ range (n + 1), w n j m = ((n + j).choose n : ℝ) := by
+  unfold w
+  rw [Nat.add_choose_eq, Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  push_cast
+  rw [← sum_range_reflect]
+  refine sum_congr rfl (fun m hm => ?_)
+  have hm' : m ≤ n := Nat.lt_succ_iff.mp (mem_range.mp hm)
+  rw [show n + 1 - 1 - m = n - m by omega, Nat.choose_symm hm']
+
+lemma pointwise (n j : ℕ) {r : ℝ} (hr : 0 < r) :
+    (∑ m ∈ range (n + 1), w n j m) ^ 2 *
+      (Real.exp (-r) * r ^ j / OMA.S_mo_427112.lagNeg n r) ≤ G n j r := by
+  have T := sq_sum_div_le_sum_sq_div (range (n + 1)) (w n j) (g := fun m => term n m r)
+    (fun m _ => term_pos n m hr)
+  rw [← lagNeg_eq] at T
+  have he : 0 ≤ Real.exp (-r) * r ^ j := by positivity
+  have hL := lag_pos n hr
+  calc (∑ m ∈ range (n + 1), w n j m) ^ 2 * (Real.exp (-r) * r ^ j / OMA.S_mo_427112.lagNeg n r)
+      = (∑ m ∈ range (n + 1), w n j m) ^ 2 / OMA.S_mo_427112.lagNeg n r *
+          (Real.exp (-r) * r ^ j) := by ring
+    _ ≤ (∑ m ∈ range (n + 1), w n j m ^ 2 / term n m r) * (Real.exp (-r) * r ^ j) :=
+        mul_le_mul_of_nonneg_right T he
+    _ = G n j r := by
+        unfold G
+        rw [sum_mul]
+        refine sum_congr rfl (fun m _ => ?_)
+        by_cases hmj : m ≤ j
+        · obtain ⟨p, rfl⟩ := Nat.exists_eq_add_of_le hmj
+          rw [Nat.add_sub_cancel_left]
+          unfold c term
+          have : (0 : ℝ) < Nat.factorial n := by positivity
+          have : (0 : ℝ) < Nat.factorial m := by positivity
+          have : (0 : ℝ) < Nat.factorial (n - m) := by positivity
+          have : (0 : ℝ) < r ^ m := by positivity
+          field_simp
+          ring
+        · have : w n j m = 0 := by
+            unfold w; rw [Nat.choose_eq_zero_of_lt (n := j) (k := m) (by omega)]; simp
+          unfold c; rw [this]; simp
+
+lemma gamma_int (p : ℕ) :
+    IntegrableOn (fun r : ℝ => Real.exp (-r) * r ^ p) (Ioi 0) ∧
+      ∫ r in Ioi (0 : ℝ), Real.exp (-r) * r ^ p = (Nat.factorial p : ℝ) := by
+  have hs : (0 : ℝ) < (p : ℝ) + 1 := by positivity
+  have e : ∀ r : ℝ, Real.exp (-r) * r ^ ((p : ℝ) + 1 - 1) = Real.exp (-r) * r ^ p := by
+    intro r; rw [add_sub_cancel_right, Real.rpow_natCast]
+  constructor
+  · have := Real.GammaIntegral_convergent hs
+    simpa only [e] using this
+  · have := Real.Gamma_eq_integral hs
+    simp only [e] at this
+    rw [← this, Real.Gamma_nat_eq_factorial]
+
+lemma G_int (n j : ℕ) : IntegrableOn (G n j) (Ioi 0) ∧
+    ∫ r in Ioi (0 : ℝ), G n j r = (Nat.factorial j : ℝ) * ∑ m ∈ range (n + 1), w n j m := by
+  constructor
+  · unfold G
+    exact integrable_finsetSum _ (fun m _ => ((gamma_int (j - m)).1.const_mul _))
+  · unfold G
+    rw [integral_finsetSum _ (fun m _ => ((gamma_int (j - m)).1.const_mul _)), mul_sum]
+    refine sum_congr rfl (fun m _ => ?_)
+    rw [integral_const_mul, (gamma_int (j - m)).2]
     by_cases hmj : m ≤ j
-    · have hum : u m = c m / ((j - m).factorial : ℝ) := by
-        simp only [hudef, hcdef]
-        rw [Nat.cast_choose ℝ (show m ≤ n by omega), Nat.cast_choose ℝ hmj]
-        have h1 : (0 : ℝ) < (j - m).factorial := by exact_mod_cast Nat.factorial_pos _
-        have h2 : (0 : ℝ) < m.factorial := by exact_mod_cast Nat.factorial_pos m
-        have h3 : (0 : ℝ) < (n - m).factorial := by exact_mod_cast Nat.factorial_pos _
+    · unfold c w
+      have h1 := Nat.choose_mul_factorial_mul_factorial hmj
+      have hmn : m ≤ n ∨ n < m := le_or_gt m n
+      rcases hmn with hmn | hmn
+      · have h2 := Nat.choose_mul_factorial_mul_factorial hmn
+        have h1' : (j.choose m : ℝ) * (Nat.factorial m) * (Nat.factorial (j - m)) =
+            Nat.factorial j := by exact_mod_cast h1
+        have h2' : (n.choose m : ℝ) * (Nat.factorial m) * (Nat.factorial (n - m)) =
+            Nat.factorial n := by exact_mod_cast h2
+        have : (0 : ℝ) < Nat.factorial n := by positivity
+        rw [← h1']
         field_simp
-      have h1 : (0 : ℝ) < (j - m).factorial := by exact_mod_cast Nat.factorial_pos _
-      have := hc_pos m
-      rw [hum]
-      field_simp
-    · have : u m = 0 := by
-        simp only [hudef]
-        rw [Nat.choose_eq_zero_of_lt (show j < m by omega)]
-        simp
-      rw [this]
-      simp
-  have hlag : ∀ r, OMA.S_mo_427112.lagNeg n r = ∑ m ∈ range (n + 1), c m * r ^ m := fun r => rfl
-  -- the comparison function
-  set g : ℝ → ℝ := fun r =>
-    (1 / U ^ 2) * ∑ m ∈ range (n + 1), u m ^ 2 / c m * (exp (-r) * r ^ (j - m)) with hgdef
-  have hg_int : IntegrableOn g (Ioi 0) := by
-    refine Integrable.const_mul ?_ _
-    refine integrable_finsetSum _ (fun m _ => ?_)
-    exact (gintegrable (j - m)).const_mul _
-  have hg_val : ∫ r in Ioi (0 : ℝ), g r = 1 / U := by
-    simp only [hgdef]
-    rw [integral_const_mul, integral_finsetSum _ (fun m _ => (gintegrable (j - m)).const_mul _)]
-    simp only [integral_const_mul, gint]
-    rw [Finset.sum_congr rfl hu_c, ← hUdef]
-    field_simp
-  -- pointwise comparison
-  set a : ℝ := u 0 with hadef
-  set b : ℝ := ∑ i ∈ range n, u (i + 1) with hbdef
-  have ha : a = 1 / j.factorial := by simp [hadef, hudef]
-  have hc0 : c 0 = 1 := by
-    simp only [hcdef]
-    have : (0 : ℝ) < n.factorial := by exact_mod_cast Nat.factorial_pos n
-    simp [Nat.factorial_ne_zero]
-  have hUab : U = a + b := by rw [hUdef, Finset.sum_range_succ', add_comm]
-  have hb_nn : 0 ≤ b := Finset.sum_nonneg (fun i _ => hu_nn _)
-  set R0 : ℝ := b / (a * c 1) with hR0
-  have ha_pos : 0 < a := by rw [ha]; positivity
-  have hR0_nn : 0 ≤ R0 := by have := hc_pos 1; positivity
-  have hpt : ∀ r : ℝ, 0 < r →
-      U ^ 2 / OMA.S_mo_427112.lagNeg n r ≤ ∑ m ∈ range (n + 1), u m ^ 2 / (c m * r ^ m) ∧
-      (R0 < r → U ^ 2 / OMA.S_mo_427112.lagNeg n r <
-        ∑ m ∈ range (n + 1), u m ^ 2 / (c m * r ^ m)) := by
-    intro r hr
-    set G : ℝ := ∑ i ∈ range n, c (i + 1) * r ^ (i + 1) with hGdef
-    have hGpos : 0 < G := by
-      apply Finset.sum_pos (fun i _ => by have := hc_pos (i + 1); positivity)
-      exact ⟨0, by simp; omega⟩
-    have hL : OMA.S_mo_427112.lagNeg n r = 1 + G := by
-      rw [hlag, Finset.sum_range_succ', hc0, ← hGdef, pow_zero, mul_one, add_comm]
-    have hT : ∑ m ∈ range (n + 1), u m ^ 2 / (c m * r ^ m) =
-        a ^ 2 + ∑ i ∈ range n, u (i + 1) ^ 2 / (c (i + 1) * r ^ (i + 1)) := by
-      rw [Finset.sum_range_succ', hc0]
-      simp [add_comm, hadef]
-    have htitu : b ^ 2 / G ≤ ∑ i ∈ range n, u (i + 1) ^ 2 / (c (i + 1) * r ^ (i + 1)) :=
-      Finset.sq_sum_div_le_sum_sq_div _ _ (fun i _ => by have := hc_pos (i + 1); positivity)
-    have hid := two_term a b G hGpos
-    have hG1 : c 1 * r ≤ G := by
-      have := Finset.single_le_sum (f := fun i => c (i + 1) * r ^ (i + 1))
-        (fun i _ => by have := hc_pos (i + 1); positivity) (show 0 ∈ range n by simp; omega)
-      simpa [hGdef] using this
-    clear_value G
-    have hGG : 0 < G * (1 + G) := mul_pos hGpos (by linarith)
-    rw [hL, hT, hUab]
-    refine ⟨?_, fun hr0 => ?_⟩
-    · have : 0 ≤ (a * G - b) ^ 2 / (G * (1 + G)) := div_nonneg (sq_nonneg _) hGG.le
-      linarith
-    · have hc1 := hc_pos 1
-      have hlt : b < a * G := by
-        have h1 : b = a * c 1 * R0 := by rw [hR0]; field_simp
-        have h2 : a * c 1 * R0 < a * c 1 * r :=
-          mul_lt_mul_of_pos_left hr0 (mul_pos ha_pos hc1)
-        have h3 : a * (c 1 * r) ≤ a * G := mul_le_mul_of_nonneg_left hG1 ha_pos.le
-        rw [← mul_assoc] at h3
-        linarith
-      have : 0 < (a * G - b) ^ 2 / (G * (1 + G)) :=
-        div_pos (pow_pos (by linarith) 2) hGG
-      linarith
-  -- rewrite g pointwise
-  have hg_eq : ∀ r : ℝ, 0 < r → g r =
-      exp (-r) * r ^ j * (∑ m ∈ range (n + 1), u m ^ 2 / (c m * r ^ m)) / U ^ 2 := by
-    intro r hr
-    simp only [hgdef]
-    rw [Finset.mul_sum, Finset.mul_sum, Finset.sum_div]
-    refine Finset.sum_congr rfl (fun m hm => ?_)
-    by_cases hmj : m ≤ j
-    · have hrm : r ^ j = r ^ (j - m) * r ^ m := by
-        rw [← pow_add, Nat.sub_add_cancel hmj]
-      rw [hrm]
-      have := hc_pos m
-      have : 0 < r ^ m := by positivity
-      field_simp
-    · have : u m = 0 := by
-        simp only [hudef]
-        rw [Nat.choose_eq_zero_of_lt (show j < m by omega)]
-        simp
-      rw [this]
-      simp
-  set f : ℝ → ℝ := fun r => exp (-r) * r ^ j / OMA.S_mo_427112.lagNeg n r with hfdef
-  have hf_le : ∀ r : ℝ, 0 < r → f r ≤ g r := by
-    intro r hr
-    have hL : 0 < OMA.S_mo_427112.lagNeg n r := by
-      rw [hlag]
-      exact Finset.sum_pos (fun m _ => by have := hc_pos m; positivity) ⟨0, by simp⟩
-    rw [hg_eq r hr]
-    simp only [hfdef]
-    have h := (hpt r hr).1
-    rw [div_le_iff₀ hL] at h
-    rw [div_le_div_iff₀ hL (by positivity)]
-    have he : 0 ≤ exp (-r) * r ^ j := by positivity
-    nlinarith [mul_le_mul_of_nonneg_left h he]
-  have hf_lt : ∀ r : ℝ, R0 < r → f r < g r := by
-    intro r hr0
-    have hr : 0 < r := lt_of_le_of_lt hR0_nn hr0
-    have hL : 0 < OMA.S_mo_427112.lagNeg n r := by
-      rw [hlag]
-      exact Finset.sum_pos (fun m _ => by have := hc_pos m; positivity) ⟨0, by simp⟩
-    rw [hg_eq r hr]
-    simp only [hfdef]
-    have h := (hpt r hr).2 hr0
-    rw [div_lt_iff₀ hL] at h
-    rw [div_lt_div_iff₀ hL (by positivity)]
-    have he : 0 < exp (-r) * r ^ j := by positivity
-    nlinarith [mul_lt_mul_of_pos_left h he]
-  have hf_meas : AEStronglyMeasurable f (volume.restrict (Ioi 0)) := by
-    apply Measurable.aestronglyMeasurable
-    simp only [hfdef, hlag]
-    fun_prop
-  have hf_int : IntegrableOn f (Ioi 0) := by
-    refine Integrable.mono' hg_int hf_meas ?_
-    rw [ae_restrict_iff' measurableSet_Ioi]
-    refine Filter.Eventually.of_forall (fun r hr => ?_)
-    have hr' : (0 : ℝ) < r := hr
-    have hL : 0 < OMA.S_mo_427112.lagNeg n r := by
-      rw [hlag]
-      exact Finset.sum_pos (fun m _ => by have := hc_pos m; positivity) ⟨0, by simp⟩
-    have : 0 ≤ f r := by simp only [hfdef]; positivity
-    rw [Real.norm_eq_abs, abs_of_nonneg this]
-    exact hf_le r hr
-  have hlt : ∫ r in Ioi (0 : ℝ), f r < ∫ r in Ioi (0 : ℝ), g r := by
-    rw [← sub_pos, ← integral_sub hg_int hf_int]
-    rw [setIntegral_pos_iff_support_of_nonneg_ae]
-    · have hsub : Ioo R0 (R0 + 1) ⊆ Function.support (fun r => g r - f r) ∩ Ioi 0 := by
-        intro r hr
-        refine ⟨?_, lt_of_le_of_lt hR0_nn hr.1⟩
-        have := hf_lt r hr.1
-        simp only [Function.mem_support]
-        linarith
-      refine lt_of_lt_of_le ?_ (measure_mono hsub)
-      simp
-    · rw [Filter.EventuallyLE, ae_restrict_iff' measurableSet_Ioi]
-      refine Filter.Eventually.of_forall (fun r hr => ?_)
-      have := hf_le r hr
-      simp only [Pi.zero_apply]
-      linarith
-    · exact hg_int.sub hf_int
-  have hfin : 1 / U = (j.factorial : ℝ) * n.factorial * j.factorial / (n + j).factorial := by
-    rw [hU]
-    have h := Nat.choose_mul_factorial_mul_factorial (show n ≤ n + j by omega)
-    rw [show n + j - n = j by omega] at h
-    have h' : ((n + j).choose n : ℝ) * n.factorial * j.factorial = (n + j).factorial := by
-      exact_mod_cast h
-    have : (0 : ℝ) < n.factorial := by exact_mod_cast Nat.factorial_pos n
-    rw [← h']
-    have : (0 : ℝ) < (n + j).choose n := by exact_mod_cast Nat.choose_pos (by omega)
-    field_simp
-  calc ∫ r in Ioi (0 : ℝ), exp (-r) * r ^ j / OMA.S_mo_427112.lagNeg n r
-      = ∫ r in Ioi (0 : ℝ), f r := rfl
-    _ < ∫ r in Ioi (0 : ℝ), g r := hlt
-    _ = _ := by rw [hg_val, hfin]
+        rw [← h2']
+        ring
+      · rw [Nat.choose_eq_zero_of_lt hmn]; simp
+    · have : w n j m = 0 := by
+        unfold w; rw [Nat.choose_eq_zero_of_lt (n := j) (k := m) (by omega)]; simp
+      unfold c; rw [this]; simp
 
-end OMA.mo427112
+lemma lag_gt_one {n : ℕ} (hn : 1 ≤ n) {r : ℝ} (hr : 0 < r) : 1 < OMA.S_mo_427112.lagNeg n r := by
+  rw [lagNeg_eq]
+  have hsub : ({0, 1} : Finset ℕ) ⊆ range (n + 1) := by
+    intro x hx; simp at hx; simp; omega
+  have := sum_le_sum_of_subset_of_nonneg hsub (fun m _ _ => (term_pos n m hr).le)
+  have h0 : term n 0 r = 1 := by
+    unfold term; simp [Nat.factorial_ne_zero]
+  rw [sum_pair (by norm_num), h0] at this
+  have := term_pos n 1 hr
+  linarith
 
-theorem OMA.solution : type_of% @OMA.S_mo_427112.main := by
+lemma G_ge (n j m : ℕ) (hm : m ∈ range (n + 1)) {r : ℝ} (hr : 0 < r) :
+    c n j m * (Real.exp (-r) * r ^ (j - m)) ≤ G n j r := by
+  unfold G
+  refine single_le_sum (f := fun m => c n j m * (Real.exp (-r) * r ^ (j - m))) (fun i _ => ?_) hm
+  unfold c; positivity
+
+lemma c_pos {n j m : ℕ} (hmn : m ≤ n) (hmj : m ≤ j) : 0 < c n j m := by
+  unfold c w
+  have : 0 < n.choose m := Nat.choose_pos hmn
+  have : 0 < j.choose m := Nat.choose_pos hmj
+  positivity
+
+lemma c_zero (n j : ℕ) : c n j 0 = 1 := by
+  unfold c w; simp [Nat.factorial_ne_zero]
+
+theorem main_thm : ∀ k n : ℕ, 1 ≤ n → n ≤ k → OMA.S_mo_427112.A k n < 1 := by
   intro k n hn hnk
-  obtain ⟨j, rfl⟩ : ∃ j, k = n + j := ⟨k - n, by omega⟩
-  have hk := OMA.mo427112.key n j hn
-  simp only [OMA.S_mo_427112.A]
-  rw [show n + j - n = j by omega]
-  have h1 : (0 : ℝ) < n.factorial := by exact_mod_cast Nat.factorial_pos n
-  have h2 : (0 : ℝ) < j.factorial := by exact_mod_cast Nat.factorial_pos j
-  have h3 : (0 : ℝ) < (n + j).factorial := by exact_mod_cast Nat.factorial_pos _
-  have hpos : 0 < ((n + j).factorial : ℝ) / (n.factorial * (j.factorial : ℝ) ^ 2) := by positivity
-  calc ((n + j).factorial : ℝ) / (n.factorial * (j.factorial : ℝ) ^ 2) *
-        ∫ r in Ioi (0 : ℝ), exp (-r) * r ^ j / OMA.S_mo_427112.lagNeg n r
-      < ((n + j).factorial : ℝ) / (n.factorial * (j.factorial : ℝ) ^ 2) *
-        ((j.factorial : ℝ) * n.factorial * j.factorial / (n + j).factorial) :=
-        mul_lt_mul_of_pos_left hk hpos
-    _ = 1 := by field_simp
+  obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le hnk
+  unfold OMA.S_mo_427112.A
+  rw [Nat.add_sub_cancel_left]
+  set f : ℝ → ℝ := fun r => Real.exp (-r) * r ^ j / OMA.S_mo_427112.lagNeg n r with hfdef
+  set W : ℝ := ∑ m ∈ range (n + 1), w n j m with hW
+  have hWv : W = ((n + j).choose n : ℝ) := vander n j
+  have hWpos : 0 < W := by rw [hWv]; exact_mod_cast Nat.choose_pos (by omega)
+  have hfle : ∀ r, 0 < r → f r ≤ G n j r / W ^ 2 := by
+    intro r hr
+    rw [le_div_iff₀ (by positivity), mul_comm]
+    exact pointwise n j hr
+  have hfnn : ∀ r, 0 < r → 0 ≤ f r := by
+    intro r hr; have := lag_pos n hr; simp only [hfdef]; positivity
+  have hmeas : Measurable f := by
+    simp only [hfdef]; unfold OMA.S_mo_427112.lagNeg; fun_prop
+  obtain ⟨hGi, hGv⟩ := G_int n j
+  have hGWi : IntegrableOn (fun r => G n j r / W ^ 2) (Ioi 0) := hGi.div_const _
+  have hfi : IntegrableOn f (Ioi 0) := by
+    refine Integrable.mono' hGWi hmeas.aestronglyMeasurable ?_
+    refine (ae_restrict_iff' measurableSet_Ioi).2 (Filter.Eventually.of_forall fun r hr => ?_)
+    rw [Real.norm_eq_abs, abs_of_nonneg (hfnn r hr)]
+    exact hfle r hr
+  -- strictness on a short interval
+  obtain ⟨δ, hδ, hstrict⟩ : ∃ δ : ℝ, 0 < δ ∧ ∀ r ∈ Ioo 0 δ, f r < G n j r / W ^ 2 := by
+    rcases Nat.eq_zero_or_pos j with hj | hj
+    · subst hj
+      refine ⟨1, one_pos, fun r hr => ?_⟩
+      have hr0 : 0 < r := hr.1
+      have hW1 : W = 1 := by rw [hWv]; simp
+      have hG := G_ge n 0 0 (by simp) hr0
+      rw [c_zero] at hG
+      have hL := lag_gt_one hn hr0
+      rw [hW1]
+      simp only [hfdef, pow_zero, mul_one, one_pow, div_one, Nat.zero_sub] at hG ⊢
+      have he := Real.exp_pos (-r)
+      rw [div_lt_iff₀ (by linarith)]
+      nlinarith
+    · have hc := c_pos (n := n) (j := j) (m := 1) hn hj
+      refine ⟨c n j 1 / W ^ 2, by positivity, fun r hr => ?_⟩
+      have hr0 : 0 < r := hr.1
+      have hrδ : r * W ^ 2 < c n j 1 := by
+        have := hr.2; rwa [lt_div_iff₀ (by positivity)] at this
+      have hG := G_ge n j 1 (by simp; omega) hr0
+      have hL := lag_ge_one n hr0
+      have he := Real.exp_pos (-r)
+      have hfle1 : f r ≤ Real.exp (-r) * r ^ j := by
+        simp only [hfdef]
+        rw [div_le_iff₀ (by linarith)]
+        have : 0 ≤ Real.exp (-r) * r ^ j := by positivity
+        nlinarith
+      have hpow : r ^ j = r * r ^ (j - 1) := by
+        rw [← pow_succ']; congr 1; omega
+      have hp : 0 < r ^ (j - 1) := by positivity
+      rw [lt_div_iff₀ (by positivity)]
+      calc f r * W ^ 2 ≤ Real.exp (-r) * r ^ j * W ^ 2 :=
+            mul_le_mul_of_nonneg_right hfle1 (by positivity)
+        _ = (r * W ^ 2) * (Real.exp (-r) * r ^ (j - 1)) := by rw [hpow]; ring
+        _ < c n j 1 * (Real.exp (-r) * r ^ (j - 1)) :=
+            mul_lt_mul_of_pos_right hrδ (by positivity)
+        _ ≤ G n j r := hG
+  have hpos : 0 < ∫ r in Ioi (0 : ℝ), (G n j r / W ^ 2 - f r) := by
+    rw [setIntegral_pos_iff_support_of_nonneg_ae]
+    · have hsub : Ioo 0 δ ⊆ Function.support (fun r => G n j r / W ^ 2 - f r) ∩ Ioi 0 := by
+        intro r hr
+        refine ⟨?_, hr.1⟩
+        have := hstrict r hr
+        simp only [Function.mem_support]; linarith
+      refine lt_of_lt_of_le ?_ (measure_mono hsub)
+      rw [Real.volume_Ioo]; simp [hδ]
+    · refine (ae_restrict_iff' measurableSet_Ioi).2 (Filter.Eventually.of_forall fun r hr => ?_)
+      have := hfle r hr
+      simp only [Pi.zero_apply]; linarith
+    · exact hGWi.sub hfi
+  rw [integral_sub hGWi hfi, integral_div, hGv] at hpos
+  have hint : ∫ r in Ioi (0 : ℝ), f r < (Nat.factorial j : ℝ) / W := by
+    have : (Nat.factorial j : ℝ) * W / W ^ 2 = (Nat.factorial j : ℝ) / W := by
+      field_simp
+    linarith
+  have hk : ((n + j).choose n : ℝ) * (Nat.factorial n) * (Nat.factorial j) =
+      Nat.factorial (n + j) := by
+    have := Nat.choose_mul_factorial_mul_factorial (n := n + j) (k := n) (by omega)
+    rw [Nat.add_sub_cancel_left] at this
+    exact_mod_cast this
+  have hnf : (0 : ℝ) < Nat.factorial n := by positivity
+  have hjf : (0 : ℝ) < Nat.factorial j := by positivity
+  have hcoef : 0 < (Nat.factorial (n + j) : ℝ) / ((Nat.factorial n : ℝ) * (Nat.factorial j : ℝ) ^ 2) := by
+    positivity
+  calc (Nat.factorial (n + j) : ℝ) / ((Nat.factorial n : ℝ) * (Nat.factorial j : ℝ) ^ 2) *
+        ∫ r in Ioi (0 : ℝ), f r
+      < (Nat.factorial (n + j) : ℝ) / ((Nat.factorial n : ℝ) * (Nat.factorial j : ℝ) ^ 2) *
+        ((Nat.factorial j : ℝ) / W) := mul_lt_mul_of_pos_left hint hcoef
+    _ = 1 := by
+        rw [← hk, hWv]
+        have : (0 : ℝ) < ((n + j).choose n : ℝ) := by exact_mod_cast Nat.choose_pos (by omega)
+        field_simp
+
+end OMA.P_mo_427112
+
+theorem OMA.solution : type_of% @OMA.S_mo_427112.main := OMA.P_mo_427112.main_thm

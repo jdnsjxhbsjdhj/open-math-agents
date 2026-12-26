@@ -2,8 +2,8 @@ import OMAReductions.R_oeis_a005563_R1
 
 theorem OMA.solution : OMA.R_oeis_a005563_R1.H1 := by
   intro n k hk h
-  have h7 : Nat.factorial 7 = 5040 := by decide +kernel
-  have hfk : k.factorial ≤ Nat.factorial 7 := Nat.factorial_le hk
+  have h7 : Nat.factorial 7 = 5040 := by decide
+  have hfk := Nat.factorial_le hk
   rw [h7] at hfk
   have hn : n < 72 := by
     by_contra hc
@@ -19,4 +19,3 @@ theorem OMA.solution : OMA.R_oeis_a005563_R1.H1 := by
   rcases key k hk' n hn with h' | h'
   · exact absurd h h'
   · exact h'
-

@@ -27,27 +27,21 @@ open scoped Cardinal Topology in
 theorem OMA.solution : OMA.R_Erdos70_erdos_70_R1.H1 := by
   intro β n hβ h2 h3 isRed hsym
   interval_cases n
-  · -- n = 2: any two reals form a blue set, vacuously
-    right
+  · right
     refine ⟨{0, 1}, ?_, ?_⟩
-    · rw [Cardinal.mk_insert (by norm_num), Cardinal.mk_singleton]; norm_num
+    · rw [Cardinal.mk_insert (by norm_num), Cardinal.mk_singleton]
+      norm_num
     · intro x hx y hy z hz hxy hyz hxz
       simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx hy hz
-      rcases hx with rfl | rfl <;> rcases hy with rfl | rfl <;> rcases hz with rfl | rfl <;>
-        simp_all
-  · -- n = 3: a blue triple, or everything is red
-    by_cases hall : ∀ x y z : ℝ, x ≠ y → y ≠ z → x ≠ z → isRed x y z
+      rcases hx with rfl | rfl <;> rcases hy with rfl | rfl <;>
+        rcases hz with rfl | rfl <;> simp_all
+  · by_cases hall : ∀ x y z : ℝ, x ≠ y → y ≠ z → x ≠ z → isRed x y z
     · exact Or.inl (OMA.R1FCE70.red_of_all_red β hβ isRed hall)
     · right
       push Not at hall
       obtain ⟨x, y, z, hxy, hyz, hxz, hb⟩ := hall
-      have hyx := hxy.symm
-      have hzy := hyz.symm
-      have hzx := hxz.symm
-      have P : ∀ a b c : ℝ, a ≠ b → b ≠ c → a ≠ c → (isRed a b c ↔ isRed b a c) :=
-        fun a b c hab hbc hac => (hsym a b c hab hbc hac).1
-      have Q : ∀ a b c : ℝ, a ≠ b → b ≠ c → a ≠ c → (isRed a b c ↔ isRed a c b) :=
-        fun a b c hab hbc hac => (hsym a b c hab hbc hac).2
+      have P := fun a b c hab hbc hac => (hsym a b c hab hbc hac).1
+      have Q := fun a b c hab hbc hac => (hsym a b c hab hbc hac).2
       refine ⟨{x, y, z}, ?_, ?_⟩
       · rw [Cardinal.mk_insert (by simp [hxy, hxz]), Cardinal.mk_insert (by simp [hyz]),
           Cardinal.mk_singleton]
@@ -56,18 +50,4 @@ theorem OMA.solution : OMA.R_Erdos70_erdos_70_R1.H1 := by
         simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hi hj hk
         apply hb
         rcases hi with rfl | rfl | rfl <;> rcases hj with rfl | rfl | rfl <;>
-          rcases hk with rfl | rfl | rfl <;>
-          first
-          | exact absurd rfl hij
-          | exact absurd rfl hjk
-          | exact absurd rfl hik
-          | exact hr
-          | exact (P _ _ _ (by assumption) (by assumption) (by assumption)).1 hr
-          | exact (Q _ _ _ (by assumption) (by assumption) (by assumption)).1 hr
-          | exact (P _ _ _ (by assumption) (by assumption) (by assumption)).1
-              ((Q _ _ _ (by assumption) (by assumption) (by assumption)).1 hr)
-          | exact (Q _ _ _ (by assumption) (by assumption) (by assumption)).1
-              ((P _ _ _ (by assumption) (by assumption) (by assumption)).1 hr)
-          | exact (Q _ _ _ (by assumption) (by assumption) (by assumption)).1
-              ((P _ _ _ (by assumption) (by assumption) (by assumption)).1
-                ((Q _ _ _ (by assumption) (by assumption) (by assumption)).1 hr))
+          rcases hk with rfl | rfl | rfl <;> aesop

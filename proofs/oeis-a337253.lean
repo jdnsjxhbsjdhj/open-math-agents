@@ -179,43 +179,9 @@ theorem A_odd (j : ℕ) (hj : 3 ≤ j) : A (2 * j + 1) = op (A (j - 1)) (A j) :=
     rw [hx.neg_one_pow, hy.neg_one_pow] <;>
     obtain ⟨u, hu⟩ := hx <;> obtain ⟨v, hv⟩ := hy <;> split_ifs <;> omega
 
-theorem a_0 : OMA.S_oeis_a337253.a 0 = 0 := by rw [OMA.S_oeis_a337253.a]
-
-theorem a_1 : OMA.S_oeis_a337253.a 1 = 1 := by rw [OMA.S_oeis_a337253.a]
-
-theorem A_0 : A 0 = 0 := by unfold A; rw [a_0]; rfl
-
-theorem A_1 : A 1 = 1 := by unfold A; rw [a_1]; rfl
-
 /-- first terms -/
 theorem A_small : A 0 = 0 ∧ A 1 = 1 ∧ A 2 = 1 ∧ A 3 = 1 ∧ A 4 = 1 ∧ A 5 = 0 ∧ A 6 = 1 ∧ A 7 = 2 := by
-  have e2 : A 2 = 1 := by
-    have h : A 2 = A 1 * A 1 := A_even 1 (by omega)
-    rw [h, A_1]
-  have e4 : A 4 = 1 := by
-    have h : A 4 = A 2 * A 2 := A_even 2 (by omega)
-    rw [h, e2]
-  have a2 : OMA.S_oeis_a337253.a 2 = -1 := by
-    rw [a_sign 2 (by omega), e2]
-    rfl
-  have e3 : A 3 = 1 := by
-    have h : A 3 = (OMA.S_oeis_a337253.a 1 + OMA.S_oeis_a337253.a 0).natAbs :=
-      A_odd_abs 1 (by omega)
-    rw [h, a_0, a_1]
-    rfl
-  have e5 : A 5 = 0 := by
-    have h : A 5 = (OMA.S_oeis_a337253.a 2 + OMA.S_oeis_a337253.a 1).natAbs :=
-      A_odd_abs 2 (by omega)
-    rw [h, a_1, a2]
-    rfl
-  have e6 : A 6 = 1 := by
-    have h : A 6 = A 3 * A 3 := A_even 3 (by omega)
-    rw [h, e3]
-  have e7 : A 7 = 2 := by
-    have h : A 7 = op (A 2) (A 3) := A_odd 3 (by omega)
-    rw [h, e2, e3]
-    rfl
-  exact ⟨A_0, A_1, e2, e3, e4, e5, e6, e7⟩
+  decide +kernel
 
 theorem reach_A (n : ℕ) (hn : 4 ≤ n) : Reach (A (n - 2)) (A (n - 1)) (A n) := by
   induction n using Nat.strong_induction_on with
@@ -306,7 +272,7 @@ theorem mem_rts (s : ℕ) (h : s * s ≤ 1000000000000000) : s ∈ rts (s * s) :
     by_contra hcon
     have : 33554432 * 33554432 ≤ s * s := Nat.mul_le_mul (by omega) (by omega)
     omega
-  have h1 : bis 25 (s * s) 0 33554432 = s := bis_spec 25 s 0 33554432 (by omega) hs (by norm_num)
+  have h1 := bis_spec 25 s 0 33554432 (by omega) hs (by norm_num)
   unfold rts
   rw [h1]
   split_ifs with h2
@@ -488,8 +454,7 @@ theorem F2_sq (z c a p q : ℕ) (hz : ZC z c) (h : F2 z c (a * a) p q) (hq : 45 
   have g1 := gap a q
   have g2 := gap' a q
   have h5 : 45 * q ≤ q * q := Nat.mul_le_mul hq le_rfl
-  rcases hz with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases h with ⟨h | h, h' | h'⟩ <;>
-    rcases h1 with ⟨h1, h1'⟩ | ⟨h1, h1'⟩ <;> omega
+  omega
 
 theorem F3_sq (a p q : ℕ) (h : F3 (a * a) p q) (hq : 45 ≤ q) : False := by
   unfold F3 at h
@@ -511,7 +476,6 @@ theorem F4_sq2 (r b q : ℕ) (h : F4 r (b * b) q) (hq : 45 ≤ q) : False := by
   have g1 := gap b q
   have g2 := gap' b q
   have h3 := h.1
-  clear h
   omega
 
 theorem op_even {s u t : ℕ} (h : op s u = t) (ht : t % 2 = 0) : s + u = t := by
@@ -546,21 +510,19 @@ theorem F4_sq1 (a p q : ℕ) (h : F4 (a * a) p q) (hq : 45 ≤ q) : False := by
   generalize a * a = aa at *
   rcases Nat.mod_two_eq_zero_or_one q with hq2 | hq2
   · have m1 : v % 2 = 1 := by omega
-    have e1 : p = q + v := op_odd hv m1 (by omega)
-    have m2 : t % 2 = 0 := by clear g1 g2; omega
-    have e3 : s2 + V = t := op_even ht m2
-    have e4 : s1 = Q + s2 := op_odd hs2 (by clear g1 g2; omega) (by clear g1 g2; omega)
-    have e5 : aa = p + s1 := op_odd hs1 (by clear g1 g2; omega) (by clear g1 g2; omega)
-    clear hv hs1 hs2 ht
-    rcases h' with h' | h' <;> rcases g1 with g1 | g1 <;> rcases g2 with g2 | g2 <;> omega
+    have e1 := op_odd hv m1 (by omega)
+    have m2 : t % 2 = 0 := by omega
+    have e3 := op_even ht m2
+    have e4 := op_odd hs2 (by omega) (by omega)
+    have e5 := op_odd hs1 (by omega) (by omega)
+    omega
   · have m1 : v % 2 = 0 := by omega
-    have e1 : p + q = v := op_even hv m1
-    have m2 : t % 2 = 1 := by clear g1 g2; omega
-    have e3 : s2 = V + t := op_odd ht m2 (by clear g1 g2; omega)
-    have e4 : s1 = Q + s2 := op_odd hs2 (by clear g1 g2; omega) (by clear g1 g2; omega)
-    have e5 : aa + p = s1 := op_even hs1 (by clear g1 g2; omega)
-    clear hv hs1 hs2 ht
-    rcases h' with h' | h' <;> rcases g1 with g1 | g1 <;> rcases g2 with g2 | g2 <;> omega
+    have e1 := op_even hv m1
+    have m2 : t % 2 = 1 := by omega
+    have e3 := op_odd ht m2 (by omega)
+    have e4 := op_odd hs2 (by omega) (by omega)
+    have e5 := op_even hs1 (by omega)
+    omega
 
 theorem F5_sq2 (z c r b q : ℕ) (hz : ZC z c) (h : F5 z c r (b * b) q) (hq : 45 ≤ q) : False := by
   unfold F5 F2 at h
@@ -571,8 +533,7 @@ theorem F5_sq2 (z c r b q : ℕ) (hz : ZC z c) (h : F5 z c r (b * b) q) (hq : 45
   have h5 : 45 * q ≤ q * q := Nat.mul_le_mul hq le_rfl
   have g1 := gap b q
   have g2 := gap' b q
-  rcases hz with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases h with h | h <;>
-    rcases h1 with ⟨h1, h1'⟩ | ⟨h1, h1'⟩ <;> omega
+  omega
 
 theorem F5_sq1 (z c a p q : ℕ) (hz : ZC z c) (h : F5 z c (a * a) p q) (hq : 45 ≤ q) : False := by
   unfold F5 F2 at h
@@ -592,26 +553,24 @@ theorem F5_sq1 (z c a p q : ℕ) (hz : ZC z c) (h : F5 z c (a * a) p q) (hq : 45
   have hmod : (v + q) % 2 = 1 := by omega
   rcases Nat.mod_two_eq_zero_or_one q with hq2 | hq2
   · have m1 : v % 2 = 1 := by omega
-    have e1 : p = q + v := op_odd hv m1 (by omega)
-    have e3 : s1 + q * q = t := op_even ht (by omega)
-    have e5 : a * a + p = s1 := op_even hs1 (by omega)
+    have e1 := op_odd hv m1 (by omega)
+    have e3 := op_even ht (by omega)
+    have e5 := op_even hs1 (by omega)
     obtain ⟨w, rfl⟩ : ∃ w, v = w + 1 := ⟨v - 1, by omega⟩
     have e6 : (w + 1) * (w + 1) = w * w + 2 * w + 1 := by ring
     rw [e6] at h' h9
     have g1 := gap a w
     have g2 := gap' a w
-    clear hv hs1 ht h2 h7 hz e6
     rcases h with h | h <;> rcases h' with h' | h' <;> rcases g1 with g1 | g1 <;>
-      rcases g2 with g2 | g2 <;> omega
+      omega
   · have m1 : v % 2 = 0 := by omega
-    have e1 : p + q = v := op_even hv m1
-    have e3 : s1 = q * q + t := op_odd ht (by omega) (by omega)
-    have e5 : a * a + p = s1 := op_even hs1 (by omega)
+    have e1 := op_even hv m1
+    have e3 := op_odd ht (by omega) (by omega)
+    have e5 := op_even hs1 (by omega)
     have g1 := gap a v
     have g2 := gap' a v
-    clear hv hs1 ht h2 h7 hz
     rcases h with h | h <;> rcases h' with h' | h' <;> rcases g1 with g1 | g1 <;>
-      rcases g2 with g2 | g2 <;> omega
+      omega
 
 /-! ### Assembly -/
 

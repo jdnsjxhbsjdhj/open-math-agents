@@ -141,11 +141,8 @@ private lemma dvd_of_integralAt_div_sq {l : ℕ} (hl : l.Prime) (z : ℤ)
     rw [Rat.divInt_eq_div] at hd
     push_cast at hd
     exact Int.natCast_dvd_natCast.mp (mod_cast hd)
-  obtain ⟨k, _, hk⟩ := (Nat.dvd_prime_pow hl).mp hden
-  have hk0 : k = 0 := by
-    by_contra hn
-    exact h (hk ▸ dvd_pow_self l hn)
-  have hone : ((z : ℚ) / (l : ℚ) ^ 2).den = 1 := by simp [hk, hk0]
+  have hc := (hl.coprime_iff_not_dvd.mpr h).pow_left 2
+  have hone := Nat.eq_one_of_dvd_coprimes hc hden (dvd_refl _)
   apply (Rat.den_div_intCast_eq_one_iff z _ hl0).mp
   push_cast
   exact hone
@@ -165,6 +162,8 @@ private lemma faulhaber_dvd {l m : ℕ} (hl : l.Prime)
   rw [hEq]
   exact integralAt_mul hl (integralAt_nat hl 6) hX
 
+private lemma dvd_of_eq {d x y : ℤ} (h : d ∣ x) (he : x = y) : d ∣ y := he ▸ h
+
 private lemma int_dvd_iff_zmod (l : ℕ) (z : ℤ) :
     (l : ℤ) ∣ z ↔ (z : ZMod l) = 0 := by
   exact (ZMod.intCast_zmod_eq_zero_iff_dvd z l).symm
@@ -176,15 +175,12 @@ private lemma powerSum_double_prime {l : ℕ} (hl : l.Prime) (hl3 : 3 < l) :
   let f (a : ℕ) := (2 * a) % l
   have hmap : ∀ a ∈ range l, f a ∈ range l :=
     fun a _ => mem_range.mpr (Nat.mod_lt (2 * a) hl0)
-  have hTwo : (2 : ZMod l) ≠ 0 := by
-    exact mt (ZMod.natCast_eq_zero_iff 2 l).mp (Nat.not_dvd_of_pos_of_lt (by decide) (by omega))
+  have hcop := Nat.coprime_of_lt_prime (n := 2) (by decide) (by omega) hl
   have hinj : ∀ a ∈ range l, ∀ b ∈ range l, f a = f b → a = b := by
     intro a ha b hb hab
-    have hcast : (2 : ZMod l) * (a : ZMod l) = 2 * (b : ZMod l) := by
-      simpa [f, Nat.cast_mul, ZMod.natCast_mod] using congrArg (fun n : ℕ => (n : ZMod l)) hab
-    have hab' := mul_left_cancel₀ hTwo hcast
-    simpa [ZMod.val_cast_of_lt (mem_range.mp ha), ZMod.val_cast_of_lt (mem_range.mp hb)]
-      using congrArg ZMod.val hab'
+    have h := Nat.ModEq.cancel_left_of_coprime hcop (show 2 * a ≡ 2 * b [MOD l] from hab)
+    simpa only [Nat.ModEq, Nat.mod_eq_of_lt (mem_range.mp ha),
+      Nat.mod_eq_of_lt (mem_range.mp hb)] using h
   have himage : (range l).image f = range l := by
     apply Finset.eq_of_subset_of_card_le (Finset.image_subset_iff.mpr hmap)
     rw [Finset.card_image_of_injOn hinj]
@@ -228,9 +224,7 @@ private lemma six_mul_powerSum_two (l : ℕ) :
   | zero => simp [powerSum]
   | succ l ih =>
     simp only [powerSum, sum_range_succ, Nat.cast_succ] at ih ⊢
-    linarith only [ih, show (6 : ℤ) * ((l : ℤ) ^ 2) =
-      ((l : ℤ) + 1) * ((l : ℤ) + 1 - 1) * (2 * ((l : ℤ) + 1) - 1) -
-        (l : ℤ) * ((l : ℤ) - 1) * (2 * (l : ℤ) - 1) by ring]
+    linear_combination ih
 
 private lemma powerSum_prime_succ {l : ℕ} (hl : l.Prime) (hl3 : 3 < l) :
     (l : ℤ) ^ 2 ∣ 12 * powerSum l (l + 1) - l := by
@@ -252,19 +246,11 @@ private lemma powerSum_prime_succ {l : ℕ} (hl : l.Prime) (hl3 : 3 < l) :
   change (l : ℤ) ^ 2 ∣ powerSum l (2 * l) - 2 * powerSum l (l + 1) + powerSum l 2 at hsum
   have hdouble := powerSum_double_prime hl hl3
   have hdiff : (l : ℤ) ^ 2 ∣ 2 * powerSum l (l + 1) - powerSum l 2 := by
-    have heq : 2 * powerSum l (l + 1) - powerSum l 2 =
-        powerSum l (2 * l) -
-          (powerSum l (2 * l) - 2 * powerSum l (l + 1) + powerSum l 2) := by ring
-    rw [heq]
-    exact dvd_sub hdouble hsum
+    exact dvd_of_eq (dvd_sub hdouble hsum) (by ring)
   have htwo : (l : ℤ) ^ 2 ∣ 6 * powerSum l 2 - l := by
     rw [six_mul_powerSum_two]
     exact ⟨2 * (l : ℤ) - 3, by ring⟩
-  have heq : 12 * powerSum l (l + 1) - l =
-      6 * (2 * powerSum l (l + 1) - powerSum l 2) + (6 * powerSum l 2 - l) := by ring
-  rw [heq]
-  exact dvd_add (dvd_mul_of_dvd_right hdiff 6) htwo
-
+  exact dvd_of_eq (dvd_add (dvd_mul_of_dvd_right hdiff 6) htwo) (by ring)
 
 private lemma small_not_dvd_prime {r p : ℕ} (hp : p.Prime) (hr : 1 < r)
     (hrp : r < p) : ¬ r ∣ p := by
@@ -347,11 +333,8 @@ private lemma stirling_denominator {p : ℕ} (hp : p.Prime)
   have hqFaul := faulhaber_dvd hq hm hm4 hqnd (N := N) hz
   have hpN : (p : ℤ) ∣ N := by
     apply cancel_prime_from_square hp
-    have h := dvd_sub (dvd_mul_of_dvd_right (powerSum_double_prime hp hp3) (6 : ℤ)) hpFaul
-    have heq : (p : ℤ) * N = 6 * powerSum p (2 * p) -
-        (6 * powerSum p (2 * p) - p * N) := by ring
-    rw [heq]
-    exact h
+    exact dvd_of_eq (dvd_sub (dvd_mul_of_dvd_right (powerSum_double_prime hp hp3) (6 : ℤ)) hpFaul)
+      (by ring)
   have hqN : ¬ (q : ℤ) ∣ N := by
     have hqm : q + 1 = 2 * p := by dsimp [q]; omega
     have hsum := powerSum_prime_succ hq hq3
@@ -359,28 +342,20 @@ private lemma stirling_denominator {p : ℕ} (hp : p.Prime)
     have hdiff := dvd_sub (dvd_mul_of_dvd_right hqFaul (2 : ℤ)) hsum
     have hqDiff : (q : ℤ) ∣ 1 - 2 * N := by
       apply cancel_prime_from_square hq
-      have heq : (q : ℤ) * (1 - 2 * N) =
-          2 * (6 * powerSum q (2 * p) - q * N) -
-            (12 * powerSum q (2 * p) - q) := by ring
-      rw [heq]
-      exact hdiff
+      exact dvd_of_eq hdiff (by ring)
     intro h
     have hone : (q : ℤ) ∣ 1 := by
-      have heq : (1 - 2 * N) + 2 * N = 1 := by ring
-      rw [← heq]
-      exact dvd_add hqDiff (dvd_mul_of_dvd_right h 2)
+      exact dvd_of_eq (dvd_add hqDiff (dvd_mul_of_dvd_right h 2)) (by ring)
     exact hq.not_dvd_one (by exact_mod_cast hone)
   obtain ⟨N', hN⟩ := hpN
   have h2 : ¬ (2 : ℤ) ∣ N := by dsimp [N]; omega
   have h3 : ¬ (3 : ℤ) ∣ N := by dsimp [N]; omega
-  have hcop2 : N'.natAbs.Coprime 2 := (Nat.prime_two.coprime_iff_not_dvd.mpr
-    (fun h => h2 (hN ▸ dvd_mul_of_dvd_right (Int.natCast_dvd.mpr h) (p : ℤ)))).symm
-  have hcop3 : N'.natAbs.Coprime 3 := (Nat.prime_three.coprime_iff_not_dvd.mpr
-    (fun h => h3 (hN ▸ dvd_mul_of_dvd_right (Int.natCast_dvd.mpr h) (p : ℤ)))).symm
-  have hcopq : N'.natAbs.Coprime q := (hq.coprime_iff_not_dvd.mpr
-    (fun h => hqN (hN ▸ dvd_mul_of_dvd_right (Int.natCast_dvd.mpr h) (p : ℤ)))).symm
-  have hcop : N'.natAbs.Coprime (12 * q) := (show N'.natAbs.Coprime (2 ^ 2 * 3)
-    from (hcop2.pow_right 2).mul_right hcop3).mul_right hcopq
+  have cop {r : ℕ} (hr : r.Prime) (h : ¬ (r : ℤ) ∣ N) : N'.natAbs.Coprime r :=
+    (hr.coprime_iff_not_dvd.mpr (fun hd =>
+      h (hN ▸ dvd_mul_of_dvd_right (Int.natCast_dvd.mpr hd) (p : ℤ)))).symm
+  have hcop : N'.natAbs.Coprime (12 * q) :=
+    (show N'.natAbs.Coprime (2 ^ 2 * 3) from
+      ((cop Nat.prime_two h2).pow_right 2).mul_right (cop Nat.prime_three h3)).mul_right (cop hq hqN)
   have hrat : bernoulli (2 * p) / (((2 * p * q : ℕ)) : ℚ) =
       (N' : ℚ) / (((12 * q : ℕ) : ℤ) : ℚ) := by
     rw [hz, ← show N = 6 * z - 5 from rfl, hN]

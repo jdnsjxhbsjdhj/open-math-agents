@@ -1,39 +1,41 @@
 import OMAStatements.S_mo_82223
-import Mathlib
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum.RealSqrt
 
+-- Original formal disproof by @ChimdinduDenalexOrakwue (#32693). Incumbent by @AmitPinchasi (#91179).
+-- Formal proof history in #32693, #37826, #60471, #91179.
+-- The six-cell probability table separates the two suprema by explicit variance bounds.
+-- Perplexity Claude Opus 5.6 High drafted the shortening.
+-- Codex GPT-6.3 Astra independently checked this version.
 open OMA.S_mo_82223
-
-private noncomputable def w : Fin 3 → Fin 3 → ℝ
-  | 0, 0 => 3 / 12 | 0, 1 => 1 / 12 | 0, 2 => 0
-  | 1, 0 => 1 / 12 | 1, 1 => 2 / 12 | 1, 2 => 1 / 12
-  | 2, 0 => 0 | 2, 1 => 1 / 12 | 2, 2 => 3 / 12
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_82223.main) := by
   intro h
-  have hw0 (i j : Fin 3) : 0 ≤ w i j := by fin_cases i <;> fin_cases j <;> norm_num [w]
-  have heq := h 3 3 w ⟨hw0, by simp [Fin.sum_univ_three, w]; norm_num⟩
-  have hmem : (3 / 4 : ℝ) ∈ allCorrelations w := ⟨![1, 0, -1], ![1, 0, -1],
-    by simp [varLeft, meanLeft, Fin.sum_univ_three, w]; norm_num,
-    by simp [varRight, meanRight, Fin.sum_univ_three, w]; norm_num,
-    by simp [correlation, covariance, varLeft, varRight, meanLeft, meanRight, Fin.sum_univ_three, w]; norm_num⟩
-  have hbdd : BddAbove (allCorrelations w) := ⟨1, by
-    rintro _ ⟨f, g, hf, hg, rfl⟩
-    have hq (r : ℝ) : 0 ≤ varLeft w f * (r * r) + (-2 * covariance w f g) * r + varRight w g := by
-      have hs := Finset.sum_nonneg fun i (_ : i ∈ Finset.univ) => Finset.sum_nonneg fun j (_ : j ∈ Finset.univ) =>
-        mul_nonneg (hw0 i j) (sq_nonneg (r * (f i - meanLeft w f) - (g j - meanRight w g)))
-      simp only [varLeft, varRight, covariance, meanLeft, meanRight, Fin.sum_univ_three, w] at hs ⊢
-      nlinarith only [hs]
-    have hd := discrim_le_zero hq; unfold discrim at hd
-    exact (div_le_one (Real.sqrt_pos.mpr (mul_pos hf hg))).mpr (Real.le_sqrt_of_sq_le (by nlinarith))⟩
-  have hind : sSup (indicatorCorrelations w) ≤ 5 / 8 := Real.sSup_le (by
-    rintro _ ⟨a, b, ha, hb, rfl⟩
-    have hsq : covariance w (indicator a) (indicator b) ^ 2 ≤
-        (5 / 8) ^ 2 * (varLeft w (indicator a) * varRight w (indicator b)) := by
-      simp only [covariance, varLeft, varRight, meanLeft, meanRight, Fin.sum_univ_three, w, indicator]
-      cases a 0 <;> cases a 1 <;> cases a 2 <;> cases b 0 <;> cases b 1 <;> cases b 2 <;> norm_num
-    rw [correlation, div_le_iff₀ (Real.sqrt_pos.mpr (mul_pos ha hb)),
-      show (5 / 8 : ℝ) * Real.sqrt (varLeft w (indicator a) * varRight w (indicator b)) =
-        Real.sqrt ((5 / 8) ^ 2 * (varLeft w (indicator a) * varRight w (indicator b))) by
-          symm; rw [Real.sqrt_mul (by positivity), Real.sqrt_sq (by positivity)]]
-    exact Real.le_sqrt_of_sq_le hsq) (by norm_num)
-  linarith [le_csSup hbdd hmem]
+  -- The left function 1, 0, -1 has correlation 1/2 with the right event; no left event reaches 2/5.
+  let w : Fin 3 → Fin 2 → ℝ := fun i j =>
+    if i = 1 then 3 / 8 else if i = 0 ↔ j = 0 then 1 / 8 else 0
+  have ⟨p, q, r⟩ : (∀ f g, covariance w f g = (g 0 - g 1) * (f 0 - f 2) / 16) ∧
+      (∀ f, varLeft w f = (f 0 - f 2) ^ 2 / 16 + 3 / 64 * (f 0 + f 2 - 2 * f 1) ^ 2) ∧
+      ∀ g, varRight w g = (g 0 - g 1) ^ 2 / 4 := by
+    refine ⟨?_, ?_, ?_⟩ <;> intros <;> simp [covariance, varLeft, varRight, meanLeft, meanRight,
+      Fin.sum_univ_three, w] <;> ring
+  have k c f g (z : 0 ≤ c) (a : 0 < varLeft w f) (b : 0 < varRight w g)
+      (h : covariance w f g ^ 2 ≤ c ^ 2 * (varLeft w f * varRight w g)) : correlation w f g ≤ c :=
+    (div_le_iff₀ (Real.sqrt_pos.2 (mul_pos a b))).2 (abs_le_of_sq_le_sq'
+      (by rwa [mul_pow, Real.sq_sqrt (mul_pos a b).le]) (by positivity)).2
+  have u : 1 / 2 ≤ sSup (allCorrelations w) := le_csSup ⟨1 / 2, by
+      rintro _ ⟨f, g, a, b, rfl⟩
+      refine k _ _ _ (by norm_num) a b ?_
+      rw [p, q, r]
+      linarith [sq_nonneg ((g 0 - g 1) * (f 0 + f 2 - 2 * f 1))]⟩
+    ⟨![1, 0, -1], ![1, 0], by simp [q], by simp [r], by
+      simp [correlation, p, q, r]; norm_num⟩
+  have l : sSup (indicatorCorrelations w) ≤ 2 / 5 := Real.sSup_le (by
+    rintro _ ⟨a, b, x, y, rfl⟩
+    refine k _ _ _ (by norm_num) x y ?_
+    rw [p, q, r]
+    simp only [indicator]
+    cases a 0 <;> cases a 1 <;> cases a 2 <;> cases b 0 <;> cases b 1 <;> norm_num) (by norm_num)
+  rw [h 3 2 w ⟨fun i j => by dsimp only [w]; split_ifs <;> norm_num, by
+    simp [Fin.sum_univ_three, w]; norm_num⟩] at u
+  linarith

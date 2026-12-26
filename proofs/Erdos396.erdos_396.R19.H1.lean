@@ -20,19 +20,17 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R19.H1 := by
     induction m with
     | zero => simp
     | succ m ih =>
-      have hmn' : m ≤ n := by omega
-      have hih := ih hmn'
+      have hih := ih (by omega)
       rw [Nat.descFactorial_succ, mul_assoc, hih, Finset.prod_range_succ, pow_succ]
       set r := n - (m + 1)
       have hnm : n - m = r + 1 := by omega
       have h2nm : 2 * (n - m) - 1 = 2 * r + 1 := by omega
       rw [h2nm, hnm]
       have hstep := centralBinom_step r
-      calc (r + 1) * (2 ^ m * (∏ i ∈ Finset.range m, (2 * (n - i) - 1)) * (r + 1).centralBinom)
-          = 2 ^ m * (∏ i ∈ Finset.range m, (2 * (n - i) - 1)) * ((r + 1) * (r + 1).centralBinom) := by ring
-        _ = 2 ^ m * (∏ i ∈ Finset.range m, (2 * (n - i) - 1)) * (2 * (2 * r + 1) * r.centralBinom) := by
-            rw [hstep]
-        _ = 2 ^ m * 2 * ((∏ i ∈ Finset.range m, (2 * (n - i) - 1)) * (2 * r + 1)) * r.centralBinom := by ring
+      calc
+        _ = 2 ^ m * (∏ i ∈ Finset.range m, (2 * (n - i) - 1)) *
+            ((r + 1) * (r + 1).centralBinom) := by ring
+        _ = _ := by rw [hstep]; ring
   · intro k n p hkn hp hpgt hpdvd
     rw [hp.coprime_iff_not_dvd]
     intro hdiv

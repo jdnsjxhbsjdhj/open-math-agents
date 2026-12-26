@@ -16,7 +16,7 @@ theorem OMA.solution : OMA.R_Bunyakovsky_bunyakovsky_conjecture_R1_H2_R1.H1 := b
     rcases hirr.isUnit_or_isUnit hg with hu | hu
     · exact Polynomial.not_isUnit_X hu
     · have hg0 : g.natDegree = 0 := Polynomial.natDegree_eq_zero_of_isUnit hu
-      have h1 : f.natDegree = 1 := by
+      have : f.natDegree = 1 := by
         rw [hg, Polynomial.natDegree_mul Polynomial.X_ne_zero hu.ne_zero, hg0,
           Polynomial.natDegree_X]
       omega
@@ -29,25 +29,20 @@ theorem OMA.solution : OMA.R_Bunyakovsky_bunyakovsky_conjecture_R1_H2_R1.H1 := b
     have h2 : (p : ℤ) ∣ (n : ℤ) - ((n % p : ℕ) : ℤ) := by
       rw [Int.natCast_mod, Int.emod_def]
       simp
-    have h3 := dvd_add (h2.trans h1) hd
-    simpa using h3
+    simpa using dvd_add (h2.trans h1) hd
   have hpos : ∃ M : ℕ, ∀ n : ℕ, M ≤ n → 0 < f.eval (n : ℤ) := by
-    have hinj : Function.Injective (Int.castRingHom ℝ) := by
-      intro a b h
-      exact Int.cast_injective h
-    have hgdeg : (f.map (Int.castRingHom ℝ)).degree = f.degree :=
-      Polynomial.degree_map_eq_of_injective hinj f
-    have hglc : (f.map (Int.castRingHom ℝ)).leadingCoeff = (f.leadingCoeff : ℝ) :=
-      Polynomial.leadingCoeff_map_of_injective hinj f
+    have hinj : Function.Injective (Int.castRingHom ℝ) := Int.cast_injective
+    have hgdeg := Polynomial.degree_map_eq_of_injective hinj f
+    have hglc := Polynomial.leadingCoeff_map_of_injective hinj f
     have ht := Polynomial.tendsto_atTop_of_leadingCoeff_nonneg (f.map (Int.castRingHom ℝ))
       (by rw [hgdeg]; exact lt_of_lt_of_le (by norm_num) hdeg1)
-      (by rw [hglc]; exact_mod_cast hlc.le)
-    have hev := (ht.comp tendsto_natCast_atTop_atTop).eventually (eventually_gt_atTop 0)
-    obtain ⟨M, hM⟩ := eventually_atTop.mp hev
-    refine ⟨M, fun n hn => ?_⟩
-    have h1 := hM n hn
-    simp only [Function.comp, Polynomial.eval_natCast_map, eq_intCast] at h1
-    exact_mod_cast h1
+      (by rw [hglc]; change (0 : ℝ) ≤ (f.leadingCoeff : ℝ); exact_mod_cast hlc.le)
+    obtain ⟨M, hM⟩ := eventually_atTop.mp
+      ((ht.comp tendsto_natCast_atTop_atTop).eventually (eventually_gt_atTop 0))
+    exact ⟨M, fun n hn => by
+      have h := hM n hn
+      simp only [Function.comp, Polynomial.eval_natCast_map, eq_intCast] at h
+      exact_mod_cast h⟩
   have hres := H f hdeg hirr hlc h0 hloc hpos
   rw [Set.infinite_coe_iff]
   apply Set.infinite_of_not_bddAbove

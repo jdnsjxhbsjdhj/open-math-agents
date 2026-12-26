@@ -52,17 +52,16 @@ open OMA.P_oeis_a177800_R1_H1_R2_H2 in
 theorem OMA.solution : OMA.R_oeis_a177800_R1_H1_R2.H2 := by
   refine ⟨8, by norm_num, fun a ha X hX => ?_⟩
   refine (aux_psi_theta a ha X (by omega)).trans ?_
-  have hx : (0:ℝ) ≤ X := Nat.cast_nonneg X
-  have hxpos : (0:ℝ) < X := by exact_mod_cast (by omega : 0 < X)
-  have hlog : Real.log X ≤ (X:ℝ) ^ ((1:ℝ)/4) / (1/4) := Real.log_le_rpow_div hx (by norm_num)
-  have hsq : √(X:ℝ) = (X:ℝ) ^ ((1:ℝ)/2) := Real.sqrt_eq_rpow _
-  have hmul : (X:ℝ) ^ ((1:ℝ)/2) * (X:ℝ) ^ ((1:ℝ)/4) = (X:ℝ) ^ ((3:ℝ)/4) := by
-    rw [← Real.rpow_add hxpos]
-    norm_num
-  have h0 : (0:ℝ) ≤ (X:ℝ) ^ ((1:ℝ)/2) := Real.rpow_nonneg hx _
-  calc 2 * √(X:ℝ) * Real.log X
-      ≤ 2 * (X:ℝ) ^ ((1:ℝ)/2) * ((X:ℝ) ^ ((1:ℝ)/4) / (1/4)) := by
-        rw [hsq]
-        exact mul_le_mul_of_nonneg_left hlog (by positivity)
-    _ = 8 * ((X:ℝ) ^ ((1:ℝ)/2) * (X:ℝ) ^ ((1:ℝ)/4)) := by ring
-    _ = 8 * (X:ℝ) ^ ((3:ℝ)/4) := by rw [hmul]
+  have hx : (0 : ℝ) ≤ X := Nat.cast_nonneg X
+  have hp : (0 : ℝ) < X := by exact_mod_cast (show 0 < X by omega)
+  have hl : Real.log X ≤ X ^ ((1 : ℝ) / 4) / ((1 : ℝ) / 4) :=
+    Real.log_le_rpow_div hx (show 0 < (1 : ℝ) / 4 by norm_num)
+  rw [Real.sqrt_eq_rpow]
+  calc
+    2 * X ^ ((1 : ℝ) / 2) * Real.log X
+        ≤ 2 * X ^ ((1 : ℝ) / 2) * (X ^ ((1 : ℝ) / 4) / ((1 : ℝ) / 4)) :=
+          mul_le_mul_of_nonneg_left hl (by positivity)
+    _ = 8 * (X ^ ((1 : ℝ) / 2) * X ^ ((1 : ℝ) / 4)) := by ring
+    _ = 8 * X ^ ((3 : ℝ) / 4) := by
+      rw [← Real.rpow_add hp]
+      norm_num

@@ -62,32 +62,31 @@ open OMA.P_mo_206188_R2_H1 in
 theorem OMA.solution : OMA.R_mo_206188_R2.H1 := by
   intro G _ _ H hN hyp
   let f := QuotientGroup.mk' H
-  have hf : Function.Surjective f := QuotientGroup.mk'_surjective H
+  have hf := QuotientGroup.mk'_surjective H
   have hQ : ∀ A B : Subgroup (G ⧸ H), Nat.card A = Nat.card B → A = B := by
     intro A B hAB
-    have hidx : A.index = B.index := by
-      have h1 := A.card_mul_index
-      have h2 := B.card_mul_index
-      have hpos : 0 < Nat.card A := Nat.card_pos
-      rw [hAB] at h1
-      have hpos' : 0 < Nat.card B := Nat.card_pos
-      exact Nat.eq_of_mul_eq_mul_left hpos' (h1.trans h2.symm)
-    have hker : ∀ C : Subgroup (G ⧸ H), H ≤ C.comap f := by
-      intro C x hx
-      simp only [Subgroup.mem_comap]
-      have : f x = 1 := (QuotientGroup.eq_one_iff x).mpr hx
-      rw [this]; exact C.one_mem
-    have hcK : Nat.card (A.comap f) = Nat.card (B.comap f) := by
-      have i1 : (A.comap f).index = (B.comap f).index := by
-        rw [Subgroup.index_comap_of_surjective _ hf, Subgroup.index_comap_of_surjective _ hf, hidx]
-      have h1 := (A.comap f).card_mul_index
-      have h2 := (B.comap f).card_mul_index
-      rw [i1] at h1
-      have hpos : 0 < (B.comap f).index := Nat.pos_of_ne_zero (Subgroup.index_ne_zero_of_finite)
-      exact Nat.eq_of_mul_eq_mul_right hpos (h1.trans h2.symm)
-    have := hyp _ _ (hker A) (hker B) hcK
+    have hi : A.index = B.index := by
+      have h := A.card_mul_index
+      rw [hAB] at h
+      exact Nat.eq_of_mul_eq_mul_left Nat.card_pos (h.trans B.card_mul_index.symm)
+    have hk (C : Subgroup (G ⧸ H)) : H ≤ C.comap f := by
+      intro x hx
+      change f x ∈ C
+      have hx' : f x = 1 := (QuotientGroup.eq_one_iff x).mpr hx
+      rw [hx']
+      exact C.one_mem
+    have hc : Nat.card (A.comap f) = Nat.card (B.comap f) := by
+      have hi' : (A.comap f).index = (B.comap f).index := by
+        rw [Subgroup.index_comap_of_surjective _ hf,
+          Subgroup.index_comap_of_surjective _ hf, hi]
+      have h := (A.comap f).card_mul_index
+      rw [hi'] at h
+      exact Nat.eq_of_mul_eq_mul_right
+        (Nat.pos_of_ne_zero Subgroup.index_ne_zero_of_finite)
+        (h.trans (B.comap f).card_mul_index.symm)
+    have h := hyp _ _ (hk A) (hk B) hc
     rw [← Subgroup.map_comap_eq_self_of_surjective hf A,
-      ← Subgroup.map_comap_eq_self_of_surjective hf B, this]
+      ← Subgroup.map_comap_eq_self_of_surjective hf B, h]
   haveI := cyc (G ⧸ H) hQ
   obtain ⟨q, hq⟩ := IsCyclic.exists_generator (α := G ⧸ H)
   obtain ⟨g, rfl⟩ := hf q
@@ -96,9 +95,9 @@ theorem OMA.solution : OMA.R_mo_206188_R2.H1 := by
   intro x _
   obtain ⟨k, hk⟩ := Subgroup.mem_zpowers_iff.mp (hq (f x))
   have hk' : (QuotientGroup.mk (g ^ k) : G ⧸ H) = QuotientGroup.mk x := by
-    rw [QuotientGroup.mk_zpow]; exact hk
-  have hmem : (g ^ k)⁻¹ * x ∈ H := QuotientGroup.eq.mp hk'
-  have : x = g ^ k * ((g ^ k)⁻¹ * x) := by group
-  rw [this]
+    rw [QuotientGroup.mk_zpow]
+    exact hk
+  have hm : (g ^ k)⁻¹ * x ∈ H := QuotientGroup.eq.mp hk'
+  rw [show x = g ^ k * ((g ^ k)⁻¹ * x) by group]
   exact Subgroup.mul_mem _ (Subgroup.mem_sup_right (Subgroup.zpow_mem_zpowers g k))
-    (Subgroup.mem_sup_left hmem)
+    (Subgroup.mem_sup_left hm)

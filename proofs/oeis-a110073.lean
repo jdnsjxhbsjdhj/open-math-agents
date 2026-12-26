@@ -7,6 +7,7 @@ import OMAStatements.S_oeis_a110073
 -/
 
 namespace OMA.Disproof_oeis_a110073
+-- Shortened by @RodimusGPT: numeric side conditions became autoParams.
 
 private def powModAux : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
   | 0, _, _, _, acc => acc
@@ -56,12 +57,12 @@ private theorem powModAux_mod (k b e m acc : ℕ) (he : e < 2 ^ k) :
         _ = acc * b ^ (2 * (e / 2)) := by rw [← pow_mul]
         _ = acc * b ^ e := by rw [h1]
 
-private theorem pow_mod_eq {k b e m r : ℕ} (he : e < 2 ^ k)
-    (h : powModAux k b e m 1 % m = r) : b ^ e % m = r := by
+private theorem pow_mod_eq {k b e m r : ℕ} (he : e < 2 ^ k := by norm_num)
+    (h : powModAux k b e m 1 % m = r := by decide) : b ^ e % m = r := by
   have := powModAux_mod k b e m 1 he
   simpa [one_mul] using this.symm.trans h
 
-private theorem zmod_pow_eq_one {p a e : ℕ} (h : a ^ e % p = 1) (hp : 1 < p) :
+private theorem zmod_pow_eq_one {p a e : ℕ} (h : a ^ e % p = 1) (hp : 1 < p := by norm_num) :
     (a : ZMod p) ^ e = 1 := by
   have hmod : a ^ e ≡ 1 [MOD p] := by
     rw [Nat.ModEq, h, Nat.mod_eq_of_lt hp]
@@ -69,7 +70,7 @@ private theorem zmod_pow_eq_one {p a e : ℕ} (h : a ^ e % p = 1) (hp : 1 < p) :
   simpa using hcast
 
 private theorem zmod_pow_ne_one {p a e r : ℕ} (h : a ^ e % p = r)
-    (hr1 : r ≠ 1) (hp : 1 < p) :
+    (hr1 : r ≠ 1 := by norm_num) (hp : 1 < p := by norm_num) :
     (a : ZMod p) ^ e ≠ 1 := by
   intro heq
   have hcast : ((a ^ e : ℕ) : ZMod p) = ((1 : ℕ) : ZMod p) := by simpa using heq
@@ -78,9 +79,10 @@ private theorem zmod_pow_ne_one {p a e r : ℕ} (h : a ^ e % p = r)
   exact hr1 hmod
 
 private theorem pocklington_prime {N q m a r : ℕ}
-    (hN : 2 ≤ N) (hq : q.Prime) (hNm : q * m + 1 = N) (hsq : N < q * q)
-    (hpow1 : a ^ (N - 1) % N = 1) (hpowm : a ^ m % N = r)
-    (hr : 1 ≤ r) (hcop : Nat.Coprime (r - 1) N) : N.Prime := by
+    (hq : q.Prime) (hpow1 : a ^ (N - 1) % N = 1) (hpowm : a ^ m % N = r)
+    (hN : 2 ≤ N := by norm_num) (hNm : q * m + 1 = N := by norm_num)
+    (hsq : N < q * q := by norm_num) (hr : 1 ≤ r := by norm_num)
+    (hcop : Nat.Coprime (r - 1) N := by norm_num) : N.Prime := by
   by_contra hnot
   set p := N.minFac
   have hp : p.Prime := Nat.minFac_prime (by omega)
@@ -129,29 +131,17 @@ private theorem pocklington_prime {N q m a r : ℕ}
 private theorem prime_1487 : Nat.Prime 1487 := by norm_num
 
 private theorem prime_29741 : Nat.Prime 29741 :=
-  pocklington_prime (q := 1487) (m := 20) (a := 2) (r := 7641)
-    (by norm_num) prime_1487 (by norm_num) (by norm_num)
-    (pow_mod_eq (k := 16) (by norm_num) (by decide))
-    (pow_mod_eq (k := 6) (by norm_num) (by decide))
-    (by norm_num) (by norm_num)
+  pocklington_prime (q := 1487) (m := 20) (a := 2) (r := 7641) prime_1487 (pow_mod_eq (k := 16)) (pow_mod_eq (k := 6))
 
 private theorem prime_237929 : Nat.Prime 237929 :=
-  pocklington_prime (q := 29741) (m := 8) (a := 2) (r := 256)
-    (by norm_num) prime_29741 (by norm_num) (by norm_num)
-    (pow_mod_eq (k := 19) (by norm_num) (by decide))
-    (pow_mod_eq (k := 4) (by norm_num) (by decide))
-    (by norm_num) (by norm_num)
+  pocklington_prime (q := 29741) (m := 8) (a := 2) (r := 256) prime_29741 (pow_mod_eq (k := 19)) (pow_mod_eq (k := 4))
 
 private theorem prime_475859 : Nat.Prime 475859 :=
-  pocklington_prime (q := 237929) (m := 2) (a := 2) (r := 4)
-    (by norm_num) prime_237929 (by norm_num) (by norm_num)
-    (pow_mod_eq (k := 20) (by norm_num) (by decide))
-    (pow_mod_eq (k := 2) (by norm_num) (by decide))
-    (by norm_num) (by norm_num)
+  pocklington_prime (q := 237929) (m := 2) (a := 2) (r := 4) prime_237929 (pow_mod_eq (k := 20)) (pow_mod_eq (k := 2))
 
 private theorem prime_59513 : Nat.Prime 59513 := by
   apply lucas_primality 59513 (3 : ZMod 59513)
-  · exact zmod_pow_eq_one (pow_mod_eq (k := 17) (by norm_num) (by decide)) (by norm_num)
+  · exact zmod_pow_eq_one (pow_mod_eq (k := 17))
   · intro q hq hdvd
     have hfac : 59513 - 1 = 2 ^ 3 * 43 * 173 := by norm_num
     rw [hfac] at hdvd
@@ -162,20 +152,16 @@ private theorem prime_59513 : Nat.Prime 59513 := by
         · right; left; exact (Nat.dvd_prime (by norm_num : Nat.Prime 43)).mp h43 |>.resolve_left hq.ne_one
       · right; right; exact (Nat.dvd_prime (by norm_num : Nat.Prime 173)).mp h173 |>.resolve_left hq.ne_one
     rcases hcases with rfl | rfl | rfl
-    · exact zmod_pow_ne_one (r := 59512) (pow_mod_eq (k := 16) (by norm_num) (by decide)) (by norm_num) (by norm_num)
-    · exact zmod_pow_ne_one (r := 1992) (pow_mod_eq (k := 12) (by norm_num) (by decide)) (by norm_num) (by norm_num)
-    · exact zmod_pow_ne_one (r := 26944) (pow_mod_eq (k := 10) (by norm_num) (by decide)) (by norm_num) (by norm_num)
+    · exact zmod_pow_ne_one (r := 59512) (pow_mod_eq (k := 16))
+    · exact zmod_pow_ne_one (r := 1992) (pow_mod_eq (k := 12))
+    · exact zmod_pow_ne_one (r := 26944) (pow_mod_eq (k := 10))
 
 private theorem prime_119027 : Nat.Prime 119027 :=
-  pocklington_prime (q := 59513) (m := 2) (a := 2) (r := 4)
-    (by norm_num) prime_59513 (by norm_num) (by norm_num)
-    (pow_mod_eq (k := 18) (by norm_num) (by decide))
-    (pow_mod_eq (k := 2) (by norm_num) (by decide))
-    (by norm_num) (by norm_num)
+  pocklington_prime (q := 59513) (m := 2) (a := 2) (r := 4) prime_59513 (pow_mod_eq (k := 18)) (pow_mod_eq (k := 2))
 
 private theorem prime_28094837 : Nat.Prime 28094837 := by
   apply lucas_primality 28094837 (2 : ZMod 28094837)
-  · exact zmod_pow_eq_one (pow_mod_eq (k := 26) (by norm_num) (by decide)) (by norm_num)
+  · exact zmod_pow_eq_one (pow_mod_eq (k := 26))
   · intro q hq hdvd
     have hfac : 28094837 - 1 = 2 ^ 2 * 7 ^ 2 * 11 * 83 * 157 := by norm_num
     rw [hfac] at hdvd
@@ -190,25 +176,17 @@ private theorem prime_28094837 : Nat.Prime 28094837 := by
         · right; right; right; left; exact (Nat.dvd_prime (by norm_num : Nat.Prime 83)).mp h83 |>.resolve_left hq.ne_one
       · right; right; right; right; exact (Nat.dvd_prime (by norm_num : Nat.Prime 157)).mp h157 |>.resolve_left hq.ne_one
     rcases hcases with rfl | rfl | rfl | rfl | rfl
-    · exact zmod_pow_ne_one (r := 28094836) (pow_mod_eq (k := 25) (by norm_num) (by decide)) (by norm_num) (by norm_num)
-    · exact zmod_pow_ne_one (r := 17846976) (pow_mod_eq (k := 23) (by norm_num) (by decide)) (by norm_num) (by norm_num)
-    · exact zmod_pow_ne_one (r := 2225936) (pow_mod_eq (k := 22) (by norm_num) (by decide)) (by norm_num) (by norm_num)
-    · exact zmod_pow_ne_one (r := 15890977) (pow_mod_eq (k := 20) (by norm_num) (by decide)) (by norm_num) (by norm_num)
-    · exact zmod_pow_ne_one (r := 6429950) (pow_mod_eq (k := 19) (by norm_num) (by decide)) (by norm_num) (by norm_num)
+    · exact zmod_pow_ne_one (r := 28094836) (pow_mod_eq (k := 25))
+    · exact zmod_pow_ne_one (r := 17846976) (pow_mod_eq (k := 23))
+    · exact zmod_pow_ne_one (r := 2225936) (pow_mod_eq (k := 22))
+    · exact zmod_pow_ne_one (r := 15890977) (pow_mod_eq (k := 20))
+    · exact zmod_pow_ne_one (r := 6429950) (pow_mod_eq (k := 19))
 
 private theorem prime_224758697 : Nat.Prime 224758697 :=
-  pocklington_prime (q := 28094837) (m := 8) (a := 2) (r := 256)
-    (by norm_num) prime_28094837 (by norm_num) (by norm_num)
-    (pow_mod_eq (k := 29) (by norm_num) (by decide))
-    (pow_mod_eq (k := 4) (by norm_num) (by decide))
-    (by norm_num) (by norm_num)
+  pocklington_prime (q := 28094837) (m := 8) (a := 2) (r := 256) prime_28094837 (pow_mod_eq (k := 29)) (pow_mod_eq (k := 4))
 
 private theorem prime_1712150619380417 : Nat.Prime 1712150619380417 :=
-  pocklington_prime (q := 224758697) (m := 7617728) (a := 2) (r := 1467804446565662)
-    (by norm_num) prime_224758697 (by norm_num) (by norm_num)
-    (pow_mod_eq (k := 52) (by norm_num) (by decide))
-    (pow_mod_eq (k := 24) (by norm_num) (by decide))
-    (by norm_num) (by norm_num)
+  pocklington_prime (q := 224758697) (m := 7617728) (a := 2) (r := 1467804446565662) prime_224758697 (pow_mod_eq (k := 52)) (pow_mod_eq (k := 24))
 
 private theorem sigma_one_prime {p : ℕ} (hp : p.Prime) :
     ArithmeticFunction.sigma 1 p = p + 1 := by

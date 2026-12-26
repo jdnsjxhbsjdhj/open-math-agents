@@ -23,17 +23,15 @@ end OMA.Helpers.A303120H1
 
 open OMA.Helpers.A303120H1 in
 theorem OMA.solution : OMA.R_oeis_a303120_R1.H1 := by
-  intro n hn
+  intro n _
   unfold OMA.S_oeis_a303120.a
   rw [Nat.cast_sum, sum_q (n ^ 2) (n ^ 2 / 2) (Nat.div_le_self _ _)]
   rcases Nat.even_or_odd n with ⟨t, rfl⟩ | ⟨t, rfl⟩
-  · have hm : (t + t) ^ 2 / 2 = 2 * t ^ 2 := by
-      rw [show (t + t) ^ 2 = 2 * (2 * t ^ 2) by ring]; omega
+  · have hm : (t + t) ^ 2 / 2 = 2 * t ^ 2 := by ring_nf; omega
     rw [hm, Even.neg_one_pow ⟨t, rfl⟩]
     push_cast
     ring
-  · have hm : (2 * t + 1) ^ 2 / 2 = 2 * t ^ 2 + 2 * t := by
-      rw [show (2 * t + 1) ^ 2 = 2 * (2 * t ^ 2 + 2 * t) + 1 by ring]; omega
+  · have hm : (2 * t + 1) ^ 2 / 2 = 2 * t ^ 2 + 2 * t := by ring_nf; omega
     rw [hm, Odd.neg_one_pow ⟨t, rfl⟩]
     push_cast
     ring

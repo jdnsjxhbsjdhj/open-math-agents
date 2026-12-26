@@ -12,20 +12,19 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R9_H2_R1_H2_R2_H2_R2.H1 := by
     let both := fun q => (pencil p).filter fun w => inc w q
     have cover : pencil p ⊆ (V.erase p).biUnion both := by
       intro w h
-      obtain ⟨hwL, _⟩ := Finset.mem_filter.mp h
-      have hcard := (hw w hwL).2.1
+      have hcard := (hw w (Finset.mem_filter.mp h).1).2.1
       obtain ⟨q, hq, hqp⟩ := Finset.exists_mem_ne (a := p) (show 1 < (V.filter (inc w)).card by omega)
-      exact Finset.mem_biUnion.mpr ⟨q, Finset.mem_erase.mpr ⟨hqp, (Finset.mem_filter.mp hq).1⟩,
-        Finset.mem_filter.mpr ⟨h, (Finset.mem_filter.mp hq).2⟩⟩
+      obtain ⟨hq, hwq⟩ := Finset.mem_filter.mp hq
+      exact Finset.mem_biUnion.mpr ⟨q, Finset.mem_erase.mpr ⟨hqp, hq⟩,
+        Finset.mem_filter.mpr ⟨h, hwq⟩⟩
     apply (Finset.card_le_card cover).trans
     have bound (q) (hq : q ∈ V.erase p) : (both q).card ≤ 1 := by
       obtain ⟨hne, hqV⟩ := Finset.mem_erase.mp hq
       apply Finset.card_le_one.mpr
       intro w hw' z hz'
-      obtain ⟨hwp, hwq⟩ := Finset.mem_filter.mp hw'
-      obtain ⟨hwL, hwp⟩ := Finset.mem_filter.mp hwp
-      obtain ⟨hzp, hzq⟩ := Finset.mem_filter.mp hz'
-      obtain ⟨hzL, hzp⟩ := Finset.mem_filter.mp hzp
+      simp only [both, pencil, Finset.mem_filter] at hw' hz'
+      obtain ⟨⟨hwL, hwp⟩, hwq⟩ := hw'
+      obtain ⟨⟨hzL, hzp⟩, hzq⟩ := hz'
       obtain ⟨t, ht⟩ := central_plane_unique_of_indep_pair (hn p hp)
         (hi q hqV p hp hne) (hw z hzL).1 hwq hwp hzq hzp
       by_contra h
@@ -44,22 +43,22 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R9_H2_R1_H2_R2_H2_R2.H1 := by
     · rw [Finset.card_powersetCard, h5]
       decide
     · intro T _
-      by_cases h : ∃ l, lines T l
-      · simpa [points, h] using hc _ (spec h).1
-      · simp [points, h]
+      unfold points
+      split
+      · exact hc _ (spec ‹_›).1
+      · simp
   have cover : L ⊆ P.biUnion pencil := by
     intro w hwL
     obtain ⟨a, ha, b, hb, hab, l, hl, hla, hlb, p, hp, hlp, hwp⟩ := (hw w hwL).2.2
     let T : Finset (Fin 3 → ℝ) := {a,b}
-    have hex : ∃ z, lines T z := ⟨l, hl, by simpa [T] using And.intro hla hlb⟩
-    have hnorm := spec hex
+    have hex : ∃ z, lines T z := ⟨l, hl, by simp [T, hla, hlb]⟩
+    have hnorm := (spec hex).2
     obtain ⟨t, ht⟩ := central_plane_unique_of_indep_pair (hn b (hs hb))
-      (hi a (hs ha) b (hs hb) hab) hl (hnorm.2 a (by simp [T]))
-      (hnorm.2 b (by simp [T])) hla hlb
-    apply Finset.mem_biUnion.mpr
-    refine ⟨p, Finset.mem_biUnion.mpr ⟨T, Finset.mem_powersetCard.mpr ?_, ?_⟩,
+      (hi a (hs ha) b (hs hb) hab) hl (hnorm a (by simp [T]))
+      (hnorm b (by simp [T])) hla hlb
+    refine Finset.mem_biUnion.mpr ⟨p, Finset.mem_biUnion.mpr ⟨T, ?_, ?_⟩,
       Finset.mem_filter.mpr ⟨hwL, hwp⟩⟩
-    · exact ⟨by intro x hx; simp only [T, Finset.mem_insert, Finset.mem_singleton] at hx; rcases hx with rfl | rfl <;> assumption, by simp [T, hab]⟩
+    · simp [Finset.mem_powersetCard, T, hab, Finset.insert_subset_iff, ha, hb]
     · simp only [points, if_pos hex, Finset.mem_filter]
       refine ⟨hp, ?_⟩
       dsimp [inc] at hlp ⊢
@@ -71,7 +70,7 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R9_H2_R1_H2_R2_H2_R2.H1 := by
   intro p hp
   obtain ⟨T, _, h⟩ := Finset.mem_biUnion.mp hp
   apply pencil_bound
-  by_cases he : ∃ l, lines T l
-  · simp [points, he] at h
-    exact h.1
-  · simp [points, he] at h
+  unfold points at h
+  split at h
+  · exact (Finset.mem_filter.mp h).1
+  · simp at h

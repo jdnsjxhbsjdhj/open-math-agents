@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos340_erdos_340_variants_cofinite_sub_R1_H2_R1
+
+theorem OMA.solution : OMA.R_Erdos340_erdos_340_variants_cofinite_sub_R1_H2_R1.H1 := by
+  exact OMA.R_Erdos340_erdos_340_variants_cofinite_sub_R1_H2_R1.skipped_has_collision

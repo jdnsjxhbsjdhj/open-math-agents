@@ -77,7 +77,6 @@ end LucasDoublingQ2
 theorem OMA.solution : OMA.R_oeis_a005479_R1_H2_R1_H2_R1_H2_R1.H1 := by
   unfold OMA.R_oeis_a005479_R1_H2_R1_H2_R1_H2_R1.H1
   have hf : (16074670081 : ℕ) < Nat.fib 60 := by decide +kernel
-  refine ⟨⟨LucasDoublingQ2.dvd_lucas _ _ (by decide +kernel), LucasDoublingQ2.big_lucas _ _ (by norm_num) (by omega)⟩,
-    ⟨LucasDoublingQ2.dvd_lucas _ _ (by decide +kernel), LucasDoublingQ2.big_lucas _ _ (by norm_num) (by omega)⟩,
-    ⟨LucasDoublingQ2.dvd_lucas _ _ (by decide +kernel), LucasDoublingQ2.big_lucas _ _ (by norm_num) (by omega)⟩,
-    ⟨LucasDoublingQ2.dvd_lucas _ _ (by decide +kernel), LucasDoublingQ2.big_lucas _ _ (by norm_num) (by omega)⟩⟩
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+    exact ⟨LucasDoublingQ2.dvd_lucas _ _ (by decide +kernel),
+      LucasDoublingQ2.big_lucas _ _ (by norm_num) (by omega)⟩

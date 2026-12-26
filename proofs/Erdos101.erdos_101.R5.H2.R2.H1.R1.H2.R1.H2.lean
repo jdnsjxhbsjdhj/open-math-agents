@@ -71,35 +71,26 @@ private lemma count_kernel_samples {E A : Type} [AddCommGroup E] [Module ℝ E]
       _ = _ := by dsimp [T,N]; push_cast; rw [pow_succ (↑S.card : ℝ) (k+1)]; ring
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R5_H2_R2_H1_R1_H2_R1.H2 := by
-  classical
   intro E _ _ _ A S v c hc hs m h
-  let d := Module.finrank ℝ E
-  let q := c / (m : ℝ)
   have hm : (0 : ℝ) < m := by dsimp [m]; positivity
-  have hq : 0 < q := div_pos hc hm
   by_contra! hn
-  have hub := count_kernel_samples S v q hq.le (fun x hx => (hn x hx).le) d ⊤
-    (by simp [d])
-  have he (u : Fin m → ↥S) :
-      (¬ Function.Injective (fun x : E => fun j => v (u j).val x)) ↔
-        ∃ x ∈ (⊤ : Submodule ℝ E), x ≠ 0 ∧ ∀ j, v (u j).val x = 0 := by
-    constructor
-    · intro H
-      simp only [Function.Injective, not_forall] at H
-      obtain ⟨x,y,hxy⟩ := H
-      push Not at hxy
-      exact ⟨x-y, trivial, sub_ne_zero.mpr hxy.2, fun j => by
-        rw [map_sub, sub_eq_zero]; exact congrFun hxy.1 j⟩
-    · rintro ⟨x, _, hx, hv⟩ inj
-      exact hx (inj (a₁ := x) (a₂ := 0) (funext fun j => by simp [hv]))
+  have hub := count_kernel_samples S v (c / m) (by positivity)
+    (fun x hx => (hn x hx).le) (Module.finrank ℝ E) ⊤ (by simp)
   rw [Finset.card_filter] at h
   push_cast at h
-  simp_rw [he] at h
-  have hN : (0 : ℝ) < S.card := by exact_mod_cast hs.card_pos
-  have hcoef : (d : ℝ)*q < c := by
-    have hh : q * (m : ℝ) = c := div_mul_cancel₀ _ hm.ne'
-    dsimp [m] at hh
-    push_cast at hh
-    dsimp [d]
+  refine h.not_gt (lt_of_le_of_lt (Finset.sum_le_sum ?_) (hub.trans_lt ?_))
+  · intro u _
+    split
+    · rename_i H
+      simp only [Function.Injective, not_forall, Classical.not_imp] at H
+      obtain ⟨x,y,e,n⟩ := H
+      apply le_of_eq
+      exact (if_pos ⟨x-y, trivial, sub_ne_zero.mpr n, fun j => by
+        rw [map_sub, sub_eq_zero]; exact congrFun e j⟩).symm
+    · split <;> norm_num
+  · have := hs.card_pos
+    apply mul_lt_mul_of_pos_right _ (by positivity)
+    rw [← mul_div_assoc, div_lt_iff₀ hm]
+    dsimp [m]
+    push_cast
     linarith
-  exact (not_lt_of_ge (h.trans hub)) (mul_lt_mul_of_pos_right hcoef (pow_pos hN m))

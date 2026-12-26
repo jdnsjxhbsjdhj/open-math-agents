@@ -1,2999 +1,1538 @@
 import OMAReductions.R_Arxiv_2607_06396_alon_tarsi_short_cycle_cover_R1_H2_R1_H1_R1_H1_R1_H1_R1_H1_R1_H4_R1_H2_R1_H2_R1_H3_R1
 
 /-!
-# Proof of `Arxiv.2607.06396...H3.R1.H3`: Short Cycle Cover for `[9, 9]` 2-Factor Snarks
+Two disjoint nine-cycles with a perfect matching between or within them.
+Rotate both cycles to place one crossing pair at the two origins, and reflect
+the second cycle so the first further crossing lands in the lower half of the
+second cycle. The cyclic four-edge-cut bound forces at least four crossings
+(hence at least five by parity), and triangle-freeness forbids chords of
+length two. Every non-snark matching admits a two-even-subgraph cover
+(contradicting the obstruction hypothesis), while every remaining snark
+matching admits a four-even-subgraph cover of total length at most 37
+(satisfying 5 * 37 <= 7 * 27).
 
-We show that every 3-regular, triangle-free, cyclically 4-edge-connected, non-3-edge-colorable graph
-on 18 vertices admitting a `[9, 9]` 2-factor has an even-subgraph cover of total length at most
-`7/5 · |E(G)|` (specifically at most `37` edges for `|E(G)| = 27`):
-1. Map the two 9-cycles isomorphically onto `Fin 18` with canonical 2-factor `F₀`.
-2. Cyclic 4-edge-connectivity on the first 9-cycle cut plus parity forces at least 5 crossing edges;
-   since `α(C₉) = 4 < 5`, two adjacent vertices on the first 9-cycle must both cross.
-3. Dihedral automorphisms of `F₀` normalize `mate 0 = 9` and `9 ≤ (mate 1).val ≤ 13`.
-4. Cases `(mate 1).val = 9, 10` are eliminated directly (involution / crossing 4-cycle), and three
-   certificate subtrees for `(mate 1).val ∈ {11, 12, 13}`, verified by `decide` (no `native_decide`),
-   discharge every branch via crossing-count impossibility (`C`), an explicit Tait 2-cover from two
-   disjoint perfect matchings (`M`), or an explicit 4-even-subgraph cover of total length ≤ 37 (`K4`).
+Bitmask column-intersection architecture adapted from SevenPair (@sovrana).
 -/
 
-namespace Snark99
+open SimpleGraph Finset
 
-open Finset SimpleGraph
+namespace NinePair
 
-/- ### 1. Concrete `[9, 9]` 2-factor on `Fin 18`, `Vec18` state, and certificate checker -/
+private abbrev Port := Fin 18
 
-structure V3 (α : Type) where
-  a : α
-  b : α
-  c : α
+private def nxt (i : Port) : Port :=
+  if h8 : i.val = 8 then ⟨0, by decide⟩
+  else if h17 : i.val = 17 then ⟨9, by decide⟩
+  else ⟨i.val + 1, by omega⟩
 
-abbrev Vec18 := V3 (V3 Nat) × V3 (V3 Nat)
+private def prv (i : Port) : Port :=
+  if h0 : i.val = 0 then ⟨8, by decide⟩
+  else if h9 : i.val = 9 then ⟨17, by decide⟩
+  else ⟨i.val - 1, by omega⟩
 
-def get3 {α : Type} (v : V3 α) : Nat → α
-  | 0 => v.a
-  | 1 => v.b
-  | _ => v.c
+private def sideN (i : ℕ) : Bool := Nat.blt i 9
+private def side (i : Port) : Bool := sideN i.val
 
-def set3 {α : Type} (v : V3 α) : Nat → α → V3 α
-  | 0, x => ⟨x, v.b, v.c⟩
-  | 1, x => ⟨v.a, x, v.c⟩
-  | _, x => ⟨v.a, v.b, x⟩
+private def portsN : List ℕ :=
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
 
-def getAt (m : Vec18) (x : Nat) : Nat :=
-  if Nat.blt x 9 then
-    get3 (get3 m.1 (x / 3)) (x % 3)
+private def lookup18 (v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 i : ℕ) : ℕ :=
+  if Nat.blt i 9 then
+    if Nat.blt i 4 then
+      if Nat.blt i 2 then (if Nat.beq i 0 then v0 else v1)
+      else (if Nat.beq i 2 then v2 else v3)
+    else
+      if Nat.blt i 6 then (if Nat.beq i 4 then v4 else v5)
+      else if Nat.beq i 6 then v6
+      else if Nat.beq i 7 then v7
+      else v8
   else
-    let r := x - 9
-    get3 (get3 m.2 (r / 3)) (r % 3)
+    if Nat.blt i 13 then
+      if Nat.blt i 11 then (if Nat.beq i 9 then v9 else v10)
+      else (if Nat.beq i 11 then v11 else v12)
+    else
+      if Nat.blt i 15 then (if Nat.beq i 13 then v13 else v14)
+      else if Nat.beq i 15 then v15
+      else if Nat.beq i 16 then v16
+      else v17
 
-def setAt (m : Vec18) (x v : Nat) : Vec18 :=
-  if Nat.blt x 9 then
-    let q := x / 3
-    let row := get3 m.1 q
-    (set3 m.1 q (set3 row (x % 3) v), m.2)
+private def univ2 : ℕ := 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+private def univ4 : ℕ := 0x1fffffffffffffffffffff
+
+private def ring2_1 (i : ℕ) : ℕ :=
+  lookup18
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x7bfffdff33dffcffffed918a080b8652da9f6a10babe24eabc0c14b7ddb4c078a8e161baf0665e13d29fff32b1971943fdbb511326652f5b0af3ac48617727ca0901ff761b8a08ca1ec748fd6cad09c972159cde68e68d8caf7042dfe5e46538450394dad5eea157ebbde6d44a42a47995ad247fcc32424a70e9ba89971bac33ffffffff
+    0x60253a9ce245f80fc126e7dfff479ada5e4bdff7d77fbf54ff3effc3e5fbf9ff79fbff78fbbadedadf692dfde6ce6fc9f75bffddd9ff1eef5af5bf79f9bd9b5feff9a9bf67df7b7f538f70fbb57ffb6bfebe73dd719fb7f518fbd601a3fbaf7fbfd6b752ffbfeeb9f47d92fb5fffbbe7e7adb81b3fdbdbfefbfe7fefbe453cc182b2306
+    0x7bfdee7631dfe07f83ed9fa7f7eff7fadbbbce0ac7c8df1ffdff920fd5aa7ff5f9ec48cd73dd72fa5e296fa3f7b31b17e1ce698baa6dae136b58f5b9766df65fd3baedfccdd6be7c4bd7bbf25dea7cfff5157fe6afef25e7ee74efdfe5ebdf8d1423feebd96cc17d68f9e7fcdbab0473b79f26ffec72f3c8b4f4be9dd73fbc3bffffffff
+    0x3d7e3d8fffac9ff67ef7ecda081b8f8f254d79fdfabfb4eabe79edf5ba57dcfaaed3f73ffc629fb5b1def87ca9dfede8fe3bd7f755f25dfd96ff6a46cbfe0dfdefe5f337bb2ddbdbf42d4c4da6f59351eaeb8c1971b6df1df3dbd2a3bab72472ebdc3796e7bfbe83df1f5e476c54ffecdae9dd529f9f0e375bebc9e3bcc8e3c5610f5bc6
+    0x468bd3f59e77e34dfd5bf3efffe470fffef297f3bffe6ff5ddc6ff3a67fce37d5baf9dfaabbf6f5ecf67979f76fb1af765f5fa1def3de36ef9e7b7ff3415f38a1e1f8cce57f324a61fdaf3bfff0fecef5735f3feee7dffee0fef6fdeeffcffff7fe3cdfddfedf17ffbfcbffbdbefb75fb7f7a7ffff7bf7ebbd7dbfbdef3ffd7fffffffff
+    0x79747c0e61881cb2f3ed9d93ab1f8f88818f6a1c4549d0ea627b82cfddbb3f9bb45d638df449f2bb7c98ff639d15e7189f8a45f216c7bd932e18ec00cbeb4cf7ebe17371bb0efb5fe4e50f4008f03bb0facbac99538a89d5f57097e194236a14c11d327a25f22ed12e6f43042452e8a15f29589bc0b68a5ce2ebeaca93cb829139abbf2e
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x0
+    0x7e1b1cf4e26ea12673f938514f8c69d2c8bbe92087133e5d9e94570085db20df0afb60e3064bf3a3fb568a31014c6acffcc865d488dfcc3a6ea5d8bb03c7121c910f4f653059946e3ca9c1dec4f99a4d747ad829443cc3b25fbbbfc0062356e4e921138b23dc50371b39ec55a0d034c33ef71c9161236f94be6a930d9867f71556610e8d
+    0x4feeff8bdf91fefffe77ffbff67bdfad3fd6bfdffdfcfbea697becff7eedffa3f7759f9dfdf68cfc5ca977effff3bf3183bfdf7f7f65fffdf7dba77dfefbedf3fff9fe9fdfae6bdbd376bfb17fe7fdb7ffc52fdeffe3bd4db1dceffffbffab1f5ffefe7dddfbafe9fecfd3afff6febbce7a9ffff9efe926bf1fdfefff79bb8fffbbfffff
+    0x7817027f33fffdfffd8989c70b84217adabb58b673c73d15dfee57b7d957c25c3ecbe3e723edfb1fe3d6bf9b98af71dfffeb618da9def13f28e4fafac32f93cf4337e170b6f59f6c6fcf46ffeadda2ca363ff4f1f67f5eb64f67f1d3c58477fce583e1f6f7eef85757bdfcdc42d2947b9eff269ae123edd49e8bb9809e676f033d6ebb16
+    0x7ffffdffffdf1f1003f67e7dff7fded7e54ce76ddc7fd7faf61dbcdcbfbe7dfbd1b5bf1ade933ff19faf4a66e750df7e9d3ebef3d7330ed3d73bfd457dd8febabeec9fdfdb4feaf3ba34b94b9daa5d3fe9d0ff1f3b86bfffbfd80e7dfa7f9c377a7d3efbced9e7aeab6fe3f7fd6febb5f5dfdd7f9efed26ff1fd7e7ff79bf4fdffffffff
+    0x7bffffa597aff3effe499bb228e077aa9bb39edaaf956a8d09ebc7a3f6c9df95bf6f5ced7f7ff22e7879fffbdeff38a176d7f93c3eedff2d6edec7fbf637215f6dd3fe65a6baf74c5ddbd7b77e77ebf1fe2f21fecefbe138e77ff5debdea6bf9f79fc9cc3df6bf57d4d85c3a43bafe6f2ea9a7f66153add3eeeb81889d7c8ba2cbb97d06
+    0x17001c5b6ff86cd643b7efefd79fa9dd6f7f693f777efff7fffc395f197fab6f76d8a357b4e2cddda7d6fdbcb9ffe75e89ed57cfc5d6eddbf5e9b8148febdeb1d62f6bbbfd752ebff6e5eb5c8bb8f4df97d3fe15f53e5ec779aaafb14215fc960974373bc739d2e96b77abc5fdc531d2fffe5c99bfbcda6dbffdfeff7fcff45d7fe7ffff
+    0x6affebadd8979fafbc4e9c90aa7457aeb58e96cdd8b9590aed03eeb4efa4feb3cdefdfb8eb1d36b2dd29126f661099b5ff3aeb3b7f293236aa966febf81d29ef2bf194de178ad3c3eb1a35a37dc72b27792c87ea3bc3bf788655d0cefdef037ff78beefcf8ce2d16be8dd4beca7eee2d9381e3eecc4fb7b2c19f97e992b1abb3b03b3a06
+    0x7f1b5ef7e7effd7673f9ffffff8fe9dbcafbe97abf57fefddefed7cfb5df79dfbbfb70ef1eebfbeffbd6eff39dff7edffecffdf58cdfedfb7fedd8ff57efd6dedfcfef75fb7dbe7e3dedcbdfc6f9defdf6fbfd3dc63ecbb77ffbbff18633fee4f97533fb2ffdf6ff5b7bef75f5d3b7f3feff1c9b73b3efddbeebfb9fff6ff75d7fefffff
+    0x1e4e30b1d915ed98c06c7aeb073962d374416df78ecc1a2616ba8ff7a24df20f5049f1cf9b40c5c04a975cefeb3953003379a2b772033c5915a2744fc38ede36ef0b09acfa66b91c3563e213b0665b28b8527d6bbc33c4da044403ff9dca91b16deec74dc23afc8e4c613aa5f2fcb3cc108e36e9edc906b41956cf2679808eaa99ef172
+    i
+
+private def ring2_2 (i : ℕ) : ℕ :=
+  lookup18
+    0x0
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x7dfdac567dfba17f03ffffd7e3fff77e5e3b426b8688041ff1ec794bc1a143615d6a4008735d727e7b296d202bf3df8360ce4042ea608e11da50b48b70e4f64a111c656c89f62b6c0ac729f246aa5269c07e7ae2aef724c1be7246bfe7d0c70c040afeaaf01543bc60fa37f1ef891547e3c5b6fe5c82e24194441c11043bfc7fe7d4dcf9
+    0xf2b73a9df77ffe2fd1bf0781c100c95f7c4fdf57977ffe00e13eff4bf5fbcdea697bfffdca69d95a5d6b6dffc5de4fd9fb9bfff55bf79eeb7bfef76cf9b0bbdeee79e977729d59bff79d60dff55af977fff859d513edb3e518fbb79dabf78f3ffff015d7fffbfd3df2fda0f7476fbfcddfefd39bbfd1fff7bfbfbefffcfe3d5ffbfffff
+    0x72d5dffeeedb689dfffe1fefffeffb7bfeffa69b87fe4bfff1ee533b65ece32d597cced2a3ff6f6a5fefdfbf57ea1b7761f77a5cff4df77b696197bb3cf5fec2191f6fe8fede6e671bdefbfafbbe7cee9f147bfeeec92cebaf7c7dde7f4cdfcd5d6bfeef98c0597cb2f0bdfa9faf97136717a2ef6463f1eba41d373c6b375c7e9ef0a439
+    0x3f7e6c0b71bfdffb03a5fd10031bffa4433dff6c7801b40a6fb9bccfdb931cd3b7f3732d5f51d0bdfab96d62b935e7899f8a85e392f71e97969efcc5cbeafd7de7e0fb3fa9bdfbf9ec752cf504f9d391e8ef8e8599f6f315fcb39675d5f3e13aa29c731a673fafd34dafc305e55168fcfde87d1d9bbc4e5c7be2facb97cbb399ffbfffff
+    0x4fabbbf59e7ff77ffefa62effce6747ffef2ddf3fffffff59fcf7ff4b66ffbeccbae9cf3afbeafc7a767f2dd67eab8fff27dfffdedbae3ecfdef13ffb63db3aadc1f8cce56f395be1bbaf3bfff4fef6f37fc777eee7f7efa5bcfe9bf6bdc9fef7ff3cde5faddd32ef3d3fcfbdfbfd77faadff7e67fcffdb39d9f15377c347d6ec65440d1
+    0x3255c52aefc068c409059d7843b9cb86275d220f80b4040e70b4f13b49d084733dd1675e51655c3859d80db2baff4f422dd3180353651e530371ec0249c2ce5d23e67fbda90c6e61fe575c6076b01499c813988711a4a50da4301e58d6abf059840e721b552facd1cc2cb305f34439d4f5e4ac3d9830024d7260fac987cbf2ddffbfffff
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x1e4e30b1d915ed98c06c7aeb073962d374416df78ecc1a2616ba8ff7a24df20f5049f1cf9b40c5c04a975cefeb3953003379a2b772033c5915a2744fc38ede36ef0b09acfa66b91c3563e213b0665b28b8527d6bbc33c4da044403ff9dca91b16deec74dc23afc8e4c613aa5f2fcb3cc108e36e9edc906b41956cf2679808eaa99ef172
+    0x7f1f3ffdfefee1b7f7ff7ff3ffae7dffc8bbebab87733e5dfefe77b1e7fba3df1ffb68eb7e5ffbb7fbfeea311bfeebcfffc87ffdcaffee7fefa5ddbfb3e7d6fdd10f6f6dfb7dbe6e3efdc3dfdffbfa4df6fefe6dc6ffe7bfffbbfffd5663f7eef9e9f7ef73dcd33f5bbbff5de5d135ffffff9ebf79b3efddbeebbb0d9f6ff75ffff7ffff
+    0x37f9fde2cd011e480af6f63cf5fffed5374cf75dfcbec7ffa391b84e3fbe7db7e9b4df1cddb255e89d2b55eee751de7e40379e7277a11fc2d75f3f477dd87f3abefa9fbf4dcb61b3fd33bd60352e5fb7c9d14b9e3984b94bbcfc1e2ebfffd8139e7e1f198c372ff8ac6623e3bf2ffbc47142f9659edc122f617446ff6198dcfcc69944e9
+    0x4aa6569d32fee3fffd0d8de3cedab72adff73cbb23e1f8677dee47bbc4418a4dfe4b64e7236dea5f72d5bf9d7bffa3a1ffd9f19fbedef5fd38f5c2ba823789c569177ae8bfb4ff4cd7cf6fbfead5f2c9b76fbde7cefb46bd6327f7d36dc867ede783fbee73ffdfd75f99df1cd3f01c7bafbd36bf69b3efd9beebbb899f7fbb5ffbe7ffff
+    0x3559a97aed71fc9c6bfe775df73fe8d5667febf7df7ebffefe95b97e7bbff5fe4ff4fbdbdcd2ddf7cfae6466bdacff5fabaf4ee3c17f4adad76b3dc57dedfefbd7eda5bf794f08bbaa7dfafcd5aa1dfe4ff5de39b565ffc79cdb2a2dd237fc9e1c7cf633ff0970a8ebe7bbe7bcdfe3d6d956d949bfec522e5314fe77628374fd345e82f9
+    0x6afff7a7f28f9f6bbcffdcf3bbfadf7bf9c8f7c8f889557b517ffeadefe47eb1b9afdfbceb3d3a2afb799bdb47535abbf67abb7d7fa9b775ab97c7fbf2def7ee2bfedf569fbef7655d9e15e37f5ffb21f83e27ee5bdfbd7fe775d7dfbfea936ff7abfffdb8ffaf57bcbad7bbe73bdf3de6e9bfff54f7bfdbfdeb3fe99f7ffbffffbfffff
+    0x15f51c7e3f7e62f45bf1736f5deffef5def76d3727f7aefdbefc575bd25b814e7651206757e7cddd36f6efb4fbefefee5dc554d6a2f6cfef5d79fd160ff3de15f40f6be9e8fdedfeb6f5ee7e96f8d6dea7d7f8d7ecfc62afffaa3f7956f5fdd9ac7e510357b5dbff437f3b453fc535d67d7ffc35bbb9697d3e74e816edce574ccfd4c5f9
+    0x7feef3dbdf91ffdbef8ecfbff7f3b72f375d9edffeeed3a671ebb9ff7fa5fff5ffaedf9ff9bcfe7ecdad7dcffffb9731a3bfbb6b7f7d7fd5f7dfb7edfcfcefeb6ff4bdbedfa67bb9db7f3fb17b277dbbdbed6ffebfe7fd5db077e6bffbdeebbf57dffefefd7bbfe8fce6d7bbdf3fdb7fe7ccf7ffdefed6ebf1ff7ffb77bbf8ffffbfffff
+    0x7e1b1cf4e26ea12673f938514f8c69d2c8bbe92087133e5d9e94570085db20df0afb60e3064bf3a3fb568a31014c6acffcc865d488dfcc3a6ea5d8bb03c7121c910f4f653059946e3ca9c1dec4f99a4d747ad829443cc3b25fbbbfc0062356e4e921138b23dc50371b39ec55a0d034c33ef71c9161236f94be6a930d9867f71556610e8d
+    i
+
+private def spoke2_1 (i : ℕ) : ℕ :=
+  lookup18
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x4000200cc20030000126e75f7f479ad256095ef4541db1543f3eb48224b3f87571e9e450f99a1ec2d6000cd4e68e6bc0244aeecd99ad0a4f50c53b79e88d835f6fe0089e475f735e138b7029352f6368dea632197197273508fbd201a1b9ac7bafc6b252a115ea81442192bb5bd5b866a52db8033cdbdb58f16457668e453cc00000000
+    0x7dfdae56fdfba37f03fffff7f7ffffff7f7bd7efc7c9df1ff3fffb4be3eb7fe75f7ede4d7fddf3fe7f696ded6ffbffbf62ceeeeefbfadeb5ff5cf7bffeecfe7ff7fe65ededf7ff7debffbff2d7faf67fcdfe7be3bfff76f3feffffbfffdbdfcfbefeffaffa155fbc74fa3ffbffbd5fc7ebd7fffe7fcffff59f565d776cffffffe7d4dcf9
+    0x7dffbddffffbbfff7ffff1da081b8e577e5f73f5babf24eab20c7df3ebf5c06a0e73f73afc66df17f3dffd7c29dffdeb7ebbd67677f25ffd9ef7ae4ee9f62fea2d4577673bab49cbbeef4cfde6bd83494afe98db78f6de98bffb52bfffd4657aefde959ef6973f96f7be3ed36e54ffcdc9e5fd7e5f8f4e775b4b59632cdbeff7e7d4dcf9
+    0x4683d3f9ce737f89fd1a737dfff47875fef6b7f73d776bf543867ffa6ffda30f573fbff28fbfed4feff797df5e6cf6ff1ff5be7cff9ff3eefda79fffbd93fba23c5f1ecb76fb65a7bffaf7bffb1fefae1ffef3ffde59fafa1daf3d7c5f5cfbffffffc97d3ed37ffeb7e6b9bbb7fffb9f6d76fbad73edfdffef1f777e6bf75ffe9ef0a439
+    0x7bf5ee7a61db7cbb83ac1f35f7ffff70dbbfee0e4541db1f63bf12cfddab3f87f57c6ac557ddf0eb7eb96fe3df24f71f9bce2deabacfbe936f18ddb9ffebfe77f1fa7ff9ecdeff7debf7bff259fa7fbebdde7fe79fcb20f3fc34bd7d554bdb8d943ffa6b38524ffc24e3e1bcb7bb48b36d1e7aad60e4f9dce696765e53f71eba9ef0a439
+    0x3fffaffbffffffff0eb66e7c54fbff777f7dfdeffab7bf1fbfbd7df5ba47dce6eff2fe775ff69de5b3ff68fcebeefdeffa7fbfeff9fa5efdd7ff5bfffffebf7df5feffbfecfddff9fb3ffcfff7ffd75fadfe5f67bdf7763bfa9ff83f7bdf95ebbefeff87fa1fdfaed593fcffffbd5ffee8deff643fcd7db75f9655777cf47feec65440d1
+    0x68b83f19e77e34d0c12626c54e070777e7095e3bab62f159d847d302244c0644ba29c720bb60d448367009c62ea18e76075ba0de938426cd1e713ff3414b308141e8c8e44f104a01b1af0bff70fc44f05345366ac75762a0a8f681e6bdc95eb3ee2cd85da0dd12ed190bcfbdbad175ea0d6a7643f4975a31d1415356c347d6ec65440d1
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x31f5e37f3dff5fd98d8ec7eeb9f7b67ff76d56ff7aefc5b7f7efbbfffb36df7cfd8eff7efbbd7f5fa7fffddefebfd5fe7f77baabf7ba33c7997e7fc6fd3cffef6ef6b1faeff7ffb5efdf7e6fbb1e67fa8bbff7f7bbdf7effee67503ffddcfdfbb6dfedf6fe27ffdee5f63ffa5fbfdf7fd95ee36effddfdff4f976df26ffc4feaaddef172
+    0x37f9fdf4ec6e030003fe7678fdfffed7e56de7698e3bc6ffb695bb48a7ba3dffc9be7c7ade1b77e3bf7fc874675cceee7c54bef2d6bb0ec2df3f5d873dd47e3cbcce1fef695bf4b7bcb9f94e953a5f7dc9fadb2f099ce3fbfebb1e2c3e7bdce3ba7d1f8b2a1557bea9722f73bdbd7fc77956d9657fdd7fbf6f76477f69fcd7fcc6d144e9
+    0x7e8ff80cc20e2effe7ff7baf4fbffad3ff7bfdbafb8eaef29f3eb6b66e9bfa7ef7e5cfdfd7ec4ee7c79f5fd7fffaea162d5df7e7eedffecffdf07bfbef76d75fddb7eaf6dba759fd5fbffb47777fff5dfef0beecdf9e149f0bfffae3ffbebcb9ffedf0d39371ff9fcd21f2bbfbd7fce6b20fbe57fdd3fbb6f76c7ff69fc9bfec29144e9
+    0x400025a6870ecfffdbfe5cfd79fa97d7eff79b773eabd77fff67b7f4977a26e6edae3f7a1eccddfe7d6b59d39afe7dfebe947cfe9def1feb9e53abe8befdfe5d33f61ba7df51dbfe7ef6efce3ddb6ce17ffdee1f57d5ec758a7fba34795f7ce8de2f737f32f58f97fb7bfcdbed515dadb767a89ffad7fbc1f16fff76ae77f5f344682f9
+    0x6cffe3fef8579f39bdfe745dff7fde77f4ccf7e5d8eb957af617fefcefb674fac9b7ffbacb9d3ff3dfaf02476700dfffff3aaef3fb3b12f69b377fef79dcffeebbfc95de5bcfd9f3ab3e3cebf5cf1f2e69fcdfeb3bc5bfff9ed55a6fffff976ffeebfef7facf6dbebfaff7ffbe7fcfbdd157fb6fdeef77be51167f77e2b37fffb45e82f9
+    0x7dfff7f6b76ff379fff9737f7debfe73daf1fff2afc7a6fd12ffd7ebf6db55dcbb377cef5ffffb6f7affefd3dfef7eeb76d7bcf4baffdfed5f7fd7ff77f6f75efddeff65eafffd7c1dffdefff67fdff8eeff79ffcefde1bfffff7f7fbffaffe9feffd9c73ff7ffffd5fa7f7b37bbdfff6c7fbf7773f36ddf7e626916ed7e5feecfdcc5f9
+    0x15e4b55a3f7862d9cfb7636f55fbbe757f757fb767eea7f733fd397b5a7b876c7614af57f5f6cd5d26fffd9cfbefe76a01f516cef3f6dfcdd57bb714aff2ff31f43e7babecf76dbdd6f7fe7cbb3ef5da8fd77ad7fdfd74cff9ae6f3f7bdcfd9b0efedd07d733dbe9e5f63bcb3fad59de6d7eff75bffc586f7f746c766dde5ceecfd4c5f9
+    0x7effbdfcfa7ea3afffff38514ffc7ff6fdbfffa5c7bb3f5fbf957f30cffba6ff4effeff3e75ff7b3ff7f9a3d634cebeffdf867defbffde3eeeb7ffbbabd73b3db13f5fef34dbd5effebbf5fefdffbb4f7d7edaeb7dfdf7fadfbfffce7fef57ffefabdf8ff3de5937bfbdfcdfaafc7ccf3ff7fff5ed6f7fb6ff7e976d98f7ffb7d6710e8d
+    i
+
+private def spoke2_2 (i : ℕ) : ℕ :=
+  lookup18
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x20253a982045e80fc0000281c000881a1c4bd947977fbe00e1386b43e5ebc9ea295bff78ca28d8184d692dfd40c207c9f31bfbd159f71ee25af4b748f1b09b5eee39a937609d493f538d60db955ad963f81851d5108db3e418db940182f38f3fbf501550feabc439f05c80e1076eab81c3a4901a37d1dbe6bbbe3eefbc40380182b2306
+    0x72d6dfffa28c5e9dfee40fafffeffbeba9ffbf9efffffbffffff96bf7efeffbffbfdfff7affbefebdeffdbffd7ae3b7eff77ffbdbfdff7ff6def5bfdbf7ffdf7fffbfbfbfedffef7f5beffffb9fffdfebf81ff7fffc9ffffeffdfdc63d6fbffffbf5fff78feafc6fbfd5edfe9bffeebb3e3b4bc7e77ffdbeefbfe7fefbf41faa186b2306
+    0x7dfeac5731ac977f02e5ef97e3fff7ee093b5b6efe89b41ffffdbccfdab35ff3ffeb712d7f59f2fffa396960abb7ff8afe4ec5a3aaf28e95dede78cdf36ef57ff7f8f17f89f7bbfce4a72df704ebd379e0ebfe63bff7f7d5fef3c6a7a5f3a73ea294ffb2e73fe6af6ddf67f5ebd96cefbae95fd6df9eee14dfe6ccd394f8bfab614f5bc6
+    0x4dabb3f59f64b766fc5be2fffcf404dfbdc259f7fffffff59e57eff4be7ffffeee8fbdfffcaebfd7a556b2ddeedffcfefe7dffbf6dbae9ecffff6b7ef71f03bffeff94d75763959ef7abd70fff47af7f77fbf57b773fdffe53cfebabaabf3ef7fff78df5fffff6afff5f7eff7afeffef9affdff2ffdfbfb7dfffcdf7fcfcefe7614f5bc6
+    0x70d5d7feefc02884fd5f9ffffffd8bdbbdcf229f87fe4bfff076c33b6dfce73f7c5defdef0ef7f7a5dde9fbfdedf5f766df77a1e7f4dfd7b6b71ef3a7dd74ed73bff77f1ff4e6e47f7cfdf4afbb63cfedf13f9fb77898defa77c7fcabe2f7ed5dd6fbeff9de27cfdbe7c3ffe3aeebf8357378afbe473b3efe67deffcebffcef739ebbf2e
+    0x7dfe7edf71bf9fbbf7ffff97bf5fbff9d9affffc7f4bfbfbef7b8ecfffbf7f9ff67ffbadfedbf3fffebfff6fdd15f7bddfaee7febedffdbffe9efffdffff7df7fff9f373fffffbdfe5edafdf89fffbf6ffefeff9ffdbdbf7fffff7e7bd776fb6fbfdbffeaff27fff3fff4ffe2cfbeeab5f3b5bdbe7fffffeefffeffefbff8fb339ebbf2e
+    0x4daa3ad5103f973bf6fa6287bc463479d8a2ddf07f4bfbf18f4b0ec4b62f7b8cc22e98a1ae9aa3c7a627f24d4500b0bdd22ce7fcac9ae1acfc8e13fdb63d31a2dc19804256f3919e01a8a39f894feb6637ec6778ee5b5af25bcfe1a729540fa67bf18de4aad0532e33d34cfa0cbbc62b0a1b53c267cffdb28d9f053678340d2200400000
+    0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    0x7efbdcf6e36fbf6e7bf9b85d4fddebd2fffffd74ff9fffff9f95df4e9ddf7cffeafff7f787ebf7ebff579fffe54d7efffcffe5d6bddfddba7efffafb4fdf3b1ebfffdff734dbd5fffdabfdfee4fd9fff7d7bd9bb7d3cdbf25fffbfc2afbf5ef5ef371b9bafff7cf7bf7decf7bafefec33ef77dd1e76f7fb6ff7ed7fff8f7ffb556690e8d
+    0x48e6c21f33fffffffd0989cf0a51832afff71cf67bcdf9a25d6fcfffd845de68f64fb7f7a3edae5f66d5bfdffcaf35b1bfffe18fbd5ef1bd38fae2f8ce3fa9c76ff5f0d2b6b6dfddc3ce7ebfead5a5fa3f2fb5f3ff7b5ef44347e1d3e99c2ffd6797e8f6ffebfcc7f7dddcbe5afece3b8ebd67dae76ffdf2df9ffdf2fef72ba3396ebb16
+    0x7d5fab7ffffffdb7f7fb7bdf3b2549ffe8bbcbe6df5f3f98de7ffff5fbfff7fa17ffbbfbfedfbfb7effeea739cae7ddfbfee6fedc97fea3fefaafdfdffeff6ffd7ede557f27f9eff2afcd2dfdffbad7e7ebef679f77ffff6dfdbe9fdd237bffe79fde4f7ffc8f02ff3fffcff6cdfe7bfdeffcfdaf76ffdf6df9ffd76fee767a33d7ebb16
+    0x7fffffe7df8f1f6396f3fabe39e55fffb988d74cfc9f4799837bfec5bffe7fb3b1bf9f3cffbf37a8bd7bdbfbc6535cfe5476bf7c7fa1bf27ef9eff7fffda773ebefadf57c6fbf7f77db295433f7fef37f89a63de7b9eb97afffcddfebfff9b73fbff0ddd8cf6af7fb47e64fb6f2fffad76ebeff6d65fbdf7edff45fefdfccfa2cfb97d06
+    0x5fa65edd1ffe63f7d701abae4cc537ae9fb71c3f27f7ea85afea47d3945b8b4ff65b246737efe7dd34d7ffbdfaffa5e45dd5f59ebed6fdaf7cfcfa3e8f330915fc137ae9e6f1ffdef7e3ef1faaf5e6dfb7cbf9d7eeba42b87baefdf26ddd6ff1ebd709ce47f6dfff575d6c5c5be43ceb3fbf66b6eb1bedf5aeffc19efdfc8f02cbe17d06
+    0x7f0aebd9cdf1fd9fe70eaf9ce615218e273f9affdf7efb86ef83a9f63dbfffffcffeffdbbcdaf7f7cd8f746fbcbcb555abbfefabdd5f789af6ee3aedfd2d29fbdff1b4bf77431a9beb6bfb9de9a72dff5fe9df39b723dfd018dfe8a6e91f6eb65bd5aefeef4a74a8ffc5ecfed8feeaeb9b9643caef4ed6a6c39fd7ff72b1acb3306b3a06
+    0x6a1befa5e0ef9d2fb47fbcd0aa1c49dae9aaf3e8d9197d5bcf17eea4adfe7ebb89fffff8ae5b33a3fb5b927b041478dffe7aefbddd8bb03aaaa64afbf30f31fe9bfbd657375b96476d8ad1cfeddfab657c3a9729531b9ff24fddd9c6ad2b1666fba1affdaace6417bf99ecfee0faeea99ab30bca6547bf96cf8b97ed9a75afb3306b3a06
+    0x1f5ef2f3dff5efd9c77f7eeb87fdefdffe677ff79fdedfbef7feefffa7edf2af555bf7cfff70ddd36fbf7fefeb7fdfe5f77debff7a2b3ef997a6f56ff3bfdf7fefbf2dbefffefd7e7d6fe6fbfdee7f6af97b7d7fbdb3eefefcc597ffdfdbd5bbefeed75dea7efdfe7df3bee7fefefbcd93beb6ebfddb97f4f95ecf6efdc0feaa9def172
+    i
+
+private def ring4_1 (i : ℕ) : ℕ :=
+  lookup18
+    0x14f7bf0b7c9b632370e76f
+    0x17f3e7fbbfdbdfffc102df
+    0x1702edfd93ff1cfcc1064e
+    0x7004004836600b4861800
+    0x98c26200808409b0
+    0xc106600000880521
+    0x2012060400000301e400
+    0x27330274008003100208
+    0xc3fbb0b3c8090611006dc
+    0x10c000502019200060a122
+    0x20125608002000309c02
+    0x410dadb43409cdc801004
+    0x14822b83008c9a800008
+    0x313002093040019810040
+    0x11083101841308002001
+    0xd0086841a610200a2000
+    0x8082180002610400e4290
+    0x80804506002d342004091
+    i
+
+private def ring4_2 (i : ℕ) : ℕ :=
+  lookup18
+    0x4800548a404000840920
+    0x8800000a0200200000164
+    0xb012006020220021e122
+    0x3307221009980349c69b
+    0x17f2ff22319d9f7f60c2df
+    0x1713ed263115fc7506fa99
+    0x6104800819604f824e847
+    0x10c880d982720300c0e044
+    0x114ca0d406724584910120
+    0x7a3891162a119a00802
+    0x184989d2cb06e2ca0005
+    0x20398474ab44e24b1420
+    0xce039d05c050066503750
+    0x4280002288018265a1208
+    0x72710000080403d0a1228
+    0xf2710000050001d4a0790
+    0x1e02862005508491000090
+    0x110303099d50a49db50002
+    i
+
+private def ring4_3 (i : ℕ) : ℕ :=
+  lookup18
+    0xb0000200100001c081000
+    0x10080024000c0000120000
+    0x444002000400010c1800
+    0x888a0004c104740101000
+    0x84044140002300013400
+    0x8a85241c802038210c000
+    0x4701f936699800c201b0
+    0xf500c20098d603c681047
+    0xb0044000105481c460a4c
+    0x6701c06068443200406d9
+    0xf4304200110391d25436a
+    0x13870400081c390130a8b2
+    0x130b0404087a1301154021
+    0x800e3d0407be4c025c886
+    0x10c0a79eb67bccc2818f1c
+    0x108ce39eba01ecc2b4714a
+    0x10bc180bb2890b228bb96d
+    0x670582606810b204a1c95
+    i
+
+private def ring4_4 (i : ℕ) : ℕ :=
+  lookup18
+    0x4b05a8b40a4bee123e493
+    0x7bd805413bdc26dfe98
+    0xf0918590fc0c13e9201b1
+    0x10751adda082208a22e164
+    0x184b01be3ee9d809de0b6f
+    0x754a81c059c447c6d0846
+    0x1988a40448006304191608
+    0x10a05626c01b1fc3070db0
+    0x28341f4f36cbedaa8f1b3
+    0xf8ce1a9f8641cc69bf24c
+    0x1084a470a426c0020e7090
+    0xb4ba322b491c321444349
+    0x10704429a3806018aa8d86
+    0x14c45c0d0c7a03245eff31
+    0x87cffe54d05a7c07464e7
+    0x17424443f6081b17c18c6d
+    0x1414054487f600c709c02
+    0x9bffad64bac1cfd10e76c
+    i
+
+private def spoke4_1 (i : ℕ) : ℕ :=
+  lookup18
+    0x18c80400401bf34260e1b3
+    0x30458f0c340bcdcb1e5b0
+    0xf10a062c24c303000491
+    0x1002adf910991c48471e4e
+    0x700409c410400340211b0
+    0x59c40200800c0c91
+    0x2012c70260000389e121
+    0x721047000800011e608
+    0xc188809488010620004d4
+    0x18c80400401bf34260e1b3
+    0x10e0120628190000503d20
+    0x430c88d4b40bcdcb08c06
+    0x40458f0c040104600100c
+    0x307820b10048c83010048
+    0x302081192801311812041
+    0xc10059402203280a0001
+    0x8d829e841800060046290
+    0x25d06024c3020e0201
+    i
+
+private def spoke4_2 (i : ℕ) : ℕ :=
+  lookup18
+    0x1104a0808c320584150800
+    0x8c800542a604200840844
+    0x8301200c000200021e046
+    0x8315227029ba036827b9
+    0x17c1f8002194077c290444
+    0xe112040088630a663846
+    0x1103a526b083f88d2212de
+    0x16d8c8d903e407f8e40803
+    0x184200d8400468451e164
+    0x1104a0808c320584150800
+    0x1fea00c3a9a7fb6a0807
+    0x38700da6604200811425
+    0xcc0005428ae44841b2370
+    0x8c839d2748518400a2558
+    0x30f10022800581b500020
+    0x800000000d040204015b8
+    0x112596200500848c4a0700
+    0xf0185299800200cb50092
+    i
+
+private def spoke4_3 (i : ℕ) : ℕ :=
+  lookup18
+    0x4420000548004e1a4c
+    0x1b080004010c001c1a1000
+    0x104c4026000800011e1800
+    0x8cce0024c1447411c0800
+    0x80ca4410c106440112400
+    0x82c56008802208211f400
+    0x8ef53b8fe6b9b82d2c1b0
+    0xf170dd93fe4f83caa11f7
+    0x4504820088828202e1a0b
+    0x4420000548004e1a4c
+    0x933182607947a3d2145b3
+    0x1cc40020090c001c15ebd8
+    0x8c000400662a0025e893
+    0x1b0be7d44801f7c13088a7
+    0x18c0444ef6002802a4479a
+    0x4c44000c7a200035fe56
+    0x30fb950888e7e03fc827
+    0x16cc402db4080002c1a5f8
+    i
+
+private def spoke4_4 (i : ℕ) : ℕ :=
+  lookup18
+    0x6331b7fb3c8003b8b1520
+    0x4b7e70b14b703234e1a0b
+    0xf0ea5d95bd37cfcffff29
+    0x1f7c0284af42e1b4b0e0d5
+    0x83e1b639e6bf883fcea0b
+    0x1f1fa9a23b759c75b30329
+    0x1edc0c184d9c2778741e4e
+    0x928f222881b7cc71e1bb8
+    0x122317d23377a119affc03
+    0x6331b7fb3c8003b8b1520
+    0x1f0845d95c42dcc49582dc
+    0x1bcf075210b703234a33d9
+    0x1b3be70b1711a339eececf
+    0x4b41824affa633cf472b7
+    0x1cb8a3e8417fa4e42a9bd6
+    0x1f3ebba6bb0dbcd7b5e88a
+    0x16030417be777b1bb1106f
+    0x8feba8203d37cf1607b6e
+    i
+
+private def agree2 (i j : ℕ) : ℕ :=
+  univ2 ^^^ ((spoke2_1 i ^^^ spoke2_1 j) ||| (spoke2_2 i ^^^ spoke2_2 j))
+
+private def agree4 (i j : ℕ) : ℕ :=
+  univ4 ^^^
+    ((spoke4_1 i ^^^ spoke4_1 j) ||| (spoke4_2 i ^^^ spoke4_2 j) |||
+     (spoke4_3 i ^^^ spoke4_3 j) ||| (spoke4_4 i ^^^ spoke4_4 j))
+
+private def allowedN (i j : ℕ) : Bool :=
+  if Nat.beq i 0 then Nat.beq j 9
+  else if sideN i != sideN j then true
   else
-    let r := x - 9
-    let q := r / 3
-    let row := get3 m.2 q
-    (m.1, set3 m.2 q (set3 row (r % 3) v))
+    let d := if Nat.ble i j then j - i else 9 + j - i
+    !(Nat.beq d 0) && !(Nat.beq d 1) && !(Nat.beq d 2) && !(Nat.beq d 7) && !(Nat.beq d 8)
 
-def setPair (m : Vec18) (u v : Nat) : Vec18 :=
-  setAt (setAt m u v) v u
+private def costN (i j : ℕ) : ℕ :=
+  if sideN i == sideN j then 0 else 1
 
-def mEmpty : Vec18 :=
-  let r : V3 Nat := ⟨18, 18, 18⟩
-  let h : V3 (V3 Nat) := ⟨r, r, r⟩
-  (h, h)
+private def eraseNat (x : ℕ) : List ℕ → List ℕ
+  | [] => []
+  | y :: ys => if Nat.beq y x then ys else y :: eraseNat x ys
 
-def m0 : Vec18 := setPair mEmpty 0 9
+private def check4 (acc : List (ℕ × ℕ)) : ℕ :=
+  acc.foldl (fun z p => z &&& agree4 p.1 p.2) univ4
 
-def prevF (x : Nat) : Nat :=
-  if Nat.blt x 9 then (if x == 0 then 8 else x - 1)
-  else (if x == 9 then 17 else x - 1)
+private def scan : ℕ → List ℕ → ℕ → ℕ → Bool → ℕ → List (ℕ × ℕ) → Bool
+  | 0, _, _, _, _, _, _ => false
+  | _ + 1, [], b, _, _, z2, acc =>
+      !(Nat.beq b 0) || !(Nat.beq z2 0) || !(Nat.beq (check4 acc) 0)
+  | n + 1, i :: l, b, nL, crossed, z2, acc =>
+      if Nat.blt nL b then true
+      else l.all fun j =>
+        !allowedN i j ||
+          let cross := sideN i != sideN j
+          if !crossed && cross && !(Nat.ble j 13) then true
+          else
+            let dnL := (if sideN i then 1 else 0) + (if sideN j then 1 else 0)
+            scan n (eraseNat j l) (b - costN i j) (nL - dnL) (crossed || cross)
+              (z2 &&& agree2 i j) ((i, j) :: acc)
 
-def nextF (x : Nat) : Nat :=
-  if Nat.blt x 9 then (if x == 8 then 0 else x + 1)
-  else (if x == 17 then 9 else x + 1)
+private theorem valid2 : ∀ i : Port,
+    (ring2_1 i.val ||| ring2_2 i.val) = univ2 ∧
+    (spoke2_1 i.val ||| spoke2_2 i.val) = univ2 ∧
+    spoke2_1 i.val = (ring2_1 i.val ^^^ ring2_1 (prv i).val) ∧
+    spoke2_2 i.val = (ring2_2 i.val ^^^ ring2_2 (prv i).val) := by
+  decide +kernel
 
-def adjFB (x y : Nat) : Bool :=
-  y == prevF x || y == nextF x
+private theorem valid4 : ∀ i : Port,
+    (((ring4_1 i.val ||| ring4_2 i.val) ||| ring4_3 i.val) ||| ring4_4 i.val) = univ4 ∧
+    (((spoke4_1 i.val ||| spoke4_2 i.val) ||| spoke4_3 i.val) ||| spoke4_4 i.val) = univ4 ∧
+    spoke4_1 i.val = (ring4_1 i.val ^^^ ring4_1 (prv i).val) ∧
+    spoke4_2 i.val = (ring4_2 i.val ^^^ ring4_2 (prv i).val) ∧
+    spoke4_3 i.val = (ring4_3 i.val ^^^ ring4_3 (prv i).val) ∧
+    spoke4_4 i.val = (ring4_4 i.val ^^^ ring4_4 (prv i).val) := by
+  decide +kernel
 
-def forbidB (x y : Nat) : Bool :=
-  x == y || adjFB x y || adjFB (prevF x) y || adjFB (nextF x) y
+private def degAt (r : ℕ → ℕ) (k : ℕ) (i : Port) : ℕ :=
+  ((r i.val).testBit k).toNat + ((r (prv i).val).testBit k).toNat +
+    (((r i.val).testBit k) ^^ ((r (prv i).val).testBit k)).toNat
 
-def createsCross4 (m : Vec18) (u v : Nat) : Bool :=
-  if Nat.blt u 9 && Nat.ble 9 v then
-    let a := getAt m (prevF u)
-    let b := getAt m (nextF u)
-    (Nat.ble 9 a && Nat.blt a 18 && (a == prevF v || a == nextF v)) ||
-    (Nat.ble 9 b && Nat.blt b 18 && (b == prevF v || b == nextF v))
-  else if Nat.blt v 9 && Nat.ble 9 u then
-    let a := getAt m (prevF v)
-    let b := getAt m (nextF v)
-    (Nat.ble 9 a && Nat.blt a 18 && (a == prevF u || a == nextF u)) ||
-    (Nat.ble 9 b && Nat.blt b 18 && (b == prevF u || b == nextF u))
-  else false
+private def budget4Check : Bool :=
+  (List.range 85).all fun k =>
+    Nat.ble
+      ((List.finRange 18).foldl
+        (fun acc i =>
+          acc + degAt ring4_1 k i + degAt ring4_2 k i + degAt ring4_3 k i + degAt ring4_4 k i) 0)
+      74
 
-def countCrossPossible (m : Vec18) : Nat :=
-  let c (u : Nat) : Nat :=
-    let mu := getAt m u
-    if mu == 18 || Nat.ble 9 mu then 1 else 0
-  c 0 + c 1 + c 2 + c 3 + c 4 + c 5 + c 6 + c 7 + c 8
+private theorem budget4_ok : budget4Check = true := by
+  decide +kernel
 
-def pow3 : Nat → Nat
-  | 0 => 129140163
-  | 1 => 43046721
-  | 2 => 14348907
-  | 3 => 4782969
-  | 4 => 1594323
-  | 5 => 531441
-  | 6 => 177147
-  | 7 => 59049
-  | 8 => 19683
-  | 9 => 6561
-  | 10 => 2187
-  | 11 => 729
-  | 12 => 243
-  | 13 => 81
-  | 14 => 27
-  | 15 => 9
-  | 16 => 3
-  | _ => 1
+private theorem univ4_lt : univ4 < 2 ^ 85 := by
+  decide +kernel
 
-def evalChoice (m : Vec18) (p x : Nat) : Nat :=
-  let t := (p / pow3 x) % 3
-  if t == 0 then prevF x else if t == 1 then nextF x else getAt m x
+private theorem testBit_univ4_lt (k : ℕ) (hk : univ4.testBit k = true) : k < 85 := by
+  by_contra hge
+  have hlt : univ4 < 2 ^ k := lt_of_lt_of_le univ4_lt (Nat.pow_le_pow_right (by decide) (by omega))
+  have hf := Nat.testBit_lt_two_pow hlt
+  rw [hf] at hk
+  cases hk
 
-def checkMatchAt (m : Vec18) (p1 p2 x : Nat) : Bool :=
-  let y1 := evalChoice m p1 x
-  let y2 := evalChoice m p2 x
-  Nat.blt y1 18 && Nat.blt y2 18 &&
-    !(y1 == x) && !(y2 == x) && !(y1 == y2) &&
-    evalChoice m p1 y1 == x && evalChoice m p2 y2 == x
+private theorem foldl_add_eq_sum {α : Type} (f : α → ℕ) (l : List α) (init : ℕ) :
+    l.foldl (fun acc x => acc + f x) init = init + (l.map f).sum := by
+  induction l generalizing init with
+  | nil => simp
+  | cons a t ih =>
+    simp only [List.foldl_cons, List.map_cons, List.sum_cons, ih]
+    omega
 
-def checkMatchPair (m : Vec18) (p1 p2 : Nat) : Bool :=
-  checkMatchAt m p1 p2 0 && checkMatchAt m p1 p2 1 && checkMatchAt m p1 p2 2 &&
-  checkMatchAt m p1 p2 3 && checkMatchAt m p1 p2 4 && checkMatchAt m p1 p2 5 &&
-  checkMatchAt m p1 p2 6 && checkMatchAt m p1 p2 7 && checkMatchAt m p1 p2 8 &&
-  checkMatchAt m p1 p2 9 && checkMatchAt m p1 p2 10 && checkMatchAt m p1 p2 11 &&
-  checkMatchAt m p1 p2 12 && checkMatchAt m p1 p2 13 && checkMatchAt m p1 p2 14 &&
-  checkMatchAt m p1 p2 15 && checkMatchAt m p1 p2 16 && checkMatchAt m p1 p2 17
-
-def pow2 : Nat → Nat
-  | 0 => 1
-  | 1 => 2
-  | 2 => 4
-  | 3 => 8
-  | 4 => 16
-  | 5 => 32
-  | 6 => 64
-  | 7 => 128
-  | 8 => 256
-  | 9 => 512
-  | 10 => 1024
-  | 11 => 2048
-  | 12 => 4096
-  | 13 => 8192
-  | 14 => 16384
-  | 15 => 32768
-  | 16 => 65536
-  | _ => 131072
-
-def bitN (mask x : Nat) : Nat := (mask / pow2 x) % 2
-def bitB (mask x : Nat) : Bool := (mask / pow2 x) % 2 == 1
-
-def allAssigned (m : Vec18) : Bool :=
-  Nat.blt (getAt m 0) 18 && Nat.blt (getAt m 1) 18 && Nat.blt (getAt m 2) 18 &&
-  Nat.blt (getAt m 3) 18 && Nat.blt (getAt m 4) 18 && Nat.blt (getAt m 5) 18 &&
-  Nat.blt (getAt m 6) 18 && Nat.blt (getAt m 7) 18 && Nat.blt (getAt m 8) 18 &&
-  Nat.blt (getAt m 9) 18 && Nat.blt (getAt m 10) 18 && Nat.blt (getAt m 11) 18 &&
-  Nat.blt (getAt m 12) 18 && Nat.blt (getAt m 13) 18 && Nat.blt (getAt m 14) 18 &&
-  Nat.blt (getAt m 15) 18 && Nat.blt (getAt m 16) 18 && Nat.blt (getAt m 17) 18
-
-def checkRowAt (m : Vec18) (fm mm x : Nat) : Bool :=
-  (bitB mm x == bitB mm (getAt m x)) &&
-  ((bitN fm (prevF x) + bitN fm x + bitN mm x) % 2 == 0)
-
-def checkRow (m : Vec18) (fm mm : Nat) : Bool :=
-  checkRowAt m fm mm 0 && checkRowAt m fm mm 1 && checkRowAt m fm mm 2 &&
-  checkRowAt m fm mm 3 && checkRowAt m fm mm 4 && checkRowAt m fm mm 5 &&
-  checkRowAt m fm mm 6 && checkRowAt m fm mm 7 && checkRowAt m fm mm 8 &&
-  checkRowAt m fm mm 9 && checkRowAt m fm mm 10 && checkRowAt m fm mm 11 &&
-  checkRowAt m fm mm 12 && checkRowAt m fm mm 13 && checkRowAt m fm mm 14 &&
-  checkRowAt m fm mm 15 && checkRowAt m fm mm 16 && checkRowAt m fm mm 17
-
-def checkCovAt (f1 m1 f2 m2 f3 m3 f4 m4 x : Nat) : Bool :=
-  (bitB f1 x || bitB f2 x || bitB f3 x || bitB f4 x) &&
-  (bitB m1 x || bitB m2 x || bitB m3 x || bitB m4 x)
-
-def checkCov (f1 m1 f2 m2 f3 m3 f4 m4 : Nat) : Bool :=
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 0 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 1 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 2 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 3 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 4 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 5 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 6 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 7 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 8 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 9 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 10 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 11 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 12 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 13 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 14 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 15 &&
-  checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 16 && checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 17
-
-def pop18 (mask : Nat) : Nat :=
-  bitN mask 0 + bitN mask 1 + bitN mask 2 + bitN mask 3 + bitN mask 4 + bitN mask 5 +
-  bitN mask 6 + bitN mask 7 + bitN mask 8 + bitN mask 9 + bitN mask 10 + bitN mask 11 +
-  bitN mask 12 + bitN mask 13 + bitN mask 14 + bitN mask 15 + bitN mask 16 + bitN mask 17
-
-def checkK4 (m : Vec18) (f1 m1 f2 m2 f3 m3 f4 m4 : Nat) : Bool :=
-  allAssigned m &&
-  checkRow m f1 m1 && checkRow m f2 m2 && checkRow m f3 m3 && checkRow m f4 m4 &&
-  checkCov f1 m1 f2 m2 f3 m3 f4 m4 &&
-  Nat.ble (2 * (pop18 f1 + pop18 f2 + pop18 f3 + pop18 f4) +
-           (pop18 m1 + pop18 m2 + pop18 m3 + pop18 m4)) 74
-
-def isCand (m : Vec18) (u v : Nat) : Bool :=
-  !(forbidB u v) && getAt m v == 18 && !(createsCross4 m u v)
-
-def validCands (m : Vec18) (u : Nat) : List Nat :=
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].filter (isCand m u)
-
-inductive Cert where
-  | C : Cert
-  | M : Nat → Nat → Cert
-  | K4 : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Cert
-  | B : Nat → List Cert → Cert
-
-open Cert
-
-def checkCert : Vec18 → Cert → Bool
-  | m, C => Nat.blt (countCrossPossible m) 5
-  | m, M p1 p2 => checkMatchPair m p1 p2
-  | m, K4 f1 m1 f2 m2 f3 m3 f4 m4 => checkK4 m f1 m1 f2 m2 f3 m3 f4 m4
-  | m, B u cs =>
-    Nat.blt u 18 && getAt m u == 18 &&
-      checkChildren m u (validCands m u) cs
-where
-  checkChildren (m : Vec18) (u : Nat) : List Nat → List Cert → Bool
-    | [], [] => true
-    | v :: vs, c :: cs => checkCert (setPair m u v) c && checkChildren m u vs cs
-    | _, _ => false
-
-def cert11 : Cert :=
-  (B 12 [(B 4 [(B 17 [(M 126156944 306716088),(B 13 [(M 56473291 145504218),(M 54406576 147374103),
-  (B 14 [(M 102241794 163216765),(M 102241794 307604693),(M 145302400 306718923)]),
-  (B 8 [(M 102241794 171284230),(M 49096889 147369115),(M 54406681 147374013)])]),
-  (M 104308509 312916538),(B 6 [(M 104308509 169414345),(M 56473291 360749568),
-  (M 104308509 312916673),(B 14 [(M 126157079 306716088),(M 145307423 306716088),
-  (M 102241794 306718958)]),(M 56473291 145504223)]),(B 6 [(M 104308509 169414345),
-  (M 56473291 360749568),(M 56473291 145504218),(M 104308544 312916548),
-  (B 13 [(M 49096919 145499200),(M 145307423 306716088),(M 102241829 306718923)])])]),
-  (B 17 [(M 126156944 306716088),(M 147964493 306716088),(B 13 [(M 147964593 312916538),
-  (M 54406576 147374103),(B 14 [(M 102241794 163216765),(M 147959605 306718923),
-  (M 102537074 306718923)]),(B 5 [(M 54406681 164104553),(M 147962305 306716088),
-  (M 49091896 145504223),(M 147964503 312916643)])]),(M 102241794 314786423),
-  (B 7 [(M 102241794 171284230),(M 54406576 362619453),(M 102241794 314786558),
-  (B 14 [(M 126157079 306716088),(M 48506304 147959605),(M 102241794 306718958)]),
-  (M 54406576 147374108)]),(B 7 [(M 102241794 171284230),(M 54406576 362619453),
-  (M 54406576 147374103),(M 102241829 314786433),(B 13 [(M 147964628 306716088),
-  (M 48501376 145504253),(M 102241829 306718923)])])]),(M 54406576 362521038),
-  (B 15 [(M 126156954 147270700),(B 7 [(M 126452199 147270700),(M 104306356 312916548),
-  (M 56473426 145504128),(M 104308544 312916548)]),(B 8 [(M 104308554 169217515),
-  (M 48506304 147959605),(M 54406576 147374148)]),(B 7 [(B 10 [(M 147270700 307407738),
-  (M 120251739 145501930),(M 147273535 312719718),(M 145305115 306716088)]),(M 54406576 362619498),
-  (M 54406576 147374148),(M 104308544 312719718)]),(M 54406576 362521083)]),
-  (B 16 [(M 102241794 171185830),(B 17 [(M 126156944 306716088),(B 7 [(M 128223669 145499200),
-  (M 102534856 314688018),(M 48501406 145504223)]),(M 102241829 314688018)]),
-  (B 8 [(M 102241794 171284245),(M 48501376 147964503),(M 56473306 145307388),
-  (B 17 [(M 126156944 306716088),(M 147275598 307405028),(M 145307423 306716088)])]),
-  (B 17 [(M 126156944 306716088),(M 147964508 306716088),(B 2 [(M 120842229 312916538),
-  (M 120251739 312916538),(B 5 [(M 102241794 307604558),
-  (B 7 [(K4 14338 18438 4088 4617 229391 33297 189088 206304)])])]),(M 145307393 314688018),
-  (M 102241829 314688018)]),(M 102239611 314688018),(M 54406681 147275598)]),
-  (B 17 [(M 126156944 306716088),(B 5 [(M 120842229 312916538),(M 145504118 307404993),
-  (M 102241794 307604558),(M 57063886 145504118),(B 10 [(M 104306326 312916538),
-  (M 102241794 307604693),(M 54406576 363406823)])]),(B 15 [(M 102241794 171185830),
-  (M 104308514 312916548),(M 104308514 312719718),(B 2 [(M 120842229 147273415),
-  (M 126452189 306716088),(M 104308514 169217515),(M 54406576 378464313)])]),(M 54406576 147275693),
-  (B 8 [(B 7 [(M 102241794 163315045),(M 48506394 169217515),(M 102241794 171284245)]),
-  (B 13 [(M 145504253 307404993),(M 48506429 147959575),(M 102241829 306718923)]),
-  (M 145307423 306716088),(M 145307298 306716123)])]),(M 102241794 314688008)]),
-  (B 5 [(M 120842229 147270970),(B 17 [(B 13 [(B 14 [(M 169419098 307404993),
-  (M 145502065 307404993)]),(M 48506394 147959875),(M 147959875 306718923),
-  (B 7 [(M 56473396 163907723),(M 104306626 307404993),(M 120251774 147959980),
-  (M 48506304 147959980)])]),(M 102241794 314688008),(M 145504118 307404993),
-  (M 104308814 307404993),(B 14 [(B 7 [(M 128223794 307404993),(M 104306626 307404993),
-  (M 104308824 163902835),(M 48506399 147959875)]),(M 102241794 314688143),(M 145504253 307404993),
-  (M 104308949 307404993),(M 102241794 306718958)]),(B 15 [(B 7 [(M 128223669 307405028),
-  (M 104306626 307404993),(M 48506394 147959875),(M 120251789 147959875)]),(M 102241829 314688018),
-  (M 145504128 307405028),(M 104308824 307405028),(M 102241829 306718833)])]),
-  (M 104897116 306716088),(B 15 [(M 120842274 147270970),(B 10 [(B 17 [(M 120842264 314688018),
-  (M 48506294 360749568),(M 104899439 306716088)]),(B 6 [(M 49091896 169418973),
-  (M 102534856 314688018),(B 2 [(M 102241794 163315045),
-  (B 8 [(K4 7683 8709 2545 6162 106532 188524 213656 116136)])])]),(M 49091896 362521443),
-  (M 102239611 314688018)]),(B 8 [(M 104308824 163902835),(B 17 [(M 169222133 306716088),
-  (M 104308824 307601858),(M 104899439 306716088)]),(M 48506304 147960010)]),
-  (B 10 [(B 6 [(M 169416775 307405038),(B 7 [(M 169515205 306716088),
-  (B 2 [(K4 2062 6162 16352 16929 246296 17448 90435 238020)])]),(M 145504118 307405038)]),
-  (M 145501930 307405038),(M 49091896 362619768),(M 49091896 362521443),(M 145305115 306716088)]),
-  (M 49091896 362521353)]),(B 16 [(M 104899314 163213900),(B 6 [(M 54406276 164104563),
-  (M 57063796 360749568),(M 57063796 145504218),(M 104899314 312916238)]),
-  (B 8 [(M 104899314 163312315),(B 2 [(M 49096794 169512460),(M 49096794 171284335),
-  (M 104899314 163213930),(M 169222133 306716088)]),(M 49096794 147369490),
-  (B 10 [(B 6 [(M 169416775 307405038),
-  (B 2 [(K4 519 1545 31201 34850 232976 36912 73916 221636)])]),(M 145501930 307405038),
-  (M 145302400 306718923)])]),(B 2 [(B 3 [(M 126451884 147270970),(M 147959890 384664413),
-  (M 49096794 169414075),(M 102241794 314688008)]),(M 104899314 163312315),
-  (B 7 [(M 49096794 171284335),(M 104899314 163315150),
-  (B 10 [(B 6 [(K4 519 1545 31201 34850 232976 36912 73916 221636)]),(M 145302370 307604568)])]),
-  (M 104899314 163213930),(B 6 [(M 163907738 312916233),(M 145302370 307604568),
-  (B 7 [(M 56473291 145504218),
-  (B 3 [(K4 14342 18442 131580 131589 232976 36912 58689 77250)])])])]),(M 104897131 306716088),
-  (M 49096794 147271075)]),(B 17 [(M 120842234 147270970),(M 102241794 314688008),
-  (B 6 [(M 104308814 164099635),(M 104308814 312916233),(M 48506294 360749568),
-  (M 49392134 147270970),(B 2 [(M 104308814 163902805),(B 8 [(M 104308814 312719403),
-  (B 3 [(K4 7172 9228 57827 73764 198673 72243 148152 181704)])]),(M 104308814 164099680)])]),
-  (M 49096889 147270970),(B 15 [(M 120842279 147270970),(M 102241829 314688018),
-  (B 8 [(M 104308824 163902805),(M 104308824 312719438),(M 145307423 306716088)]),
-  (M 145307298 306716123),(M 102241829 306718833)])]),(M 104899304 306716088)]),
-  (B 6 [(M 102241794 164099935),(B 17 [(M 120842534 312916233),(M 104899304 306716088),
-  (B 16 [(M 48506294 169414045),(M 54706439 147270670),(B 15 [(M 102239611 163218828),
-  (M 104897131 306716088),(M 145305115 306716088)]),(B 2 [(M 163317233 312916233),
-  (M 48506399 169414075),(M 49092271 169418973)])]),(B 14 [(M 120842669 312916233),
-  (M 104899439 306716088),(B 2 [(M 163317368 312916233),(M 48501406 169418973),
-  (M 49092166 169419068)]),(M 145307423 306716088),(M 102241794 306718958)]),
-  (B 15 [(M 120842544 312916268),(M 104899314 306716123),(B 2 [(M 163317243 312916268),
-  (M 49092166 169419063),(M 48506304 169414045)]),(M 145307298 306716123),
-  (M 102241829 306718833)])]),(M 49092166 360749568),(B 15 [(M 120842544 145499230),
-  (B 4 [(M 56477919 145499230),(B 2 [(M 120251739 147959875),(M 102241794 164100070),
-  (M 120842534 312916278)]),(M 49092166 362521038),(M 104899304 306716088)]),
-  (B 17 [(B 7 [(M 54701551 147275598),(B 3 [(M 169222133 306716088),
-  (B 8 [(K4 132610 133126 6649 10250 49984 83905 110636 184436)])]),(B 8 [(M 169222133 306716088),
-  (B 3 [(K4 2529 6178 229391 33297 15416 17480 189060 206220)])])]),(M 104899314 312916268),
-  (B 10 [(M 102537074 314690448),(M 102537074 306718923),(M 104897131 306716088)]),
-  (M 102241794 307602263)]),(B 10 [(B 4 [(M 145499230 314788863),(M 147270670 312722148),
-  (M 102241794 314690438)]),(M 49092166 362521038),(M 145499230 306817248),(M 145502065 307405308),
-  (M 145305115 306716088)]),(M 49092166 360749613)]),(B 10 [(B 14 [(M 49092166 384664458),
-  (B 7 [(M 128221201 145504128),
-  (B 17 [(B 8 [(K4 132610 133126 14833 18450 49928 83737 102492 176356)])]),
-  (M 104308544 312918978)]),(B 7 [(M 163312345 312918978),(M 147369115 312918978),
-  (M 145504128 306814538)]),(M 102241829 307602138)]),(M 49092166 362521038),
-  (B 4 [(M 49092166 362619453),(M 104306356 307602138),(M 105192376 306716088),
-  (M 104899304 306716088)]),(B 14 [(M 102241794 163216765),(B 8 [(M 169217245 306718923),
-  (M 147959875 306718923),(M 145305205 307602138)]),(M 104897251 306716088),(M 145302400 306718923),
-  (M 102241829 306718923)]),(M 49092166 360749613),(M 102239611 307602138)]),
-  (B 17 [(M 120842534 145499200),(B 15 [(M 102241794 164099950),(M 102241794 315573758),
-  (B 4 [(M 56477909 145499200),(M 54411194 362521038),(M 145307298 314687738)]),
-  (B 2 [(M 120251739 145501945),(M 169222133 306716088),(M 54411194 164100040),
-  (M 54411194 378464313)])]),(M 104899304 306716088),(M 49092166 145504223),
-  (B 13 [(M 102241829 164100040),(B 15 [(M 102241794 164099950),(M 54411294 148156720),
-  (M 145307298 306716123),(M 102241829 306718833)]),(M 48506429 145499200),(M 145307423 306716088),
-  (M 102241829 306718923)])]),(M 102241794 307602128)]),(B 5 [(M 102241794 164099935),
-  (B 17 [(B 13 [(M 163907723 312916638),(B 14 [(M 48501406 147964593),(M 147962440 306716088)]),
-  (M 145499500 307407828),(B 3 [(M 54701926 163218818),(B 14 [(M 145499605 387124823),
-  (M 120251774 145499605)]),(M 54406306 163218923),(M 163907828 312916548)])]),
-  (B 13 [(M 163907823 312916538),(M 147964593 312916538),(M 145499500 307407828),
-  (B 2 [(M 120251739 145499500),(M 54411299 163213930),(M 163907733 312916643)])]),
-  (M 147964493 306716088),(M 102537344 306716088),(B 14 [(B 3 [(M 126452324 306716088),
-  (B 15 [(M 126154486 147275598),(M 102537354 163213930)]),(M 54406276 163218953)]),
-  (B 2 [(M 120251739 145499500),(M 54406306 163218923)]),(M 147964628 306716088),
-  (M 102537479 306716088),(M 102241794 306718958)]),
-  (B 4 [(B 15 [(B 3 [(B 13 [(K4 230914 34822 511 0 143648 152417 60488 79064)]),
-  (M 56478009 145499500)]),(M 104308544 312916548),(M 102241829 306718833)]),
-  (M 147962305 306716088),(M 147964628 306716088),(M 147964503 306716123),
-  (B 13 [(B 3 [(M 54701821 163218918),(M 102241829 171188350)]),(M 54411329 147270670),
-  (M 102241829 306718923)])])]),(B 7 [(M 120251739 145499500),(B 13 [(M 54701821 163218918),
-  (M 56478009 145499500),(M 145499500 307407828),(B 15 [(M 54701926 163218828),
-  (M 54701926 147275598),(M 145499605 307407738)]),(B 16 [(M 54701821 163218923),
-  (M 56478014 145499500),(M 145499500 307407833)])]),(M 105192361 306716088),
-  (B 15 [(M 120251784 145499500),(B 4 [(M 147962305 306716088),(M 56478054 145499500),
-  (M 104308544 312916548)]),(M 48501406 363407088)]),(B 8 [(M 145499500 379153173),
-  (B 14 [(M 48506304 169217245),(M 104896846 313014963),(M 102537354 306716123)]),
-  (M 147962305 306716088),(M 145499500 307407828)]),(B 15 [(B 3 [(M 48501376 169222143),
-  (M 54701926 163218828),(M 126452204 306716088)]),(B 2 [(M 48501376 169222143),
-  (M 54701836 163218918),(M 120251744 145499500)]),(M 48501376 363407088)]),
-  (M 102537344 306716088)]),(B 15 [(M 120842274 145499500),(B 17 [(M 120842264 312916548),
-  (M 104899034 312916548),(M 102537344 306716088),(M 102241794 307602263)]),
-  (B 2 [(M 102537354 163902835),(M 102241794 164100070),(M 102537354 163213900),
-  (B 3 [(M 169222133 306716088),(B 4 [(M 48506304 147959605),
-  (B 8 [(K4 114716 147492 197104 66065 7431 9480 30273 39619)])]),(M 120842264 312916638)])]),
-  (B 4 [(M 49091896 147374013),(M 147273400 307405038),(B 10 [(M 147270670 312722148),
-  (M 102535156 306716088),(M 49091896 360749973)]),(M 147275588 307405038)]),
-  (M 49091896 360749883)]),(B 2 [(M 120251739 145499500),(B 16 [(B 17 [(M 54406276 163317233),
-  (M 169222238 307602138),(M 102241829 307602138)]),(M 102241794 164198365),(M 102239611 307602138),
-  (M 49096794 145499605)]),(B 14 [(B 17 [(M 126452324 306716088),(M 104308544 307602138)]),
-  (B 4 [(M 49096794 147369115),(M 147273400 307405038),(M 147275588 307405038)]),
-  (M 102239641 163218918),(M 102241829 307602138)]),(M 120842274 145499500),(M 102241794 164099950),
-  (B 16 [(M 120251744 145499500),(B 4 [(M 49096794 147369085),(M 147962320 306716088),
-  (B 3 [(M 56478009 145499500),(B 7 [(K4 122892 139284 1016 1545 35105 104802 144962 153798)])])]),
-  (M 102239611 163218818),(M 49096794 145499605)])]),(B 17 [(M 120842234 145499500),
-  (B 2 [(M 120251739 145499500),(M 169222133 306716088),(M 54411194 164100040),
-  (B 7 [(M 104308509 312916538),(M 102535156 306716088),(M 102537354 163213930)]),
-  (M 102241794 164099950)]),(M 102537344 306716088),(M 49096889 145499500),
-  (B 2 [(M 120251739 145499500),(B 13 [(M 169222268 306716088),(M 49091866 147275723),
-  (M 102241829 306718923)]),(M 102241829 164100040),(M 102241794 164099950)])]),
-  (M 102241794 307602128)]),(B 6 [(B 17 [(M 126452189 306716088),(B 3 [(M 147275588 312719403),
-  (M 102241794 314690438),(M 48501676 169419063),(B 13 [(M 49096884 169414075),
-  (M 102241794 314690573),(M 54406306 147275693)]),(B 8 [(M 147964493 306716088),
-  (M 147275588 312719448),(M 102241794 314786438)])]),(B 16 [(M 54406276 164104553),
-  (M 121137779 145302370),(M 102239611 164104553),(B 3 [(M 164104553 312719403),
-  (M 49096784 384664413),(M 49096889 169414075),(M 48501781 169418973)])]),
-  (B 3 [(B 14 [(M 147275723 312719403),(M 164104688 312719403),(M 102241794 306718958)]),
-  (M 48501676 384664413),(M 126452324 306716088),(B 14 [(M 49091896 169418973),
-  (M 145307423 306716088),(M 102241794 306718958)]),(M 48501676 169419068)]),
-  (B 3 [(B 15 [(M 147275598 312719438),(M 164104563 312719438),(M 102241829 306718833)]),
-  (M 48501676 384664413),(M 48501676 169419063),(M 126452199 306716123),
-  (B 13 [(M 54406276 147275723),(M 54406276 164104688),(M 102241829 306718923)])])]),
-  (B 17 [(M 120252044 312916233),(M 104308814 312916233),(B 13 [(M 48501676 169419063),
-  (M 54701821 147275688),(B 14 [(M 102241794 163216765),(M 104899034 306718923),
-  (M 145302400 306718923)]),(B 2 [(M 102241794 163312615),(M 49096889 169414075),
-  (M 48501781 169418973)])]),(B 14 [(M 120252179 312916233),(M 104308949 312916233),
-  (B 2 [(M 102241794 163312615),(M 49091896 169418973),(M 49091896 169419068)]),
-  (M 145307423 306716088),(M 102241794 306718958)]),(B 15 [(M 120252054 312916268),
-  (M 104308824 312916268),(B 2 [(M 102241794 163312615),(M 48501676 169419063),
-  (M 49096794 169414045)]),(M 145307298 306716123),(M 102241829 306718833)])]),
-  (M 48501676 360749568),(B 15 [(M 120252054 145499230),(B 2 [(M 54411204 164099665),
-  (M 102241794 163312615),(M 120252144 145499230),(M 120252044 312916278)]),
-  (B 5 [(M 104308824 164099665),(B 3 [(M 145499230 315379353),(M 54701956 147275598),
-  (M 147964503 312916268)]),(M 48501676 363406818),(M 104308824 307601858)]),
-  (B 2 [(B 10 [(M 164099665 312722148),(M 120842229 147273400),(M 102241794 164102500),
-  (M 145305115 306716088)]),(M 120252144 145499230),(M 102241794 163312630),
-  (B 3 [(B 5 [(B 4 [(K4 197088 66081 138764 139284 18753 55746 58390 76858)])]),
-  (M 126452324 306716088)])]),(M 48501676 360749613)]),(B 2 [(B 14 [(M 54406306 164104563),
-  (M 121137789 147270700),(M 102537354 163902835),(M 102239641 164104563),(M 102537354 306716123)]),
-  (M 102241794 163312615),(B 14 [(B 10 [(M 102241794 171188380),(M 104896846 163218918),
-  (M 102535171 306716088)]),(M 102241794 163312750),(M 102239641 163218918),
-  (M 102537354 306716123)]),(M 102537354 163213930),(M 102537354 163213900),
-  (B 16 [(B 5 [(M 120252044 147959575),(M 104896816 163218818),(B 8 [(M 169222133 306716088),
-  (B 3 [(K4 519 1545 254432 8737 71698 206902 19640 54728)])])]),(M 120252044 145302370),
-  (M 102239611 163218818),(M 48501781 145504128)])]),(B 15 [(M 120252054 145499200),
-  (B 2 [(M 54411204 164099635),(M 102241794 163312615),(M 54701836 163218918),
-  (M 120252044 145499200)]),(B 5 [(M 104308824 164099635),(B 3 [(M 145499200 315379353),
-  (M 54701926 147275598),(M 147964503 312916238)]),(M 105192376 306716088),(M 49387516 147275598)]),
-  (B 5 [(M 102241794 164198365),(M 145499200 307407738),(M 49387516 145307298),
-  (B 2 [(M 102241794 164198500),(M 120252044 145499200)])]),(M 102535171 306716088)]),
-  (M 102537344 306716088)]),(B 7 [(M 102241794 163312615),
-  (B 4 [(B 15 [(B 5 [(M 147273400 307405398),(M 104896846 163218828),(M 104896816 163218828),
-  (M 49096784 362521038)]),(B 14 [(M 120842274 147273400),(M 49096794 362521073)]),
-  (B 14 [(M 54706449 163213930),(M 54706449 362521073)])]),(M 56478009 145302670),
-  (B 15 [(M 128223399 145302670),(M 54706449 147270700),(M 56473021 360553053)]),
-  (B 14 [(M 128223399 145302670),(M 54701551 147275598),(M 102239641 314786433),
-  (M 102241829 314786433)]),(B 15 [(M 102241794 171284245),(M 56472991 145504128),
-  (M 56472991 360553053)]),(M 102241794 314786423)]),(B 17 [(B 16 [(M 120842234 147369385),
-  (B 13 [(M 54411294 147369385),(M 49096884 147369385),(M 145302670 306718923)]),
-  (M 102239611 163218818),(B 5 [(B 14 [(M 54406306 163218923),(M 105192091 163218923)]),
-  (M 120842264 147369490),(M 49096794 147369490)])]),(M 102241794 314786423),
-  (M 104308509 307405298),(B 3 [(M 104308509 312918968),(M 54411294 147369385),
-  (B 13 [(M 49096884 147369385),(M 145302670 306718923),(M 56473021 145504223)]),
-  (B 14 [(M 105194279 312719718),(M 56477919 360749603)]),(M 56472991 145504118)]),
-  (B 5 [(M 104308509 163903105),(B 14 [(B 15 [(M 120840076 145504128)]),(M 102241794 314786558),
-  (M 102241794 307604693)]),(M 104308509 307405433),(B 14 [(M 120842274 147369385),
-  (M 102241794 314786558),(M 102241794 306718958)]),(M 49096889 147369385)]),
-  (B 5 [(M 104308509 163903105),
-  (B 15 [(B 3 [(B 13 [(K4 455 72 260097 2563 3240 5624 172572 255012)]),(M 54411294 147369385)]),
-  (M 102241829 314786433),(M 102241829 307604568)]),(M 49096884 147369385),(M 104308544 307405308),
-  (B 15 [(M 104308509 163903120),(M 102241829 314786433),(M 102241829 306718833)])])]),
-  (B 4 [(B 14 [(B 15 [(B 16 [(B 6 [(K4 57352 73752 8176 8721 147491 180837 199302 73098)])]),
-  (M 120249586 145504128)]),(B 15 [(M 102534886 163218828),
-  (B 16 [(B 2 [(K4 132610 133126 229880 33289 28935 37128 56400 91376)])])]),
-  (B 3 [(B 15 [(M 147275723 384763143),(M 147275723 307405308)]),(M 147275723 312719718),
-  (M 54406276 147275723)])]),(B 15 [(B 3 [(M 104306356 169418973),
-  (B 5 [(B 6 [(K4 230914 34822 511 0 143624 152345 56400 91376)])])]),(B 5 [(M 104306356 164104563),
-  (B 3 [(B 2 [(K4 14350 18450 253955 8709 134880 135456 33720 100041)])])])]),
-  (B 3 [(B 14 [(M 126449731 147275598),
-  (B 5 [(B 13 [(K4 483 36 260097 2563 3228 5540 172616 255192)]),(M 147275598 307405433)])]),
-  (B 14 [(B 16 [(B 5 [(K4 57348 73740 6649 10250 148048 181488 199811 71557)])]),
-  (M 147275598 312719843)]),
-  (B 16 [(B 14 [(B 5 [(K4 245763 16901 30734 34834 4960 14241 68792 202184)])]),
-  (M 147275598 312719813)])]),(B 15 [(B 3 [(M 104306326 169418973),
-  (B 5 [(B 6 [(K4 230914 34822 511 0 143648 152417 60552 79256)])])]),(B 5 [(M 104306326 164104563),
-  (B 3 [(B 2 [(K4 196623 66065 129026 133126 4960 14241 19640 54728)])])])]),
-  (B 16 [(B 15 [(B 14 [(B 6 [(K4 63490 67590 511 0 139848 156888 102160 168753)])]),
-  (M 120249556 145504128)]),(B 15 [(M 102534856 163218828),
-  (B 14 [(B 2 [(K4 131568 131601 261632 0 33862 101578 10525 31014)])])]),
-  (B 3 [(B 14 [(M 126449731 147275693),(M 49091896 147275693)]),(M 54406306 147275693),
-  (M 147275693 312719718)])])]),(B 15 [(M 120251784 145302670),(B 4 [(M 104306356 312719718),
-  (M 56478054 145302670),(M 104308544 312719718)]),(B 3 [(M 54701551 147275598),
-  (B 5 [(M 104308554 163903105),(B 16 [(M 126154456 147275598),
-  (B 2 [(K4 31752 33816 511 0 200992 78689 181826 215238)])]),(M 104308554 307405298)]),
-  (M 56478054 145302670),(M 104308554 312719708)]),(B 4 [(M 48501406 363210258),
-  (M 49096794 147369520),(M 104308544 307405308)]),(M 48501406 360553053)]),
-  (B 14 [(M 120251784 145302670),(B 2 [(B 4 [(M 120842229 147273400),(M 120842229 147369400),
-  (M 128813879 306814818)]),(M 48506304 169414075),(M 102241794 163312630),
-  (M 126156674 306814818)]),(B 5 [(M 104308554 163903105),(M 104896846 306814818),
-  (B 2 [(M 102241794 164198365),(M 104308554 163903210),(B 3 [(M 49091866 169418963),
-  (B 6 [(K4 132610 133126 246256 16913 12559 20752 40024 107752)])])]),(M 104899034 306814818)]),
-  (B 4 [(M 49091896 362619768),(B 2 [(M 121137519 145302670),
-  (B 17 [(B 3 [(K4 57356 73748 1529 3082 146976 147552 233603 45957)])]),(M 120842264 147369400)]),
-  (M 104899034 306814818)]),(M 102239641 306814818),(M 102241829 306814818)]),
-  (B 15 [(M 102241794 163312630),(B 4 [(M 104306326 312719718),(M 54411204 147369490),
-  (M 104308514 312719718)]),(B 3 [(M 54701521 147275598),(B 5 [(M 120842229 147369400),
-  (M 49096884 147369400),(B 13 [(B 6 [(K4 7172 9228 25075 40980 198785 72579 180824 214248)]),
-  (M 145504218 307405298)])]),(M 54411294 147369400),(M 102241794 314786438)]),
-  (B 4 [(M 48501376 363210258),(M 49096794 147369490),(M 104308514 307405308)]),
-  (M 48501376 360553053)]),(M 102241794 306814808)]),(B 2 [(B 6 [(B 10 [(M 120842229 147273400),
-  (B 14 [(M 120842544 147270700),(B 16 [(M 120842229 147270985),
-  (B 4 [(K4 131528 131673 1573 2671 56448 91520 92178 243766)])]),(M 102241829 306716403)]),(B 8 [C,
-  (M 145302400 306718923),(M 145302685 306718923)]),(M 102239641 306716403),
-  (M 102239611 306716403)]),(M 102241794 164102365),(B 14 [(M 54406306 164104653),
-  (M 120842544 147270700),(B 3 [(M 54706539 163902835),(M 163902835 312919068),
-  (M 54406591 164104653),(M 164104653 312719438)]),(M 102239641 306716403),
-  (M 102241829 306716403)]),(M 102242109 164099665),(M 102241794 164099950),
-  (B 14 [(M 120842544 312916268),(M 120842544 147270700),(M 102537074 306716403),
-  (B 3 [(M 120842544 313014683),(M 120842229 312918968),(M 164104553 312719853),
-  (M 54406276 164104553)]),(M 102239641 306716403)])]),(B 5 [(B 10 [(M 169416775 307404993),
-  (M 147962305 306716088),(M 102241794 164200780),(B 16 [(M 169414360 307407828),
-  (M 147959890 306718923),(M 102241794 164198365)]),(M 102239641 306716403),
-  (M 102239611 306716403)]),(M 102241794 164102365),(B 14 [(M 49096884 169414075),
-  (B 8 [(M 49096884 169512490),(M 49096884 147369115),(M 102241794 164198500)]),
-  (B 17 [(M 164104653 312719438),(M 147964628 306716088),(M 102242109 306814538)]),
-  (M 102239641 306716403),(M 102241829 306716403)]),(M 102242109 164099665),(M 102241794 164099950),
-  (B 4 [(B 14 [(M 104308824 169414075),(M 104308824 307405028),(M 102239641 306716403)]),
-  (M 147964493 306716088),(M 49096784 362521038),(B 8 [(M 164104553 312719403),
-  (M 147964628 306716088),(M 147964598 306716403)]),(M 104899034 306716403)])]),
-  (B 6 [(B 14 [(M 126452199 147270700),(B 8 [C,(M 49091896 169517478),(M 102241794 163312630)]),
-  (M 102242109 163312345),(M 102239641 306716403),(M 102241829 306716403)]),(M 120251739 145501930),
-  (B 14 [(B 8 [(M 102242109 171283960),(M 54406306 164203068),(M 102241794 163312630)]),
-  (B 17 [(M 102242109 314687738),(M 104899034 306716403)]),(M 102242109 163312345),
-  (M 102239641 306716403),(M 102241829 306716403)]),(M 120252054 145499230),(M 120251739 145499515),
-  (B 5 [(M 145504118 307404993),(M 102241794 307604558),(B 14 [(M 120252054 312916268),
-  (M 102242109 163312345),(M 102239641 306716403)]),(M 102242109 307601858)])]),
-  (B 7 [(B 4 [(M 102241794 171286660),(B 14 [(M 56478009 145499230),(M 102239641 306716403),
-  (M 102241829 306716403)]),(M 102242109 171283960),(M 102241794 171284245),
-  (B 5 [(M 147275588 379153173),(B 6 [(M 169515190 306716088),(M 56477909 145499200)]),
-  (M 104899034 306716403)])]),(B 14 [(M 102242109 171283960),(M 104308824 163902835),
-  (B 5 [(M 104308509 163905535),(M 104308509 163903120),(M 102242109 307601858)]),
-  (M 102239641 306716403),(M 102241829 306716403)]),(M 102241794 163315045),
-  (B 3 [(B 16 [(M 54706539 147270985),(M 49092181 169517478),(M 102239611 306716403)]),
-  (M 169219945 306716088),(M 48506394 169217245),(M 54406591 163317333),(M 169222133 306716088)]),
-  (M 102242109 163312345),(M 102241794 163312630),(B 6 [(M 163317233 312916233),
-  (M 48506294 360749568),(B 3 [(M 169219945 306716088),(M 169517513 306716088),
-  (M 54406276 163317233)]),(M 102537074 306716403)])]),(B 5 [(B 17 [(B 6 [(M 145501930 307404993),
-  (M 169419098 307404993),(M 169419068 307405308)]),(M 147964493 306716088),(M 145504118 307404993),
-  (B 4 [(M 147962305 306716088),(M 104308544 307405308),(M 48506294 147959575)]),
-  (M 102241829 306716403)]),(B 6 [(B 8 [(M 147962305 306716088),(M 163905670 312916233),
-  (M 163905640 312916548)]),(M 102241794 164102500),(M 102242109 164102470),
-  (M 102241794 307604558)]),(B 6 [(M 49091896 169419063),(M 102241794 164102500),
-  (M 102241794 164100085),(M 102242109 307601858)]),(B 6 [(M 49092181 169419063),
-  (M 49091866 360749883),(M 102241794 164100085)]),(B 6 [(B 8 [(M 147964493 306716088),
-  (M 163907858 312916233),(M 163907828 312916548)]),(M 49096784 360749568),
-  (M 102242109 307601858)])]),(M 102242109 163213930),(M 102241794 163214215),
-  (B 3 [(B 5 [(M 163907723 312916233),(B 14 [(M 104896846 306716403),(M 120251774 312916548),
-  (B 7 [(B 13 [(K4 455 72 260097 2563 131692 132276 44176 128432)]),(M 48501376 169418963)])]),
-  (B 14 [(M 120251774 312916548),(M 163907858 312916233),(M 102239641 306716403)]),
-  (M 120842264 312916548),(M 49091866 169418963)]),(B 6 [(B 14 [(M 56473021 360749883),
-  (M 49091896 360749883),(B 4 [(M 56478009 145302400),(M 128223359 145501930)])]),
-  (B 14 [(M 54706539 147270700),(M 169517513 306716088),(M 102239641 306716403)]),
-  (M 126451919 306716403),(M 54701521 163218818)]),(M 169222133 306716088),
-  (B 6 [(B 5 [(B 14 [(M 147959605 312919068)]),(M 49092181 145504218)]),
-  (B 5 [(B 7 [(B 13 [(K4 399 144 260097 2563 131812 132396 44088 128072)]),
-  (M 120252059 145499230)]),(M 120842549 145499230)]),(B 5 [(B 13 [(M 145499515 315379443),
-  (M 48506394 145499515)]),(M 49096884 145499515),(M 120842264 145499515)])]),
-  (B 8 [(B 5 [(M 147962305 306716088),(M 171879473 306716088),(M 171879443 306716403)]),
-  (B 6 [(M 145501930 307404993),(M 169419098 307404993),(M 169419068 307405308)]),
-  (M 169222268 306716088),(M 169222238 306716403)]),(M 126156674 306716403)])]),
-  (B 15 [(M 102241794 163214215),(B 4 [(B 6 [(M 104308509 169414360),(M 56473306 360749568),
-  (M 56473306 145504218),(M 56477919 145499230),(M 104308509 312916553)]),
-  (B 7 [(M 102241794 171284245),(M 54406591 362619453),(M 54406591 147374103),
-  (M 54411204 147369115),(M 102241794 314786438)]),(M 54406591 362521038),(M 54406591 147275688),
-  (M 102241794 314688023)]),(B 5 [(M 120842229 147270985),(B 7 [(M 120251739 147959890),(B 2 [C,
-  (M 56473306 163907823),(M 56477919 163902835),(M 128223674 307404993)]),(M 104306641 307404993),
-  (M 48501781 147964503),(M 48501406 147964503),(M 104308829 307404993)]),(M 104897131 306716088),
-  (M 49092271 147275598),(M 104899319 306716088)]),(B 6 [(M 102241794 164099950),(B 2 [(B 8 [C,
-  (M 49092181 169517478),(M 49096794 169512490)]),(B 4 [C,(M 49092181 362521038),
-  (M 49092181 147275688),(M 104899319 306716088)]),(M 49092181 169419063),(M 49096794 169414075),
-  (M 120842549 312916233)]),(M 49092181 360749568),(M 49092181 145504218),(M 102241794 307602143)]),
-  (B 5 [(M 102241794 164099950),(B 10 [(B 14 [(M 163902835 312918978),(M 147959605 312918978),
-  (M 145504128 307405028)]),(M 147962305 306716088),(M 102535171 306716088),(M 145499515 307407828),
-  (B 2 [(M 120249586 145504128),(M 102239641 163218918),(M 163907723 360749613)])]),
-  (B 2 [(M 120251739 145499515),(M 145499515 379153173),(M 120840451 145504128),
-  (M 120840076 145504128),(B 7 [(M 126452204 306716088),(M 105192376 306716088),
-  (M 48501781 145504128)])]),(M 49092271 145504128),(M 102241794 307602143)]),
-  (B 6 [(B 3 [(B 5 [(M 102241794 164102365),(M 49092271 169517388),(M 49091896 169517388),
-  (M 164104553 312719403)]),(M 48501691 384664413),(M 48501691 169419063),(M 48506304 169414075),
-  (M 126452204 306716088)]),(B 2 [(B 8 [C,(M 48501691 145307388)]),(M 102241794 163312630),
-  (M 48501691 169419063),(M 48506304 169414075),(M 120252059 312916233)]),(M 48501691 360749568),
-  (M 48501691 145504218),(M 102537359 306716088)]),(B 7 [(M 102241794 163312630),
-  (B 4 [(B 6 [(M 126451884 147273400),(M 145499605 314788863),(M 147273400 313014693),
-  (M 54706439 362521038)]),(M 56473396 145307298),(M 56473021 145307298),(M 102241794 314786438)]),
-  (B 5 [(M 104308509 163903120),(B 13 [(M 120840451 147374013),(M 54406681 147374013),
-  (M 145499605 307407738),(M 145307298 306716498)]),(M 49092271 147374013),(M 49091896 147374013),
-  (M 104308509 307405313)]),(B 4 [(B 3 [(M 147271075 313017393),(M 54411194 147271075)]),
-  (B 3 [(M 147270700 313017393),(M 145307298 314687738)]),(B 13 [(M 120249961 145307298),
-  (M 54406681 147275588),(M 49092271 147275588),(M 145499605 306817248)])]),(M 48501781 145307298),
-  (M 102241794 306814823)]),(M 102239926 306716088)]),(M 102242099 306716088)])
-
-def cert12 : Cert :=
-  (B 13 [(B 17 [(M 54411294 378460928),(M 54411294 362517698),(B 4 [(B 6 [(M 104302981 169419063),
-  (M 104302981 312919068),(M 105194549 306716088),(M 56478009 145499230),
-  (B 14 [(M 54411294 147369115),(M 56475856 360746238),(M 49097729 360746238)])]),
-  (M 147964493 306716088),(M 102236266 314690538),(M 104899304 306716088),
-  (B 16 [(M 126151216 147275598),(B 2 [(M 49096784 384661173),(M 104302996 169222233),
-  (B 6 [(M 49096784 384664818),(B 8 [(K4 7172 9228 29169 36882 229391 33297 181920 215520)])])]),
-  (M 147964508 306716088),(M 54409111 362517708),(M 49097699 362517708)])]),
-  (B 5 [(M 54411294 379346663),(M 145504118 307404993),(B 16 [(M 49094596 384661178),
-  (M 57066316 360746228),(M 145302370 307604558),(M 49095511 145504118)]),(M 49097694 360746228),
-  (B 2 [(B 4 [(M 102236266 171288948),(M 102236266 314690538),(M 128223759 307601858),
-  (M 128217931 145504118)]),(M 169222233 307601858),(B 7 [(M 56478009 360746228),
-  (M 48507204 360746228),(B 8 [(M 48506304 147959605),
-  (B 4 [(K4 7172 9228 245791 16929 12769 20514 165552 231888)])])]),(B 7 [(M 56478009 360746228),
-  (B 8 [(M 102236266 314788953),(B 4 [(K4 229379 33285 4601 12298 64640 66944 149036 182388)])]),
-  (M 48507204 360746228)]),(M 49091896 169419068)]),(B 4 [(M 56478009 360746228),
-  (B 7 [(M 102236266 171288948),(M 102236266 314788953),(M 48507204 360746228),
-  (M 54411294 147369115)]),(M 102236266 314690538),(B 14 [(B 8 [(M 48501406 169222233),
-  (B 2 [(K4 3585 4611 25063 41000 229916 33828 80048 215504)])]),(M 145504118 307405038),
-  (M 54409141 147276498)])])]),(B 4 [(M 54411294 362616113),(M 102236266 314690538),
-  (B 6 [(M 48506294 384661173),(M 104308814 312919068),(B 5 [(M 120836701 147276498),
-  (M 104308814 307404993),(B 8 [(M 48506294 384464343),
-  (B 2 [(K4 7172 9228 61921 69666 196639 66081 149168 182736)])])]),(B 5 [(M 120836701 147276498),
-  (M 104308814 307404993)])]),(B 16 [(M 126151216 147275598),(M 54409111 362517708),
-  (B 6 [(M 48506294 384661173),(M 48507209 145501930),(M 54706574 362517708)])]),
-  (B 6 [(M 48506294 384661173),(B 2 [(M 120836701 312919068),(M 48506294 384464343),
-  (B 5 [(M 145501930 307404993),(B 8 [(K4 16412 49188 16352 16929 200713 78363 99651 167364)])])]),
-  (M 102537344 306716088),(M 56478014 145499230),(M 56478014 360746238)])]),(M 102242099 306716088),
-  (B 4 [(B 6 [(M 104302981 169419063),(M 104302981 312919068),(B 15 [(M 54411329 378460938),
-  (M 105194559 306716123),(M 145307298 306716123),(M 56478044 360749883)]),(M 56478044 360746238),
-  (M 56478044 145499200)]),(B 7 [(M 102236266 171288948),(M 102236266 314788953),
-  (B 15 [(M 54411329 378460938),(M 147964503 306716123),(M 48507239 360746238),
-  (M 54411329 362619768)]),(M 54411329 362616123),(M 54411329 147369085)]),(M 102236266 314690538),
-  (B 5 [(M 120836701 147276498),(B 15 [(M 54411329 378460938),(M 145504128 307405028),
-  (M 104308824 307405028),(M 147965438 306718833)]),(M 104899314 306716123),
-  (B 6 [(M 49091866 169419098),(M 54411329 148160050)])]),(M 54411329 362517708),
-  (M 54411329 147270670)])]),(B 5 [(M 120836701 147275688),(B 17 [(M 163907723 362517798),
-  (M 54411194 362517798),(M 145504118 307404993),(M 48506294 363206703),(M 102242099 306716088),
-  (M 147964628 306716088)]),(M 49094596 362517798),(B 17 [(B 6 [(M 49097694 384661073),
-  (B 7 [(M 56478009 145499230),(M 49390786 147275688),(M 104303086 164105498)]),
-  (B 14 [(M 163908668 362517798),(M 49095541 147275688)]),(M 120842534 145499200)]),
-  (M 54411194 362517798),(M 49097694 360746228),(B 14 [(M 104899404 163213930),
-  (M 49392974 362517798),(M 49097694 362616248),(M 49095541 147275688)]),(M 49097729 362517798)]),
-  (B 17 [(B 8 [(M 169222133 306716088),(M 145308198 378460928),(M 163218818 363206748),
-  (M 163907738 362517798)]),(M 54411194 362517798),(B 3 [(M 56478009 360746228),
-  (B 2 [(M 169517378 306716088),(M 169219945 306716088),(M 145504118 387121593),
-  (M 120836716 147275688)]),(M 54409006 362517798),(B 7 [(M 126452189 306716088),
-  (B 14 [(B 8 [(K4 245763 16901 4593 12306 33944 101800 145988 150732)]),(M 145504118 307405038)]),
-  (M 54707384 362517798)]),(B 8 [(M 163907733 312916238),(B 7 [(M 102236266 163318143),
-  (B 2 [(K4 197124 66572 8176 8721 28702 36898 117057 154050)])]),(M 145504118 307405038)])]),
-  (B 6 [(B 3 [(M 169517378 306716088),(M 54409006 362517798),(M 126452189 306716088),
-  (M 54406276 164104563)]),(M 54706439 362517798),(B 14 [(B 8 [(M 169217245 307604568),
-  (B 3 [(K4 16412 49188 8176 8721 258049 4611 66887 200136)])]),(M 145501930 307405038),
-  (M 49096794 145502875)]),(M 102537344 306716088)]),(M 102242099 306716088),
-  (M 49096794 362517833)]),(B 17 [(M 104893576 163218818),(M 54411194 362517798),
-  (B 2 [(B 3 [(M 169517378 306716088),(M 54409006 362517798),(M 126452189 306716088),
-  (M 49091866 169418973)]),(M 104893576 163317233),(B 3 [(M 54706439 362517798),
-  (M 169219945 306716088),(B 6 [(M 102537344 306716088),
-  (B 8 [(K4 31748 33804 511 0 200721 78387 181920 215520)])])]),(B 6 [(M 54706439 362517798),
-  (B 3 [(M 49091866 171288983),(B 8 [(K4 245763 16901 3134 5186 90256 238000 7112 11865)])]),
-  (M 102537344 306716088)]),(M 104893576 163218828)]),(M 102242099 306716088),
-  (M 49091866 147275723)]),(M 49096784 362517798)]),(B 6 [(M 102236266 164104653),
-  (B 17 [(M 49096884 384661073),(M 49096884 362517698),(B 4 [(M 147374003 312916233),
-  (M 102236266 315576273),(M 104308814 312916233),(B 16 [(M 48506294 169414045),
-  (M 49094701 362517708),(M 54707354 362517708)]),(M 54706439 147270670)]),(M 102242099 306716088),
-  (B 4 [(B 2 [C,(B 15 [(M 145307298 306716123),(M 102242109 306716123)]),(M 49096919 384661083),
-  (M 49096919 169414045)]),(M 147964628 306716088),(M 102236266 315576273),(M 104899439 306716088),
-  (M 49096919 362517708),(M 49096919 147270670)])]),(M 102236266 307604658),
-  (B 17 [(B 14 [(B 4 [(M 129109529 306716088),(M 163218818 363206703),(M 57066346 145505028),
-  (M 104893576 163218818)]),(B 3 [(M 169222133 306716088),(M 49096884 384664718),
-  (M 54707394 378460928)]),(M 145505028 379149968),(M 49094731 145505028)]),
-  (B 2 [(M 120246211 145505028),(M 169222133 306716088),(M 54411194 379350408),
-  (M 120836836 145505028),(B 10 [(M 54411194 363407178),(M 49094731 145505028),
-  (M 49096884 384664733)])]),(M 49096884 362517698),(M 102537344 306716088),
-  (B 4 [(M 105194684 306716088),(M 147964628 306716088),(B 3 [(M 56475721 145505028),
-  (M 147273400 312719403),(M 54411204 363407213),(M 57066316 145505063)]),(M 49096919 362517708),
-  (M 49096919 147270670)])]),(B 14 [(M 102236266 164104698),(B 10 [(B 7 [(M 56473021 145504128),
-  (M 54707394 163216630),(B 8 [(M 163216630 363206703),
-  (B 4 [(K4 246276 17420 511 0 71824 207280 28193 45667)])])]),(M 57066346 360746238),
-  (B 8 [(M 163315045 312916278),(M 48504106 363206703),(M 145600360 306716088)]),
-  (M 49094701 360746238)]),(B 2 [(M 102236266 164203113),(M 163905670 360746238),
-  (M 120836806 145504128),(M 163907858 360746238)]),(M 49094731 360746238),
-  (B 10 [(M 120840481 145504128),(B 7 [(M 120246211 145505073),(M 56475721 145505073),
-  (M 48507239 360746238)]),(M 49096884 147274345),(M 48504106 145505073),(M 49094701 145505073)]),
-  (M 49096919 360746238)]),(B 17 [(M 102236266 164104658),(B 2 [(B 4 [(M 120246211 147964593),
-  (M 102236266 315576278),(M 128223659 145499200),(M 121132051 147275598)]),(M 169222133 306716088),
-  (B 7 [(M 56477909 145499200),(M 54707354 163216630),(B 8 [(M 49096884 147369115),
-  (B 4 [(K4 131079 131593 29169 36882 247424 18816 39980 107636)])])]),
-  (B 15 [(M 120836836 147275598),(M 163907868 312916238),(M 120836836 312918983),
-  (M 102236266 163219773)]),(M 49096884 384661088)]),(M 49096884 362517698),(M 102242099 306716088),
-  (M 49096919 145499200)]),(M 49096884 360746228)]),(B 5 [(M 102236266 164104653),
-  (B 17 [(M 163907723 360746328),(B 2 [(M 120246211 145504218),(M 163905535 360746328),
-  (M 169419098 307404993),(B 14 [(M 163907733 314687738),(M 145502065 307404993),
-  (M 102236266 163219773)])]),(M 147964493 306716088),(M 48506294 360746328),
-  (M 102242099 306716088),(M 145504253 307404993)]),(M 49094596 360746328),
-  (B 17 [(B 14 [(M 49097694 384661208),(B 3 [(M 54706539 147270700),(M 169222133 306716088),
-  (M 57067156 145504218)]),(M 163908668 360746328),(M 49095541 145504218)]),
-  (B 14 [(M 49097694 384661208),(M 57069344 360746328),(B 4 [(M 56477909 360746328),
-  (M 147275598 312719438)]),(M 49095541 145504218)]),(M 49097694 362517698),(M 48506294 360746328),
-  (M 49097729 360746328)]),(B 2 [(M 120246211 145504218),(B 10 [(M 169219945 306716088),
-  (B 14 [(M 102236266 315576318),(M 49096794 147274345),(M 49096794 360746363)]),
-  (M 48504106 360746328),(M 102236266 307604703),(M 49094611 360746328)]),
-  (B 16 [(B 14 [(M 169416880 307405038),(M 49097739 169416880),(M 49096794 360746363)]),
-  (B 3 [(M 169219945 306716088),(B 8 [(M 48501376 147964503),
-  (B 4 [(K4 114696 147480 132083 132116 39072 109024 14086 23307)])]),(B 4 [(M 54411194 147369085),
-  (B 8 [(K4 30736 34864 1020 1541 69702 209098 249601 20738)])])]),(M 163905550 360746328),
-  (M 120840361 145504218)]),(M 102236266 164104698),(M 120836716 145504218),
-  (B 16 [(M 102531616 163218818),(M 163907738 360746328),(M 49094611 360746328),
-  (M 102236266 163219733)])]),(B 17 [(M 102236266 164104658),(B 2 [(M 120246211 145504218),
-  (M 169222133 306716088),(B 7 [(M 56477909 360746328),(M 120249856 145504218),
-  (B 8 [(M 49091866 147374013),(B 4 [(K4 131079 131593 61921 69666 7228 9284 214672 117168)])])]),
-  (M 49091866 169419098),(M 120836716 145504218)]),(M 48506294 360746328),(M 102242099 306716088),
-  (M 49091866 145504253)]),(M 49096784 360746328)]),(B 17 [(B 6 [(M 48506394 384661073),
-  (B 3 [(M 169222133 306716088),(M 54412104 378460928),(B 11 [(M 54704386 147276498),
-  (M 145308198 378460928),(M 54412149 378460928),(M 102236266 163219733)]),
-  (B 14 [(B 4 [(M 48506394 147959605),(M 57069354 145501930)]),(M 48506394 145502875)])]),
-  (B 3 [(M 169222133 306716088),(M 48506394 384664718),(M 126452324 306716088),
-  (B 16 [(M 102236266 164105468),(M 169222148 306716088),(M 102535261 163218818)])]),
-  (B 3 [(M 169222133 306716088),(B 14 [(M 56475856 360746238),(M 120252179 312918978)]),
-  (M 54412104 378460928),(M 54706584 378460928)]),(M 102531616 163218818)]),
-  (B 4 [(M 54411194 362616213),(B 6 [(M 48506394 384661073),(M 102537444 314690438),
-  (B 14 [(M 120246346 145504128),(M 102537489 314690438)]),(M 102531616 314690438)]),
-  (B 6 [(M 48506394 384661073),(M 104308914 312918968),(B 14 [(M 120246346 145504128),
-  (M 48504241 360746238)]),
-  (B 10 [(B 14 [(B 8 [(K4 2062 6162 16352 16929 230147 34052 90296 238024)])]),
-  (M 54706544 147274345),(M 102531616 306718833)])]),(B 6 [(M 48506394 384661073),
-  (B 11 [(B 15 [(B 5 [(K4 28674 36870 246256 16913 132871 133384 72792 206056)])]),
-  (M 102242109 314687738),(M 56478044 145502845)]),(M 102537444 314687738),(M 56478044 360746238),
-  (M 54706544 147270700)]),(B 16 [(M 54706544 362517708),(M 147275598 312719408),
-  (B 6 [(M 48506394 384661073),(M 102537444 314690453)]),(M 54412109 362517708)])]),
-  (B 3 [(M 54706539 362517698),(M 147275588 312719403),(B 16 [(B 6 [(M 102537444 314690438),
-  (M 120246316 145504128)]),(M 54704356 362517698),(M 145302370 314690438),(M 54409921 147275588)]),
-  (M 54412104 362517698),(B 6 [(M 48506394 169414075),
-  (B 11 [(B 15 [(B 2 [(K4 3585 4611 197116 66053 25760 44512 110614 184378)])]),
-  (M 54412149 362517698),(M 56478044 145502845)]),(M 102537444 314687738),(M 56478044 360746238),
-  (M 56478044 145499200)]),(B 8 [(M 102236266 163317333),(M 147964493 306716088),
-  (B 14 [(B 2 [(M 49091896 169418973),
-  (B 6 [(K4 3585 4611 229880 33289 25732 44428 77870 217202)])]),(M 48504241 145308198)]),
-  (M 54411204 362616218)])]),(B 4 [(M 147964493 306716088),(B 8 [(M 102236266 163317333),
-  (M 147273400 312719403),(M 49096784 362619858),(B 11 [(M 48506394 363407078),
-  (M 49096784 362619903),(M 49097699 147273400)]),(M 147273400 307404998)]),(M 104899304 306716088),
-  (B 6 [(B 8 [(M 164104553 312719403),(M 145308198 379346663),(M 49096784 362616258),
-  (M 102236266 164203073)]),(M 54706539 147270700),(B 11 [(M 104303116 312919878),
-  (M 145308198 307604558),(M 104308959 307604558),(M 49097699 145501930)]),(M 105194684 306716088),
-  (B 2 [(M 102236266 163317333),(B 3 [(M 169219945 306716088),
-  (B 8 [(K4 3585 4611 246256 16913 9356 28052 94246 233578)])]),(M 120246316 145504128)])]),
-  (B 14 [(B 8 [(M 48506394 169217245),(M 120246346 145308198),(M 147964508 306716088)]),
-  (B 3 [(M 54704386 362517708),(M 102236266 314788998),(M 54409951 147275598)]),
-  (M 49097729 362517708)])]),(M 48506394 360746228),(M 102242099 306716088),
-  (B 6 [(B 3 [(M 169517513 306716088),(B 11 [(M 102236266 164105463),(B 4 [(M 145308233 314690448),
-  (M 56475826 145308233)]),(M 102242109 306716123),(M 48506429 169417690)]),(M 126452324 306716088),
-  (M 48506429 384661083),(M 48506429 169414045)]),(B 4 [(M 147374138 312916233),
-  (B 11 [(B 15 [(M 145308233 378460938),(M 145308233 315576183)]),(M 102242109 306716123),
-  (M 54706574 147274315)]),(M 104308949 312916233),(M 54706574 362517708),(M 54706574 147270670)]),
-  (B 2 [(B 8 [(M 164102365 312719403),(M 120836701 147374103),(B 3 [(M 163908668 312918978),
-  (M 54704356 163908668)]),(M 145307298 306716123),(M 48506429 145302370)]),(M 102236266 163317333),
-  (B 3 [(M 169222143 306716123),(M 54412139 378460938)]),(B 3 [(M 48506429 169217215),
-  (M 48506429 169417690)])]),(M 102537479 306716088),(M 48506429 360746238),
-  (M 48506429 145499200)])]),(B 17 [(M 163218818 360549498),(B 4 [(M 54411194 362616213),
-  (B 7 [(M 102236266 163317333),(M 54411194 362619858),(B 14 [(M 169222268 306716088),
-  (M 147962440 306716088),(M 145307388 314691383)]),(M 102236266 314788958)]),
-  (B 7 [(M 102236266 163317333),(M 48504106 360549498),(B 16 [(B 6 [(M 54411194 164099635),
-  (M 57069314 145501930)]),(M 54411194 147274315)]),(B 10 [(M 163216630 360549498),
-  (M 56478824 145501930),(M 145305235 306716088),(M 48504121 360549498)])]),(M 145307388 314687738),
-  (B 7 [(M 102236266 163317333),(M 48504106 360549498),(B 16 [(M 54707354 362517708),
-  (M 104308824 312722243)]),(M 56477924 360549498)])]),(B 5 [(M 147275588 379149933),
-  (B 14 [(B 3 [(M 163905670 312916233),(M 56477909 360549498),(M 54412104 362517698)]),
-  (M 145307388 314687738),(M 145499230 307407828),(M 147276533 307407828)]),(M 49097694 362517698),
-  (M 147964628 306716088),(B 14 [(M 147275588 379149978),(M 145307388 314687738),
-  (M 145305235 306716088),(M 49097739 362517698)])]),(B 4 [(M 49096784 362616213),
-  (B 16 [(M 147273400 379149938),(B 2 [(M 54406276 164104553),(M 102236266 163317333),
-  (M 163213930 315379448)]),(B 6 [(M 145307388 379346663),(M 102236266 315674693),
-  (M 49392944 147273400),(M 145307388 307601858)]),(M 49097699 147273400)]),(M 104899304 306716088),
-  (M 147964628 306716088),(B 14 [(M 147275598 379149968),(M 145307388 307601858),
-  (M 145305235 306716088),(M 49097729 362517708)])]),(B 5 [(M 145504118 379149933),
-  (B 2 [(M 102236266 163317333),(B 3 [(M 169517513 306716088),(M 169419908 307407828),
-  (M 163905670 312916238)]),(B 14 [(M 147962440 306716088),(M 102236266 163219773)]),
-  (M 163905640 360746228)]),(M 49097694 360746228),(M 145307388 307601858),
-  (B 2 [(M 102236266 163317333),(M 163216630 360549498),(M 145504118 379149978),
-  (M 164104568 360549498)])]),(M 48506294 360549498),(M 102242099 306716088),
-  (M 145307423 306716088)]),(M 102236266 306718923),(B 2 [(B 6 [(B 17 [(M 120836806 147275588),
-  (B 8 [C,(B 14 [(M 54706544 147270700),(M 48506399 145306045)]),(M 48506399 145302400),
-  (M 48506399 360549408)]),(M 102242099 306716088),(B 15 [(M 120836806 147275598),
-  (B 10 [(B 8 [(K4 483 36 3613 4647 112768 182656 221768 107736)])]),(M 145307298 306716123),
-  (M 102236371 306718833),(M 102242109 306716123)])]),(B 15 [(M 120836806 312918978),
-  (M 120836806 147275598),(B 8 [(M 164102365 312719403),(M 120836806 147374013),
-  (B 3 [(M 54704401 163908633),(M 163908633 312918968)])]),(M 145502035 379149843),
-  (M 102242109 164102470)]),(M 102236266 164105463),(B 17 [(M 54411299 164099665),
-  (M 120836806 147275588),(M 48506399 145499230),(M 102242099 306716088)]),(M 102236371 164104563),
-  (M 102236371 164104553)]),(B 5 [(B 17 [(M 169418963 307404993),(M 147964493 306716088),
-  (M 102236371 164202968),(M 102242099 306716088),(B 15 [(M 169418973 307405028),
-  (M 147964503 306716123),(M 102236371 164202978),(M 102236371 306718833),
-  (M 102242109 306716123)])]),(B 15 [(M 49094701 384661083),(M 49094701 362517708),
-  (B 3 [(M 164102365 312719403),(M 54412104 164102365),(M 48506304 169414075),
-  (M 49094701 384661073)]),(M 164102470 360549408),(M 102242109 164102470)]),
-  (M 102236266 164105463),(B 17 [(M 54411299 164099665),(M 49091896 147275693),
-  (B 8 [(M 169517378 306716088),(M 48506399 147959605),(M 102236371 164203913),
-  (M 48506399 360549408)]),(M 102242099 306716088)]),(M 102236371 164104563),
-  (M 102236371 164104553)]),(B 6 [(B 17 [(M 126446461 147275588),(B 8 [C,(M 102236266 163318143),
-  (M 49096889 169512490),(M 102236371 163317243)]),(M 102242099 306716088),
-  (B 11 [(M 126446356 147276498),(B 4 [C,(M 49097729 362517708)]),(M 102236266 163318143),
-  (M 102242109 306716123)])]),(B 5 [(M 145501930 307404993),(B 15 [(M 120246316 312918978),
-  (M 145501930 307405038),(M 49097739 145501930)]),(M 102236371 307604568),
-  (M 102236371 307604558)]),(M 120246211 145505028),(B 17 [(B 4 [(M 102236371 171288848),
-  (M 102236371 314690438),(M 128223764 145499230),(M 54411299 362517708)]),
-  (B 5 [(M 147964493 306716088),(M 49094701 362517698),(M 49097694 362517698)]),
-  (M 49096889 145499230),(M 102242099 306716088)]),(M 120246316 145504128),
-  (M 120246316 145504118)]),(B 7 [(B 4 [(B 15 [(M 147273505 379149843),(M 56475826 360746238),
-  (M 102242109 171286765)]),(M 102236266 171289758),(B 15 [(M 54706449 147270700),
-  (M 102236371 306718833),(M 102236266 171289803)]),(M 102236371 171288858),
-  (M 102236371 171288848)]),(B 5 [(B 15 [(M 102236371 171288858),(M 49094701 360746238),
-  (M 104308824 163905640)]),(M 104302981 163908633),(B 15 [(M 49091896 171288858),
-  (M 102236371 306718833),(M 104302981 163908678)]),(M 104303086 163907733),
-  (M 104303086 163907723)]),(B 6 [(M 163315045 312916233),(B 3 [(M 54412104 163315045),
-  (M 163315045 312916278),(M 169222133 306716088)]),(M 48504211 360746238),(M 48504211 360746228)]),
-  (M 102236266 163318143),(B 3 [(B 17 [(M 54701551 147275693),(M 163907723 312916233),
-  (M 102242099 306716088)]),(M 169219945 306716088),(B 4 [(M 102236266 171289803),
-  (M 54412104 362517698)]),(M 48501406 169222143),(M 169222133 306716088)]),(M 102236371 163317243),
-  (M 102236371 163317233)]),(B 8 [(M 169219945 306716088),(B 5 [(B 15 [(B 6 [(M 54411204 164103310),
-  (M 49097694 360746228)]),(M 120840451 145504128),(M 120840451 147374013)]),
-  (B 15 [(M 163216630 315376653),(M 48506304 147959605),(M 102242109 163216735)]),
-  (M 163216735 363206613),(M 147964493 306716088)]),(B 6 [(M 163905535 312916233),
-  (B 15 [(B 4 [(B 14 [(K4 399 144 258562 5126 1872 3057 88120 256072)]),(M 147964493 306716088)]),
-  (M 163905640 362517708),(M 102537354 163216735)]),(B 15 [(M 163905535 312916278),
-  (M 163905640 362517708),(M 102242109 163216735)]),(M 163905640 360746238),
-  (M 145504118 307404993)]),(B 5 [(B 4 [(B 15 [(M 56477919 163906480)]),(M 49091896 147275693)]),
-  (B 4 [(B 6 [(B 14 [(K4 964 1613 261632 0 2417 6546 86046 258082)]),(M 49096794 360746333)]),
-  (M 49096794 362517803)]),(B 4 [(B 14 [(M 49096889 171287605),(M 49096889 145499230)]),
-  (M 49096889 147270700),(M 49096889 362517708)])]),(B 3 [(B 5 [(M 49097694 169416775),
-  (M 169416775 307405038),(M 169416880 307405028)]),(B 6 [(M 54707349 163216630),
-  (M 163216630 313014693),(M 163216735 313014683)]),(M 163216630 312719448),
-  (M 163216735 312719438)]),(M 163216735 360549408)]),(B 17 [(M 54411299 163213930),
-  (B 5 [(M 147964493 306716088),(M 49094701 362517698),(M 49097694 362517698),
-  (M 49096794 362517803)]),(B 6 [(M 49096889 169414075),(M 102236371 307604558),
-  (M 102236371 164105498),(M 49096889 360746238)]),(B 5 [(M 145504118 307404993),
-  (M 49094701 360746228),(M 49097694 360746228),(M 49096794 360746333)]),
-  (B 6 [(M 48506399 169414075),(B 3 [(M 48506399 169217245),(M 48506399 169417720)]),
-  (M 102537344 306716088),(M 48506399 360746238)]),(M 102242099 306716088)]),
-  (M 102236371 163218828),(M 102236371 163218818)]),
-  (B 4 [(B 14 [(B 3 [(B 11 [(M 49097694 384661208),(M 145308198 378461063),(M 102236266 163219773),
-  (M 102242204 163213930)]),(M 169222268 306716088),(B 6 [(M 56475721 145505028),
-  (B 5 [(M 163902835 312918978),(M 102236266 164105508)]),(M 56475721 360746333)]),
-  (M 54412104 378461063),(M 54406276 163218953)]),(B 8 [(M 169222268 306716088),(B 2 [C,
-  (B 15 [(M 56473021 145504128),(M 54412149 163216630)]),(M 102236266 163218923)]),
-  (B 6 [(M 147374913 384661208),(M 147374913 312919103),(M 56473021 145504128),
-  (M 56473021 145504223)]),(M 54406306 147374013),(M 54406306 147374108)]),
-  (B 16 [(M 102236266 163218923),(B 6 [(M 54406276 164104688),(M 104302981 312919073),
-  (M 105194684 306716088)]),(M 49091896 145504223),(M 49091896 147374108),(M 102236266 306718928),
-  (B 6 [(M 102242204 164099665),(B 8 [C,(M 49091896 147374013)]),(M 49096919 145502845)])]),
-  (B 3 [(M 145504253 314786118),(B 11 [(M 49097694 360746363),(M 54409006 147374913),
-  (M 56475721 145505073),(M 56476636 145504253)]),(M 56478819 360746363),(M 56477919 145499230),
-  (M 56472991 145504253)]),(M 145307423 306716088),(B 2 [(B 6 [C,(M 102236266 164105463),(B 3 [C,
-  (M 54409951 164104563),(M 54406276 164104563)]),(M 102236266 164104658)]),
-  (B 16 [(M 104302981 169419068),(M 102236266 164104658),(M 145302370 306718958),(B 3 [C,
-  (B 5 [C])])]),(B 5 [(M 104302981 163908633),(B 6 [C,(M 49096794 145502875)]),
-  (M 104302981 163907828)]),(B 3 [(B 5 [C,(M 49095541 169418973),(M 49091866 169418973)]),
-  (B 5 [(M 49095541 171288858),(M 49091866 171288858)]),(M 54409951 163218828)]),
-  (M 102236266 163218923)]),(M 102242234 306716088)]),(B 5 [(B 16 [(B 6 [(M 120836701 312919073),
-  (M 102236266 164105463),(M 54406276 164104688),(M 54406276 164104563)]),(M 102236266 164104658),
-  (M 120836701 147374108),(M 102236266 306718928),(B 14 [(M 171879473 306716088),
-  (M 102242204 164099665),(M 120842639 147369115),(B 6 [C,(B 3 [C])])])]),(M 147962305 306716088),
-  (B 14 [(M 147965403 378461063),(B 7 [(M 120246211 147965403),(M 49097694 147371815),
-  (M 54406306 147374013),(M 54406306 147374108)]),(M 49097694 360746363),(M 49097694 362616248),
-  (M 147965403 306718958)]),(M 147964628 306716088),(B 14 [(M 147964503 378461063),
-  (B 2 [(M 49096794 169414075),(M 49096794 171283960),(M 163216630 315376653),
-  (M 102236266 163218923)]),(M 48501406 147964503),(B 2 [(B 3 [C,(M 54409951 164104563),
-  (M 54406276 164104563)]),(B 6 [C,(M 120246211 145505028)]),(M 102236266 163218923)]),
-  (M 102242234 306716088)]),(B 2 [(M 102236266 164104658),(M 120246211 147964598),
-  (M 163216630 363206708),(B 15 [(M 49091866 147374013),(M 147959575 306718833),
-  (M 102236266 163219773)]),(M 147964598 378460938)])]),(B 5 [(B 16 [(M 102236266 314690543),
-  (M 102236266 164104658),(B 6 [(B 14 [(M 145307423 306716088),(M 102242234 306716088)]),
-  (M 102236266 164105463),(M 48501376 145504253)]),(M 147273400 379149938),
-  (M 120842639 147273400)]),(M 147962305 306716088),(B 16 [(M 102236266 163218923),
-  (M 102236266 314690543),(M 49091896 145504223),(B 8 [(M 102236266 163317338),
-  (M 147273400 312719403),(M 48506399 147963250)]),(B 3 [(M 145302370 315576308),
-  (M 56475721 360549503),(M 145302370 314690448)]),(M 49096919 147274315)]),
-  (B 16 [(M 102236266 163218923),(M 102236266 314690543),(B 11 [(M 48501376 363407088),
-  (M 49096794 147372730),(M 49096794 147274345)]),(M 147962320 306716088),(M 49096794 147274315)]),
-  (B 6 [(M 102236266 164104658),(M 102236266 315576278),(B 3 [(M 56475721 145505028),
-  (M 147273400 312719403),(M 54411329 148160050),(M 57066226 145505028)]),
-  (M 49091866 145504253)])]),(B 5 [(M 120836701 147276498),(B 14 [(M 147965403 378461063),
-  (B 2 [(M 169419098 307404993),(M 120246211 147965403),(B 6 [(M 163905535 312916278),
-  (M 163905535 360746333)]),(M 102236266 163218923)]),(M 145504253 307404993),
-  (M 104308949 307404993),(M 147965403 306718958)]),(M 104899439 306716088),
-  (B 14 [(M 104899314 163213930),(B 6 [(M 49096794 169414075),(M 57069354 145501930)]),
-  (B 8 [(M 104899314 163312345),(M 104308949 312719403),(M 48501406 145307393)]),
-  (M 145307423 306716088),(M 49096794 147274345)]),(B 6 [(M 102236266 164104658),
-  (B 10 [(M 104899409 163216630),(M 54704251 147276498),(M 49096889 147274345),
-  (M 49094611 147276498)]),(M 102236266 307604663),(M 49091866 145504253)])]),
-  (B 5 [(B 8 [(M 147275723 312719403),(M 163908633 362517833),(M 147275723 379149843),
-  (B 7 [(M 56473021 145307393),(M 48504106 360549503),(M 104308949 163902805)])]),
-  (M 147964628 306716088),(B 8 [(B 11 [(M 54412104 362517833),(M 102236266 163318143),
-  (M 49094596 147276543),(M 49095511 147275723)]),(M 147275723 312719403),(M 147275723 307408638),
-  (M 147270700 307407738),(M 147270700 307407833)]),(M 49097694 362517833),(M 49091866 147275723)]),
-  (B 5 [(B 8 [(B 6 [(M 164102365 312719403),(M 102236266 164105463),(M 164104688 312719403),
-  (M 102236266 164104658)]),(B 14 [(M 145308198 379346798),(M 120836701 147374958),
-  (M 145308198 306718958)]),(M 145307423 306716088),(M 147275598 379149938)]),
-  (B 14 [(M 147964503 378461063),(M 145504253 307404993),(M 48501406 147964503),
-  (B 11 [(M 54409951 147275598),(M 145505028 307407863),(M 48505051 147964503),(B 2 [(B 3 [C]),
-  (B 3 [C])])]),(M 102242234 306716088)]),(B 16 [(M 102236266 163218923),(M 49094596 360746333),
-  (B 6 [(B 3 [(M 164102365 312719403),(M 54412104 164102365)]),(M 54701521 147275598),
-  (M 48501376 145504253)]),(M 147962320 306716088),(M 49095511 147275598)]),
-  (B 14 [(M 104899314 163213930),(M 49097694 360746363),(B 6 [(M 102236266 164105463),
-  (M 54701551 147275598),(M 48501406 145504223)]),(M 145307423 306716088),
-  (M 49095541 147275598)])]),(B 5 [(M 120836701 147275693),(B 10 [(M 163905535 362517803),
-  (M 54409006 362517803),(M 145501930 307404993),(M 48504106 363206708),(M 147959575 306718958),
-  (M 147959575 306718833)]),(M 49094596 362517803),(B 10 [(M 120840346 147275693),
-  (M 54409006 362517803),(B 3 [(M 54704251 362517803),(M 102236266 314788958),
-  (M 54406306 147275693)]),(M 49095541 147275693),(M 49097694 147273415)]),
-  (M 49091896 147275693)])])])
-
-def cert13 : Cert :=
-  (B 14 [(B 17 [(M 126155864 306716088),(M 102240984 314687738),(B 4 [(B 6 [(M 104307699 169414075),
-  (M 56473021 360748758),(B 8 [(M 102240984 171283960),(M 145505028 307405298),
-  (M 54406306 147374013),(M 49096784 147369085)]),(M 49096784 360746328),(M 56473021 145504128)]),
-  (M 147964493 306716088),(M 54406306 362520228),(B 6 [(B 12 [(M 104308914 169414075),
-  (M 147965708 306716088),(M 54406306 147276813),(M 102236371 164104553)]),(M 57069344 360748758),
-  (M 49096784 360746328),(B 8 [(M 163907723 312916278),(M 147965708 306716088),
-  (M 145504128 307404998)])]),(M 49096784 362517798)]),(B 2 [(M 120841419 312916268),
-  (M 120250929 312916268),(B 7 [(M 102240984 171283960),(M 54406306 378561873),
-  (B 5 [(M 54707384 379152363),(M 102240984 307602128),(M 163907733 312916268)]),
-  (M 102240984 163312615),(M 48506304 169217245)]),(M 54406306 378463458),
-  (B 5 [(M 145504118 307404993),(B 16 [(M 54406306 363405968),(M 145302370 307604558),
-  (M 49094596 360746333)]),(M 102240984 307602128),(B 7 [(M 104307699 312916268),
-  (B 4 [(M 54406306 362618643),(B 8 [(K4 253953 8707 511 0 35984 103856 145988 150732)])]),
-  (M 120252144 312916268)])]),(B 10 [(M 54406306 362520228),(M 54406306 379349198),
-  (M 120248746 312916268),(M 126153691 306716088)])]),(B 4 [(M 102240984 314786153),
-  (M 54406306 362520228),(B 6 [(M 126451109 306716088),(M 56478854 360748758),
-  (M 48506294 360746328),(B 10 [(M 54406306 378463458),(M 56478854 145501945)])]),
-  (B 6 [(M 126451109 306716088),(B 15 [(B 8 [(M 169217245 307604568),
-  (B 2 [(K4 57346 73734 197116 66053 19496 54392 138049 142786)])]),(B 5 [(M 120841419 147270970),
-  (B 2 [(K4 960 1601 260099 2565 82072 246184 11318 29786)])]),(M 54406306 147276813)]),
-  (M 54707384 362517798),(B 5 [(M 120841419 147270970),(M 48506294 363206703),
-  (M 49094596 362517798)])]),(B 8 [(M 104307704 169217245),(M 48506294 147959575),
-  (B 12 [(M 49092166 147374918),(M 48506294 360746328),(M 54406306 147375233)]),
-  (M 48506294 360549498),(M 54406306 147374018)])]),(B 4 [(B 6 [(M 104307699 169414075),
-  (M 56473021 360748758),(M 56478854 360746328),(M 56473021 145504128),
-  (B 10 [(M 54406306 378463458),(M 49094596 145505033),(M 56478854 145501945)])]),
-  (B 7 [(M 102240984 171283960),(M 54406306 362618643),(M 54412139 362616213),
-  (M 54406306 147374013),(B 12 [(M 147965708 306716088),(M 48501376 145505333),
-  (M 54406306 147375233)])]),(M 54406306 362520228),(M 54412139 362517798),
-  (B 5 [(B 6 [(M 54406306 379349193),(M 102240984 164099935),(M 54406306 164104563)]),
-  (B 12 [(M 145505333 307404993),(M 48501676 147965408),(M 54406306 147276818)]),
-  (M 49094596 147276503),(M 49092166 147276503)])]),(M 102240984 306716393)]),
-  (B 5 [(M 120841419 147270700),(B 10 [(M 147959605 378463458),(B 15 [(B 7 [(M 56476666 163907733),
-  (M 104303116 163907733),(M 48501376 387124023),(M 104307734 307404993)]),(M 147959605 312918978),
-  (M 48506304 147959605),(M 54409006 147276543),(M 54409006 362517843)]),(M 145501930 307404993),
-  (M 104305546 307404993),(M 147959605 306718833),(B 17 [(M 147959605 378463463),
-  (M 102240984 314687738),(M 145504118 307404993),(M 104307734 307404993),
-  (B 7 [(M 120250929 147959605),(B 2 [C,(M 56473021 163907733)]),(M 104308949 307404993),
-  (M 48506304 147959605)]),(M 102240984 306716393)])]),(M 104896036 306716088),
-  (B 17 [(B 12 [(M 49097694 386432678),(B 3 [(M 129109529 306716088),(M 169222133 306716088),
-  (M 49097694 386435108)]),(M 163218818 360549498),(M 49098009 147270700),(M 102236371 163218818)]),
-  (M 102240984 314687738),(B 10 [(B 3 [(M 57364589 378463458),(M 169219945 306716088),
-  (M 54406576 378463458),(M 126153646 148162268)]),(M 102240984 315577118),
-  (B 2 [(M 104305546 163908633),(B 3 [(M 104305546 312719403),
-  (B 8 [(K4 253953 8707 511 0 35972 103820 144936 153720)])]),(M 120248746 148162268)]),
-  (B 12 [(M 54406576 362520273),(M 105194684 306716088),(M 147270700 307408953),
-  (M 102236371 306718833)]),(M 49095511 145504118)]),(B 6 [(B 16 [(M 48506294 169414045),
-  (M 104307734 164103280),(M 121137884 147270700)]),(M 104307734 312916233),
-  (B 12 [(M 54406576 148162278),(M 48506294 360549498),(M 49097694 145499515)])]),
-  (M 102240984 306716393)]),(B 17 [(B 8 [(M 169222133 306716088),(B 10 [(M 163218818 312723048),
-  (M 49092166 360748758),(M 49092166 362520273),(M 147270700 379153583)]),(M 163218818 363206748),
-  (B 11 [(M 128814284 306716088),(M 104893606 163318148),(M 49092166 147276543)])]),
-  (M 102240984 314687738),(M 102240984 307602128),(B 6 [(M 102240984 164099935),
-  (M 104307734 312916233),(M 49092166 360748758),(M 48506294 363403578)]),(M 104899439 306716088)]),
-  (B 17 [(M 120841424 147270700),(M 102240984 314687738),(B 8 [(M 104307734 163902805),
-  (M 102240984 314786153),(B 2 [(M 104307734 164099635),(M 120839236 147374948),
-  (B 10 [(M 49091866 386435118),(B 3 [(K4 253953 8707 511 0 35876 103532 145032 154008)])])]),
-  (M 48506294 360549498),(M 48506294 147959620)]),(B 10 [(M 120839236 147276533),
-  (M 102240984 314691383),(M 49097699 145501930),(B 6 [(M 104305546 164105468),
-  (M 104305546 312916233),(M 49091866 145505333)]),(M 49094611 147276533)]),
-  (M 102240984 306716393)]),(M 104898224 306716088)]),(B 6 [(M 102240984 164099665),
-  (B 17 [(M 120841454 312916233),(M 104898224 306716088),(B 2 [(M 163317233 312916233),
-  (M 49091896 384663603),(B 4 [(M 147374003 312916233),(M 49091896 362520228),
-  (M 104893606 163219728),(M 54706439 147270670)]),(M 49091896 169418973),(M 48506294 169414045)]),
-  (B 2 [(B 4 [C,(M 49091896 362520228),(M 126451074 147270970),(B 8 [(M 145308503 306716088),
-  (M 49091896 169517388)])]),(B 15 [(M 49091896 169517388),(M 163902835 312918978),
-  (M 163908668 312916548)]),(M 49091896 384663603),(M 49091896 169418973),
-  (B 10 [(M 49091896 362520228),(M 48504106 169419878),(M 49097729 169416790)])]),
-  (M 102240984 306716393)]),(M 49091896 360748758),(B 10 [(M 120839266 145505028),
-  (B 17 [(M 120841454 312919878),(M 104898224 306716088),(B 2 [(M 169219945 306716088),
-  (M 54409006 164105508),(M 48506294 169417690)]),(M 102240984 306716393)]),(M 49091896 362520228),
-  (B 4 [(B 12 [(M 56473291 145505028),(M 145302670 307605513),(M 102236371 306718833),
-  (M 102240984 306716393)]),(M 147959605 306718833),(M 104893606 306718833),(M 104896051 306716088),
-  (M 104898224 306716088)]),(B 15 [(M 102238801 164105508),(B 17 [(M 120841454 145502845),
-  (M 104898224 306716088),(M 48506294 145502845),(M 102240984 306716393)]),(M 48504121 145505028),
-  (M 145305115 306716088),(M 49091896 145505343)])]),(B 17 [(B 3 [(B 4 [(M 120841454 314786118),
-  (M 49091896 362520228),(M 56478819 145499500),(M 120841454 147270670)]),(M 169222133 306716088),
-  (B 11 [(M 163218818 312723048),(M 49091896 145505343),(M 54409921 163218818)]),
-  (M 54412104 379346798),(M 54411204 379346798)]),(B 4 [(M 56477909 360746328),
-  (B 2 [(M 120250929 145499500),(M 147959605 378463458),(M 171880283 360746328),
-  (M 120841464 145499500)]),(M 49091896 362520228),(M 57069344 360746328)]),(M 104898224 306716088),
-  (M 48506294 360746328),(M 49097729 360746328)]),(B 17 [(M 120841454 145499200),
-  (B 10 [(M 49091896 384663608),(M 49091896 362520228),(B 2 [(M 169222133 306716088),
-  (M 48504106 169419878),(M 102240984 164099680)]),(B 4 [(M 56477909 145499200),
-  (M 147959605 306718833),(M 57069344 145501945),(M 54411194 362517798)])]),(M 104898224 306716088),
-  (B 10 [(M 120839266 145505033),(B 12 [(M 54409006 362517798),(M 48501676 145505033),
-  (M 145308503 306716088),(M 49091896 145505348)]),(M 49091896 362520228),(M 48504106 145505033),
-  (M 49097729 145501945)]),(M 102240984 306716393)]),(M 102240984 307601858)]),
-  (B 17 [(B 7 [(M 126451109 306716088),(B 10 [(B 15 [(M 145499230 314788863),(M 56475721 145505073),
-  (M 56475721 360746373)]),(M 105191281 306716088),(B 12 [(M 56473291 360748803),
-  (M 49092166 360748803),(M 163218818 360549498),(M 102236371 163218818)]),
-  (B 3 [(M 169222133 306716088),(M 54409921 163218818),(M 54406576 378463463),
-  (M 56477919 145499230)])]),(M 102534076 306716088),(B 3 [(M 169222133 306716088),
-  (M 48507204 384663638),(M 48507204 384661208),(B 12 [(M 56479134 145499230),
-  (M 54411204 379346798),(M 102236371 163218818)])]),(B 3 [(M 169222133 306716088),
-  (B 11 [(M 49097694 384663638),(M 48501676 145505073),(M 54409921 163218818)]),
-  (M 126452324 306716088),(B 16 [(M 120841424 145499230),(M 169222148 306716088),
-  (M 48501676 384663653),(M 120252149 145499230)])]),(M 120250934 145499230)]),
-  (B 2 [(M 102240984 164099665),(M 120250929 145499230),(M 169222133 306716088),
-  (B 5 [(M 145499230 379152363),(M 102240984 164103310),(B 4 [(M 104307699 312916268),
-  (M 163216630 363206703),(M 54411194 363403578)]),(M 49091866 384663638)]),
-  (B 7 [(M 104307699 312916268),(M 102534076 306716088),(M 120252144 145499230),
-  (B 10 [(M 104305516 312916268),(M 102240984 164103310),(M 48501376 360748803)])]),
-  (B 7 [(M 104307699 312916268),(M 102534076 306716088),(B 12 [(M 54411194 362517798),
-  (M 54411194 379346808),(M 102236371 163218828)]),(M 102531646 163218828),
-  (M 126451124 306716088)])]),(B 5 [(M 102240984 164099665),(M 147964493 306716088),
-  (B 11 [(M 102240984 164103310),(M 54412104 363405998),(M 48507204 363405998),
-  (M 147275588 307408638),(M 49094596 145505073),(M 49095511 147275588)]),
-  (B 10 [(M 102240984 164103310),(M 102240984 315577118),(M 102534076 306716088),
-  (B 12 [(M 102240984 314688008),(M 48501676 360748803),(M 147965708 306716088),
-  (M 102236371 306718833)]),(M 49095511 147275588)]),(B 11 [(M 120842634 145499230),
-  (M 54412104 363403568),(M 48507204 363403568),(M 147965708 306716088),(M 49092166 145505073),
-  (M 49092166 147276503)])]),(M 102240984 307601858),(M 102536264 306716088),
-  (B 5 [(M 102240984 164099665),(B 2 [(M 120250929 145499230),(M 145499230 379152363),
-  (B 3 [(M 54701551 163218828),(M 163907733 312919913),
-  (B 4 [(B 10 [(K4 399 144 237058 40966 12504 20840 181536 216929)]),(M 147962305 306716088),
-  (M 54406576 147276503)])]),(B 10 [(M 54409006 163219733),(M 147962305 306716088),
-  (M 102534076 306716088),(M 145499230 307407738)])]),(M 102240984 307605503),
-  (B 4 [(M 105194684 306716088),(M 147965708 306716088),(M 49092166 362520228),
-  (B 3 [(M 54701551 147275598),(M 145505063 315376923),(M 54409006 363403578)]),
-  (M 49092166 147276503)]),(B 2 [(M 120250929 145499230),(B 10 [(M 169219945 306716088),
-  (M 49097699 147273400),(M 102534076 306716088),(M 49094611 145505063)]),(M 120839236 145505063),
-  (M 102240984 164099680)])]),(M 102240984 306716393)]),(B 6 [(B 17 [(M 126451109 306716088),
-  (B 3 [(M 147275588 312719403),(M 48501406 384663603),(B 8 [(M 147964493 306716088),
-  (M 56478854 360549498),(B 10 [(M 54412104 164102365),(M 145302370 306718833)])]),
-  (M 102240984 314688008),(M 48501406 169418973)]),(B 8 [(M 164104553 312719403),
-  (M 147964493 306716088),(B 16 [(M 54406276 164104553),(M 102238801 164203913),
-  (M 102236371 164104553)]),(M 164104553 360549498),(M 121136699 145302370)]),
-  (B 3 [(B 5 [(M 164102365 312719403),(M 102240984 164099935),(M 49096794 169512490),
-  (B 4 [(M 147273400 312719403),(M 49091866 147276803)])]),(M 48501406 384663603),
-  (M 48507239 384661173),(M 48501406 169418973),(B 10 [(M 54412109 147273400),
-  (M 54412109 164102365),(M 48507239 169416790)])]),(M 102240984 306716393)]),
-  (B 17 [(M 120250964 312916233),(M 104307734 312916233),(B 2 [(M 102240984 163312345),
-  (M 48501406 384663603),(B 4 [(M 147964493 306716088),(M 54701551 362520228),
-  (M 49096784 362517798),(M 54701551 147275598)]),(M 48501406 169418973),(M 49096784 169414045)]),
-  (B 2 [(B 8 [C,(M 145308503 306716088),(B 10 [(M 54701551 362520228),(M 145302370 306718833)])]),
-  (M 102240984 163312345),(M 48501406 384663603),(M 48501406 169418973),
-  (B 10 [(M 54701551 362520228),(M 49094596 169419878),(M 48507239 169416790)])]),
-  (M 102240984 306716393)]),(M 48501406 360748758),(B 10 [(M 120248776 145505028),
-  (B 15 [(M 54705196 163218828),(M 54705196 147275598),(B 2 [(M 169219945 306716088),
-  (M 49096794 169417690),(M 120250964 312919878)]),(M 48501406 145505343)]),
-  (B 15 [(B 3 [(M 147273400 312719403),(M 54406576 362520228),(M 54707384 362520228)]),
-  (M 54707394 147273400),(M 49392984 147273400),(M 48501406 145505343)]),
-  (B 2 [(B 16 [(M 54409021 164105463),(M 104305561 164105463),(M 145302370 306718833),
-  (M 102236371 306718833)]),(M 102240984 163312345),(M 120248791 145505028),
-  (B 3 [(M 169222133 306716088),(M 126452324 306716088)])]),(B 2 [(B 15 [(M 54409021 164105463),
-  (M 104305561 164105463),(M 48501406 145505343)]),(M 102240984 163312345),(M 120248791 145505028),
-  (M 120250964 145502845)])]),(B 17 [(B 3 [(M 169222133 306716088),(B 11 [(M 163218818 312723048),
-  (M 48501406 145505343),(M 54409921 163218818)]),(M 126452324 306716088),(M 120250964 312916548)]),
-  (B 4 [(M 102240984 314786153),(B 15 [(M 102531646 163218828),(M 104305546 307602138),
-  (M 48501406 145505343)]),(M 56478854 360746328),(M 104307744 312916538)]),
-  (B 5 [(M 102240984 164099935),(M 147964493 306716088),(M 49094596 360746328),
-  (M 104307734 307602138)]),(M 49096784 360746328),(M 48507239 360746328)]),
-  (B 17 [(M 120250964 145499200),(B 10 [(M 48501406 384663608),(M 104305546 312916238),
-  (B 2 [(M 169222133 306716088),(M 54411194 164103280),(M 120250974 145499200)]),
-  (M 102534091 306716088)]),(B 10 [(B 3 [(M 169219945 306716088),(M 54406576 378463458),
-  (M 54701566 147275588)]),(B 2 [(M 104307734 164099635),(M 169219945 306716088),
-  (M 120250974 145499200)]),(M 48501406 363405968),(M 102534091 306716088)]),
-  (B 2 [(B 10 [(M 54409006 164105468),(M 104305546 164105468),(M 48507239 145501945)]),
-  (M 102240984 163312345),(M 120248776 145505033),(M 120250974 145499200)]),
-  (M 102240984 306716393)]),(M 102536264 306716088)]),(B 2 [(B 10 [(B 15 [(M 145302400 314690448),
-  (M 163902835 312918978),(B 17 [(M 147275588 312723093),(M 164104553 312723093),
-  (M 102240984 306814538),(M 102240984 306716393)]),(B 4 [(M 104307699 163902835),
-  (M 120841419 147270985),(M 147275588 379149978)])]),(M 163902835 362520228),
-  (M 145302400 379349193),(B 11 [(B 17 [(M 54412104 362618678),(M 54412104 379447643),
-  (M 102240984 306716393)]),(M 120841419 147372760),(M 48504106 145308243),
-  (B 4 [(M 120841419 147270970),(M 120841419 147372775),(B 3 [(M 54705166 147275588),
-  (M 54406576 147276503),(M 147275588 312719448)])]),(M 102240984 306818183)]),
-  (M 145302400 306718833),(B 4 [(M 104307699 163902835),(B 12 [(M 102240984 164099935),
-  (M 104308914 163902835),(M 102238801 306716403),(M 102240984 306716393)]),(M 120841419 147270970),
-  (B 7 [(M 56477919 145302400),(M 120839236 147374958),
-  (B 6 [(B 11 [(K4 253953 8707 511 0 145024 153984 35924 103676)]),(M 48501676 360748763)]),
-  (M 102240984 306814538)]),(M 163902835 362520233)])]),(B 5 [(M 145302400 379349193),
-  (B 10 [(M 54409006 164105463),(M 102240984 164201725),(M 145302400 306718833),
-  (B 15 [(M 49095511 169418973),(M 49095511 147275598),(M 102238801 306716403)])]),
-  (M 102240984 164099935),(B 17 [(M 169418963 307405038),(M 147275588 307405038),
-  (M 102240984 306814538),(B 4 [(M 49096794 147369115),(M 147273400 307405038),
-  (M 147276803 307405038)]),(M 102240984 306716393)]),(B 15 [(M 49091866 169418973),
-  (M 145302400 306718833),(B 17 [(M 54411194 164099635),(M 102240984 306814538),
-  (M 102240984 306716393)]),(M 102240984 164099950)]),(B 12 [(M 49096784 384661173),
-  (M 49096784 362517798),(B 16 [(M 54406276 164104553),(M 145302400 379349198),
-  (M 121137884 145302400)]),(M 164104553 360549543),(M 102236371 164104553)])]),
-  (M 102240984 163312345),(M 145302400 378463458),(B 7 [(B 4 [(M 102240984 171287605),
-  (M 128223759 145302400),(M 56477919 145302400),(B 17 [(M 56472991 145504118),
-  (M 102240984 306716393)]),(M 102240984 314786153)]),(B 17 [(M 102240984 314786153),
-  (M 104307699 307405028),(B 3 [(M 54411204 147369115),(M 56472991 145504118)]),
-  (M 102240984 306716393)]),(M 102240984 163315990),(M 120252144 145302400),
-  (B 3 [(B 10 [(B 15 [(M 147273400 307405038),(M 48501376 169420188)]),(M 49094596 169419873),
-  (M 145302400 306718833)]),(B 6 [(M 54704266 163219728),(M 48501376 169420188)]),
-  (B 4 [(M 169223078 362520228),(M 54411194 362517798),(M 147275598 312719438)])]),
-  (M 102240984 306814538)]),(B 17 [(M 163218828 312719438),(B 5 [(B 11 [(M 163218828 315380288),
-  (M 48507204 363209168),(M 49095511 147275588)]),(B 10 [(M 163908678 314690438),
-  (M 49097694 362618678),(M 49095511 147275588)]),(M 147275588 379149978)]),
-  (B 4 [(M 104307699 307405028),(B 16 [(M 102240984 163312360),(M 49097699 147273400),
-  (M 102236371 163218828)]),(B 12 [(M 49096784 360746328),(M 104308914 307405028),
-  (M 102236371 163218828)]),(M 49096784 362517798)]),(B 5 [(B 11 [(M 169223088 307604558),
-  (M 102240984 307703918),(M 49095511 145504118)]),(B 3 [(M 163218828 313014683),
-  (M 163908678 312918968),(M 163908678 312916538)]),(M 102240984 307602128)]),
-  (M 102240984 306814538),(B 5 [(B 4 [(M 104307699 307408673),(M 49094596 362517798),
-  (M 49094596 147276503)]),(B 4 [(B 3 [(B 10 [(K4 253953 8707 511 0 35876 103532 145040 154032)]),
-  (M 163218828 312723083)]),(M 49092166 362520228),(M 49092166 147276503)]),
-  (B 4 [(M 104307699 163902850),(M 49097699 147273400),(M 49091866 147276803)])]),
-  (M 102240984 306716393)]),(B 15 [(B 5 [(M 163213900 363209178),(B 10 [(M 145302400 314690448),
-  (M 48504106 147965448)]),(M 120836806 147275598),(M 147275598 307405028)]),
-  (B 6 [(M 49096794 169414045),(M 145501930 307405038),(B 10 [(M 49096794 169417690),
-  (M 147273400 307405038)]),(M 102240984 164099950),(M 145504118 307405038)]),
-  (B 5 [(M 145302400 307604568),(B 10 [(M 49097694 169416790),(M 163213900 360847218)]),
-  (M 120836806 145504128),(M 145504128 307405028)]),(M 145302400 306718833),
-  (B 7 [(B 4 [(M 56475721 145308243),(M 56473291 145308243),(M 102240984 314786153)]),
-  (B 5 [(M 49094596 147374958),(M 49092166 147374958),(M 104307699 307405028)]),
-  (M 48504106 145308243),(M 48501676 145308243),(M 102240984 306814538)]),(M 102240984 163214215)]),
-  (B 15 [(M 163218818 312719448),(B 5 [(B 6 [(M 145302400 315576183),(M 49094596 360746328),
-  (M 145499200 379152398)]),(B 10 [(M 145302400 314690448),(M 48504106 147965448),
-  (M 49095511 147275598)]),(M 163218818 363206748)]),(B 4 [(M 49096794 147369115),
-  (M 147273400 307405038),(B 10 [(M 145501930 307405038),(M 48504106 147965448),
-  (M 49094611 147276498)]),(M 163218818 363206748)]),(B 5 [(M 145302400 307604568),
-  (B 3 [(M 163218818 313014693),(M 163908668 312918978),(M 163908668 312916548)]),
-  (M 145504128 379149968)]),(M 145302400 306718833),(B 7 [(B 4 [(M 56475721 145308243),
-  (M 56473291 145308243),(M 128222549 145302400)]),(B 5 [(M 49094596 147374958),
-  (M 49092166 147374958),(M 120841424 147369115)]),(M 48504106 145308243),(M 48501676 145308243),
-  (M 120250934 145302400)]),(M 163218818 360549543)])]),(M 102238831 306716088),
-  (B 17 [(B 3 [(B 5 [(M 163907723 312916233),(B 8 [(M 147962305 306716088),(M 163218818 360549498),
-  (M 169418963 307408683),(B 7 [(B 12 [(K4 253953 8707 511 0 35984 103856 145956 150636)]),
-  (M 120252179 145302370)])]),(M 120842669 312916233),(B 12 [(M 49097739 147270970),
-  (M 120252179 312916233),(M 163218818 360549498),(M 102236371 163218818)]),
-  (M 49091866 169418963)]),(B 6 [(B 4 [(M 145501930 314786118),(M 56473291 360748758),
-  (M 54704251 147276543),(M 128222549 145502875)]),(M 126452324 306716088),
-  (B 10 [(M 56475721 145505073),(M 49094596 145505073),(M 102238801 163219763)]),
-  (M 54701521 163218818)]),(M 169222133 306716088),(B 6 [(B 5 [(M 163907723 360746328),
-  (M 49097739 145499500),(M 120841424 145499500)]),(B 5 [(M 163907723 312919923),
-  (M 49092166 145505073)]),(B 5 [(B 7 [(B 12 [(K4 253953 8707 511 0 145924 150540 36008 103928)]),
-  (M 102531616 163218818)]),(M 120842669 145499200)])]),(M 126157079 306716088),
-  (B 4 [(B 6 [(M 56477919 145502875),(M 56478864 145499500),(M 56477919 145499200)]),
-  (B 5 [(M 147962305 306716088),(M 163218818 363206703),(M 171879353 306716088)]),
-  (M 54411204 147274345),(M 54412149 147270970)])]),(B 4 [(B 6 [(B 16 [(M 54411194 164099635),
-  (M 54411194 147369085),(M 104305516 169419908),(M 104303086 169418963)]),(M 56478854 360748758),
-  (M 56477909 360746328),(B 10 [(M 102240984 163217575),(M 49094596 145505073),
-  (M 56477909 145502890)]),(M 56477909 145499200)]),(B 7 [(B 5 [(M 147962305 306716088),
-  (M 120250929 147959875),(B 6 [(M 49096794 145502875),(M 120250929 145499500)]),
-  (M 49091866 171288848)]),(M 54412139 362618643),(M 54411194 362616213),
-  (B 12 [(M 49092166 147374958),(M 48507249 145499500),(M 54412139 147369400)]),
-  (M 54411194 147369085)]),(M 54412139 362520228),(M 54411194 362517798),
-  (B 8 [(M 169222133 306716088),(B 12 [(M 147965448 312916538),(M 48501676 147965448),
-  (M 54412139 147270985)]),(M 147276543 312719708),(M 147275598 312719408)])]),
-  (B 5 [(B 8 [(M 147275588 312719403),(M 147275588 379149933),(B 10 [(M 102240984 314691383),
-  (M 102240984 164103310),(M 48504106 145308243),(M 145305115 306716088)]),
-  (B 7 [(M 56477909 145302370),(B 3 [(B 12 [(K4 131568 131601 261632 0 9286 27850 37149 110886)]),
-  (M 102240984 314688008),(M 171879353 306716088)]),(M 104308949 163902805)])]),
-  (M 147964493 306716088),(B 6 [(M 102240984 164103310),(M 102240984 315577118),
-  (M 49094596 360746328),(M 49094596 145505073),(B 2 [(M 121134481 147276533),
-  (M 147276533 379152363),(M 102240984 164103325)])]),(M 104899439 306716088),
-  (B 8 [(B 10 [(M 169219945 306716088),(M 49096794 145502875),(M 102240984 163315990),
-  (M 49094611 147276533)]),(M 147275588 312719403),(M 147276533 307405308),
-  (M 147964508 306716088)])]),(B 4 [(B 6 [(B 16 [(M 54406276 164104553),(M 49096784 147369085),
-  (M 102238801 164105498),(M 102236371 164104553)]),(B 2 [C,(M 102240984 163217575),
-  (B 8 [(M 49096784 362616213),(M 49096784 147369085)]),(M 49096784 169414045)]),
-  (M 49097729 360748758),(M 49096784 360746328),(B 10 [(M 102240984 163217575),
-  (M 56475721 145505073),(M 49096784 145502890)])]),(M 147964493 306716088),(M 49097729 362520228),
-  (M 49096784 362517798),(B 10 [(M 102240984 163217575),(M 54409006 147276543),
-  (M 49097729 360748758),(B 12 [(M 54406576 147276543),(M 49096784 360746328),
-  (M 48504106 360549498),(M 49097729 147270985)]),(M 49096784 147274360)])]),
-  (B 5 [(B 12 [(M 120841419 312916538),(M 120841419 147270970),(M 102537479 306716088),
-  (M 145504118 379149933),(B 3 [(B 8 [C,(M 54706439 163902805)]),(M 164104553 312719403),
-  (M 120841419 312919913),(M 54406276 164104553)]),(M 102236371 164104553)]),
-  (M 145504118 307404993),(M 102240984 307605503),(M 102240984 307602128),
-  (B 12 [(B 4 [(M 104307699 312916538),(M 147965448 312916538),(M 49096794 147274345)]),
-  (M 49097739 147270970),(M 102537479 306716088),(M 145505063 307405308),(M 49092181 145505063)])]),
-  (B 6 [(B 3 [(M 169517378 306716088),(M 48507239 384663603),(M 48506294 384661173),
-  (B 10 [(M 54411204 147274345),(M 102240984 164103310),(M 48506294 169417735)]),
-  (M 48506294 169414045)]),(B 4 [(M 147374003 312916233),(M 54707384 362520228),
-  (M 54706439 362517798),(B 10 [(M 102240984 163217575),(M 49094596 147276543),
-  (M 54706439 147274360)]),(M 54706439 147270670)]),(M 48507239 360748758),(M 48506294 360746328),
-  (B 5 [(B 10 [(M 54409006 164105508),(M 120841419 147274345),(M 48506294 145502890)]),
-  (B 4 [(M 147962305 306716088),(M 48506294 363206703),(M 48506294 147959575)]),
-  (M 49094596 145505073),(M 49092166 145505073)])]),(M 102240984 306716393)]),
-  (M 102241019 306716088)])
+private theorem budget4_sum (k : ℕ) (hk : univ4.testBit k = true) :
+    ∑ i : Port, (degAt ring4_1 k i + degAt ring4_2 k i + degAt ring4_3 k i + degAt ring4_4 k i) ≤ 74 := by
+  have hklt : k < 85 := testBit_univ4_lt k hk
+  have hall := (List.all_eq_true.mp budget4_ok) k (List.mem_range.mpr hklt)
+  have hble :
+      (List.finRange 18).foldl
+        (fun acc i =>
+          acc + degAt ring4_1 k i + degAt ring4_2 k i + degAt ring4_3 k i + degAt ring4_4 k i) 0 ≤ 74 :=
+    Nat.ble_eq.mp hall
+  have hfold :
+      (List.finRange 18).foldl
+        (fun acc i =>
+          acc + degAt ring4_1 k i + degAt ring4_2 k i + degAt ring4_3 k i + degAt ring4_4 k i) 0 =
+      ∑ i : Port, (degAt ring4_1 k i + degAt ring4_2 k i + degAt ring4_3 k i + degAt ring4_4 k i) := by
+    have heq :
+        (fun acc (i : Port) =>
+          acc + degAt ring4_1 k i + degAt ring4_2 k i + degAt ring4_3 k i + degAt ring4_4 k i) =
+        (fun acc (i : Port) =>
+          acc + (degAt ring4_1 k i + degAt ring4_2 k i + degAt ring4_3 k i + degAt ring4_4 k i)) := by
+      funext acc i; omega
+    rw [heq, foldl_add_eq_sum, Nat.zero_add, ← Fin.sum_univ_def]
+  omega
 
 set_option maxHeartbeats 4000000 in
-theorem cert_valid_11 : checkCert (setPair m0 1 11) cert11 = true := by decide
-
+private theorem test_1_4 :
+    scan 8 [2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17] 3 6 false
+      ((univ2 &&& agree2 0 9) &&& agree2 1 4) [(1, 4), (0, 9)] = true := by
+  decide +kernel
 set_option maxHeartbeats 4000000 in
-theorem cert_valid_12 : checkCert (setPair m0 1 12) cert12 = true := by decide
-
+private theorem test_1_5 :
+    scan 8 [2, 3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17] 3 6 false
+      ((univ2 &&& agree2 0 9) &&& agree2 1 5) [(1, 5), (0, 9)] = true := by
+  decide +kernel
 set_option maxHeartbeats 4000000 in
-theorem cert_valid_13 : checkCert (setPair m0 1 13) cert13 = true := by decide
+private theorem test_1_6 :
+    scan 8 [2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17] 3 6 false
+      ((univ2 &&& agree2 0 9) &&& agree2 1 6) [(1, 6), (0, 9)] = true := by
+  decide +kernel
+set_option maxHeartbeats 4000000 in
+private theorem test_1_7 :
+    scan 8 [2, 3, 4, 5, 6, 8, 10, 11, 12, 13, 14, 15, 16, 17] 3 6 false
+      ((univ2 &&& agree2 0 9) &&& agree2 1 7) [(1, 7), (0, 9)] = true := by
+  decide +kernel
+set_option maxHeartbeats 4000000 in
+private theorem test_1_10 :
+    scan 8 [2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17] 2 7 true
+      ((univ2 &&& agree2 0 9) &&& agree2 1 10) [(1, 10), (0, 9)] = true := by
+  decide +kernel
+set_option maxHeartbeats 4000000 in
+private theorem test_1_11 :
+    scan 8 [2, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17] 2 7 true
+      ((univ2 &&& agree2 0 9) &&& agree2 1 11) [(1, 11), (0, 9)] = true := by
+  decide +kernel
+set_option maxHeartbeats 4000000 in
+private theorem test_1_12 :
+    scan 8 [2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 16, 17] 2 7 true
+      ((univ2 &&& agree2 0 9) &&& agree2 1 12) [(1, 12), (0, 9)] = true := by
+  decide +kernel
+set_option maxHeartbeats 4000000 in
+private theorem test_1_13 :
+    scan 8 [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 14, 15, 16, 17] 2 7 true
+      ((univ2 &&& agree2 0 9) &&& agree2 1 13) [(1, 13), (0, 9)] = true := by
+  decide +kernel
 
-/- ### 2. Short cycle cover transport and Tait 2-cover from two disjoint perfect matchings -/
+private theorem test_after_09 :
+    scan 9 [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17] 3 8 false
+      (univ2 &&& agree2 0 9) [(0, 9)] = true := by
+  rw [scan]
+  have hlt : Nat.blt 8 3 = false := by decide
+  rw [hlt, if_neg Bool.false_ne_true, List.all_eq_true]
+  intro j hj
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
+  rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · decide
+  · decide
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_4
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_5
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_6
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_7
+  · decide
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_10
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_11
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_12
+  · rw [Bool.or_eq_true]; exact Or.inr test_1_13
+  · decide
+  · decide
+  · decide
+  · decide
 
-def HasShortCover {V : Type*} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] : Prop :=
-  ∃ rows : List (Finset (Sym2 V)),
-    (∀ S ∈ rows, S ⊆ G.edgeFinset ∧ ∀ v, Even (S.filter (v ∈ ·)).card) ∧
-    (∀ e ∈ G.edgeFinset, ∃ S ∈ rows, e ∈ S) ∧
-    5 * (rows.map Finset.card).sum ≤ 7 * G.edgeFinset.card
+private theorem eraseNat_sublist (x : ℕ) (l : List ℕ) : (eraseNat x l).Sublist l := by
+  induction l with
+  | nil => simp [eraseNat]
+  | cons a t ih =>
+    unfold eraseNat
+    by_cases h : Nat.beq a x = true
+    · rw [if_pos h]; exact List.Sublist.cons a (List.Sublist.refl t)
+    · rw [if_neg h]; exact List.Sublist.cons_cons a ih
 
-lemma hasShortCover_of_iso {X Y : Type*} [Fintype X] [Fintype Y]
-    [DecidableEq X] [DecidableEq Y]
-    {G₁ : SimpleGraph X} {G₂ : SimpleGraph Y}
-    [DecidableRel G₁.Adj] [DecidableRel G₂.Adj]
-    (e : G₁ ≃g G₂) (h : HasShortCover G₁) : HasShortCover G₂ := by
+private theorem mem_eraseNat_iff {x y : ℕ} {l : List ℕ} (hd : l.Nodup) :
+    y ∈ eraseNat x l ↔ y ≠ x ∧ y ∈ l := by
+  induction l with
+  | nil => simp [eraseNat]
+  | cons a t ih =>
+    obtain ⟨ha, ht⟩ := List.nodup_cons.mp hd
+    unfold eraseNat
+    by_cases h : Nat.beq a x = true
+    · rw [if_pos h]
+      have heq : a = x := Nat.eq_of_beq_eq_true h
+      subst heq
+      simp only [List.mem_cons]
+      constructor
+      · intro hyt
+        exact ⟨fun hy => ha (hy ▸ hyt), Or.inr hyt⟩
+      · rintro ⟨hyx, rfl | hyt⟩
+        · exact absurd rfl hyx
+        · exact hyt
+    · rw [if_neg h]
+      have hne : a ≠ x := fun he => h (Nat.beq_eq.mpr he)
+      simp only [List.mem_cons, ih ht]
+      constructor
+      · rintro (rfl | ⟨hyx, hyt⟩)
+        · exact ⟨hne, Or.inl rfl⟩
+        · exact ⟨hyx, Or.inr hyt⟩
+      · rintro ⟨hyx, rfl | hyt⟩
+        · exact Or.inl rfl
+        · exact Or.inr ⟨hyx, hyt⟩
+
+private theorem count_filter_eraseNat (p : ℕ → Bool) {x : ℕ} {l : List ℕ}
+    (hd : l.Nodup) (hx : x ∈ l) :
+    ((eraseNat x l).filter p).length + (if p x then 1 else 0) = (l.filter p).length := by
+  induction l with
+  | nil => cases hx
+  | cons a t ih =>
+    obtain ⟨_, ht⟩ := List.nodup_cons.mp hd
+    unfold eraseNat
+    by_cases h : Nat.beq a x = true
+    · rw [if_pos h]
+      have heq : a = x := Nat.eq_of_beq_eq_true h
+      subst heq
+      simp only [List.filter_cons]
+      cases p a <;> simp
+    · rw [if_neg h]
+      have hne : a ≠ x := fun he => h (Nat.beq_eq.mpr he)
+      have hxt : x ∈ t := (List.mem_cons.mp hx).resolve_left hne.symm
+      have hih := ih ht hxt
+      simp only [List.filter_cons]
+      cases p a <;> simp <;> omega
+
+private theorem foldl_land_testBit (acc : List (ℕ × ℕ)) (init k : ℕ) :
+    (acc.foldl (fun z p => z &&& agree4 p.1 p.2) init).testBit k = true ↔
+      init.testBit k = true ∧ ∀ p ∈ acc, (agree4 p.1 p.2).testBit k = true := by
+  induction acc generalizing init with
+  | nil => simp
+  | cons a t ih =>
+    simp only [List.foldl_cons, ih, Nat.testBit_and, Bool.and_eq_true, List.mem_cons]
+    constructor
+    · rintro ⟨⟨hi, ha⟩, ht⟩
+      refine ⟨hi, fun p hp => ?_⟩
+      rcases hp with rfl | hp
+      · exact ha
+      · exact ht p hp
+    · rintro ⟨hi, hall⟩
+      exact ⟨⟨hi, hall a (Or.inl rfl)⟩, fun p hp => hall p (Or.inr hp)⟩
+
+private theorem agree2_symm (a b : ℕ) : agree2 a b = agree2 b a := by
+  unfold agree2
+  rw [Nat.xor_comm (spoke2_1 a), Nat.xor_comm (spoke2_2 a)]
+
+private theorem agree4_symm (a b : ℕ) : agree4 a b = agree4 b a := by
+  unfold agree4
+  rw [Nat.xor_comm (spoke4_1 a), Nat.xor_comm (spoke4_2 a),
+      Nat.xor_comm (spoke4_3 a), Nat.xor_comm (spoke4_4 a)]
+
+private def crossingL (mN : ℕ → ℕ) (l : List ℕ) : Finset ℕ :=
+  l.toFinset.filter fun i => sideN i = true ∧ sideN (mN i) = false
+
+private theorem crossingL_card_le_filter (mN : ℕ → ℕ) (l : List ℕ) :
+    (crossingL mN l).card ≤ (l.filter sideN).length := by
+  have hsub : crossingL mN l ⊆ (l.filter sideN).toFinset := by
+    intro x hx
+    obtain ⟨hxl, hxs, _⟩ := mem_filter.mp hx
+    exact List.mem_toFinset.mpr (List.mem_filter.mpr ⟨List.mem_toFinset.mp hxl, hxs⟩)
+  exact (card_le_card hsub).trans (List.toFinset_card_le _)
+
+private theorem drop_pair_L (mN : ℕ → ℕ) (hm : Function.Involutive mN)
+    (i : ℕ) (l : List ℕ) (hd : (i :: l).Nodup) :
+    (crossingL mN (i :: l)).card ≤ (crossingL mN (eraseNat (mN i) l)).card + costN i (mN i) := by
+  let S := crossingL mN (eraseNat (mN i) l)
+  have hi_nodup := List.nodup_cons.mp hd
+  have keep (x : ℕ) (hx : x ∈ crossingL mN (i :: l)) (hi : x ≠ i) (hj : x ≠ mN i) : x ∈ S := by
+    obtain ⟨ha, hb⟩ := mem_filter.mp hx
+    have hxl := (List.mem_cons.mp (List.mem_toFinset.mp ha)).resolve_left hi
+    exact mem_filter.mpr ⟨List.mem_toFinset.mpr ((mem_eraseNat_iff hi_nodup.2).mpr ⟨hj, hxl⟩), hb⟩
+  by_cases he : sideN i = sideN (mN i)
+  · simp only [costN, he, beq_self_eq_true, ↓reduceIte, Nat.add_zero]
+    apply card_le_card
+    intro x hx
+    have h := (mem_filter.mp hx).2
+    apply keep x hx
+    · intro hxi; subst hxi; exact (fun h => Bool.noConfusion h) (h.1.symm.trans (he.trans h.2))
+    · intro hxm; subst hxm; rw [hm] at h; exact (fun h => Bool.noConfusion h) (h.1.symm.trans (he.symm.trans h.2))
+  · have hc : costN i (mN i) = 1 := by simp [costN, he]
+    rw [hc]
+    by_cases hsi : sideN i = true
+    · have hsm : sideN (mN i) = false := by
+        cases h : sideN (mN i)
+        · rfl
+        · exact (he (hsi.trans h.symm)).elim
+      have sub : crossingL mN (i :: l) ⊆ insert i S := by
+        intro x hx
+        by_cases hxi : x = i
+        · exact mem_insert.mpr (Or.inl hxi)
+        · apply mem_insert.mpr; right
+          apply keep x hx hxi
+          intro hxm; subst hxm
+          have h := (mem_filter.mp hx).2.1
+          rw [hsm] at h; cases h
+      exact (card_le_card sub).trans (card_insert_le _ _)
+    · have hsi' : sideN i = false := Bool.eq_false_iff.mpr hsi
+      have sub : crossingL mN (i :: l) ⊆ insert (mN i) S := by
+        intro x hx
+        by_cases hxm : x = mN i
+        · exact mem_insert.mpr (Or.inl hxm)
+        · apply mem_insert.mpr; right
+          apply keep x hx _ hxm
+          intro hxi; subst hxi
+          have h := (mem_filter.mp hx).2.1
+          rw [hsi'] at h; cases h
+      exact (card_le_card sub).trans (card_insert_le _ _)
+
+private theorem sound (mN : ℕ → ℕ) (hm : Function.Involutive mN)
+    (hn : ∀ i, i < 18 → mN i ≠ i)
+    (ha : ∀ i, i < 18 → allowedN i (mN i) = true)
+    (n : ℕ) (l : List ℕ) (b nL : ℕ) (crossed : Bool) (z2 : ℕ) (acc : List (ℕ × ℕ))
+    (hl18 : ∀ x ∈ l, x < 18)
+    (hd : l.Nodup)
+    (hsort : l.Pairwise (· < ·))
+    (hc : ∀ x ∈ l, mN x ∈ l)
+    (hb : b ≤ (crossingL mN l).card)
+    (hnL : (l.filter sideN).length = nL)
+    (hcr : crossed = false → ∀ x ∈ l, sideN x = true → sideN (mN x) = false →
+      (∀ y ∈ l, y < x → sideN y = true → sideN (mN y) = true) → mN x ≤ 13)
+    (hacc : ∀ x < 18, x ∉ l → (x, mN x) ∈ acc ∨ (mN x, x) ∈ acc)
+    (ok : scan n l b nL crossed z2 acc = true) :
+    (∃ k, z2.testBit k = true ∧ ∀ x ∈ l, (agree2 x (mN x)).testBit k = true) ∨
+    (∃ k, univ4.testBit k = true ∧ ∀ x < 18, (agree4 x (mN x)).testBit k = true) := by
+  induction n generalizing l b nL crossed z2 acc with
+  | zero => simp [scan] at ok
+  | succ n ih =>
+    cases l with
+    | nil =>
+      have hb0 : b = 0 := by
+        simp [crossingL] at hb
+        omega
+      have hbeq0 : Nat.beq 0 0 = true := rfl
+      simp only [scan, hb0, hbeq0, Bool.not_true, Bool.false_or, Bool.or_eq_true,
+        Bool.not_eq_true'] at ok
+      rcases ok with hz2 | hch
+      · have hne : z2 ≠ 0 := fun h => by rw [h] at hz2; cases hz2
+        have hex : ∃ k, z2.testBit k = true := by
+          by_contra! hall
+          apply hne
+          apply Nat.eq_of_testBit_eq
+          intro k
+          simpa using hall k
+        obtain ⟨k, hk⟩ := hex
+        exact Or.inl ⟨k, hk, fun _ h => absurd h List.not_mem_nil⟩
+      · have hne : check4 acc ≠ 0 := fun h => by rw [h] at hch; cases hch
+        have hex : ∃ k, (check4 acc).testBit k = true := by
+          by_contra! hall
+          apply hne
+          apply Nat.eq_of_testBit_eq
+          intro k
+          simpa using hall k
+        obtain ⟨k, hk⟩ := hex
+        rw [check4, foldl_land_testBit] at hk
+        refine Or.inr ⟨k, hk.1, fun x hx => ?_⟩
+        rcases hacc x hx List.not_mem_nil with h1 | h2
+        · exact hk.2 (x, mN x) h1
+        · rw [agree4_symm]
+          exact hk.2 (mN x, x) h2
+    | cons i l =>
+      have hnb : Nat.blt nL b = false := by
+        by_contra h
+        have hlt : nL < b := Nat.blt_eq.mp (Bool.eq_true_of_not_eq_false h)
+        have hle := hb.trans (crossingL_card_le_filter mN (i :: l))
+        omega
+      rw [scan, hnb, if_neg Bool.false_ne_true, List.all_eq_true] at ok
+      have hi18 : i < 18 := hl18 i (List.mem_cons_self)
+      have hi_nodup := List.nodup_cons.mp hd
+      have hi_sort := List.pairwise_cons.mp hsort
+      have hj : mN i ∈ l := (List.mem_cons.mp (hc i List.mem_cons_self)).resolve_left (hn i hi18)
+      have step := ok (mN i) hj
+      have hai : allowedN i (mN i) = true := ha i hi18
+      simp only [hai, Bool.not_true, Bool.false_or] at step
+      have hguard : (!crossed && (sideN i != sideN (mN i)) && !(Nat.ble (mN i) 13)) = false := by
+        cases hcb : crossed
+        · cases hdiff : (sideN i != sideN (mN i))
+          · simp
+          · have hilt : i < mN i := hi_sort.1 (mN i) hj
+            have hsi : sideN i = true := by
+              by_contra hsf
+              have h9i : 9 ≤ i := by
+                by_contra hlt9
+                exact hsf (Nat.blt_eq.mpr (by omega))
+              have hsmf : sideN (mN i) = false :=
+                Bool.eq_false_iff.mpr fun h => by have := Nat.blt_eq.mp h; omega
+              have hsif : sideN i = false := Bool.eq_false_iff.mpr hsf
+              rw [hsif, hsmf] at hdiff
+              simp at hdiff
+            have hsm : sideN (mN i) = false := by
+              cases h : sideN (mN i)
+              · rfl
+              · rw [hsi, h] at hdiff; simp at hdiff
+            have hle13 : mN i ≤ 13 :=
+              hcr hcb i List.mem_cons_self hsi hsm fun y hy hlt _ => by
+                rcases List.mem_cons.mp hy with rfl | hyl
+                · exact absurd rfl (Nat.ne_of_lt hlt)
+                · exact absurd (hi_sort.1 y hyl) (Nat.not_lt.mpr hlt.le)
+            have hble : Nat.ble (mN i) 13 = true := Nat.ble_eq.mpr hle13
+            simp [hble]
+        · simp
+      rw [hguard, if_neg Bool.false_ne_true] at step
+      have hsub := eraseNat_sublist (mN i) l
+      have hl18' : ∀ x ∈ eraseNat (mN i) l, x < 18 :=
+        fun x hx => hl18 x (List.mem_cons_of_mem i (hsub.subset hx))
+      have hd' : (eraseNat (mN i) l).Nodup := hi_nodup.2.sublist hsub
+      have hsort' : (eraseNat (mN i) l).Pairwise (· < ·) := hi_sort.2.sublist hsub
+      have hc' : ∀ x ∈ eraseNat (mN i) l, mN x ∈ eraseNat (mN i) l := by
+        intro x hx
+        obtain ⟨hne, hxl⟩ := (mem_eraseNat_iff hi_nodup.2).mp hx
+        have hmi : mN x ≠ i := fun h => hne ((hm x).symm.trans (congrArg mN h))
+        exact (mem_eraseNat_iff hi_nodup.2).mpr
+          ⟨fun h => hi_nodup.1 (hm.injective h ▸ hxl),
+           (List.mem_cons.mp (hc x (List.mem_cons_of_mem i hxl))).resolve_left hmi⟩
+      have hb' : b - costN i (mN i) ≤ (crossingL mN (eraseNat (mN i) l)).card :=
+        Nat.sub_le_iff_le_add.mpr (hb.trans (drop_pair_L mN hm i l hd))
+      have hnL' : ((eraseNat (mN i) l).filter sideN).length =
+          nL - ((if sideN i then 1 else 0) + (if sideN (mN i) then 1 else 0)) := by
+        have h1 := count_filter_eraseNat sideN hi_nodup.2 hj
+        have h2 : ((i :: l).filter sideN).length = (l.filter sideN).length + (if sideN i then 1 else 0) := by
+          simp only [List.filter_cons]
+          cases sideN i <;> simp
+        omega
+      have hcr' : (crossed || (sideN i != sideN (mN i))) = false →
+          ∀ x ∈ eraseNat (mN i) l, sideN x = true → sideN (mN x) = false →
+          (∀ y ∈ eraseNat (mN i) l, y < x → sideN y = true → sideN (mN y) = true) →
+          mN x ≤ 13 := by
+        intro hor x hx hxs hxm hmin
+        rw [Bool.or_eq_false_iff] at hor
+        obtain ⟨hcb, hsame⟩ := hor
+        have hseq : sideN i = sideN (mN i) := by
+          revert hsame
+          cases sideN i <;> cases sideN (mN i) <;> decide
+        apply hcr hcb x (List.mem_cons_of_mem i (hsub.subset hx)) hxs hxm
+        intro y hy hyx hys
+        rcases List.mem_cons.mp hy with rfl | hyl
+        · rw [← hseq]; exact hys
+        · by_cases hym : y = mN i
+          · subst hym
+            rw [hm, hseq]; exact hys
+          · exact hmin y ((mem_eraseNat_iff hi_nodup.2).mpr ⟨hym, hyl⟩) hyx hys
+      have hacc' : ∀ x < 18, x ∉ eraseNat (mN i) l →
+          (x, mN x) ∈ (i, mN i) :: acc ∨ (mN x, x) ∈ (i, mN i) :: acc := by
+        intro x hx hxn
+        by_cases hxi : x = i
+        · subst hxi; exact Or.inl List.mem_cons_self
+        by_cases hxm : x = mN i
+        · subst hxm; rw [hm]; exact Or.inr List.mem_cons_self
+        have hxnil : x ∉ i :: l := by
+          intro hmem
+          have hxl := (List.mem_cons.mp hmem).resolve_left hxi
+          exact hxn ((mem_eraseNat_iff hi_nodup.2).mpr ⟨hxm, hxl⟩)
+        rcases hacc x hx hxnil with h1 | h2
+        · exact Or.inl (List.mem_cons_of_mem _ h1)
+        · exact Or.inr (List.mem_cons_of_mem _ h2)
+      rcases ih _ _ _ _ _ _ hl18' hd' hsort' hc' hb' hnL' hcr' hacc' step with
+        ⟨k, hk, rest⟩ | hr
+      · rw [Nat.testBit_and, Bool.and_eq_true] at hk
+        refine Or.inl ⟨k, hk.1, fun x hx => ?_⟩
+        rcases List.mem_cons.mp hx with rfl | hxl
+        · exact hk.2
+        by_cases hxm : x = mN i
+        · rw [hxm, hm, agree2_symm]
+          exact hk.2
+        · exact rest x ((mem_eraseNat_iff hi_nodup.2).mpr ⟨hxm, hxl⟩)
+      · exact Or.inr hr
+
+private theorem chosen (m : Port → Port) (hm : Function.Involutive m)
+    (hn : ∀ i, m i ≠ i)
+    (hm0 : m ⟨0, by decide⟩ = ⟨9, by decide⟩)
+    (ha : ∀ i : Port, allowedN i.val (m i).val = true)
+    (hb : 4 ≤ (crossingL (fun x => if h : x < 18 then (m ⟨x, h⟩).val else x) portsN).card)
+    (hfirst : ∀ x : Port, side x = true → x.val ≠ 0 → side (m x) = false →
+      (∀ y : Port, y.val ≠ 0 → y.val < x.val → side y = true → side (m y) = true) →
+      (m x).val ≤ 13) :
+    (∃ r s : Port → Bool,
+      (∀ i, (r i || s i) = true) ∧
+      (∀ i, ((r i ^^ r (prv i)) || (s i ^^ s (prv i))) = true) ∧
+      (∀ i, (r i ^^ r (prv i)) = (r (m i) ^^ r (prv (m i)))) ∧
+      (∀ i, (s i ^^ s (prv i)) = (s (m i) ^^ s (prv (m i))))) ∨
+    (∃ r1 r2 r3 r4 : Port → Bool,
+      (∀ i, (((r1 i || r2 i) || r3 i) || r4 i) = true) ∧
+      (∀ i, ((((r1 i ^^ r1 (prv i)) || (r2 i ^^ r2 (prv i))) ||
+              (r3 i ^^ r3 (prv i))) || (r4 i ^^ r4 (prv i))) = true) ∧
+      (∀ i, (r1 i ^^ r1 (prv i)) = (r1 (m i) ^^ r1 (prv (m i)))) ∧
+      (∀ i, (r2 i ^^ r2 (prv i)) = (r2 (m i) ^^ r2 (prv (m i)))) ∧
+      (∀ i, (r3 i ^^ r3 (prv i)) = (r3 (m i) ^^ r3 (prv (m i)))) ∧
+      (∀ i, (r4 i ^^ r4 (prv i)) = (r4 (m i) ^^ r4 (prv (m i)))) ∧
+      ∑ i : Port,
+        (((r1 i).toNat + (r1 (prv i)).toNat + (r1 i ^^ r1 (prv i)).toNat) +
+         ((r2 i).toNat + (r2 (prv i)).toNat + (r2 i ^^ r2 (prv i)).toNat) +
+         ((r3 i).toNat + (r3 (prv i)).toNat + (r3 i ^^ r3 (prv i)).toNat) +
+         ((r4 i).toNat + (r4 (prv i)).toNat + (r4 i ^^ r4 (prv i)).toNat)) ≤ 74) := by
+  let mN (x : ℕ) : ℕ := if h : x < 18 then (m ⟨x, h⟩).val else x
+  have hmN_val (i : Port) : mN i.val = (m i).val := by simp [mN, i.isLt]
+  have hmN_lt (x : ℕ) (hx : x < 18) : mN x < 18 := by simp [mN, hx]
+  have hmN_inv : Function.Involutive mN := by
+    intro x
+    by_cases hx : x < 18
+    · simp only [mN, hx, ↓reduceDIte, Fin.is_lt, Fin.eta]
+      rw [hm]
+    · simp [mN, hx]
+  have hmN_ne (x : ℕ) (hx : x < 18) : mN x ≠ x := by
+    simp only [mN, hx, ↓reduceDIte]
+    exact fun h => hn ⟨x, hx⟩ (Fin.ext h)
+  have hmN_a (x : ℕ) (hx : x < 18) : allowedN x (mN x) = true := by
+    simp only [mN, hx, ↓reduceDIte]
+    exact ha ⟨x, hx⟩
+  have hmN0 : mN 0 = 9 := by
+    simpa [mN] using congrArg Fin.val hm0
+  have hmN9 : mN 9 = 0 := by
+    rw [← hmN0, hmN_inv]
+  let l0 : List ℕ := [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17]
+  have hl0_sub : ∀ x, x ∈ l0 ↔ x < 18 ∧ x ≠ 0 ∧ x ≠ 9 := by
+    intro x
+    simp only [l0, List.mem_cons, List.not_mem_nil, or_false]
+    omega
+  have hl0_18 : ∀ x ∈ l0, x < 18 := fun x hx => ((hl0_sub x).mp hx).1
+  have hl0_nd : l0.Nodup := by decide
+  have hl0_sort : l0.Pairwise (· < ·) := by decide
+  have hl0_cl : ∀ x ∈ l0, mN x ∈ l0 := by
+    intro x hx
+    obtain ⟨hx18, hx0, hx9⟩ := (hl0_sub x).mp hx
+    refine (hl0_sub (mN x)).mpr ⟨hmN_lt x hx18, ?_, ?_⟩
+    · intro h; exact hx9 ((hmN_inv x).symm.trans (by rw [h, hmN0]))
+    · intro h; exact hx0 ((hmN_inv x).symm.trans (by rw [h, hmN9]))
+  have hl0_b : 3 ≤ (crossingL mN l0).card := by
+    have hdrop := drop_pair_L mN hmN_inv 0 [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17] (by decide)
+    have her : eraseNat (mN 0) [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17] = l0 := by
+      rw [hmN0]; decide
+    have hcost : costN 0 (mN 0) = 1 := by rw [hmN0]; decide
+    rw [her, hcost] at hdrop
+    change 4 ≤ (crossingL mN (0 :: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17])).card at hb
+    omega
+  have hl0_nL : (l0.filter sideN).length = 8 := by decide
+  have hl0_cr : false = false → ∀ x ∈ l0, sideN x = true → sideN (mN x) = false →
+      (∀ y ∈ l0, y < x → sideN y = true → sideN (mN y) = true) → mN x ≤ 13 := by
+    intro _ x hx hxs hxm hmin
+    obtain ⟨hx18, hx0, _⟩ := (hl0_sub x).mp hx
+    have hxm' : side (m ⟨x, hx18⟩) = false := by
+      change sideN (m ⟨x, hx18⟩).val = false
+      rw [← hmN_val ⟨x, hx18⟩]
+      exact hxm
+    have h1 := hfirst ⟨x, hx18⟩ hxs hx0 hxm'
+      (fun y hy0 hyx hys => by
+        have hyl0 : y.val ∈ l0 := (hl0_sub y.val).mpr
+          ⟨y.isLt, hy0, fun hy9 => by
+            have : sideN y.val = false := by rw [hy9]; decide
+            exact Bool.noConfusion (hys.symm.trans this)⟩
+        change sideN (m y).val = true
+        rw [← hmN_val y]
+        exact hmin y.val hyl0 hyx hys)
+    rw [hmN_val ⟨x, hx18⟩]
+    exact h1
+  have hl0_acc : ∀ x < 18, x ∉ l0 → (x, mN x) ∈ [(0, 9)] ∨ (mN x, x) ∈ [(0, 9)] := by
+    intro x hx hxn
+    have hcases : x = 0 ∨ x = 9 := by
+      by_contra h
+      push Not at h
+      exact hxn ((hl0_sub x).mpr ⟨hx, h.1, h.2⟩)
+    rcases hcases with rfl | rfl
+    · exact Or.inl (by simp [hmN0])
+    · exact Or.inr (by simp [hmN9])
+  rcases sound mN hmN_inv hmN_ne hmN_a 9 l0 3 8 false (univ2 &&& agree2 0 9) [(0, 9)]
+      hl0_18 hl0_nd hl0_sort hl0_cl hl0_b hl0_nL hl0_cr hl0_acc test_after_09 with
+      ⟨k, hk, hall⟩ | ⟨k, hk, hall⟩
+  · rw [Nat.testBit_and, Bool.and_eq_true] at hk
+    have hfull : ∀ i : Port, (agree2 i.val (m i).val).testBit k = true := by
+      intro i
+      rw [← hmN_val]
+      by_cases hi0 : i.val = 0
+      · rw [hi0, hmN0]; exact hk.2
+      by_cases hi9 : i.val = 9
+      · rw [hi9, hmN9, agree2_symm]; exact hk.2
+      exact hall i.val ((hl0_sub i.val).mpr ⟨i.isLt, hi0, hi9⟩)
+    have compat (i : Port) :
+        (spoke2_1 i.val).testBit k = (spoke2_1 (m i).val).testBit k ∧
+        (spoke2_2 i.val).testBit k = (spoke2_2 (m i).val).testBit k := by
+      have e := hfull i
+      simp only [agree2, Nat.testBit_xor, Nat.testBit_or, hk.1] at e
+      generalize (spoke2_1 i.val).testBit k = a, (spoke2_1 (m i).val).testBit k = b,
+        (spoke2_2 i.val).testBit k = c, (spoke2_2 (m i).val).testBit k = d at e ⊢
+      revert e
+      exact (by decide : ∀ a b c d : Bool, (true ^^ ((a ^^ b) || (c ^^ d))) = true →
+        a = b ∧ c = d) a b c d
+    refine Or.inl ⟨fun i => (ring2_1 i.val).testBit k, fun i => (ring2_2 i.val).testBit k, ?_, ?_, ?_, ?_⟩
+    · intro i; rw [← Nat.testBit_or, (valid2 i).1, hk.1]
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← (valid2 i).2.2.1, ← (valid2 i).2.2.2,
+          ← Nat.testBit_or, (valid2 i).2.1, hk.1]
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← (valid2 i).2.2.1, ← (valid2 (m i)).2.2.1]
+      exact (compat i).1
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← (valid2 i).2.2.2, ← (valid2 (m i)).2.2.2]
+      exact (compat i).2
+  · have compat4 (i : Port) :
+        (spoke4_1 i.val).testBit k = (spoke4_1 (m i).val).testBit k ∧
+        (spoke4_2 i.val).testBit k = (spoke4_2 (m i).val).testBit k ∧
+        (spoke4_3 i.val).testBit k = (spoke4_3 (m i).val).testBit k ∧
+        (spoke4_4 i.val).testBit k = (spoke4_4 (m i).val).testBit k := by
+      have e := hall i.val i.isLt
+      rw [hmN_val] at e
+      simp only [agree4, Nat.testBit_xor, Nat.testBit_or, hk] at e
+      generalize (spoke4_1 i.val).testBit k = a1, (spoke4_1 (m i).val).testBit k = b1,
+        (spoke4_2 i.val).testBit k = a2, (spoke4_2 (m i).val).testBit k = b2,
+        (spoke4_3 i.val).testBit k = a3, (spoke4_3 (m i).val).testBit k = b3,
+        (spoke4_4 i.val).testBit k = a4, (spoke4_4 (m i).val).testBit k = b4 at e ⊢
+      revert e
+      exact (by decide : ∀ a1 b1 a2 b2 a3 b3 a4 b4 : Bool,
+        (true ^^ ((((a1 ^^ b1) || (a2 ^^ b2)) || (a3 ^^ b3)) || (a4 ^^ b4))) = true →
+        a1 = b1 ∧ a2 = b2 ∧ a3 = b3 ∧ a4 = b4) a1 b1 a2 b2 a3 b3 a4 b4
+    refine Or.inr
+      ⟨fun i => (ring4_1 i.val).testBit k, fun i => (ring4_2 i.val).testBit k,
+       fun i => (ring4_3 i.val).testBit k, fun i => (ring4_4 i.val).testBit k,
+       ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro i
+      rw [← Nat.testBit_or, ← Nat.testBit_or, ← Nat.testBit_or, (valid4 i).1, hk]
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← Nat.testBit_xor, ← Nat.testBit_xor,
+          ← (valid4 i).2.2.1, ← (valid4 i).2.2.2.1, ← (valid4 i).2.2.2.2.1, ← (valid4 i).2.2.2.2.2,
+          ← Nat.testBit_or, ← Nat.testBit_or, ← Nat.testBit_or, (valid4 i).2.1, hk]
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← (valid4 i).2.2.1, ← (valid4 (m i)).2.2.1]
+      exact (compat4 i).1
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← (valid4 i).2.2.2.1, ← (valid4 (m i)).2.2.2.1]
+      exact (compat4 i).2.1
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← (valid4 i).2.2.2.2.1, ← (valid4 (m i)).2.2.2.2.1]
+      exact (compat4 i).2.2.1
+    · intro i
+      rw [← Nat.testBit_xor, ← Nat.testBit_xor, ← (valid4 i).2.2.2.2.2, ← (valid4 (m i)).2.2.2.2.2]
+      exact (compat4 i).2.2.2
+    · exact budget4_sum k hk
+
+private theorem rot (i : Port) :
+    nxt (prv i) = i ∧ prv (nxt i) = i ∧ nxt i ≠ prv i ∧
+    side (nxt i) = side i ∧ side (prv i) = side i := by
+  revert i
+  decide +kernel
+
+private theorem indexCycle {V : Type} {F : SimpleGraph V} {u : V}
+    (p : F.Walk u u) (hp : p.IsCycle) (hl : p.length = 9) :
+    ∃ f : Fin 9 ↪ V, (∀ x, x ∈ p.toSubgraph.verts ↔ ∃ i, f i = x) ∧
+      ∀ i, F.Adj (f i) (f (i + 1)) := by
+  let f : Fin 9 ↪ V := ⟨fun i => p.getVert i.val, by
+    intro i j h
+    apply Fin.ext
+    apply hp.getVert_injOn' _ _ h
+    · change i.val ≤ p.length - 1; omega
+    · change j.val ≤ p.length - 1; omega⟩
+  refine ⟨f, ?_, ?_⟩
+  · intro x
+    rw [Walk.mem_verts_toSubgraph]
+    constructor
+    · intro hx
+      obtain ⟨i, hi, hb⟩ := Walk.mem_support_iff_exists_getVert.mp hx
+      by_cases h : i < 9
+      · exact ⟨⟨i, h⟩, hi⟩
+      have he : i = p.length := by omega
+      refine ⟨0, ?_⟩
+      change p.getVert 0 = x
+      simpa [he] using hi
+    · rintro ⟨i, rfl⟩
+      exact Walk.getVert_mem_support p _
+  · intro i
+    have he : f (i + 1) = p.getVert (i.val + 1) := by
+      change p.getVert ((i.val + 1) % 9) = _
+      by_cases h : i.val + 1 < 9
+      · rw [Nat.mod_eq_of_lt h]
+      have hi : i.val + 1 = 9 := by omega
+      rw [hi, show 9 % 9 = 0 by decide, ← hl]
+      simp
+    rw [he]
+    exact p.adj_getVert_succ (by omega : i.val < p.length)
+
+private def toPort : Fin 9 ⊕ Fin 9 ≃ Port where
+  toFun
+    | .inl i => ⟨i.val, by omega⟩
+    | .inr i => ⟨i.val + 9, by omega⟩
+  invFun i :=
+    if h : i.val < 9 then .inl ⟨i.val, h⟩
+    else .inr ⟨i.val - 9, by omega⟩
+  left_inv := by
+    rintro (i | i) <;> simp [i.isLt]
+  right_inv := by
+    intro i
+    apply Fin.ext
+    by_cases h : i.val < 9
+    · simp [h]
+    · simp [h]; omega
+
+private theorem label {V : Type} {F : SimpleGraph V} {u v : V}
+    (p : F.Walk u u) (q : F.Walk v v) (hp : p.IsCycle) (hq : q.IsCycle)
+    (hl : p.length = 9) (hr : q.length = 9)
+    (hd : Disjoint p.toSubgraph.verts q.toSubgraph.verts)
+    (hu : ∀ a, a ∈ p.toSubgraph.verts ∨ a ∈ q.toSubgraph.verts) :
+    ∃ e : Port ≃ V, (∀ i, F.Adj (e i) (e (nxt i))) ∧
+      ∀ i, e i ∈ p.toSubgraph.verts ↔ side i = true := by
+  obtain ⟨f, hf, af⟩ := indexCycle p hp hl
+  obtain ⟨g, hg, ag⟩ := indexCycle q hq hr
+  have left (i) := (hf (f i)).mpr ⟨i, rfl⟩
+  have right (j) := (hg (g j)).mpr ⟨j, rfl⟩
+  have ne (i j) : f i ≠ g j := fun h => Set.disjoint_left.mp hd (left i) (h.symm ▸ right j)
+  let a : Fin 9 ⊕ Fin 9 → V := Sum.elim f g
+  have bij : Function.Bijective a := by
+    constructor
+    · rintro (i | i) (j | j) h
+      · exact congrArg Sum.inl (f.injective h)
+      · exact (ne i j h).elim
+      · exact (ne j i h.symm).elim
+      · exact congrArg Sum.inr (g.injective h)
+    · intro x
+      rcases hu x with h | h
+      · obtain ⟨i, rfl⟩ := (hf x).mp h; exact ⟨.inl i, rfl⟩
+      · obtain ⟨i, rfl⟩ := (hg x).mp h; exact ⟨.inr i, rfl⟩
+  let e : Port ≃ V := toPort.symm.trans (Equiv.ofBijective a bij)
+  have hnxt_eq : ∀ i : Port,
+      toPort.symm (nxt i) = Sum.map (· + 1) (· + 1) (toPort.symm i) := by
+    decide +kernel
+  have hside_eq : ∀ i : Port,
+      side i = Sum.elim (fun _ => true) (fun _ => false) (toPort.symm i) := by
+    decide +kernel
+  refine ⟨e, ?_, ?_⟩
+  · intro i
+    change F.Adj (a (toPort.symm i)) (a (toPort.symm (nxt i)))
+    rw [hnxt_eq i]
+    cases toPort.symm i with
+    | inl j => exact af j
+    | inr j => exact ag j
+  · intro i
+    change a (toPort.symm i) ∈ p.toSubgraph.verts ↔ side i = true
+    rw [hside_eq i]
+    cases toPort.symm i with
+    | inl j => exact iff_of_true (left j) rfl
+    | inr j => exact iff_of_false (fun h => Set.disjoint_left.mp hd h (right j)) Bool.false_ne_true
+
+private def shiftPort (a b : Fin 9) : Port ≃ Port :=
+  toPort.symm.trans ((Equiv.sumCongr (Equiv.addRight a) (Equiv.addRight b)).trans toPort)
+
+private theorem shiftPort_props (a b : Fin 9) :
+    shiftPort a b ⟨0, by decide⟩ = ⟨a.val, by omega⟩ ∧
+    shiftPort a b ⟨9, by decide⟩ = ⟨b.val + 9, by omega⟩ ∧
+    (∀ i : Port, shiftPort a b (nxt i) = nxt (shiftPort a b i)) ∧
+    (∀ i : Port, side (shiftPort a b i) = side i) := by
+  revert a b
+  decide +kernel
+
+private def reflR : Port ≃ Port :=
+  toPort.symm.trans ((Equiv.sumCongr (Equiv.refl (Fin 9)) (Equiv.neg (Fin 9))).trans toPort)
+
+private theorem reflR_props :
+    reflR ⟨0, by decide⟩ = ⟨0, by decide⟩ ∧
+    reflR ⟨9, by decide⟩ = ⟨9, by decide⟩ ∧
+    (∀ i : Port, side i = true → reflR i = i) ∧
+    (∀ i : Port, side (reflR i) = side i) ∧
+    (∀ i : Port, reflR (nxt i) = nxt (reflR i) ∨ reflR (nxt i) = prv (reflR i)) ∧
+    (∀ i : Port, side i = false → i.val ≠ 9 → ¬ i.val ≤ 13 → (reflR i).val ≤ 13) := by
+  decide +kernel
+
+private def pick (r : Port → Bool) (i j : Port) : Bool :=
+  if j = nxt i then r i else if j = prv i then r (prv i) else r i ^^ r (prv i)
+
+private theorem pickNext (r : Port → Bool) (i : Port) : pick r i (nxt i) = r i := by
+  simp [pick]
+
+private theorem pickPrev (r : Port → Bool) (i : Port) : pick r i (prv i) = r (prv i) := by
+  simp [pick, (rot i).2.2.1.symm]
+
+private theorem pickMatch (r : Port → Bool) (m : Port → Port)
+    (hs : ∀ i, m i ≠ nxt i ∧ m i ≠ prv i) (i : Port) :
+    pick r i (m i) = (r i ^^ r (prv i)) := by
+  simp [pick, (hs i).1, (hs i).2]
+
+private theorem symmetricPick (r : Port → Bool) (m : Port → Port)
+    (hm : Function.Involutive m) (hs : ∀ i, m i ≠ nxt i ∧ m i ≠ prv i)
+    (hc : ∀ i, (r i ^^ r (prv i)) = (r (m i) ^^ r (prv (m i))))
+    (i j : Port) (h : j = nxt i ∨ j = prv i ∨ j = m i) :
+    pick r i j = pick r j i := by
+  rcases h with rfl | rfl | rfl
+  · have h := pickPrev r (nxt i)
+    rw [(rot i).2.1] at h
+    exact (pickNext r i).trans h.symm
+  · have h := pickNext r (prv i)
+    rw [(rot i).1] at h
+    exact (pickPrev r i).trans h.symm
+  · have h := pickMatch r m hs (m i)
+    rw [hm] at h
+    rw [pickMatch r m hs, h, hc i]
+
+private theorem card_filter_three {E : Type} [DecidableEq E] (a b c : E)
+    (ab : a ≠ b) (ac : a ≠ c) (bc : b ≠ c) (P : E → Prop) [DecidablePred P]
+    (u v : Bool) (ha : P a ↔ u = true) (hb : P b ↔ v = true)
+    (hc : P c ↔ (u ^^ v) = true) :
+    (({a, b, c} : Finset E).filter P).card = u.toNat + v.toNat + (u ^^ v).toNat ∧
+    Even (({a, b, c} : Finset E).filter P).card := by
+  have h : a ∉ ({b, c} : Finset E) := by simp [ab, ac]
+  rw [card_filter, sum_insert h, sum_insert (by simpa using bc), sum_singleton]
+  cases u <;> cases v <;> simp [ha, hb, hc]
+
+private theorem twice_card_edges_eq_sum_inc {V : Type} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] (S : Finset (Sym2 V)) (hS : S ⊆ G.edgeFinset) :
+    ∑ v : V, (S.filter (v ∈ ·)).card = 2 * S.card := by
   classical
-  rcases h with ⟨rows, hrows, hcov, hlen⟩
-  let fSym : Sym2 X → Sym2 Y := Sym2.map e
-  have hfInj : Function.Injective fSym := Sym2.map.injective e.injective
-  have hmem_edge : ∀ e0 : Sym2 X, fSym e0 ∈ G₂.edgeFinset ↔ e0 ∈ G₁.edgeFinset := by
-    intro e0
-    induction e0 using Sym2.ind with
-    | _ a b =>
-      simp only [fSym, Sym2.map_mk, SimpleGraph.mem_edgeFinset]
-      exact e.map_adj_iff
-  have hedge_card : G₂.edgeFinset.card = G₁.edgeFinset.card := by
-    have heq : G₁.edgeFinset.image fSym = G₂.edgeFinset := by
-      ext e2
-      simp only [Finset.mem_image]
-      constructor
-      · rintro ⟨e1, he1, rfl⟩; exact (hmem_edge e1).mpr he1
-      · intro he2
-        let e1 := Sym2.map e.symm e2
-        have hfe1 : fSym e1 = e2 := by
-          induction e2 using Sym2.ind with | _ a b => simp [e1, fSym]
-        refine ⟨e1, (hmem_edge e1).mp (by rwa [hfe1]), hfe1⟩
-    rw [← heq, Finset.card_image_of_injective _ hfInj]
-  have hcard_filt : ∀ (U : Finset (Sym2 X)) (v : Y),
-      ((U.image fSym).filter (v ∈ ·)).card = (U.filter (e.symm v ∈ ·)).card := by
-    intro U v
-    refine Finset.card_bij (fun e0 _ => Sym2.map e.symm e0) ?_ ?_ ?_
-    · intro e0 he0
-      simp only [Finset.mem_filter, Finset.mem_image] at he0 ⊢
-      rcases he0 with ⟨⟨e', he', rfl⟩, hv⟩
-      have hcomp : Sym2.map e.symm (fSym e') = e' := by
-        induction e' using Sym2.ind with | _ a b => simp [fSym]
-      rw [hcomp]
-      refine ⟨he', ?_⟩
-      induction e' using Sym2.ind with
-      | _ a b =>
-        simp only [fSym, Sym2.map_mk, Sym2.mem_iff] at hv ⊢
-        rcases hv with rfl | rfl
-        · exact Or.inl (by simp)
-        · exact Or.inr (by simp)
-    · intro e₁ _ e₂ _ h0; exact Sym2.map.injective e.symm.injective h0
-    · intro e0 he0
-      simp only [Finset.mem_filter] at he0
-      refine ⟨fSym e0, ?_, ?_⟩
-      · simp only [Finset.mem_filter, Finset.mem_image]
-        refine ⟨⟨e0, he0.1, rfl⟩, ?_⟩
-        induction e0 using Sym2.ind with
-        | _ a b =>
-          simp only [fSym, Sym2.map_mk, Sym2.mem_iff] at he0 ⊢
-          rcases he0.2 with h0 | h0
-          · exact Or.inl (by rw [← h0]; simp)
-          · exact Or.inr (by rw [← h0]; simp)
-      · induction e0 using Sym2.ind with | _ a b => simp [fSym]
-  refine ⟨rows.map (fun S => S.image fSym), ?_, ?_, ?_⟩
-  · intro T hT
-    rcases List.mem_map.mp hT with ⟨S, hS, rfl⟩
-    refine ⟨?_, ?_⟩
-    · intro e2 he2
-      rcases Finset.mem_image.mp he2 with ⟨e1, he1, rfl⟩
-      exact (hmem_edge e1).mpr ((hrows S hS).1 he1)
-    · intro v
-      rw [hcard_filt S v]
-      exact (hrows S hS).2 (e.symm v)
-  · intro e2 he2
-    let e1 := Sym2.map e.symm e2
-    have hfe1 : fSym e1 = e2 := by
-      induction e2 using Sym2.ind with | _ a b => simp [e1, fSym]
-    obtain ⟨S, hS, he1S⟩ := hcov e1 ((hmem_edge e1).mp (by rwa [hfe1]))
-    exact ⟨S.image fSym, List.mem_map.mpr ⟨S, hS, rfl⟩,
-      Finset.mem_image.mpr ⟨e1, he1S, hfe1⟩⟩
-  · have hsum : ((rows.map (fun S => S.image fSym)).map Finset.card).sum =
-        (rows.map Finset.card).sum := by
-      rw [List.map_map]
-      congr 1
-      refine List.map_congr_left fun S _ => Finset.card_image_of_injective S hfInj
-    rw [hsum, hedge_card]
-    exact hlen
-
-lemma even_cover_of_two_matchings {V : Type*} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] (hdeg : ∀ v, G.degree v = 3)
-    (M₁ M₂ : V → V)
-    (hi₁ : Function.Involutive M₁) (hi₂ : Function.Involutive M₂)
-    (_hne₁ : ∀ x, M₁ x ≠ x) (hne₂ : ∀ x, M₂ x ≠ x) (hdisj : ∀ x, M₁ x ≠ M₂ x)
-    (hadj₁ : ∀ x, G.Adj x (M₁ x)) (hadj₂ : ∀ x, G.Adj x (M₂ x)) :
-    ∃ S T : Finset (Sym2 V), S ⊆ G.edgeFinset ∧ T ⊆ G.edgeFinset ∧
-      S ∪ T = G.edgeFinset ∧ (∀ v, Even (S.filter (v ∈ ·)).card) ∧
-      (∀ v, Even (T.filter (v ∈ ·)).card) := by
-  let E₁ : Finset (Sym2 V) := Finset.univ.image (fun x => s(x, M₁ x))
-  let E₂ : Finset (Sym2 V) := Finset.univ.image (fun x => s(x, M₂ x))
-  have hE₁_sub : E₁ ⊆ G.edgeFinset := by
-    intro e he
-    rcases Finset.mem_image.mp he with ⟨x, _, rfl⟩
-    exact G.mem_edgeFinset.mpr (hadj₁ x)
-  have hE₂_sub : E₂ ⊆ G.edgeFinset := by
-    intro e he
-    rcases Finset.mem_image.mp he with ⟨x, _, rfl⟩
-    exact G.mem_edgeFinset.mpr (hadj₂ x)
-  have hE₁_filt : ∀ v, E₁.filter (v ∈ ·) = {s(v, M₁ v)} := by
-    intro v
-    ext e
-    simp only [E₁, Finset.mem_filter, Finset.mem_image, Finset.mem_univ, true_and,
-      Finset.mem_singleton]
-    constructor
-    · rintro ⟨⟨x, rfl⟩, hv⟩
-      rcases Sym2.mem_iff.mp hv with rfl | rfl
-      · rfl
-      · rw [hi₁ x, Sym2.eq_swap]
-    · rintro rfl
-      exact ⟨⟨v, rfl⟩, Sym2.mem_mk_left v (M₁ v)⟩
-  have hE₂_filt : ∀ v, E₂.filter (v ∈ ·) = {s(v, M₂ v)} := by
-    intro v
-    ext e
-    simp only [E₂, Finset.mem_filter, Finset.mem_image, Finset.mem_univ, true_and,
-      Finset.mem_singleton]
-    constructor
-    · rintro ⟨⟨x, rfl⟩, hv⟩
-      rcases Sym2.mem_iff.mp hv with rfl | rfl
-      · rfl
-      · rw [hi₂ x, Sym2.eq_swap]
-    · rintro rfl
-      exact ⟨⟨v, rfl⟩, Sym2.mem_mk_left v (M₂ v)⟩
-  refine ⟨E₁ ∪ E₂, G.edgeFinset \ E₂, Finset.union_subset hE₁_sub hE₂_sub,
-    Finset.sdiff_subset, ?_, ?_, ?_⟩
-  · ext e
-    simp only [Finset.mem_union, Finset.mem_sdiff]
-    constructor
-    · rintro ((h | h) | ⟨h, _⟩)
-      · exact hE₁_sub h
-      · exact hE₂_sub h
-      · exact h
-    · intro he
-      by_cases h2 : e ∈ E₂
-      · exact Or.inl (Or.inr h2)
-      · exact Or.inr ⟨he, h2⟩
-  · intro v
-    have hfilt : (E₁ ∪ E₂).filter (v ∈ ·) = {s(v, M₁ v), s(v, M₂ v)} := by
-      rw [Finset.filter_union, hE₁_filt v, hE₂_filt v]
-      ext e; simp
-    have hne : s(v, M₁ v) ≠ s(v, M₂ v) := by
-      intro h
-      rcases Sym2.eq_iff.mp h with ⟨_, h2⟩ | ⟨h1, _⟩
-      · exact hdisj v h2
-      · exact (hne₂ v) h1.symm
-    rw [hfilt, Finset.card_pair hne]
-    exact ⟨1, rfl⟩
-  · intro v
-    have hfilt : (G.edgeFinset \ E₂).filter (v ∈ ·) =
-        (G.edgeFinset.filter (v ∈ ·)) \ (E₂.filter (v ∈ ·)) := by
-      ext e; simp only [Finset.mem_filter, Finset.mem_sdiff]; tauto
-    have hsub : E₂.filter (v ∈ ·) ⊆ G.edgeFinset.filter (v ∈ ·) :=
-      Finset.filter_subset_filter _ hE₂_sub
-    have hinc_card : (G.edgeFinset.filter (v ∈ ·)).card = 3 := by
-      have heq : G.edgeFinset.filter (v ∈ ·) = G.incidenceFinset v := by
-        ext e
-        simp only [Finset.mem_filter, G.mem_incidenceFinset, SimpleGraph.incidenceSet,
-          Set.mem_ofPred_eq, G.mem_edgeFinset]
-      rw [heq, G.card_incidenceFinset_eq_degree, hdeg v]
-    have hsdiff : ((G.edgeFinset.filter (v ∈ ·)) \ (E₂.filter (v ∈ ·))).card +
-        (E₂.filter (v ∈ ·)).card = (G.edgeFinset.filter (v ∈ ·)).card :=
-      Finset.card_sdiff_add_card_eq_card hsub
-    have hE₂_card : (E₂.filter (v ∈ ·)).card = 1 := by
-      rw [hE₂_filt v, Finset.card_singleton]
-    rw [hfilt]
-    exact ⟨1, by omega⟩
-
-/- ### 3. Explicit Hamiltonian even 2-factor for any crossing 4-cycle -/
-
-lemma prevF_lt18 {x : Nat} (hx : x < 18) : prevF x < 18 := by
-  simp only [prevF, Nat.blt_eq, beq_iff_eq]; split_ifs <;> omega
-
-lemma nextF_lt18 {x : Nat} (hx : x < 18) : nextF x < 18 := by
-  simp only [nextF, Nat.blt_eq, beq_iff_eq]; split_ifs <;> omega
-
-def cross4M1 (u : Fin 9) (v : Fin 9) (dir : Bool) (x : Fin 18) : Fin 18 :=
-  if hx : x.val < 9 then
-    let pos := (x.val + 9 - ((u.val + 1) % 9)) % 9
-    if pos = 8 then ⟨9 + v.val, by omega⟩
-    else if pos % 2 = 0 then ⟨nextF x.val, nextF_lt18 x.isLt⟩
-    else ⟨prevF x.val, prevF_lt18 x.isLt⟩
-  else
-    let b := x.val - 9
-    let pos := if dir then (b + 9 - v.val) % 9 else (v.val + 9 - b) % 9
-    if pos = 0 then ⟨u.val, by omega⟩
-    else if pos % 2 = 1 then
-      ⟨if dir then nextF x.val else prevF x.val, by
-        split_ifs
-        · exact nextF_lt18 x.isLt
-        · exact prevF_lt18 x.isLt⟩
-    else
-      ⟨if dir then prevF x.val else nextF x.val, by
-        split_ifs
-        · exact prevF_lt18 x.isLt
-        · exact nextF_lt18 x.isLt⟩
-
-def cross4M2 (u : Fin 9) (v : Fin 9) (dir : Bool) (x : Fin 18) : Fin 18 :=
-  let v' : Nat := if dir then prevF (9 + v.val) else nextF (9 + v.val)
-  if hx : x.val < 9 then
-    let pos := (x.val + 9 - ((u.val + 1) % 9)) % 9
-    if pos = 0 then ⟨v', by
-      dsimp only [v']; split_ifs
-      · exact prevF_lt18 (by omega)
-      · exact nextF_lt18 (by omega)⟩
-    else if pos % 2 = 1 then ⟨nextF x.val, nextF_lt18 x.isLt⟩
-    else ⟨prevF x.val, prevF_lt18 x.isLt⟩
-  else
-    let b := x.val - 9
-    let pos := if dir then (b + 9 - v.val) % 9 else (v.val + 9 - b) % 9
-    if pos = 8 then ⟨nextF u.val, nextF_lt18 (by omega)⟩
-    else if pos % 2 = 0 then
-      ⟨if dir then nextF x.val else prevF x.val, by
-        split_ifs
-        · exact nextF_lt18 x.isLt
-        · exact prevF_lt18 x.isLt⟩
-    else
-      ⟨if dir then prevF x.val else nextF x.val, by
-        split_ifs
-        · exact prevF_lt18 x.isLt
-        · exact nextF_lt18 x.isLt⟩
-
-lemma cross4_matchings_valid :
-    ∀ (u : Fin 9) (v : Fin 9) (dir : Bool) (x : Fin 18),
-      let M₁ := cross4M1 u v dir
-      let M₂ := cross4M2 u v dir
-      let v' : Nat := if dir then prevF (9 + v.val) else nextF (9 + v.val)
-      M₁ (M₁ x) = x ∧ M₂ (M₂ x) = x ∧ M₁ x ≠ x ∧ M₂ x ≠ x ∧ M₁ x ≠ M₂ x ∧
-      (adjFB x.val (M₁ x).val = true ∨
-        (x.val = u.val ∧ (M₁ x).val = 9 + v.val) ∨
-        (x.val = 9 + v.val ∧ (M₁ x).val = u.val)) ∧
-      (adjFB x.val (M₂ x).val = true ∨
-        (x.val = nextF u.val ∧ (M₂ x).val = v') ∨
-        (x.val = v' ∧ (M₂ x).val = nextF u.val)) := by
-  decide
-
-/- ### 4. Soundness of `Vec18`, `evalChoice`, `checkK4`, and `checkCert` -/
-
-lemma adjFB_symm : ∀ x y : Fin 18, adjFB x.val y.val = adjFB y.val x.val := by
-  decide
-
-lemma adjFB_irrefl : ∀ x : Fin 18, adjFB x.val x.val = false := by
-  decide
-
-lemma prevF_adjFB : ∀ x : Fin 18, adjFB x.val (prevF x.val) = true := by
-  decide
-
-lemma nextF_adjFB : ∀ x : Fin 18, adjFB x.val (nextF x.val) = true := by
-  decide
-
-lemma prevF_nextF : ∀ x : Fin 18, prevF (nextF x.val) = x.val := by
-  decide
-
-lemma nextF_prevF : ∀ x : Fin 18, nextF (prevF x.val) = x.val := by
-  decide
-
-lemma prevF_ne_nextF : ∀ x : Fin 18, prevF x.val ≠ nextF x.val := by
-  decide
-
-lemma prevF_ne_self : ∀ x : Fin 18, prevF x.val ≠ x.val := by
-  decide
-
-lemma nextF_ne_self : ∀ x : Fin 18, nextF x.val ≠ x.val := by
-  decide
-
-lemma evalChoice_entry (m : Vec18) (p x : Nat) :
-    evalChoice m p x = prevF x ∨ evalChoice m p x = nextF x ∨ evalChoice m p x = getAt m x := by
-  unfold evalChoice
-  dsimp only
-  by_cases h0 : (p / pow3 x % 3 == 0) = true
-  · simp [h0]
-  · by_cases h1 : (p / pow3 x % 3 == 1) = true
-    · simp [h0, h1]
-    · simp [h0, h1]
-
-lemma get3_set3 {α : Type} (v : V3 α) (i j : Nat) (hi : i < 3) (hj : j < 3) (x : α) :
-    get3 (set3 v i x) j = if j = i then x else get3 v j := by
-  match i, j with
-  | 0, 0 | 0, 1 | 0, 2 | 1, 0 | 1, 1 | 1, 2 | 2, 0 | 2, 1 | 2, 2 => rfl
-  | i + 3, _ => omega
-  | _, j + 3 => omega
-
-lemma getAt_setAt (m : Vec18) (a v b : Nat) (ha : a < 18) (hb : b < 18) :
-    getAt (setAt m a v) b = if b = a then v else getAt m b := by
-  unfold getAt setAt
-  by_cases ha9 : a < 9 <;> by_cases hb9 : b < 9
-  · have ha9' : Nat.blt a 9 = true := Nat.blt_eq.mpr ha9
-    have hb9' : Nat.blt b 9 = true := Nat.blt_eq.mpr hb9
-    simp only [ha9', hb9', ↓reduceIte]
-    rw [get3_set3 _ (a / 3) (b / 3) (by omega) (by omega)]
-    by_cases hq : b / 3 = a / 3
-    · rw [if_pos hq, get3_set3 _ (a % 3) (b % 3) (by omega) (by omega)]
-      by_cases hr : b % 3 = a % 3
-      · rw [if_pos hr, if_pos (by omega)]
-      · rw [if_neg hr, if_neg (by omega), hq]
-    · rw [if_neg hq, if_neg (by omega)]
-  · have ha9' : Nat.blt a 9 = true := Nat.blt_eq.mpr ha9
-    have hb9' : Nat.blt b 9 = false := Bool.eq_false_iff.mpr (fun h => hb9 (Nat.blt_eq.mp h))
-    simp only [ha9', hb9', ↓reduceIte, Bool.false_eq_true, if_neg (show b ≠ a by omega)]
-  · have ha9' : Nat.blt a 9 = false := Bool.eq_false_iff.mpr (fun h => ha9 (Nat.blt_eq.mp h))
-    have hb9' : Nat.blt b 9 = true := Nat.blt_eq.mpr hb9
-    simp only [ha9', hb9', ↓reduceIte, Bool.false_eq_true, if_neg (show b ≠ a by omega)]
-  · have ha9' : Nat.blt a 9 = false := Bool.eq_false_iff.mpr (fun h => ha9 (Nat.blt_eq.mp h))
-    have hb9' : Nat.blt b 9 = false := Bool.eq_false_iff.mpr (fun h => hb9 (Nat.blt_eq.mp h))
-    simp only [ha9', hb9', ↓reduceIte, Bool.false_eq_true]
-    rw [get3_set3 _ ((a - 9) / 3) ((b - 9) / 3) (by omega) (by omega)]
-    by_cases hq : (b - 9) / 3 = (a - 9) / 3
-    · rw [if_pos hq, get3_set3 _ ((a - 9) % 3) ((b - 9) % 3) (by omega) (by omega)]
-      by_cases hr : (b - 9) % 3 = (a - 9) % 3
-      · rw [if_pos hr, if_pos (by omega)]
-      · rw [if_neg hr, if_neg (by omega), hq]
-    · rw [if_neg hq, if_neg (by omega)]
-
-lemma getAt_mEmpty (x : Fin 18) : getAt mEmpty x.val = 18 := by
-  fin_cases x <;> rfl
-
-def mkGraph18Raw (mate : Fin 18 → Fin 18) (hinvol : Function.Involutive mate)
-    (hnoFix : ∀ x, mate x ≠ x) : SimpleGraph (Fin 18) where
-  Adj a b := adjFB a.val b.val = true ∨ mate a = b
-  symm := ⟨fun a b h => by
-    rcases h with h | h
-    · exact Or.inl (by rwa [adjFB_symm])
-    · exact Or.inr (by rw [← h, hinvol a])⟩
-  loopless := ⟨fun a h => by
-    rcases h with h | h
-    · rw [adjFB_irrefl] at h; exact Bool.false_ne_true h
-    · exact hnoFix a h⟩
-
-instance instDecidableRelMkGraph18Raw (mate : Fin 18 → Fin 18) (hinvol : Function.Involutive mate)
-    (hnoFix : ∀ x, mate x ≠ x) : DecidableRel (mkGraph18Raw mate hinvol hnoFix).Adj :=
-  fun a b => inferInstanceAs (Decidable (adjFB a.val b.val = true ∨ mate a = b))
-
-structure ValidMate (mate : Fin 18 → Fin 18) : Prop where
-  invol : Function.Involutive mate
-  noFix : ∀ x, mate x ≠ x
-  noF : ∀ x, adjFB x.val (mate x).val = false
-  noDist2 : ∀ x y : Fin 18, adjFB x.val y.val = true → adjFB y.val (mate x).val = false
-  cross5 : 5 ≤ (Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (mate x).val)).card
-  noCover : ¬ ∃ S T : Finset (Sym2 (Fin 18)),
-    let G := mkGraph18Raw mate invol noFix
-    S ⊆ G.edgeFinset ∧ T ⊆ G.edgeFinset ∧ S ∪ T = G.edgeFinset ∧
-      (∀ v, Even (S.filter (v ∈ ·)).card) ∧ (∀ v, Even (T.filter (v ∈ ·)).card)
-
-def mkGraph18 {mate : Fin 18 → Fin 18} (hm : ValidMate mate) : SimpleGraph (Fin 18) :=
-  mkGraph18Raw mate hm.invol hm.noFix
-
-instance instDecidableRelMkGraph18 {mate : Fin 18 → Fin 18} (hm : ValidMate mate) :
-    DecidableRel (mkGraph18 hm).Adj :=
-  instDecidableRelMkGraph18Raw mate hm.invol hm.noFix
-
-lemma mkGraph18_degree {mate : Fin 18 → Fin 18} (hm : ValidMate mate)
-    [DecidableRel (mkGraph18 hm).Adj] (v : Fin 18) :
-    (mkGraph18 hm).degree v = 3 := by
-  let p : Fin 18 := ⟨prevF v.val, prevF_lt18 v.isLt⟩
-  let q : Fin 18 := ⟨nextF v.val, nextF_lt18 v.isLt⟩
-  have hpq : p ≠ q := fun h => prevF_ne_nextF v (congrArg Fin.val h)
-  have hpm : p ≠ mate v := by
-    intro h
-    have h1 := hm.noF v
-    rw [← h] at h1
-    rw [prevF_adjFB v] at h1
-    cases h1
-  have hqm : q ≠ mate v := by
-    intro h
-    have h1 := hm.noF v
-    rw [← h] at h1
-    rw [nextF_adjFB v] at h1
-    cases h1
-  have hnbrs : (mkGraph18 hm).neighborFinset v = {p, q, mate v} := by
-    ext w
-    rw [SimpleGraph.mem_neighborFinset]
-    simp only [Finset.mem_insert, Finset.mem_singleton]
-    change (adjFB v.val w.val = true ∨ mate v = w) ↔ _
-    constructor
-    · rintro (hadj | hmw)
-      · unfold adjFB at hadj
-        simp only [Bool.or_eq_true, beq_iff_eq] at hadj
-        rcases hadj with h1 | h2
-        · exact Or.inl (Fin.ext h1)
-        · exact Or.inr (Or.inl (Fin.ext h2))
-      · exact Or.inr (Or.inr hmw.symm)
-    · rintro (rfl | rfl | rfl)
-      · exact Or.inl (prevF_adjFB v)
-      · exact Or.inl (nextF_adjFB v)
-      · exact Or.inr rfl
-  rw [← SimpleGraph.card_neighborFinset_eq_degree, hnbrs,
-    Finset.card_insert_of_notMem (by simp [hpq, hpm]),
-    Finset.card_pair hqm]
-
-lemma mkGraph18_edgeCard {mate : Fin 18 → Fin 18} (hm : ValidMate mate) :
-    (mkGraph18Raw mate hm.invol hm.noFix).edgeFinset.card = 27 := by
-  have h := (mkGraph18Raw mate hm.invol hm.noFix).sum_degrees_eq_twice_card_edges
-  have hdeg : ∀ v : Fin 18, (mkGraph18Raw mate hm.invol hm.noFix).degree v = 3 :=
-    fun v => mkGraph18_degree hm v
-  simp only [hdeg, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul] at h
-  omega
-
-lemma ValidMate.forbidB_false {mate : Fin 18 → Fin 18} (hm : ValidMate mate) (x : Fin 18) :
-    forbidB x.val (mate x).val = false := by
-  unfold forbidB
-  have h1 : (x.val == (mate x).val) = false := beq_false_of_ne (fun h => hm.noFix x (Fin.ext h.symm))
-  have h2 : adjFB x.val (mate x).val = false := hm.noF x
-  have h3 : adjFB (prevF x.val) (mate x).val = false :=
-    hm.noDist2 x ⟨prevF x.val, prevF_lt18 x.isLt⟩ (prevF_adjFB x)
-  have h4 : adjFB (nextF x.val) (mate x).val = false :=
-    hm.noDist2 x ⟨nextF x.val, nextF_lt18 x.isLt⟩ (nextF_adjFB x)
-  simp [h1, h2, h3, h4]
-
-def Agrees (mate : Fin 18 → Fin 18) (m : Vec18) : Prop :=
-  (∀ x : Fin 18, getAt m x.val = 18 ∨ getAt m x.val = (mate x).val) ∧
-  (∀ x y : Fin 18, getAt m x.val = y.val → getAt m y.val = x.val)
-
-lemma agrees_setPair {mate : Fin 18 → Fin 18} (hm : ValidMate mate) {m : Vec18}
-    (hag : Agrees mate m) (u : Fin 18) :
-    Agrees mate (setPair m u.val (mate u).val) := by
-  have hget : ∀ x : Fin 18, getAt (setPair m u.val (mate u).val) x.val =
-      if x = mate u then u.val else if x = u then (mate u).val else getAt m x.val := by
-    intro x
-    unfold setPair
-    rw [getAt_setAt _ (mate u).val u.val x.val (mate u).isLt x.isLt]
-    by_cases h1 : x = mate u
-    · subst h1; simp
-    · have h1v : x.val ≠ (mate u).val := fun hv => h1 (Fin.ext hv)
-      rw [if_neg h1v, if_neg h1]
-      rw [getAt_setAt m u.val (mate u).val x.val u.isLt x.isLt]
-      by_cases h2 : x = u
-      · subst h2; simp
-      · have h2v : x.val ≠ u.val := fun hv => h2 (Fin.ext hv)
-        rw [if_neg h2v, if_neg h2]
-  refine ⟨?_, ?_⟩
-  · intro x
-    rw [hget x]
-    split_ifs with h1 h2
-    · subst h1; exact Or.inr (by rw [hm.invol u])
-    · subst h2; exact Or.inr rfl
-    · exact hag.1 x
-  · intro x y hxy
-    rw [hget x] at hxy
-    rw [hget y]
-    split_ifs at hxy with hx1 hx2
-    · subst hx1
-      have hyu : y = u := Fin.ext hxy.symm
-      subst hyu
-      rw [if_neg (hm.noFix y).symm, if_pos rfl]
-    · subst hx2
-      have hym : y = mate x := Fin.ext hxy.symm
-      subst hym
-      rw [if_pos rfl]
-    · have hy1 : y ≠ mate u := by
-        intro h; subst h
-        have := hag.2 x (mate u) hxy
-        have hmu := hag.1 (mate u)
-        rw [this, hm.invol u] at hmu
-        rcases hmu with h18 | hxu
-        · exact absurd h18 (by omega)
-        · exact hx2 (Fin.ext hxu)
-      have hy2 : y ≠ u := by
-        intro h
-        rw [h] at hxy
-        have hsym := hag.2 x u hxy
-        have hu := hag.1 u
-        rw [hsym] at hu
-        rcases hu with h18 | hxm
-        · exact absurd h18 (by omega)
-        · exact hx1 (Fin.ext hxm)
-      rw [if_neg hy1, if_neg hy2]
-      exact hag.2 x y hxy
-
-lemma agrees_m0 {mate : Fin 18 → Fin 18} (hm : ValidMate mate) (h0 : mate 0 = 9) :
-    Agrees mate m0 := by
-  have hemp : Agrees mate mEmpty := by
-    refine ⟨fun x => Or.inl (getAt_mEmpty x), fun x y hxy => ?_⟩
-    rw [getAt_mEmpty x] at hxy
-    have := y.isLt
-    omega
-  have h := agrees_setPair hm hemp 0
-  simpa [m0, h0] using h
-
-lemma cross4_contradiction {mate : Fin 18 → Fin 18} (hm : ValidMate mate) (u : Fin 9)
-    (hmu9 : 9 ≤ (mate ⟨u.val, by omega⟩).val)
-    (_hmu2_9 : 9 ≤ (mate ⟨nextF u.val, nextF_lt18 (by omega)⟩).val)
-    (hadj : (mate ⟨nextF u.val, nextF_lt18 (by omega)⟩).val = prevF (mate ⟨u.val, by omega⟩).val ∨
-            (mate ⟨nextF u.val, nextF_lt18 (by omega)⟩).val = nextF (mate ⟨u.val, by omega⟩).val) :
-    False := by
-  let u18 : Fin 18 := ⟨u.val, by omega⟩
-  have hmu9' : 9 ≤ (mate u18).val := hmu9
-  let u2 : Fin 18 := ⟨nextF u.val, nextF_lt18 (by omega)⟩
-  let v : Fin 9 := ⟨(mate u18).val - 9, by omega⟩
-  have hv_eq : 9 + v.val = (mate u18).val := by dsimp only [v]; omega
-  let dir : Bool := decide ((mate u2).val = prevF (mate u18).val)
-  have hdir_eq : (mate u2).val = if dir then prevF (9 + v.val) else nextF (9 + v.val) := by
-    rw [hv_eq]
-    dsimp only [dir]
-    rcases hadj with hp | hn
-    · rw [if_pos (decide_eq_true hp)]; exact hp
-    · by_cases hp : (mate u2).val = prevF (mate u18).val
-      · rw [if_pos (decide_eq_true hp)]; exact hp
-      · rw [if_neg (by simp [hp])]; exact hn
-  apply hm.noCover
-  refine even_cover_of_two_matchings (mkGraph18Raw mate hm.invol hm.noFix) (mkGraph18_degree hm)
-    (cross4M1 u v dir) (cross4M2 u v dir) ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x; exact (cross4_matchings_valid u v dir x).1
-  · intro x; exact (cross4_matchings_valid u v dir x).2.1
-  · intro x; exact (cross4_matchings_valid u v dir x).2.2.1
-  · intro x; exact (cross4_matchings_valid u v dir x).2.2.2.1
-  · intro x; exact (cross4_matchings_valid u v dir x).2.2.2.2.1
-  · intro x
-    rcases (cross4_matchings_valid u v dir x).2.2.2.2.2.1 with hf | ⟨hx, hm1⟩ | ⟨hx, hm1⟩
-    · exact Or.inl hf
-    · refine Or.inr (Fin.ext ?_)
-      have hxu : x = u18 := Fin.ext hx
-      rw [hm1, hxu, hv_eq]
-    · refine Or.inr (Fin.ext ?_)
-      have hxm : x = mate u18 := Fin.ext (by rw [hx, hv_eq])
-      rw [hm1, hxm, hm.invol u18]
-  · intro x
-    rcases (cross4_matchings_valid u v dir x).2.2.2.2.2.2 with hf | ⟨hx, hm2⟩ | ⟨hx, hm2⟩
-    · exact Or.inl hf
-    · refine Or.inr (Fin.ext ?_)
-      have hxu : x = u2 := Fin.ext hx
-      rw [hm2, hxu, ← hdir_eq]
-    · refine Or.inr (Fin.ext ?_)
-      have hxm : x = mate u2 := Fin.ext (by rw [hx, ← hdir_eq])
-      rw [hm2, hxm, hm.invol u2]
-
-lemma not_createsCross4 {mate : Fin 18 → Fin 18} (hm : ValidMate mate) {m : Vec18}
-    (hag : Agrees mate m) (u : Fin 18) : createsCross4 m u.val (mate u).val = false := by
-  by_contra h
-  have htrue : createsCross4 m u.val (mate u).val = true := Bool.eq_true_of_not_eq_false h
-  have hhelper : ∀ (x : Fin 18), x.val < 9 → 9 ≤ (mate x).val →
-      ((let a := getAt m (prevF x.val)
-        let b := getAt m (nextF x.val)
-        (9 ≤ a ∧ a < 18 ∧ (a = prevF (mate x).val ∨ a = nextF (mate x).val)) ∨
-        (9 ≤ b ∧ b < 18 ∧ (b = prevF (mate x).val ∨ b = nextF (mate x).val)))) → False := by
-    intro x hx9 hmx9 hcond
-    rcases hcond with ⟨h9a, h18a, hadja⟩ | ⟨h9b, h18b, hadjb⟩
-    · let px : Fin 9 := ⟨prevF x.val, by simp only [prevF, Nat.blt_eq, beq_iff_eq]; split_ifs <;> omega⟩
-      have hnpx : nextF px.val = x.val := nextF_prevF x
-      have hpa : getAt m px.val = (mate ⟨px.val, by omega⟩).val := by
-        rcases hag.1 ⟨px.val, by omega⟩ with h18 | heq
-        · dsimp only [px] at h18; omega
-        · exact heq
-      have heqx : (⟨nextF px.val, nextF_lt18 (by omega)⟩ : Fin 18) = x := Fin.ext hnpx
-      have hsym : (mate x).val = prevF (mate ⟨px.val, by omega⟩).val ∨
-                  (mate x).val = nextF (mate ⟨px.val, by omega⟩).val := by
-        have hfb : adjFB (mate x).val (mate ⟨px.val, by omega⟩).val = true := by
-          unfold adjFB
-          simp only [Bool.or_eq_true, beq_iff_eq]
-          rw [← hpa]
-          exact hadja
-        rw [adjFB_symm] at hfb
-        unfold adjFB at hfb
-        simpa [Bool.or_eq_true, beq_iff_eq] using hfb
-      exact cross4_contradiction hm px (by rw [← hpa]; exact h9a) (by rw [heqx]; exact hmx9)
-        (by rw [heqx]; exact hsym)
-    · let ux : Fin 9 := ⟨x.val, hx9⟩
-      let nx : Fin 18 := ⟨nextF x.val, nextF_lt18 x.isLt⟩
-      have hnb : getAt m nx.val = (mate nx).val := by
-        rcases hag.1 nx with h18 | heq
-        · dsimp only [nx] at h18; omega
-        · exact heq
-      exact cross4_contradiction hm ux hmx9 (by rw [← hnb]; exact h9b)
-        (by rw [← hnb]; exact hadjb)
-  unfold createsCross4 at htrue
-  split_ifs at htrue with h1 h2
-  · simp only [Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at h1
-    simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq, beq_iff_eq] at htrue
-    exact hhelper u h1.1 h1.2 (by
-      rcases htrue with ⟨⟨h9a, h18a⟩, ha⟩ | ⟨⟨h9b, h18b⟩, hb⟩
-      · exact Or.inl ⟨h9a, h18a, ha⟩
-      · exact Or.inr ⟨h9b, h18b, hb⟩)
-  · simp only [Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at h2
-    simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq, beq_iff_eq] at htrue
-    have hmu := hhelper (mate u) h2.1 (by rw [hm.invol u]; exact h2.2)
-    rw [hm.invol u] at hmu
-    exact hmu (by
-      rcases htrue with ⟨⟨h9a, h18a⟩, ha⟩ | ⟨⟨h9b, h18b⟩, hb⟩
-      · exact Or.inl ⟨h9a, h18a, ha⟩
-      · exact Or.inr ⟨h9b, h18b, hb⟩)
-
-lemma not_checkMatchPair {mate : Fin 18 → Fin 18} (hm : ValidMate mate) {m : Vec18}
-    (hag : Agrees mate m) (p1 p2 : Nat) : checkMatchPair m p1 p2 = false := by
-  by_contra h
-  have htrue : checkMatchPair m p1 p2 = true := Bool.eq_true_of_not_eq_false h
-  unfold checkMatchPair at htrue
-  have hall : ∀ x : Fin 18, checkMatchAt m p1 p2 x.val = true := by
-    simp only [Bool.and_eq_true] at htrue
-    rcases htrue with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩, h17⟩
-    intro x
-    fin_cases x <;> assumption
-  have hspec : ∀ x : Fin 18,
-      evalChoice m p1 x.val < 18 ∧ evalChoice m p2 x.val < 18 ∧
-      evalChoice m p1 x.val ≠ x.val ∧ evalChoice m p2 x.val ≠ x.val ∧
-      evalChoice m p1 x.val ≠ evalChoice m p2 x.val ∧
-      evalChoice m p1 (evalChoice m p1 x.val) = x.val ∧
-      evalChoice m p2 (evalChoice m p2 x.val) = x.val := by
-    intro x
-    have hx := hall x
-    unfold checkMatchAt at hx
-    simp only [Bool.and_eq_true, Nat.blt_eq, Bool.not_eq_true', beq_eq_false_iff_ne,
-      beq_iff_eq] at hx
-    rcases hx with ⟨⟨⟨⟨⟨⟨a1, a2⟩, a3⟩, a4⟩, a5⟩, a6⟩, a7⟩
-    exact ⟨a1, a2, a3, a4, a5, a6, a7⟩
-  let M₁ : Fin 18 → Fin 18 := fun x => ⟨evalChoice m p1 x.val, (hspec x).1⟩
-  let M₂ : Fin 18 → Fin 18 := fun x => ⟨evalChoice m p2 x.val, (hspec x).2.1⟩
-  have hadj : ∀ (p : Nat) (x : Fin 18) (hy : evalChoice m p x.val < 18),
-      (mkGraph18 hm).Adj x ⟨evalChoice m p x.val, hy⟩ := by
-    intro p x hy
-    rcases evalChoice_entry m p x.val with hpr | hnx | hmt
-    · left
-      change adjFB x.val (evalChoice m p x.val) = true
-      rw [hpr]; exact prevF_adjFB x
-    · left
-      change adjFB x.val (evalChoice m p x.val) = true
-      rw [hnx]; exact nextF_adjFB x
-    · right
-      rcases hag.1 x with h18 | heq
-      · omega
-      · exact Fin.ext (by rw [← heq, ← hmt])
-  apply hm.noCover
-  refine even_cover_of_two_matchings (mkGraph18Raw mate hm.invol hm.noFix) (mkGraph18_degree hm) M₁ M₂ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · intro x; exact Fin.ext (hspec x).2.2.2.2.2.1
-  · intro x; exact Fin.ext (hspec x).2.2.2.2.2.2
-  · intro x h; exact (hspec x).2.2.1 (congrArg Fin.val h)
-  · intro x h; exact (hspec x).2.2.2.1 (congrArg Fin.val h)
-  · intro x h; exact (hspec x).2.2.2.2.1 (congrArg Fin.val h)
-  · intro x; exact hadj p1 x (hspec x).1
-  · intro x; exact hadj p2 x (hspec x).2.1
-
-lemma crossCount_le_possible {mate : Fin 18 → Fin 18} {m : Vec18} (hag : Agrees mate m) :
-    (Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (mate x).val)).card ≤
-      countCrossPossible m := by
-  let f : Fin 9 → Nat := fun u =>
-    let mu := getAt m u.val
-    if mu == 18 || Nat.ble 9 mu then 1 else 0
-  have hsum : countCrossPossible m = ∑ u : Fin 9, f u := by
-    unfold countCrossPossible
-    simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, Fin.val_zero, Fin.val_succ, f, add_zero]
-    norm_num
-    omega
-  rw [hsum]
-  let g : Fin 9 → Nat := fun u =>
-    if 9 ≤ (mate ⟨u.val, by omega⟩).val then 1 else 0
-  have hcard : (Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (mate x).val)).card =
-      ∑ u : Fin 9, g u := by
-    have h1 : ∑ u : Fin 9, g u = (Finset.univ.filter (fun u : Fin 9 => 9 ≤ (mate ⟨u.val, by omega⟩).val)).card := by
-      simp [g]
-    rw [h1]
-    refine Finset.card_bij (fun x hx => (⟨x.val, (Finset.mem_filter.mp hx).2.1⟩ : Fin 9)) ?_ ?_ ?_
-    · intro x hx
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
-      exact hx.2
-    · intro x₁ _ x₂ _ h
-      exact Fin.ext (congrArg (fun z : Fin 9 => z.val) h)
-    · intro u hu
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hu
-      refine ⟨⟨u.val, by omega⟩, ?_, rfl⟩
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
-      exact ⟨u.isLt, hu⟩
-  rw [hcard]
-  refine Finset.sum_le_sum fun u _ => ?_
-  dsimp only [g, f]
-  split_ifs with h1 h2
-  · exact le_rfl
-  · exfalso
-    have h2' : ¬ (getAt m u.val = 18 ∨ 9 ≤ getAt m u.val) := by
-      simpa [Bool.or_eq_true, beq_iff_eq, Nat.ble_eq] using h2
-    rcases hag.1 ⟨u.val, by omega⟩ with h18 | heq
-    · exact h2' (Or.inl h18)
-    · exact h2' (Or.inr (by rw [heq]; exact h1))
-  · exact Nat.zero_le _
-  · exact le_rfl
-
-/- ### 4b. Soundness of `checkK4` (`K4` 4-even-subgraph cover leaf) -/
-
-lemma bitN_eq_ite (mask x : Nat) : bitN mask x = if bitB mask x = true then 1 else 0 := by
-  unfold bitN bitB
-  have hlt : (mask / pow2 x) % 2 < 2 := Nat.mod_lt _ (by omega)
-  by_cases h : (mask / pow2 x) % 2 = 1
-  · simp [h]
-  · simp [h]; omega
-
-lemma card_filter_bitB (mask : Nat) :
-    (Finset.univ.filter (fun x : Fin 18 => bitB mask x = true)).card = pop18 mask := by
-  have h1 : (Finset.univ.filter (fun x : Fin 18 => bitB mask x = true)).card =
-      ∑ x : Fin 18, bitN mask x.val := by
-    rw [Finset.card_filter]
-    refine Finset.sum_congr rfl fun x _ => (bitN_eq_ite mask x.val).symm
-  rw [h1]
-  unfold pop18
-  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, Fin.val_zero, Fin.val_succ, add_zero]
-  norm_num
-  omega
-
-def rowEdges (mate : Fin 18 → Fin 18) (fm mm : Nat) : Finset (Sym2 (Fin 18)) :=
-  ((Finset.univ : Finset (Fin 18)).filter (fun x => bitB fm x.val = true)).image
-    (fun x => s(x, (⟨nextF x.val, nextF_lt18 x.isLt⟩ : Fin 18))) ∪
-  ((Finset.univ : Finset (Fin 18)).filter (fun x => bitB mm x.val = true)).image
-    (fun x => s(x, mate x))
-
-lemma rowEdges_props {mate : Fin 18 → Fin 18} (hm : ValidMate mate) {m : Vec18}
-    (hall : ∀ x : Fin 18, getAt m x.val = (mate x).val)
-    (fm mm : Nat) (hrow : checkRow m fm mm = true) :
-    let G := mkGraph18Raw mate hm.invol hm.noFix
-    let S := rowEdges mate fm mm
-    S ⊆ G.edgeFinset ∧
-    (∀ v : Fin 18, Even (S.filter (v ∈ ·)).card) ∧
-    2 * S.card ≤ 2 * pop18 fm + pop18 mm := by
-  have hrowAt : ∀ x : Fin 18, checkRowAt m fm mm x.val = true := by
-    unfold checkRow at hrow
-    simp only [Bool.and_eq_true] at hrow
-    rcases hrow with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩, h17⟩
-    intro x
-    fin_cases x <;> assumption
-  have hsymm : ∀ x : Fin 18, bitB mm x.val = bitB mm (mate x).val := by
-    intro x
-    have hx := hrowAt x
-    unfold checkRowAt at hx
-    simp only [Bool.and_eq_true, beq_iff_eq] at hx
-    rw [hall x] at hx
-    exact hx.1
-  have heven_deg : ∀ x : Fin 18, (bitN fm (prevF x.val) + bitN fm x.val + bitN mm x.val) % 2 = 0 := by
-    intro x
-    have hx := hrowAt x
-    unfold checkRowAt at hx
-    simp only [Bool.and_eq_true, beq_iff_eq] at hx
-    exact hx.2
-  refine ⟨?_, ?_, ?_⟩
-  · intro e he
-    simp only [rowEdges, Finset.mem_union, Finset.mem_image, Finset.mem_filter, Finset.mem_univ,
-      true_and] at he
-    rcases he with ⟨x, _, rfl⟩ | ⟨x, _, rfl⟩
-    · exact SimpleGraph.mem_edgeFinset.mpr (Or.inl (nextF_adjFB x))
-    · exact SimpleGraph.mem_edgeFinset.mpr (Or.inr rfl)
-  · intro v
-    let p : Fin 18 := ⟨prevF v.val, prevF_lt18 v.isLt⟩
-    let q : Fin 18 := ⟨nextF v.val, nextF_lt18 v.isLt⟩
-    let ep : Sym2 (Fin 18) := s(p, v)
-    let eq_ : Sym2 (Fin 18) := s(v, q)
-    let em : Sym2 (Fin 18) := s(v, mate v)
-    have hp_ne_v : p ≠ v := fun h => prevF_ne_self v (congrArg Fin.val h)
-    have hq_ne_v : q ≠ v := fun h => nextF_ne_self v (congrArg Fin.val h)
-    have hp_ne_q : p ≠ q := fun h => prevF_ne_nextF v (congrArg Fin.val h)
-    have hp_ne_m : p ≠ mate v := by
-      intro h; have h1 := hm.noF v; rw [← h, prevF_adjFB v] at h1; cases h1
-    have hq_ne_m : q ≠ mate v := by
-      intro h; have h1 := hm.noF v; rw [← h, nextF_adjFB v] at h1; cases h1
-    have hep_eq : ep ≠ eq_ := by
-      intro h; rcases Sym2.eq_iff.mp h with ⟨h1, _⟩ | ⟨h1, _⟩
-      · exact hp_ne_v h1
-      · exact hp_ne_q h1
-    have hep_em : ep ≠ em := by
-      intro h; rcases Sym2.eq_iff.mp h with ⟨h1, _⟩ | ⟨h1, _⟩
-      · exact hp_ne_v h1
-      · exact hp_ne_m h1
-    have heq_em : eq_ ≠ em := by
-      intro h; rcases Sym2.eq_iff.mp h with ⟨_, h2⟩ | ⟨h1, _⟩
-      · exact hq_ne_m h2
-      · exact (hm.noFix v).symm h1
-    let Sp : Finset (Sym2 (Fin 18)) := if bitB fm p.val = true then {ep} else ∅
-    let Sq : Finset (Sym2 (Fin 18)) := if bitB fm v.val = true then {eq_} else ∅
-    let Sm : Finset (Sym2 (Fin 18)) := if bitB mm v.val = true then {em} else ∅
-    have hfilt : (rowEdges mate fm mm).filter (v ∈ ·) = Sp ∪ Sq ∪ Sm := by
-      ext e
-      simp only [rowEdges, Finset.mem_filter, Finset.mem_union, Finset.mem_image, Finset.mem_univ,
-        true_and, Sp, Sq, Sm]
-      constructor
-      · rintro ⟨⟨x, hfx, rfl⟩ | ⟨x, hmx, rfl⟩, hv⟩
-        · rcases Sym2.mem_iff.mp hv with rfl | hvn
-          · left; right; rw [if_pos hfx]; exact Finset.mem_singleton_self _
-          · have hxp : x = p := Fin.ext (by
-              have := congrArg Fin.val hvn
-              dsimp only at this
-              rw [← prevF_nextF x, ← this])
-            have hnxp : (⟨nextF x.val, nextF_lt18 x.isLt⟩ : Fin 18) = v := Fin.ext (by
-              rw [hxp]; exact nextF_prevF v)
-            subst hxp
-            left; left; rw [if_pos hfx]
-            change s(p, ⟨nextF p.val, nextF_lt18 p.isLt⟩) ∈ {ep}
-            rw [hnxp]; exact Finset.mem_singleton_self _
-        · rcases Sym2.mem_iff.mp hv with rfl | hvm
-          · right; rw [if_pos hmx]; exact Finset.mem_singleton_self _
-          · have hxm : x = mate v := by rw [hvm, hm.invol x]
-            have hmv : bitB mm v.val = true := by rw [hsymm v, ← hxm]; exact hmx
-            right; rw [if_pos hmv]
-            rw [hxm, hm.invol v, Sym2.eq_swap]
-            exact Finset.mem_singleton_self _
-      · rintro ((hp_mem | hq_mem) | hm_mem)
-        · split_ifs at hp_mem with hfp
-          · rw [Finset.mem_singleton.mp hp_mem]
-            have hnpv : (⟨nextF p.val, nextF_lt18 p.isLt⟩ : Fin 18) = v := Fin.ext (nextF_prevF v)
-            refine ⟨Or.inl ⟨p, hfp, by change s(p, _) = s(p, v); rw [hnpv]⟩, Sym2.mem_mk_right p v⟩
-          · cases hp_mem
-        · split_ifs at hq_mem with hfv
-          · rw [Finset.mem_singleton.mp hq_mem]
-            exact ⟨Or.inl ⟨v, hfv, rfl⟩, Sym2.mem_mk_left v q⟩
-          · cases hq_mem
-        · split_ifs at hm_mem with hmv
-          · rw [Finset.mem_singleton.mp hm_mem]
-            exact ⟨Or.inr ⟨v, hmv, rfl⟩, Sym2.mem_mk_left v (mate v)⟩
-          · cases hm_mem
-    have hdpq : Disjoint Sp Sq := by
-      refine Finset.disjoint_left.mpr fun e h1 h2 => ?_
-      have he1 : e = ep := by dsimp only [Sp] at h1; split_ifs at h1; exact Finset.mem_singleton.mp h1; cases h1
-      have he2 : e = eq_ := by dsimp only [Sq] at h2; split_ifs at h2; exact Finset.mem_singleton.mp h2; cases h2
-      exact hep_eq (he1.symm.trans he2)
-    have hdpqm : Disjoint (Sp ∪ Sq) Sm := by
-      refine Finset.disjoint_left.mpr fun e h1 h2 => ?_
-      have he2 : e = em := by dsimp only [Sm] at h2; split_ifs at h2; exact Finset.mem_singleton.mp h2; cases h2
-      rcases Finset.mem_union.mp h1 with h1 | h1
-      · have he1 : e = ep := by dsimp only [Sp] at h1; split_ifs at h1; exact Finset.mem_singleton.mp h1; cases h1
-        exact hep_em (he1.symm.trans he2)
-      · have he1 : e = eq_ := by dsimp only [Sq] at h1; split_ifs at h1; exact Finset.mem_singleton.mp h1; cases h1
-        exact heq_em (he1.symm.trans he2)
-    have hcard_eq : ((rowEdges mate fm mm).filter (v ∈ ·)).card =
-        bitN fm (prevF v.val) + bitN fm v.val + bitN mm v.val := by
-      rw [hfilt, Finset.card_union_of_disjoint hdpqm, Finset.card_union_of_disjoint hdpq]
-      have hc1 : Sp.card = bitN fm (prevF v.val) := by
-        dsimp only [Sp, p]; rw [bitN_eq_ite]; split_ifs <;> simp
-      have hc2 : Sq.card = bitN fm v.val := by
-        dsimp only [Sq]; rw [bitN_eq_ite]; split_ifs <;> simp
-      have hc3 : Sm.card = bitN mm v.val := by
-        dsimp only [Sm]; rw [bitN_eq_ite]; split_ifs <;> simp
-      rw [hc1, hc2, hc3]
-    rw [hcard_eq]
-    exact Nat.even_iff.mpr (heven_deg v)
-  · let Fset := (Finset.univ : Finset (Fin 18)).filter (fun x => bitB fm x.val = true)
-    let Mset := (Finset.univ : Finset (Fin 18)).filter (fun x => bitB mm x.val = true)
-    have hFcard : (Fset.image (fun x => s(x, (⟨nextF x.val, nextF_lt18 x.isLt⟩ : Fin 18)))).card ≤
-        pop18 fm := by
-      rw [← card_filter_bitB fm]
-      exact Finset.card_image_le
-    let Mlo := Mset.filter (fun x : Fin 18 => x.val < (mate x).val)
-    let Mhi := Mset.filter (fun x : Fin 18 => (mate x).val < x.val)
-    have hMpart : Mlo.card + Mhi.card = Mset.card := by
-      have hdisj : Disjoint Mlo Mhi := Finset.disjoint_left.mpr fun x h1 h2 => by
-        simp only [Mlo, Mhi, Finset.mem_filter] at h1 h2; omega
-      have hunion : Mlo ∪ Mhi = Mset := by
-        ext x
-        simp only [Mlo, Mhi, Finset.mem_union, Finset.mem_filter]
-        constructor
-        · rintro (⟨hx, _⟩ | ⟨hx, _⟩) <;> exact hx
-        · intro hx
-          have hne : x.val ≠ (mate x).val := fun h => hm.noFix x (Fin.ext h.symm)
-          by_cases hlt : x.val < (mate x).val
-          · exact Or.inl ⟨hx, hlt⟩
-          · exact Or.inr ⟨hx, by omega⟩
-      rw [← Finset.card_union_of_disjoint hdisj, hunion]
-    have hMbij : Mlo.card = Mhi.card := by
-      refine Finset.card_bij (fun x _ => mate x) ?_ ?_ ?_
-      · intro x hx
-        simp only [Mlo, Mhi, Mset, Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
-        exact ⟨by rw [← hsymm x]; exact hx.1, by rw [hm.invol x]; exact hx.2⟩
-      · intro x₁ _ x₂ _ h; exact hm.invol.injective h
-      · intro y hy
-        simp only [Mhi, Mset, Finset.mem_filter, Finset.mem_univ, true_and] at hy
-        refine ⟨mate y, ?_, hm.invol y⟩
-        simp only [Mlo, Mset, Finset.mem_filter, Finset.mem_univ, true_and, hm.invol y]
-        exact ⟨by rw [← hsymm y]; exact hy.1, hy.2⟩
-    have hMsub : Mset.image (fun x => s(x, mate x)) ⊆ Mlo.image (fun x => s(x, mate x)) := by
-      intro e he
-      rcases Finset.mem_image.mp he with ⟨x, hx, rfl⟩
-      have hne : x.val ≠ (mate x).val := fun h => hm.noFix x (Fin.ext h.symm)
-      by_cases hlt : x.val < (mate x).val
-      · exact Finset.mem_image.mpr ⟨x, Finset.mem_filter.mpr ⟨hx, hlt⟩, rfl⟩
-      · refine Finset.mem_image.mpr ⟨mate x, ?_, by rw [hm.invol x, Sym2.eq_swap]⟩
-        simp only [Mlo, Mset, Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
-        exact ⟨by rw [← hsymm x]; exact hx, by rw [hm.invol x]; omega⟩
-    have hMcard : 2 * (Mset.image (fun x => s(x, mate x))).card ≤ pop18 mm := by
-      have h1 : (Mset.image (fun x => s(x, mate x))).card ≤ Mlo.card :=
-        le_trans (Finset.card_le_card hMsub) Finset.card_image_le
-      have h2 : Mset.card = pop18 mm := card_filter_bitB mm
-      omega
-    have hunion_le : (rowEdges mate fm mm).card ≤
-        (Fset.image (fun x => s(x, (⟨nextF x.val, nextF_lt18 x.isLt⟩ : Fin 18)))).card +
-        (Mset.image (fun x => s(x, mate x))).card :=
-      Finset.card_union_le _ _
-    omega
-
-lemma cover_of_checkK4 {mate : Fin 18 → Fin 18} (hm : ValidMate mate) {m : Vec18}
-    (hag : Agrees mate m) (f1 m1 f2 m2 f3 m3 f4 m4 : Nat)
-    (hchk : checkK4 m f1 m1 f2 m2 f3 m3 f4 m4 = true) :
-    HasShortCover (mkGraph18Raw mate hm.invol hm.noFix) := by
-  unfold checkK4 at hchk
-  simp only [Bool.and_eq_true, Nat.ble_eq] at hchk
-  rcases hchk with ⟨⟨⟨⟨⟨⟨hallB, hr1⟩, hr2⟩, hr3⟩, hr4⟩, hcov⟩, hsum⟩
-  have hall : ∀ x : Fin 18, getAt m x.val = (mate x).val := by
-    have hlt : ∀ x : Fin 18, getAt m x.val < 18 := by
-      unfold allAssigned at hallB
-      simp only [Bool.and_eq_true, Nat.blt_eq] at hallB
-      rcases hallB with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩, h17⟩
-      intro x; fin_cases x <;> assumption
-    intro x
-    rcases hag.1 x with h18 | heq
-    · have := hlt x; omega
-    · exact heq
-  have hp1 := rowEdges_props hm hall f1 m1 hr1
-  have hp2 := rowEdges_props hm hall f2 m2 hr2
-  have hp3 := rowEdges_props hm hall f3 m3 hr3
-  have hp4 := rowEdges_props hm hall f4 m4 hr4
-  have hcovAt : ∀ x : Fin 18, checkCovAt f1 m1 f2 m2 f3 m3 f4 m4 x.val = true := by
-    unfold checkCov at hcov
-    simp only [Bool.and_eq_true] at hcov
-    rcases hcov with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩, h16⟩, h17⟩
-    intro x; fin_cases x <;> assumption
-  let S1 := rowEdges mate f1 m1
-  let S2 := rowEdges mate f2 m2
-  let S3 := rowEdges mate f3 m3
-  let S4 := rowEdges mate f4 m4
-  refine ⟨[S1, S2, S3, S4], ?_, ?_, ?_⟩
-  · intro S hS
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hS
-    rcases hS with rfl | rfl | rfl | rfl
-    · exact ⟨hp1.1, hp1.2.1⟩
-    · exact ⟨hp2.1, hp2.2.1⟩
-    · exact ⟨hp3.1, hp3.2.1⟩
-    · exact ⟨hp4.1, hp4.2.1⟩
-  · intro e he
-    induction e using Sym2.ind with
-    | _ a b =>
-      have hadj : adjFB a.val b.val = true ∨ mate a = b := SimpleGraph.mem_edgeFinset.mp he
-      rcases hadj with hfb | hmt
-      · unfold adjFB at hfb
-        simp only [Bool.or_eq_true, beq_iff_eq] at hfb
-        rcases hfb with hpr | hnx
-        · have hab : (⟨nextF b.val, nextF_lt18 b.isLt⟩ : Fin 18) = a := Fin.ext (by
-            dsimp only; rw [hpr]; exact nextF_prevF a)
-          have hcb := hcovAt b
-          unfold checkCovAt at hcb
-          simp only [Bool.and_eq_true, Bool.or_eq_true] at hcb
-          have hmemF : ∀ fm mm, bitB fm b.val = true → s(a, b) ∈ rowEdges mate fm mm := by
-            intro fm mm hbit
-            rw [Sym2.eq_swap]
-            refine Finset.mem_union_left _ (Finset.mem_image.mpr ⟨b, ?_, by rw [hab]⟩)
-            exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hbit⟩
-          rcases hcb.1 with ((h | h) | h) | h
-          · exact ⟨S1, by simp, hmemF f1 m1 h⟩
-          · exact ⟨S2, by simp, hmemF f2 m2 h⟩
-          · exact ⟨S3, by simp, hmemF f3 m3 h⟩
-          · exact ⟨S4, by simp, hmemF f4 m4 h⟩
-        · have hba : (⟨nextF a.val, nextF_lt18 a.isLt⟩ : Fin 18) = b := Fin.ext hnx.symm
-          have hca := hcovAt a
-          unfold checkCovAt at hca
-          simp only [Bool.and_eq_true, Bool.or_eq_true] at hca
-          have hmemF : ∀ fm mm, bitB fm a.val = true → s(a, b) ∈ rowEdges mate fm mm := by
-            intro fm mm hbit
-            refine Finset.mem_union_left _ (Finset.mem_image.mpr ⟨a, ?_, by rw [hba]⟩)
-            exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hbit⟩
-          rcases hca.1 with ((h | h) | h) | h
-          · exact ⟨S1, by simp, hmemF f1 m1 h⟩
-          · exact ⟨S2, by simp, hmemF f2 m2 h⟩
-          · exact ⟨S3, by simp, hmemF f3 m3 h⟩
-          · exact ⟨S4, by simp, hmemF f4 m4 h⟩
-      · have hca := hcovAt a
-        unfold checkCovAt at hca
-        simp only [Bool.and_eq_true, Bool.or_eq_true] at hca
-        have hmemM : ∀ fm mm, bitB mm a.val = true → s(a, b) ∈ rowEdges mate fm mm := by
-          intro fm mm hbit
-          refine Finset.mem_union_right _ (Finset.mem_image.mpr ⟨a, ?_, by rw [hmt]⟩)
-          exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hbit⟩
-        rcases hca.2 with ((h | h) | h) | h
-        · exact ⟨S1, by simp, hmemM f1 m1 h⟩
-        · exact ⟨S2, by simp, hmemM f2 m2 h⟩
-        · exact ⟨S3, by simp, hmemM f3 m3 h⟩
-        · exact ⟨S4, by simp, hmemM f4 m4 h⟩
-  · have h27 := mkGraph18_edgeCard hm
-    have hs1 : 2 * S1.card ≤ 2 * pop18 f1 + pop18 m1 := hp1.2.2
-    have hs2 : 2 * S2.card ≤ 2 * pop18 f2 + pop18 m2 := hp2.2.2
-    have hs3 : 2 * S3.card ≤ 2 * pop18 f3 + pop18 m3 := hp3.2.2
-    have hs4 : 2 * S4.card ≤ 2 * pop18 f4 + pop18 m4 := hp4.2.2
-    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
-    rw [h27]
-    omega
-
-lemma checkCert_sound {mate : Fin 18 → Fin 18} (hm : ValidMate mate) :
-    ∀ (t : Cert) (m : Vec18), Agrees mate m → checkCert m t = true →
-      HasShortCover (mkGraph18Raw mate hm.invol hm.noFix)
-  | C, m, hag, hchk => by
-    exfalso
-    unfold checkCert at hchk
-    simp only [Nat.blt_eq] at hchk
-    have := crossCount_le_possible hag
-    have := hm.cross5
-    omega
-  | M p1 p2, m, hag, hchk => by
-    exfalso
-    unfold checkCert at hchk
-    rw [not_checkMatchPair hm hag p1 p2] at hchk
-    cases hchk
-  | K4 f1 m1 f2 m2 f3 m3 f4 m4, m, hag, hchk => by
-    unfold checkCert at hchk
-    exact cover_of_checkK4 hm hag f1 m1 f2 m2 f3 m3 f4 m4 hchk
-  | B u cs, m, hag, hchk => by
-    unfold checkCert at hchk
-    simp only [Bool.and_eq_true, Nat.blt_eq, beq_iff_eq] at hchk
-    rcases hchk with ⟨⟨hu18, hmu18⟩, hch⟩
-    let uFin : Fin 18 := ⟨u, hu18⟩
-    let vFin : Fin 18 := mate uFin
-    have hv_cand : isCand m u vFin.val = true := by
-      unfold isCand
-      simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq]
-      refine ⟨⟨hm.forbidB_false uFin, ?_⟩, not_createsCross4 hm hag uFin⟩
-      rcases hag.1 vFin with h18 | heq
-      · exact h18
-      · exfalso
-        have hsym := hag.2 vFin uFin (by rw [heq, hm.invol uFin])
-        dsimp only [uFin] at hsym
-        have := vFin.isLt
-        omega
-    have hv_mem : vFin.val ∈ validCands m u := by
-      unfold validCands
-      rw [List.mem_filter]
-      refine ⟨?_, hv_cand⟩
-      have h18 := vFin.isLt
-      simp only [List.mem_cons, List.not_mem_nil, or_false]
-      omega
-    have hrec : ∀ (vs : List Nat) (ts : List Cert),
-        (∀ c ∈ ts, ∀ m', Agrees mate m' → checkCert m' c = true →
-          HasShortCover (mkGraph18Raw mate hm.invol hm.noFix)) →
-        checkCert.checkChildren m u vs ts = true →
-        vFin.val ∈ vs → HasShortCover (mkGraph18Raw mate hm.invol hm.noFix) := by
-      intro vs
-      induction vs with
-      | nil => intro _ _ _ hmem; cases hmem
-      | cons w ws ih =>
-        intro ts hts hcc hmem
-        cases ts with
-        | nil => simp [checkCert.checkChildren] at hcc
-        | cons c cs' =>
-          simp only [checkCert.checkChildren, Bool.and_eq_true] at hcc
-          rcases List.mem_cons.mp hmem with rfl | hmem'
-          · exact hts c (List.mem_cons_self ..) (setPair m u vFin.val)
-              (agrees_setPair hm hag uFin) hcc.1
-          · exact ih cs' (fun c' hc' => hts c' (List.mem_cons_of_mem c hc')) hcc.2 hmem'
-    exact hrec (validCands m u) cs (fun c _ => checkCert_sound hm c) hch hv_mem
-
-/- ### 5. Dihedral automorphisms of `F₀` on `Fin 18` -/
-
-def rotA (r : Fin 9) (x : Fin 18) : Fin 18 :=
-  if h : x.val < 9 then ⟨(x.val + r.val) % 9, by omega⟩ else x
-
-def rotB (s : Fin 9) (x : Fin 18) : Fin 18 :=
-  if h : x.val < 9 then x else ⟨9 + ((x.val - 9) + s.val) % 9, by omega⟩
-
-def flipB (x : Fin 18) : Fin 18 :=
-  if h : x.val < 9 then x else ⟨9 + (9 - (x.val - 9)) % 9, by omega⟩
-
-lemma rotA_props : ∀ r : Fin 9,
-    (∀ x y : Fin 18, rotA r x = rotA r y → x = y) ∧
-    (∀ x y : Fin 18, adjFB (rotA r x).val (rotA r y).val = adjFB x.val y.val) ∧
-    (∀ x : Fin 18, (rotA r x).val < 9 ↔ x.val < 9) := by decide
-
-lemma rotB_props : ∀ s : Fin 9,
-    (∀ x y : Fin 18, rotB s x = rotB s y → x = y) ∧
-    (∀ x y : Fin 18, adjFB (rotB s x).val (rotB s y).val = adjFB x.val y.val) ∧
-    (∀ x : Fin 18, (rotB s x).val < 9 ↔ x.val < 9) := by decide
-
-lemma flipB_props :
-    (∀ x y : Fin 18, flipB x = flipB y → x = y) ∧
-    (∀ x y : Fin 18, adjFB (flipB x).val (flipB y).val = adjFB x.val y.val) ∧
-    (∀ x : Fin 18, (flipB x).val < 9 ↔ x.val < 9) := by decide
-
-lemma validMate_conj {mate : Fin 18 → Fin 18} (hm : ValidMate mate)
-    (σ : Fin 18 ≃ Fin 18)
-    (hF : ∀ x y : Fin 18, adjFB (σ x).val (σ y).val = adjFB x.val y.val)
-    (hA : ∀ x : Fin 18, (σ x).val < 9 ↔ x.val < 9) :
-    ValidMate (fun x => σ (mate (σ.symm x))) := by
-  have hFsymm : ∀ x y : Fin 18, adjFB (σ.symm x).val (σ.symm y).val = adjFB x.val y.val := by
-    intro x y
-    simpa using (hF (σ.symm x) (σ.symm y)).symm
-  have hAsymm : ∀ x : Fin 18, (σ.symm x).val < 9 ↔ x.val < 9 := by
-    intro x
-    simpa using (hA (σ.symm x)).symm
-  have hinv' : Function.Involutive (fun x => σ (mate (σ.symm x))) := fun x => by
-    dsimp only
-    rw [Equiv.symm_apply_apply, hm.invol, Equiv.apply_symm_apply]
-  have hnf' : ∀ x, σ (mate (σ.symm x)) ≠ x := fun x h => by
-    have := congrArg σ.symm h
-    simp only [Equiv.symm_apply_apply] at this
-    exact hm.noFix (σ.symm x) this
-  refine ⟨hinv', hnf', ?_, ?_, ?_, ?_⟩
-  · intro x
-    have := hF (σ.symm x) (mate (σ.symm x))
-    rw [Equiv.apply_symm_apply] at this
-    rw [this, hm.noF]
-  · intro x y hxy
-    have h1 : adjFB (σ.symm x).val (σ.symm y).val = true := by rwa [hFsymm]
-    have h2 := hm.noDist2 (σ.symm x) (σ.symm y) h1
-    have h3 := hF (σ.symm y) (mate (σ.symm x))
-    rw [Equiv.apply_symm_apply] at h3
-    rw [h3, h2]
-  · have hcard : (Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (σ (mate (σ.symm x))).val)).card =
-        (Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (mate x).val)).card := by
-      refine Finset.card_bij (fun x _ => σ.symm x) ?_ ?_ ?_
-      · intro x hx
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
-        refine ⟨(hAsymm x).mpr hx.1, ?_⟩
-        by_contra hlt
-        have h9 : (mate (σ.symm x)).val < 9 := by omega
-        have h9' := (hA (mate (σ.symm x))).mpr h9
-        omega
-      · intro x₁ _ x₂ _ h; exact σ.symm.injective h
-      · intro y hy
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy
-        refine ⟨σ y, ?_, σ.symm_apply_apply y⟩
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Equiv.symm_apply_apply]
-        refine ⟨(hA y).mpr hy.1, ?_⟩
-        by_contra hlt
-        have h9 : (σ (mate y)).val < 9 := by omega
-        have h9' := (hA (mate y)).mp h9
-        omega
-    rw [hcard]; exact hm.cross5
-  · classical
-    rintro ⟨S, T, hS, hT, hST, hSe, hTe⟩
-    apply hm.noCover
-    let fSym : Sym2 (Fin 18) → Sym2 (Fin 18) := Sym2.map σ.symm
-    have hadj_iff : ∀ a b : Fin 18,
-        (adjFB a.val b.val = true ∨ mate a = b) ↔
-        (adjFB (σ a).val (σ b).val = true ∨ σ (mate (σ.symm (σ a))) = σ b) := by
-      intro a b
-      rw [hF a b, Equiv.symm_apply_apply]
-      constructor
-      · rintro (h | h); exact Or.inl h; exact Or.inr (congrArg σ h)
-      · rintro (h | h); exact Or.inl h; exact Or.inr (σ.injective h)
-    have hmem_edge : ∀ e : Sym2 (Fin 18),
-        fSym e ∈ (mkGraph18Raw mate hm.invol hm.noFix).edgeFinset ↔
-          e ∈ (mkGraph18Raw (fun x => σ (mate (σ.symm x))) hinv' hnf').edgeFinset := by
-      intro e
-      induction e using Sym2.ind with
-      | _ a b =>
-        simp only [fSym, Sym2.map_mk, SimpleGraph.mem_edgeFinset]
-        change (adjFB (σ.symm a).val (σ.symm b).val = true ∨ mate (σ.symm a) = σ.symm b) ↔
-          (adjFB a.val b.val = true ∨ σ (mate (σ.symm a)) = b)
-        have := hadj_iff (σ.symm a) (σ.symm b)
-        simpa using this
-    have hcard_filt : ∀ (U : Finset (Sym2 (Fin 18))) (v : Fin 18),
-        ((U.image fSym).filter (v ∈ ·)).card = (U.filter (σ v ∈ ·)).card := by
-      intro U v
-      refine Finset.card_bij (fun e _ => Sym2.map σ e) ?_ ?_ ?_
-      · intro e he
-        simp only [Finset.mem_filter, Finset.mem_image] at he ⊢
-        rcases he with ⟨⟨e', he', rfl⟩, hv⟩
-        have hcomp : Sym2.map σ (fSym e') = e' := by
-          induction e' using Sym2.ind with
-          | _ a b => simp [fSym]
-        rw [hcomp]
-        refine ⟨he', ?_⟩
-        induction e' using Sym2.ind with
-        | _ a b =>
-          simp only [fSym, Sym2.map_mk, Sym2.mem_iff] at hv ⊢
-          rcases hv with rfl | rfl
-          · exact Or.inl (by simp)
-          · exact Or.inr (by simp)
-      · intro e₁ _ e₂ _ h; exact Sym2.map.injective σ.injective h
-      · intro e he
-        simp only [Finset.mem_filter] at he
-        refine ⟨fSym e, ?_, ?_⟩
-        · simp only [Finset.mem_filter, Finset.mem_image]
-          refine ⟨⟨e, he.1, rfl⟩, ?_⟩
-          induction e using Sym2.ind with
+  calc ∑ v : V, (S.filter (v ∈ ·)).card
+      = ∑ v : V, ∑ x ∈ S, if v ∈ x then 1 else 0 := by
+          refine Finset.sum_congr rfl fun v _ => ?_
+          rw [card_filter]
+    _ = ∑ x ∈ S, ∑ v : V, if v ∈ x then 1 else 0 := Finset.sum_comm
+    _ = ∑ x ∈ S, 2 := by
+          refine Finset.sum_congr rfl fun x hx => ?_
+          induction x using Sym2.inductionOn with
           | _ a b =>
-            simp only [fSym, Sym2.map_mk, Sym2.mem_iff] at he ⊢
-            rcases he.2 with h | h
-            · exact Or.inl (by rw [← h]; simp)
-            · exact Or.inr (by rw [← h]; simp)
-        · induction e using Sym2.ind with
-          | _ a b => simp [fSym]
-    refine ⟨S.image fSym, T.image fSym, ?_, ?_, ?_, ?_, ?_⟩
-    · intro e he
-      rcases Finset.mem_image.mp he with ⟨e', he', rfl⟩
-      exact (hmem_edge e').mpr (hS he')
-    · intro e he
-      rcases Finset.mem_image.mp he with ⟨e', he', rfl⟩
-      exact (hmem_edge e').mpr (hT he')
-    · ext e
-      simp only [Finset.mem_union, Finset.mem_image]
-      constructor
-      · rintro (⟨e', he', rfl⟩ | ⟨e', he', rfl⟩)
-        · exact (hmem_edge e').mpr (hS he')
-        · exact (hmem_edge e').mpr (hT he')
-      · intro he
-        let e' := Sym2.map σ e
-        have hfe' : fSym e' = e := by
-          induction e using Sym2.ind with
-          | _ a b => simp [e', fSym]
-        have he'G : e' ∈ S ∪ T := by
-          rw [hST]
-          rw [← hfe'] at he
-          exact (hmem_edge e').mp he
-        rcases Finset.mem_union.mp he'G with h1 | h2
-        · exact Or.inl ⟨e', h1, hfe'⟩
-        · exact Or.inr ⟨e', h2, hfe'⟩
-    · intro v; rw [hcard_filt S v]; exact hSe (σ v)
-    · intro v; rw [hcard_filt T v]; exact hTe (σ v)
+            have hab : a ≠ b := (mem_edgeFinset.mp (hS hx)).ne
+            have hfilt : (univ.filter fun v : V => v ∈ s(a, b)) = {a, b} := by
+              ext v; simp [Sym2.mem_iff]
+            rw [← card_filter, hfilt, card_pair hab]
+    _ = 2 * S.card := by simp [Nat.mul_comm]
 
-def conjIso {mate : Fin 18 → Fin 18} (hm : ValidMate mate)
-    (σ : Fin 18 ≃ Fin 18)
-    (hF : ∀ x y : Fin 18, adjFB (σ x).val (σ y).val = adjFB x.val y.val)
-    (hm' : ValidMate (fun x => σ (mate (σ.symm x)))) :
-    mkGraph18Raw (fun x => σ (mate (σ.symm x))) hm'.invol hm'.noFix ≃g
-      mkGraph18Raw mate hm.invol hm.noFix where
-  toEquiv := σ.symm
-  map_rel_iff' := by
-    intro a b
-    change (adjFB (σ.symm a).val (σ.symm b).val = true ∨ mate (σ.symm a) = σ.symm b) ↔
-      (adjFB a.val b.val = true ∨ σ (mate (σ.symm a)) = b)
-    have hFs : adjFB (σ.symm a).val (σ.symm b).val = adjFB a.val b.val := by
-      simpa using (hF (σ.symm a) (σ.symm b)).symm
-    rw [hFs]
+private theorem makeRow {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V)
+    [DecidableRel G.Adj] (deg : ∀ v, G.degree v = 3)
+    (e : Port ≃ V) (m : Port → Port) (hm : Function.Involutive m)
+    (hs : ∀ i, m i ≠ nxt i ∧ m i ≠ prv i)
+    (adj : ∀ i j, G.Adj (e i) (e j) ↔ j = nxt i ∨ j = prv i ∨ j = m i)
+    (r : Port → Bool)
+    (hc : ∀ i, (r i ^^ r (prv i)) = (r (m i) ^^ r (prv (m i)))) :
+    ∃ S ⊆ G.edgeFinset,
+      (∀ v, Even (S.filter (v ∈ ·)).card) ∧
+      (2 * S.card = ∑ i : Port, ((r i).toNat + (r (prv i)).toNat + (r i ^^ r (prv i)).toNat)) ∧
+      ∀ i j, G.Adj (e i) (e j) → pick r i j = true → s(e i, e j) ∈ S := by
+  classical
+  let P (a : Sym2 V) := ∃ i j, a = s(e i, e j) ∧ pick r i j = true
+  have iffP (i j) (h : G.Adj (e i) (e j)) : P s(e i, e j) ↔ pick r i j = true := by
     constructor
-    · rintro (h | h); exact Or.inl h; exact Or.inr (by rw [h, Equiv.apply_symm_apply])
-    · rintro (h | h); exact Or.inl h; exact Or.inr (by rw [← h, Equiv.symm_apply_apply])
+    · rintro ⟨x, y, hxy, hp⟩
+      simp only [Sym2.eq_iff, e.injective.eq_iff] at hxy
+      rcases hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact hp
+      · exact (symmetricPick r m hm hs hc _ _ ((adj _ _).mp h)).trans hp
+    · exact fun hp => ⟨i, j, rfl, hp⟩
+  let S := G.edgeFinset.filter P
+  have hSS : S ⊆ G.edgeFinset := filter_subset _ _
+  have hdegAt (i : Port) :
+      (S.filter (e i ∈ ·)).card = (r i).toNat + (r (prv i)).toNat + (r i ^^ r (prv i)).toNat ∧
+      Even (S.filter (e i ∈ ·)).card := by
+    let a (j : Port) := s(e i, e j)
+    have inj : Function.Injective a := by
+      intro j k he
+      simp only [a, Sym2.eq_iff, e.injective.eq_iff] at he
+      rcases he with ⟨_, h⟩ | ⟨h, h'⟩
+      · exact h
+      · exact h'.trans h
+    have ab := inj.ne (rot i).2.2.1
+    have ac := inj.ne (hs i).1.symm
+    have bc := inj.ne (hs i).2.symm
+    have ha := (adj i (nxt i)).mpr (.inl rfl)
+    have hb := (adj i (prv i)).mpr (.inr (.inl rfl))
+    have hd := (adj i (m i)).mpr (.inr (.inr rfl))
+    have mem (j) (hj : G.Adj (e i) (e j)) : a j ∈ G.incidenceFinset (e i) := by
+      rw [incidenceFinset_eq_filter]
+      exact mem_filter.mpr ⟨mem_edgeFinset.mpr hj, Sym2.mem_mk_left _ _⟩
+    have inc : G.incidenceFinset (e i) = {a (nxt i), a (prv i), a (m i)} := by
+      symm
+      apply eq_of_subset_of_card_le
+      · simp only [insert_subset_iff, singleton_subset_iff]
+        exact ⟨mem _ ha, mem _ hb, mem _ hd⟩
+      · rw [card_incidenceFinset_eq_degree, deg]
+        simp [ab, ac, bc]
+    have hcomm : S.filter (e i ∈ ·) = (G.incidenceFinset (e i)).filter P := by
+      rw [incidenceFinset_eq_filter, Finset.filter_comm]
+    rw [hcomm, inc]
+    exact card_filter_three _ _ _ ab ac bc P (r i) (r (prv i))
+      (by rw [iffP i _ ha, pickNext])
+      (by rw [iffP i _ hb, pickPrev])
+      (by rw [iffP i _ hd, pickMatch r m hs])
+  refine ⟨S, hSS, ?_, ?_, fun i j h hp => mem_filter.mpr ⟨mem_edgeFinset.mpr h, (iffP i j h).mpr hp⟩⟩
+  · intro v
+    obtain ⟨i, rfl⟩ := e.surjective v
+    exact (hdegAt i).2
+  · rw [← twice_card_edges_eq_sum_inc G S hSS]
+    rw [← Equiv.sum_comp e (fun v => (S.filter (v ∈ ·)).card)]
+    exact Finset.sum_congr rfl fun i _ => (hdegAt i).1
 
-lemma exists_adj_of_card_ge5 (P : Fin 9 → Bool)
-    (h : 5 ≤ (Finset.univ.filter (fun x : Fin 9 => P x = true)).card) :
-    ∃ x : Fin 9, P x = true ∧ P ⟨(x.val + 1) % 9, Nat.mod_lt _ (by omega)⟩ = true := by
-  by_contra hall
-  push Not at hall
-  let c : Fin 9 → Nat := fun x => if P x = true then 1 else 0
-  have hsum : (Finset.univ.filter (fun x : Fin 9 => P x = true)).card =
-      c 0 + c 1 + c 2 + c 3 + c 4 + c 5 + c 6 + c 7 + c 8 := by
-    rw [Finset.card_filter]
-    simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero]
-    change c 0 + (c 1 + (c 2 + (c 3 + (c 4 + (c 5 + (c 6 + (c 7 + c 8))))))) = _
-    omega
-  have hpair : ∀ x : Fin 9, c x + c ⟨(x.val + 1) % 9, Nat.mod_lt _ (by omega)⟩ ≤ 1 := by
-    intro x
-    have hx := hall x
-    dsimp only [c]
-    split_ifs with h1 h2
-    · exact absurd h2 (hx h1)
-    · omega
-    · omega
-    · omega
-  have p0 := hpair 0; have p1 := hpair 1; have p2 := hpair 2
-  have p3 := hpair 3; have p4 := hpair 4; have p5 := hpair 5
-  have p6 := hpair 6; have p7 := hpair 7; have p8 := hpair 8
-  change c 0 + c 1 ≤ 1 at p0; change c 1 + c 2 ≤ 1 at p1; change c 2 + c 3 ≤ 1 at p2
-  change c 3 + c 4 ≤ 1 at p3; change c 4 + c 5 ≤ 1 at p4; change c 5 + c 6 ≤ 1 at p5
-  change c 6 + c 7 ≤ 1 at p6; change c 7 + c 8 ≤ 1 at p7; change c 8 + c 0 ≤ 1 at p8
+private theorem ringNeighbors {V : Type} (F : SimpleGraph V)
+    (e : Port ≃ V) (step : ∀ i, F.Adj (e i) (e (nxt i)))
+    (hF : ∀ v, (F.neighborSet v).ncard = 2) (i j : Port) :
+    F.Adj (e i) (e j) ↔ j = nxt i ∨ j = prv i := by
+  have back := (step (prv i)).symm
+  rw [(rot i).1] at back
+  have eq : ({e (nxt i), e (prv i)} : Set V) = F.neighborSet (e i) := by
+    refine Set.eq_of_subset_of_ncard_le ?_ ?_
+      (Set.finite_of_ncard_ne_zero (by rw [hF]; decide))
+    · rintro x (rfl | hx)
+      · exact step i
+      · rw [Set.mem_singleton_iff] at hx
+        exact hx.symm ▸ back
+    · rw [hF, Set.ncard_pair (e.injective.ne (rot i).2.2.1)]
+  change e j ∈ F.neighborSet (e i) ↔ _
+  rw [← eq]
+  simp
+
+private theorem edgeCard_eq_27 {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V)
+    [DecidableRel G.Adj] (deg : ∀ v, G.degree v = 3) (e : Port ≃ V) :
+    G.edgeFinset.card = 27 := by
+  have hsum := G.sum_degrees_eq_twice_card_edges
+  have hcardV : Fintype.card V = 18 := by
+    rw [← Fintype.card_congr e]
+    decide
+  have hdegsum : ∑ v : V, G.degree v = 54 := by
+    simp [deg, hcardV]
   omega
 
-lemma validMate_shortCover {mate : Fin 18 → Fin 18} (hm : ValidMate mate) :
-    HasShortCover (mkGraph18Raw mate hm.invol hm.noFix) := by
-  let P : Fin 9 → Bool := fun x => decide (9 ≤ (mate ⟨x.val, by omega⟩).val)
-  have hP5 : 5 ≤ (Finset.univ.filter (fun x : Fin 9 => P x = true)).card := by
-    have hcard : (Finset.univ.filter (fun x : Fin 9 => P x = true)).card =
-        (Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (mate x).val)).card := by
-      refine Finset.card_bij (fun x _ => (⟨x.val, by omega⟩ : Fin 18)) ?_ ?_ ?_
-      · intro x hx
-        simp only [P, Finset.mem_filter, Finset.mem_univ, true_and, decide_eq_true_eq] at hx ⊢
-        exact ⟨x.isLt, hx⟩
-      · intro x₁ _ x₂ _ h; exact Fin.ext (congrArg (fun z : Fin 18 => z.val) h)
-      · intro y hy
-        simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy
-        refine ⟨⟨y.val, hy.1⟩, ?_, rfl⟩
-        simp only [P, Finset.mem_filter, Finset.mem_univ, true_and, decide_eq_true_eq]
-        exact hy.2
-    rw [hcard]; exact hm.cross5
-  obtain ⟨x0, hx0_1, hx0_2⟩ := exists_adj_of_card_ge5 P hP5
-  simp only [P, decide_eq_true_eq] at hx0_1 hx0_2
-  let x0_18 : Fin 18 := ⟨x0.val, by omega⟩
-  let x1_18 : Fin 18 := ⟨(x0.val + 1) % 9, by omega⟩
-  have hx0_ge : 9 ≤ (mate x0_18).val := hx0_1
-  have hx1_ge : 9 ≤ (mate x1_18).val := hx0_2
-  let r : Fin 9 := ⟨(9 - x0.val) % 9, Nat.mod_lt _ (by omega)⟩
-  let s : Fin 9 := ⟨(9 - ((mate x0_18).val - 9)) % 9, Nat.mod_lt _ (by omega)⟩
-  let σA : Fin 18 ≃ Fin 18 := Equiv.ofBijective (rotA r) (Finite.injective_iff_bijective.mp (rotA_props r).1)
-  let σB : Fin 18 ≃ Fin 18 := Equiv.ofBijective (rotB s) (Finite.injective_iff_bijective.mp (rotB_props s).1)
-  let mA := fun x => σA (mate (σA.symm x))
-  have hmA : ValidMate mA := validMate_conj hm σA (rotA_props r).2.1 (rotA_props r).2.2
-  let m1 := fun x => σB (mA (σB.symm x))
-  have hm1 : ValidMate m1 := validMate_conj hmA σB (rotB_props s).2.1 (rotB_props s).2.2
-  have hm1_0 : m1 0 = 9 := by
-    have hσA_x0 : σA x0_18 = 0 := by
-      apply Fin.ext; change (rotA r x0_18).val = 0
-      unfold rotA; rw [dif_pos (show x0_18.val < 9 from x0.isLt)]
-      dsimp only [r, x0_18]; omega
-    have hσB_0 : σB 0 = 0 := by
-      apply Fin.ext; change (rotB s 0).val = 0; unfold rotB; simp
-    have hσA_mx0 : σA (mate x0_18) = mate x0_18 := by
-      apply Fin.ext; change (rotA r (mate x0_18)).val = (mate x0_18).val
-      unfold rotA; rw [dif_neg (by omega)]
-    have hσB_mx0 : σB (mate x0_18) = 9 := by
-      apply Fin.ext; change (rotB s (mate x0_18)).val = 9
-      unfold rotB; rw [dif_neg (by omega)]
-      dsimp only [s]; omega
-    have h1 : σB.symm 0 = 0 := σB.symm_apply_eq.mpr hσB_0.symm
-    have h2 : σA.symm 0 = x0_18 := σA.symm_apply_eq.mpr hσA_x0.symm
-    dsimp only [m1, mA]
-    rw [h1, h2, hσA_mx0, hσB_mx0]
-  have hm1_1_ge : 9 ≤ (m1 1).val := by
-    have hσA_x1 : σA x1_18 = 1 := by
-      apply Fin.ext; change (rotA r x1_18).val = 1
-      unfold rotA; rw [dif_pos (by dsimp only [x1_18]; omega)]
-      dsimp only [r, x1_18]; omega
-    have hσB_1 : σB 1 = 1 := by
-      apply Fin.ext; change (rotB s 1).val = 1; unfold rotB; simp
-    have hσA_mx1 : σA (mate x1_18) = mate x1_18 := by
-      apply Fin.ext; change (rotA r (mate x1_18)).val = (mate x1_18).val
-      unfold rotA; rw [dif_neg (by omega)]
-    have h1 : σB.symm 1 = 1 := σB.symm_apply_eq.mpr hσB_1.symm
-    have h2 : σA.symm 1 = x1_18 := σA.symm_apply_eq.mpr hσA_x1.symm
-    dsimp only [m1, mA]
-    rw [h1, h2, hσA_mx1]
-    change 9 ≤ (rotB s (mate x1_18)).val
-    unfold rotB; rw [dif_neg (by omega)]
-    dsimp only; omega
-  let σfB : Fin 18 ≃ Fin 18 := Equiv.ofBijective flipB (Finite.injective_iff_bijective.mp flipB_props.1)
-  let m2 := fun x => σfB (m1 (σfB.symm x))
-  have hm2 : ValidMate m2 := validMate_conj hm1 σfB flipB_props.2.1 flipB_props.2.2
-  have hcover_of_norm : ∀ (mn : Fin 18 → Fin 18) (hmn : ValidMate mn),
-      mn 0 = 9 → 9 ≤ (mn 1).val → (mn 1).val ≤ 13 →
-      HasShortCover (mkGraph18Raw mn hmn.invol hmn.noFix) := by
-    intro mn hmn hmn0 hge hle
-    have hne9 : (mn 1).val ≠ 9 := by
-      intro h9
-      have h19 : mn 1 = 9 := Fin.ext h9
-      have h01 : (0 : Fin 18) = 1 := hmn.invol.injective (by rw [hmn0, h19])
-      exact (by decide : (0 : Fin 18) ≠ 1) h01
-    have hne10 : (mn 1).val ≠ 10 := by
-      intro h10
-      have h0' : (⟨(0 : Fin 9).val, by omega⟩ : Fin 18) = 0 := rfl
-      have h1' : (⟨nextF (0 : Fin 9).val, nextF_lt18 (by omega)⟩ : Fin 18) = 1 := rfl
-      exact cross4_contradiction hmn 0
-        (by rw [h0', hmn0]; decide)
-        (by rw [h1']; omega)
-        (Or.inr (by rw [h0', h1', hmn0, h10]; decide))
-    have hag1 := agrees_setPair hmn (agrees_m0 hmn hmn0) 1
-    have hcases : (mn 1).val = 11 ∨ (mn 1).val = 12 ∨ (mn 1).val = 13 := by omega
-    rcases hcases with h11 | h12 | h13
-    · rw [h11] at hag1
-      exact checkCert_sound hmn cert11 (setPair m0 1 11) hag1 cert_valid_11
-    · rw [h12] at hag1
-      exact checkCert_sound hmn cert12 (setPair m0 1 12) hag1 cert_valid_12
-    · rw [h13] at hag1
-      exact checkCert_sound hmn cert13 (setPair m0 1 13) hag1 cert_valid_13
-  have hm1_cover : HasShortCover (mkGraph18Raw m1 hm1.invol hm1.noFix) := by
-    by_cases hle : (m1 1).val ≤ 13
-    · exact hcover_of_norm m1 hm1 hm1_0 hm1_1_ge hle
-    · have hm2_0 : m2 0 = 9 := by
-        have h0 : σfB 0 = 0 := by decide
-        have h9 : σfB 9 = 9 := by decide
-        have h0s : σfB.symm 0 = 0 := σfB.symm_apply_eq.mpr h0.symm
-        dsimp only [m2]; rw [h0s, hm1_0, h9]
-      have hm2_range : 9 ≤ (m2 1).val ∧ (m2 1).val ≤ 13 := by
-        have h1 : σfB 1 = 1 := by decide
-        have h1s : σfB.symm 1 = 1 := σfB.symm_apply_eq.mpr h1.symm
-        dsimp only [m2]; rw [h1s]
-        change 9 ≤ (flipB (m1 1)).val ∧ (flipB (m1 1)).val ≤ 13
-        unfold flipB; rw [dif_neg (by omega)]
-        dsimp only
-        have h18 := (m1 1).isLt
-        omega
-      exact hasShortCover_of_iso (conjIso hm1 σfB flipB_props.2.1 hm2)
-        (hcover_of_norm m2 hm2 hm2_0 hm2_range.1 hm2_range.2)
-  exact hasShortCover_of_iso (conjIso hm σA (rotA_props r).2.1 hmA)
-    (hasShortCover_of_iso (conjIso hmA σB (rotB_props s).2.1 hm1) hm1_cover)
+private theorem cycleUnder {V : Type} {F G : SimpleGraph V} {v : V}
+    (h : F ≤ G) (p : F.Walk v v) :
+    (p.mapLe h).toSubgraph.verts ⊆ p.toSubgraph.verts := by
+  intro x hx
+  simpa [Walk.mem_verts_toSubgraph, Walk.mapLe] using hx
 
-/- ### 6. Abstract `[9, 9]` 2-factor transfer to `Fin 18` -/
+private theorem allPortsN (i : Port) : i.val ∈ portsN := by
+  revert i
+  decide +kernel
 
-lemma cycle_getVert_inj {V : Type*} {F : SimpleGraph V} {a : V} {c : F.Walk a a}
-    (hc : c.IsCycle) {i j : Nat} (hi : i < c.length) (hj : j < c.length)
-    (heq : c.getVert i = c.getVert j) : i = j := by
-  have hnodup : c.support.tail.Nodup := hc.support_nodup
-  have hlen_supp : c.support.length = c.length + 1 := c.length_support
-  have htail_get : ∀ k (hk0 : 0 < k) (hk : k ≤ c.length),
-      c.support.tail[k - 1]'(by simp [hlen_supp]; omega) = c.getVert k := by
-    intro k hk0 hk
-    rw [List.getElem_tail]
-    have hidx : k - 1 + 1 = k := by omega
-    have hs := (c.getVert_eq_support_getElem hk).symm
-    convert hs using 2
-  by_cases hi0 : i = 0
-  · subst hi0
-    by_contra hj0
-    have hlast : c.getVert c.length = c.getVert 0 := by
-      rw [SimpleGraph.Walk.getVert_length, SimpleGraph.Walk.getVert_zero]
-    have h1 := htail_get j (by omega) (by omega)
-    have h2 := (htail_get c.length (by have := hc.three_le_length; omega) le_rfl).trans hlast
-    have hidx := (List.nodup_iff_injective_getElem.mp hnodup)
-      (a₁ := ⟨j - 1, by simp [hlen_supp]; omega⟩)
-      (a₂ := ⟨c.length - 1, by simp [hlen_supp]; omega⟩)
-      (by simp only [h1, h2, heq])
-    have := congrArg Fin.val hidx
-    dsimp only at this
-    omega
-  · by_cases hj0 : j = 0
-    · subst hj0
-      have hlast : c.getVert c.length = c.getVert 0 := by
-        rw [SimpleGraph.Walk.getVert_length, SimpleGraph.Walk.getVert_zero]
-      have h1 := htail_get i (by omega) (by omega)
-      have h2 := (htail_get c.length (by have := hc.three_le_length; omega) le_rfl).trans hlast
-      have hidx := (List.nodup_iff_injective_getElem.mp hnodup)
-        (a₁ := ⟨i - 1, by simp [hlen_supp]; omega⟩)
-        (a₂ := ⟨c.length - 1, by simp [hlen_supp]; omega⟩)
-        (by simp only [h1, h2, heq])
-      have := congrArg Fin.val hidx
-      dsimp only at this
-      omega
-    · have h1 := htail_get i (by omega) (by omega)
-      have h2 := htail_get j (by omega) (by omega)
-      have hidx := (List.nodup_iff_injective_getElem.mp hnodup)
-        (a₁ := ⟨i - 1, by simp [hlen_supp]; omega⟩)
-        (a₂ := ⟨j - 1, by simp [hlen_supp]; omega⟩)
-        (by simp only [h1, h2, heq])
-      have := congrArg Fin.val hidx
-      dsimp only at this
-      omega
+private theorem allowed_of_avoid (x y : Port) (hx : x.val ≠ 0)
+    (h0 : y ≠ x) (h1 : y ≠ nxt x) (h2 : y ≠ prv x)
+    (h3 : y ≠ nxt (nxt x)) (h4 : y ≠ prv (prv x)) :
+    allowedN x.val y.val = true := by
+  have hall : (List.finRange 18).all (fun a => (List.finRange 18).all (fun b =>
+      (Nat.beq a.val 0) || (b == a) || (b == nxt a) || (b == prv a) ||
+      (b == nxt (nxt a)) || (b == prv (prv a)) || allowedN a.val b.val)) = true := by
+    decide +kernel
+  have hxy := List.all_eq_true.mp (List.all_eq_true.mp hall x (List.mem_finRange x)) y (List.mem_finRange y)
+  have hb0 : Nat.beq x.val 0 = false := Bool.eq_false_iff.mpr fun h => hx (Nat.beq_eq.mp h)
+  have hb1 : (y == x) = false := beq_eq_false_iff_ne.mpr h0
+  have hb2 : (y == nxt x) = false := beq_eq_false_iff_ne.mpr h1
+  have hb3 : (y == prv x) = false := beq_eq_false_iff_ne.mpr h2
+  have hb4 : (y == nxt (nxt x)) = false := beq_eq_false_iff_ne.mpr h3
+  have hb5 : (y == prv (prv x)) = false := beq_eq_false_iff_ne.mpr h4
+  simpa [hb0, hb1, hb2, hb3, hb4, hb5] using hxy
 
-lemma mem_cycle_verts_iff {V : Type*} {F : SimpleGraph V} {a : V} {c : F.Walk a a}
-    (hc : c.IsCycle) (v : V) :
-    v ∈ c.toSubgraph.verts ↔ ∃ i < c.length, c.getVert i = v := by
-  rw [SimpleGraph.Walk.mem_verts_toSubgraph]
-  constructor
-  · intro hv
-    rw [SimpleGraph.Walk.mem_support_iff_exists_getVert] at hv
-    rcases hv with ⟨i, rfl, hi⟩
-    by_cases hilt : i < c.length
-    · exact ⟨i, hilt, rfl⟩
-    · have hieq : i = c.length := by omega
-      subst hieq
-      refine ⟨0, Nat.lt_of_lt_of_le (by omega : 0 < 3) hc.three_le_length, ?_⟩
-      rw [SimpleGraph.Walk.getVert_length, SimpleGraph.Walk.getVert_zero]
-  · rintro ⟨i, _, rfl⟩
-    exact SimpleGraph.Walk.getVert_mem_support c i
+private theorem reflR_symm_eq : ∀ z : Port, reflR.symm z = reflR z := by
+  decide +kernel
 
-lemma cycle_adj_succ {V : Type*} {F : SimpleGraph V} {a : V} {c : F.Walk a a}
-    {i : Nat} (hi : i < c.length) :
-    F.Adj (c.getVert i) (c.getVert ((i + 1) % c.length)) := by
-  have hadj := c.adj_getVert_succ hi
-  by_cases hlast : i + 1 < c.length
-  · rwa [Nat.mod_eq_of_lt hlast]
-  · have heq : i + 1 = c.length := by omega
-    rw [heq, Nat.mod_self, SimpleGraph.Walk.getVert_zero]
-    rwa [heq, SimpleGraph.Walk.getVert_length] at hadj
+end NinePair
 
-lemma even_card_of_invol_filter {V : Type*} [Fintype V] [DecidableEq V]
-    (S : Finset V) (m : V → V) (hi : Function.Involutive m) (hnf : ∀ x, m x ≠ x)
-    (hclosed : ∀ x ∈ S, m x ∈ S) : Even S.card := by
+open NinePair
+
+set_option maxHeartbeats 800000 in
+theorem OMA.solution : OMA.R_Arxiv_2607_06396_alon_tarsi_short_cycle_cover_R1_H2_R1_H1_R1_H1_R1_H1_R1_H1_R1_H4_R1_H2_R1_H2_R1_H3_R1.H3 := by
   classical
-  induction hcard : S.card using Nat.strong_induction_on generalizing S with
-  | h k ih =>
-    by_cases hemp : S = ∅
-    · rw [hemp, Finset.card_empty] at hcard; rw [← hcard]; exact ⟨0, rfl⟩
-    · obtain ⟨x, hx⟩ := Finset.nonempty_iff_ne_empty.mpr hemp
-      have hmx : m x ∈ S := hclosed x hx
-      let S' := (S.erase x).erase (m x)
-      have hS'_card : S'.card + 2 = S.card := by
-        have h1 : m x ∈ S.erase x := Finset.mem_erase.mpr ⟨hnf x, hmx⟩
-        have h2 : S'.card + 1 = (S.erase x).card := Finset.card_erase_add_one h1
-        have h3 : (S.erase x).card + 1 = S.card := Finset.card_erase_add_one hx
-        omega
-      have hS'_closed : ∀ y ∈ S', m y ∈ S' := by
-        intro y hy
-        simp only [S', Finset.mem_erase] at hy ⊢
-        refine ⟨?_, ?_, hclosed y hy.2.2⟩
-        · intro h; exact hy.2.1 (by rw [← hi y, h, hi x])
-        · intro h; exact hy.1 (by rw [← hi y, h])
-      have hev := ih S'.card (by omega) S' hS'_closed rfl
-      rcases hev with ⟨r, hr⟩
-      exact ⟨r + 1, by omega⟩
-
-theorem H3_proof :
-    OMA.R_Arxiv_2607_06396_alon_tarsi_short_cycle_cover_R1_H2_R1_H1_R1_H1_R1_H1_R1_H1_R1_H4_R1_H2_R1_H2_R1_H3_R1.H3 := by
-  classical
-  intro V _ _ G F _ mate rs hCy hd hu hF hm hn hsep ha htri _ hcut hNp hl
-  cases rs with
-  | nil => simp at hl
-  | cons p1 rest1 =>
-    cases rest1 with
-    | nil => simp at hl
-    | cons p2 rest2 =>
-      cases rest2 with
-      | cons _ _ => simp at hl
-      | nil =>
-        simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hl
-        rcases p1 with ⟨a1, c1⟩
-        rcases p2 with ⟨a2, c2⟩
-        have hc1 : c1.IsCycle := hCy ⟨a1, c1⟩ (by simp)
-        have hc2 : c2.IsCycle := hCy ⟨a2, c2⟩ (by simp)
-        have hl1 : c1.length = 9 := hl.1
-        have hl2 : c2.length = 9 := hl.2
-        have hdisj : Disjoint c1.toSubgraph.verts c2.toSubgraph.verts := by
-          simp only [List.pairwise_cons, List.mem_singleton, forall_eq] at hd
-          exact hd.1
-        have hcover : ∀ v : V, v ∈ c1.toSubgraph.verts ∨ v ∈ c2.toSubgraph.verts := by
-          intro v
-          obtain ⟨p, hp, hv⟩ := hu v
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-          rcases hp with rfl | rfl
-          · exact Or.inl hv
-          · exact Or.inr hv
-        let eFun : Fin 18 → V := fun x =>
-          if x.val < 9 then c1.getVert x.val else c2.getVert (x.val - 9)
-        have heFun_mem1 : ∀ x : Fin 18, x.val < 9 → eFun x ∈ c1.toSubgraph.verts := by
-          intro x hx
-          dsimp only [eFun]; rw [if_pos hx]
-          exact (mem_cycle_verts_iff hc1 _).mpr ⟨x.val, by omega, rfl⟩
-        have heFun_mem2 : ∀ x : Fin 18, ¬ (x.val < 9) → eFun x ∈ c2.toSubgraph.verts := by
-          intro x hx
-          dsimp only [eFun]; rw [if_neg hx]
-          exact (mem_cycle_verts_iff hc2 _).mpr ⟨x.val - 9, by omega, rfl⟩
-        have heInj : Function.Injective eFun := by
-          intro x y hxy
-          by_cases hx : x.val < 9 <;> by_cases hy : y.val < 9
-          · dsimp only [eFun] at hxy; rw [if_pos hx, if_pos hy] at hxy
-            exact Fin.ext (cycle_getVert_inj hc1 (by omega) (by omega) hxy)
-          · exfalso
-            have h1 := heFun_mem1 x hx
-            have h2 := heFun_mem2 y hy
-            rw [hxy] at h1
-            exact Set.disjoint_left.mp hdisj h1 h2
-          · exfalso
-            have h1 := heFun_mem1 y hy
-            have h2 := heFun_mem2 x hx
-            rw [← hxy] at h1
-            exact Set.disjoint_left.mp hdisj h1 h2
-          · dsimp only [eFun] at hxy; rw [if_neg hx, if_neg hy] at hxy
-            have hsub := cycle_getVert_inj hc2 (by omega) (by omega) hxy
-            exact Fin.ext (by omega)
-        have heSurj : Function.Surjective eFun := by
-          intro v
-          rcases hcover v with hv1 | hv2
-          · obtain ⟨i, hi, rfl⟩ := (mem_cycle_verts_iff hc1 v).mp hv1
-            refine ⟨⟨i, by omega⟩, ?_⟩
-            dsimp only [eFun]; rw [if_pos (by omega)]
-          · obtain ⟨j, hj, rfl⟩ := (mem_cycle_verts_iff hc2 v).mp hv2
-            refine ⟨⟨9 + j, by omega⟩, ?_⟩
-            dsimp only [eFun]; rw [if_neg (by omega)]
-            simp
-        let e : Fin 18 ≃ V := Equiv.ofBijective eFun ⟨heInj, heSurj⟩
-        have hF_fwd : ∀ x : Fin 18, F.Adj (e x) (e ⟨nextF x.val, nextF_lt18 x.isLt⟩) := by
-          intro x
-          change F.Adj (eFun x) (eFun ⟨nextF x.val, nextF_lt18 x.isLt⟩)
-          by_cases hx : x.val < 9
-          · have hnx : nextF x.val < 9 := by simp only [nextF, Nat.blt_eq, beq_iff_eq]; split_ifs <;> omega
-            dsimp only [eFun]; rw [if_pos hx, if_pos hnx]
-            have hmod : nextF x.val = (x.val + 1) % c1.length := by
-              rw [hl1]; simp only [nextF, Nat.blt_eq, beq_iff_eq]; split_ifs <;> omega
-            rw [hmod]
-            exact cycle_adj_succ (by omega)
-          · have hnx : ¬ (nextF x.val < 9) := by simp only [nextF, Nat.blt_eq, beq_iff_eq]; split_ifs <;> omega
-            dsimp only [eFun]; rw [if_neg hx, if_neg hnx]
-            have hmod : nextF x.val - 9 = ((x.val - 9) + 1) % c2.length := by
-              rw [hl2]; simp only [nextF, Nat.blt_eq, beq_iff_eq]; split_ifs <;> omega
-            rw [hmod]
-            exact cycle_adj_succ (by omega)
-        have hF_bwd : ∀ x : Fin 18, F.Adj (e x) (e ⟨prevF x.val, prevF_lt18 x.isLt⟩) := by
-          intro x
-          have hpn : nextF (prevF x.val) = x.val := nextF_prevF x
-          have h := hF_fwd ⟨prevF x.val, prevF_lt18 x.isLt⟩
-          have heq : (⟨nextF (prevF x.val), nextF_lt18 (prevF_lt18 x.isLt)⟩ : Fin 18) = x :=
-            Fin.ext hpn
-          rw [heq] at h
-          exact h.symm
-        have hF_iff : ∀ x y : Fin 18, F.Adj (e x) (e y) ↔ adjFB x.val y.val = true := by
-          intro x y
-          let p : Fin 18 := ⟨prevF x.val, prevF_lt18 x.isLt⟩
-          let q : Fin 18 := ⟨nextF x.val, nextF_lt18 x.isLt⟩
-          have hpq : e p ≠ e q := fun h => prevF_ne_nextF x (congrArg Fin.val (e.injective h))
-          have hpair_sub : ({e p, e q} : Set V) ⊆ F.neighborSet (e x) := by
-            intro w hw
-            simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hw
-            rcases hw with rfl | rfl
-            · exact hF_bwd x
-            · exact hF_fwd x
-          have hpair_ncard : ({e p, e q} : Set V).ncard = 2 := Set.ncard_pair hpq
-          have hnbr_eq : ({e p, e q} : Set V) = F.neighborSet (e x) :=
-            Set.eq_of_subset_of_ncard_le hpair_sub (by rw [hpair_ncard, hF (e x)])
-              (Set.toFinite _)
-          constructor
-          · intro hadj
-            have hmem : e y ∈ ({e p, e q} : Set V) := hnbr_eq.symm ▸ hadj
-            simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hmem
-            rcases hmem with h1 | h2
-            · have hy : y = p := e.injective h1; rw [hy]; exact prevF_adjFB x
-            · have hy : y = q := e.injective h2; rw [hy]; exact nextF_adjFB x
-          · intro hadj
-            unfold adjFB at hadj
-            simp only [Bool.or_eq_true, beq_iff_eq] at hadj
-            rcases hadj with h1 | h2
-            · have hy : y = p := Fin.ext h1; rw [hy]; exact hF_bwd x
-            · have hy : y = q := Fin.ext h2; rw [hy]; exact hF_fwd x
-        let m : Fin 18 → Fin 18 := fun x => e.symm (mate (e x))
-        have hm_invol : Function.Involutive m := fun x => by
-          dsimp only [m]
-          rw [Equiv.apply_symm_apply, hm, Equiv.symm_apply_apply]
-        have hm_noFix : ∀ x, m x ≠ x := fun x h => by
-          have := congrArg e h
-          simp only [m, Equiv.apply_symm_apply] at this
-          exact hn (e x) this
-        have hm_noF : ∀ x, adjFB x.val (m x).val = false := by
-          intro x
-          by_contra h
-          have ht : adjFB x.val (m x).val = true := Bool.eq_true_of_not_eq_false h
-          have hf := (hF_iff x (m x)).mpr ht
-          simp only [m, Equiv.apply_symm_apply] at hf
-          exact hsep (e x) hf
-        have hm_noDist2 : ∀ x y : Fin 18, adjFB x.val y.val = true → adjFB y.val (m x).val = false := by
-          intro x y hxy
-          by_contra h
-          have hyz : adjFB y.val (m x).val = true := Bool.eq_true_of_not_eq_false h
-          have hGxy : G.Adj (e x) (e y) := (ha _ _).mpr (Or.inl ((hF_iff x y).mpr hxy))
-          have hGyz : G.Adj (e y) (e (m x)) := (ha _ _).mpr (Or.inl ((hF_iff y (m x)).mpr hyz))
-          have hGxz : G.Adj (e x) (e (m x)) := (ha _ _).mpr (Or.inr (by simp [m]))
-          have hne_xy : e x ≠ e y := hGxy.ne
-          have hne_yz : e y ≠ e (m x) := hGyz.ne
-          have hne_xz : e x ≠ e (m x) := hGxz.ne
-          apply htri ({e x, e y, e (m x)} : Finset V)
-          refine ⟨?_, ?_⟩
-          · intro u hu v hv huv
-            simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
-              Set.mem_singleton_iff] at hu hv
-            rcases hu with rfl | rfl | rfl <;> rcases hv with rfl | rfl | rfl
-            · exact absurd rfl huv
-            · exact hGxy
-            · exact hGxz
-            · exact hGxy.symm
-            · exact absurd rfl huv
-            · exact hGyz
-            · exact hGxz.symm
-            · exact hGyz.symm
-            · exact absurd rfl huv
-          · rw [Finset.card_insert_of_notMem (by simp [hne_xy, hne_xz]),
-                Finset.card_pair hne_yz]
-        have hm_cross5 : 5 ≤ (Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (m x).val)).card := by
-          let L : Set V := c1.toSubgraph.verts
-          have hFtoG : F ≤ G := fun u v h => (ha u v).mpr (Or.inl h)
-          have hPL : ∃ a, ∃ p : G.Walk a a, p.IsCycle ∧ p.toSubgraph.verts ⊆ L := by
-            refine ⟨a1, c1.mapLe hFtoG, hc1.mapLe hFtoG, ?_⟩
-            intro v hv
-            rw [SimpleGraph.Walk.mem_verts_toSubgraph, SimpleGraph.Walk.mapLe,
-              SimpleGraph.Walk.support_map] at hv
-            rcases List.mem_map.mp hv with ⟨w, hw, rfl⟩
-            exact (SimpleGraph.Walk.mem_verts_toSubgraph c1).mpr hw
-          have hPLc : ∃ a, ∃ p : G.Walk a a, p.IsCycle ∧ p.toSubgraph.verts ⊆ Lᶜ := by
-            refine ⟨a2, c2.mapLe hFtoG, hc2.mapLe hFtoG, ?_⟩
-            intro v hv
-            rw [SimpleGraph.Walk.mem_verts_toSubgraph, SimpleGraph.Walk.mapLe,
-              SimpleGraph.Walk.support_map] at hv
-            rcases List.mem_map.mp hv with ⟨w, hw, rfl⟩
-            exact Set.disjoint_right.mp hdisj ((SimpleGraph.Walk.mem_verts_toSubgraph c2).mpr hw)
-          have hcut4 := hcut L hPL hPLc
-          let crossSet : Finset (Fin 18) := Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ 9 ≤ (m x).val)
-          have hcut_eq : ({e0 : Sym2 V | ∃ a b, e0 = s(a, b) ∧ a ∈ L ∧ b ∉ L ∧ G.Adj a b} : Set (Sym2 V)) =
-              ((crossSet.image (fun x => s(e x, e (m x))) : Finset (Sym2 V)) : Set (Sym2 V)) := by
-            ext e0
-            simp only [Set.mem_ofPred_eq, Finset.mem_coe, Finset.mem_image, crossSet,
-              Finset.mem_filter, Finset.mem_univ, true_and]
-            constructor
-            · rintro ⟨a, b, rfl, haL, hbL, hab⟩
-              let x := e.symm a
-              let y := e.symm b
-              have hx9 : x.val < 9 := by
-                by_contra h
-                have h2 := heFun_mem2 x h
-                have h1 : eFun x = a := e.apply_symm_apply a
-                rw [h1] at h2
-                exact Set.disjoint_left.mp hdisj haL h2
-              have hy9 : 9 ≤ y.val := by
-                by_contra h
-                have h1 := heFun_mem1 y (by omega)
-                have h2 : eFun y = b := e.apply_symm_apply b
-                rw [h2] at h1
-                exact hbL h1
-              have hnotF : ¬ F.Adj a b := by
-                intro hf
-                have hfb : adjFB x.val y.val = true := by
-                  have := (hF_iff x y).mp
-                  simp only [x, y, Equiv.apply_symm_apply] at this
-                  exact this hf
-                have hno : ∀ u v : Fin 18, u.val < 9 → 9 ≤ v.val → adjFB u.val v.val = false := by decide
-                rw [hno x y hx9 hy9] at hfb
-                cases hfb
-              have hmate : mate a = b := by
-                rcases (ha a b).mp hab with hf | hmt
-                · exact absurd hf hnotF
-                · exact hmt
-              have hmx : m x = y := by
-                dsimp only [m, x, y]
-                rw [Equiv.apply_symm_apply, hmate]
-              refine ⟨x, ⟨hx9, by rw [hmx]; exact hy9⟩, ?_⟩
-              simp [x, y, hmx]
-            · rintro ⟨x, ⟨hx9, hmx9⟩, rfl⟩
-              refine ⟨e x, e (m x), rfl, heFun_mem1 x hx9, ?_, (ha _ _).mpr (Or.inr (by simp [m]))⟩
-              intro hmem
-              exact Set.disjoint_left.mp hdisj hmem (heFun_mem2 (m x) (by omega))
-          have h4le : 4 ≤ crossSet.card := by
-            dsimp only at hcut4
-            rw [hcut_eq, Set.ncard_coe_finset] at hcut4
-            exact le_trans hcut4 Finset.card_image_le
-          let A9 := Finset.univ.filter (fun x : Fin 18 => x.val < 9)
-          let intA := Finset.univ.filter (fun x : Fin 18 => x.val < 9 ∧ (m x).val < 9)
-          have hA9_card : A9.card = 9 := by decide
-          have hpart : intA.card + crossSet.card = A9.card := by
-            have hdisjA : Disjoint intA crossSet :=
-              Finset.disjoint_left.mpr fun x h1 h2 => by
-                simp only [intA, crossSet, Finset.mem_filter] at h1 h2; omega
-            have hunion : intA ∪ crossSet = A9 := by
-              ext x
-              simp only [intA, crossSet, A9, Finset.mem_union, Finset.mem_filter, Finset.mem_univ,
-                true_and]
-              omega
-            rw [← Finset.card_union_of_disjoint hdisjA, hunion]
-          have hint_even : Even intA.card := by
-            refine even_card_of_invol_filter intA m hm_invol hm_noFix ?_
-            intro x hx
-            simp only [intA, Finset.mem_filter, Finset.mem_univ, true_and] at hx ⊢
-            exact ⟨hx.2, by rw [hm_invol x]; exact hx.1⟩
-          rcases hint_even with ⟨r, hr⟩
-          change 5 ≤ crossSet.card
-          omega
-        have hm_noCover : ¬ ∃ S T : Finset (Sym2 (Fin 18)),
-            let G18 := mkGraph18Raw m hm_invol hm_noFix
-            S ⊆ G18.edgeFinset ∧ T ⊆ G18.edgeFinset ∧ S ∪ T = G18.edgeFinset ∧
-              (∀ v, Even (S.filter (v ∈ ·)).card) ∧ (∀ v, Even (T.filter (v ∈ ·)).card) := by
-          rintro ⟨S, T, hS, hT, hST, hSe, hTe⟩
-          apply hNp
-          let fSym : Sym2 (Fin 18) → Sym2 V := Sym2.map e
-          have hmem_edge : ∀ e0 : Sym2 (Fin 18),
-              fSym e0 ∈ G.edgeFinset ↔
-                e0 ∈ (mkGraph18Raw m hm_invol hm_noFix).edgeFinset := by
-            intro e0
-            induction e0 using Sym2.ind with
-            | _ a b =>
-              simp only [fSym, Sym2.map_mk, SimpleGraph.mem_edgeFinset]
-              change G.Adj (e a) (e b) ↔ (adjFB a.val b.val = true ∨ m a = b)
-              rw [ha (e a) (e b), hF_iff a b]
-              constructor
-              · rintro (h | h)
-                · exact Or.inl h
-                · exact Or.inr (by dsimp only [m]; rw [h, Equiv.symm_apply_apply])
-              · rintro (h | h)
-                · exact Or.inl h
-                · exact Or.inr (by have := congrArg e h; simpa [m] using this)
-          have hcard_filt : ∀ (U : Finset (Sym2 (Fin 18))) (v : V),
-              ((U.image fSym).filter (v ∈ ·)).card = (U.filter (e.symm v ∈ ·)).card := by
-            intro U v
-            refine Finset.card_bij (fun e0 _ => Sym2.map e.symm e0) ?_ ?_ ?_
-            · intro e0 he0
-              simp only [Finset.mem_filter, Finset.mem_image] at he0 ⊢
-              rcases he0 with ⟨⟨e', he', rfl⟩, hv⟩
-              have hcomp : Sym2.map e.symm (fSym e') = e' := by
-                induction e' using Sym2.ind with | _ a b => simp [fSym]
-              rw [hcomp]
-              refine ⟨he', ?_⟩
-              induction e' using Sym2.ind with
-              | _ a b =>
-                simp only [fSym, Sym2.map_mk, Sym2.mem_iff] at hv ⊢
-                rcases hv with rfl | rfl
-                · exact Or.inl (by simp)
-                · exact Or.inr (by simp)
-            · intro e₁ _ e₂ _ h; exact Sym2.map.injective e.symm.injective h
-            · intro e0 he0
-              simp only [Finset.mem_filter] at he0
-              refine ⟨fSym e0, ?_, ?_⟩
-              · simp only [Finset.mem_filter, Finset.mem_image]
-                refine ⟨⟨e0, he0.1, rfl⟩, ?_⟩
-                induction e0 using Sym2.ind with
-                | _ a b =>
-                  simp only [fSym, Sym2.map_mk, Sym2.mem_iff] at he0 ⊢
-                  rcases he0.2 with h | h
-                  · exact Or.inl (by rw [← h]; simp)
-                  · exact Or.inr (by rw [← h]; simp)
-              · induction e0 using Sym2.ind with | _ a b => simp [fSym]
-          refine ⟨S.image fSym, T.image fSym, ?_, ?_, ?_, ?_, ?_⟩
-          · intro e0 he0
-            rcases Finset.mem_image.mp he0 with ⟨e', he', rfl⟩
-            exact (hmem_edge e').mpr (hS he')
-          · intro e0 he0
-            rcases Finset.mem_image.mp he0 with ⟨e', he', rfl⟩
-            exact (hmem_edge e').mpr (hT he')
-          · ext e0
-            simp only [Finset.mem_union, Finset.mem_image]
-            constructor
-            · rintro (⟨e', he', rfl⟩ | ⟨e', he', rfl⟩)
-              · exact (hmem_edge e').mpr (hS he')
-              · exact (hmem_edge e').mpr (hT he')
-            · intro he0
-              let e' := Sym2.map e.symm e0
-              have hfe' : fSym e' = e0 := by
-                induction e0 using Sym2.ind with | _ a b => simp [e', fSym]
-              have he'G : e' ∈ S ∪ T := by
-                rw [hST]
-                rw [← hfe'] at he0
-                exact (hmem_edge e').mp he0
-              rcases Finset.mem_union.mp he'G with h1 | h2
-              · exact Or.inl ⟨e', h1, hfe'⟩
-              · exact Or.inr ⟨e', h2, hfe'⟩
-          · intro v; rw [hcard_filt S v]; exact hSe (e.symm v)
-          · intro v; rw [hcard_filt T v]; exact hTe (e.symm v)
-        let isoG : mkGraph18Raw m hm_invol hm_noFix ≃g G :=
-          { toEquiv := e
-            map_rel_iff' := by
-              intro a b
-              change G.Adj (e a) (e b) ↔ (adjFB a.val b.val = true ∨ m a = b)
-              rw [ha (e a) (e b), hF_iff a b]
-              constructor
-              · rintro (h | h); exact Or.inl h; exact Or.inr (by dsimp only [m]; rw [h, Equiv.symm_apply_apply])
-              · rintro (h | h); exact Or.inl h; exact Or.inr (by have := congrArg e h; simpa [m] using this) }
-        exact hasShortCover_of_iso isoG
-          (validMate_shortCover ⟨hm_invol, hm_noFix, hm_noF, hm_noDist2, hm_cross5, hm_noCover⟩)
-
-end Snark99
-
-theorem OMA.solution :
-    OMA.R_Arxiv_2607_06396_alon_tarsi_short_cycle_cover_R1_H2_R1_H1_R1_H1_R1_H1_R1_H1_R1_H4_R1_H2_R1_H2_R1_H3_R1.H3 :=
-  Snark99.H3_proof
+  intro V _ _ G F _ mate rs cyc disjoint cover hF inv fixed sep edges tri deg cut noRows lens
+  obtain ⟨⟨u, p⟩, ⟨v, q⟩, rfl, hl, hr⟩ :
+      ∃ a b : Σ a : V, F.Walk a a, rs = [a, b] ∧ a.2.length = 9 ∧ b.2.length = 9 := by
+    cases rs with
+    | nil => simp at lens
+    | cons a rs =>
+      cases rs with
+      | nil => simp at lens
+      | cons b rs =>
+        simp only [List.map_cons, List.cons.injEq, List.map_eq_nil_iff] at lens
+        exact ⟨a, b, by rw [lens.2.2], lens.1, lens.2.1⟩
+  have hp : p.IsCycle := cyc ⟨u, p⟩ (by simp)
+  have hq : q.IsCycle := cyc ⟨v, q⟩ (by simp)
+  have hd : Disjoint p.toSubgraph.verts q.toSubgraph.verts :=
+    (List.pairwise_cons.mp disjoint).1 ⟨v, q⟩ (by simp)
+  have hu (x) : x ∈ p.toSubgraph.verts ∨ x ∈ q.toSubgraph.verts := by
+    obtain ⟨w, hw, hx⟩ := cover x
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl
+    · exact Or.inl hx
+    · exact Or.inr hx
+  obtain ⟨f, step, shore⟩ := label p q hp hq hl hr hd hu
+  have sub : F ≤ G := fun a b h => (edges a b).mpr (.inl h)
+  let S := p.toSubgraph.verts
+  let D : Set (Sym2 V) := {z | ∃ a b, z = s(a, b) ∧ a ∈ S ∧ b ∉ S ∧ G.Adj a b}
+  have bound : 4 ≤ D.ncard :=
+    cut S ⟨u, p.mapLe sub, hp.mapLe sub, cycleUnder sub p⟩
+      ⟨v, q.mapLe sub, hq.mapLe sub,
+        fun _ hx hy => Set.disjoint_left.mp hd hy (cycleUnder sub q hx)⟩
+  have cross : ∃ a b : Fin 9, mate (f ⟨a.val, by omega⟩) = f ⟨b.val + 9, by omega⟩ := by
+    obtain ⟨_, x, y, _, hx, hy, h⟩ := Set.nonempty_of_ncard_ne_zero (show D.ncard ≠ 0 by omega)
+    obtain ⟨i, rfl⟩ := f.surjective x
+    obtain ⟨j, rfl⟩ := f.surjective y
+    have hsi : side i = true := (shore i).mp hx
+    have hsj : side j = false := Bool.eq_false_iff.mpr (mt (shore j).mpr hy)
+    have hi9 : i.val < 9 := Nat.blt_eq.mp hsi
+    have hj9 : 9 ≤ j.val := by
+      by_contra hlt9
+      have ht := Nat.blt_eq.mpr (by omega : j.val < 9)
+      exact Bool.noConfusion (ht.symm.trans hsj)
+    refine ⟨⟨i.val, hi9⟩, ⟨j.val - 9, by omega⟩, ?_⟩
+    have hfi : (⟨i.val, by omega⟩ : Port) = i := Fin.ext rfl
+    have hfj : (⟨j.val - 9 + 9, by omega⟩ : Port) = j := Fin.ext (by dsimp; omega)
+    rw [hfi, hfj]
+    refine ((edges _ _).mp h).resolve_left fun hh => ?_
+    rcases (ringNeighbors F f step hF i j).mp hh with rfl | rfl
+    · exact (fun h => Bool.noConfusion h) (hsi.symm.trans ((rot i).2.2.2.1.symm.trans hsj))
+    · exact (fun h => Bool.noConfusion h) (hsi.symm.trans ((rot i).2.2.2.2.symm.trans hsj))
+  obtain ⟨a, b, hab⟩ := cross
+  let e0 : Port ≃ V := (shiftPort a b).trans f
+  have hsp := shiftPort_props a b
+  have step0 (i : Port) : F.Adj (e0 i) (e0 (nxt i)) := by
+    change F.Adj (f (shiftPort a b i)) (f (shiftPort a b (nxt i)))
+    rw [hsp.2.2.1]
+    exact step _
+  have shore0 (i : Port) : e0 i ∈ S ↔ side i = true := by
+    change f (shiftPort a b i) ∈ S ↔ side i = true
+    rw [← hsp.2.2.2 i]
+    exact shore _
+  let m0 (i : Port) : Port := e0.symm (mate (e0 i))
+  have em0 (i : Port) : e0 (m0 i) = mate (e0 i) := e0.apply_symm_apply _
+  have hm0_09 : m0 ⟨0, by decide⟩ = ⟨9, by decide⟩ := by
+    apply e0.injective
+    rw [em0]
+    change mate (f (shiftPort a b ⟨0, by decide⟩)) = f (shiftPort a b ⟨9, by decide⟩)
+    rw [hsp.1, hsp.2.1, hab]
+  -- Choose e as either e0 or reflR.trans e0 so the first further crossing lands in 10..13
+  let firstBad : Prop :=
+    ∃ x : Port, side x = true ∧ x.val ≠ 0 ∧ side (m0 x) = false ∧
+      (∀ y : Port, y.val ≠ 0 → y.val < x.val → side y = true → side (m0 y) = true) ∧
+      ¬ (m0 x).val ≤ 13
+  let e : Port ≃ V := if firstBad then reflR.trans e0 else e0
+  have hrr := reflR_props
+  have consecutive (i : Port) : F.Adj (e i) (e (nxt i)) := by
+    dsimp only [e]
+    split_ifs
+    · change F.Adj (e0 (reflR i)) (e0 (reflR (nxt i)))
+      rcases hrr.2.2.2.2.1 i with h1 | h2
+      · rw [h1]; exact step0 _
+      · rw [h2]
+        have hback := (step0 (prv (reflR i))).symm
+        rwa [(rot (reflR i)).1] at hback
+    · exact step0 i
+  have sideE (i : Port) : e i ∈ S ↔ side i = true := by
+    dsimp only [e]
+    split_ifs
+    · change e0 (reflR i) ∈ S ↔ side i = true
+      rw [← hrr.2.2.2.1 i]
+      exact shore0 _
+    · exact shore0 i
+  let m (i : Port) : Port := e.symm (mate (e i))
+  have em (i : Port) : e (m i) = mate (e i) := e.apply_symm_apply _
+  have hm : Function.Involutive m := by
+    intro i
+    apply e.injective
+    rw [em, em, inv]
+  have hn (i : Port) : m i ≠ i := fun h => fixed _ ((em i).symm.trans (congrArg e h))
+  have hs (i : Port) : m i ≠ nxt i ∧ m i ≠ prv i := by
+    rw [← not_or, ← ringNeighbors F e consecutive hF, em]
+    exact sep _
+  have adj (i j : Port) : G.Adj (e i) (e j) ↔ j = nxt i ∨ j = prv i ∨ j = m i := by
+    rw [edges, ringNeighbors F e consecutive hF, ← em, e.injective.eq_iff, or_assoc,
+        (eq_comm : m i = j ↔ j = m i)]
+  have hm09 : m ⟨0, by decide⟩ = ⟨9, by decide⟩ := by
+    apply e.injective
+    rw [em]
+    dsimp only [e]
+    split_ifs
+    · change mate (e0 (reflR ⟨0, by decide⟩)) = e0 (reflR ⟨9, by decide⟩)
+      rw [hrr.1, hrr.2.1, ← em0, hm0_09]
+    · rw [← em0, hm0_09]
+  have ha (i : Port) : allowedN i.val (m i).val = true := by
+    by_cases hi0 : i.val = 0
+    · have hi : i = ⟨0, by decide⟩ := Fin.ext hi0
+      subst hi
+      rw [hm09]
+      decide
+    · have am := (adj i (m i)).mpr (.inr (.inr rfl))
+      have avoid (j : Port) (hj : G.Adj (e i) (e j))
+          (k : Port) (hk : G.Adj (e j) (e k)) : m i ≠ k := by
+        rintro rfl
+        exact (G.isIndepSet_neighborSet_of_triangleFree tri (e j)) hj.symm hk am.ne am
+      have fwd (x : Port) := (adj x (nxt x)).mpr (.inl rfl)
+      have bwd (x : Port) := (adj x (prv x)).mpr (.inr (.inl rfl))
+      exact allowed_of_avoid i (m i) hi0 (hn i) (hs i).1 (hs i).2
+        (avoid _ (fwd i) _ (fwd _)) (avoid _ (bwd i) _ (bwd _))
+  have hfirst : ∀ x : Port, side x = true → x.val ≠ 0 → side (m x) = false →
+      (∀ y : Port, y.val ≠ 0 → y.val < x.val → side y = true → side (m y) = true) →
+      (m x).val ≤ 13 := by
+    by_cases hfb : firstBad
+    · have hm_eq (z : Port) : m z = reflR.symm (m0 (reflR z)) := by
+        apply reflR.injective
+        apply e0.injective
+        have h1 : e (m z) = mate (e z) := em z
+        simp only [e, hfb, ↓reduceIte, Equiv.trans_apply] at h1
+        rw [Equiv.apply_symm_apply, em0]
+        exact h1
+      have hrefl_symm := reflR_symm_eq
+      intro x hxs hx0 hxm hmin
+      have hrx : reflR x = x := hrr.2.2.1 x hxs
+      have hmx : m x = reflR (m0 x) := by rw [hm_eq x, hrx, hrefl_symm]
+      have hm0s : side (m0 x) = false := by
+        rw [hmx, hrr.2.2.2.1] at hxm; exact hxm
+      have hm0_ne9 : (m0 x).val ≠ 9 := by
+        intro h9
+        have h9' : m0 x = ⟨9, by decide⟩ := Fin.ext h9
+        have : x = ⟨0, by decide⟩ := by
+          have := hm0_09.trans h9'.symm
+          have hinv0 : Function.Involutive m0 := fun z => by
+            apply e0.injective; rw [em0, em0, inv]
+          exact (hinv0.injective this).symm
+        exact hx0 (congrArg Fin.val this)
+      obtain ⟨x0, hx0s, hx0ne, hx0m, hx0min, hx0gt⟩ := hfb
+      have hxeq : x = x0 := by
+        by_contra hne
+        rcases lt_or_gt_of_ne (fun h => hne (Fin.ext h)) with hlt | hgt
+        · have := hx0min x hx0 hlt hxs
+          exact (fun h => Bool.noConfusion h) (this.symm.trans hm0s)
+        · have := hmin x0 hx0ne hgt hx0s
+          rw [hm_eq x0, hrr.2.2.1 x0 hx0s, hrefl_symm, hrr.2.2.2.1] at this
+          exact (fun h => Bool.noConfusion h) (this.symm.trans hx0m)
+      subst hxeq
+      rw [hmx]
+      exact hrr.2.2.2.2.2 (m0 x) hm0s hm0_ne9 hx0gt
+    · intro x hxs hx0 hxm hmin
+      have hm_eq (z : Port) : m z = m0 z := by
+        apply e0.injective
+        have : e (m z) = mate (e z) := em z
+        simp only [e, hfb, ↓reduceIte] at this
+        rw [em0]; exact this
+      by_contra hgt
+      apply hfb
+      refine ⟨x, hxs, hx0, ?_, fun y hy0 hyx hys => ?_, ?_⟩
+      · rwa [← hm_eq x]
+      · rw [← hm_eq y]; exact hmin y hy0 hyx hys
+      · rwa [← hm_eq x]
+  have hb : 4 ≤ (crossingL (fun x => if h : x < 18 then (m ⟨x, h⟩).val else x) portsN).card := by
+    let mN (x : ℕ) : ℕ := if h : x < 18 then (m ⟨x, h⟩).val else x
+    let edge (x : ℕ) : Sym2 V := if h : x < 18 then s(e ⟨x, h⟩, e (m ⟨x, h⟩)) else s(e ⟨0, by decide⟩, e ⟨0, by decide⟩)
+    have incl : D ⊆ edge '' (↑(crossingL mN portsN) : Set ℕ) := by
+      rintro z ⟨x, y, rfl, hx, hy, h⟩
+      obtain ⟨i, rfl⟩ := e.surjective x
+      obtain ⟨j, rfl⟩ := e.surjective y
+      have hsi : side i = true := (sideE i).mp hx
+      have hsj : side j = false := Bool.eq_false_iff.mpr (mt (sideE j).mpr hy)
+      rcases (adj i j).mp h with rfl | rfl | rfl
+      · exact (fun h => Bool.noConfusion h) (hsi.symm.trans ((rot i).2.2.2.1.symm.trans hsj))
+      · exact (fun h => Bool.noConfusion h) (hsi.symm.trans ((rot i).2.2.2.2.symm.trans hsj))
+      · refine ⟨i.val, ?_, ?_⟩
+        · refine mem_filter.mpr ⟨List.mem_toFinset.mpr (allPortsN i), hsi, ?_⟩
+          have hmni : mN i.val = (m i).val := by simp [mN, i.isLt]
+          rw [hmni]
+          exact hsj
+        · simp [edge, i.isLt]
+    rw [← Set.ncard_coe_finset]
+    exact bound.trans ((Set.ncard_le_ncard incl).trans Set.ncard_image_le)
+  rcases chosen m hm hn hm09 ha hb hfirst with
+    ⟨r, s, hr, hd2, cr, cs⟩ | ⟨r1, r2, r3, r4, hr4, hd4, c1, c2, c3, c4, hbud⟩
+  · obtain ⟨S1, ss1, es1, -, ps1⟩ := makeRow G deg e m hm hs adj r cr
+    obtain ⟨S2, ss2, es2, -, ps2⟩ := makeRow G deg e m hm hs adj s cs
+    refine (noRows ⟨S1, S2, ss1, ss2, Subset.antisymm (union_subset ss1 ss2) ?_, es1, es2⟩).elim
+    intro x hx
+    induction x using Sym2.inductionOn with
+    | _ a b =>
+      obtain ⟨i, rfl⟩ := e.surjective a
+      obtain ⟨j, rfl⟩ := e.surjective b
+      have h : G.Adj (e i) (e j) := mem_edgeFinset.mp hx
+      have ok : (pick r i j || pick s i j) = true := by
+        rcases (adj i j).mp h with rfl | rfl | rfl
+        · rw [pickNext, pickNext, hr]
+        · rw [pickPrev, pickPrev, hr]
+        · rw [pickMatch r m hs, pickMatch s m hs, hd2]
+      rw [Bool.or_eq_true] at ok
+      exact mem_union.mpr (ok.imp (ps1 i j h) (ps2 i j h))
+  · obtain ⟨S1, ss1, es1, hc1, ps1⟩ := makeRow G deg e m hm hs adj r1 c1
+    obtain ⟨S2, ss2, es2, hc2, ps2⟩ := makeRow G deg e m hm hs adj r2 c2
+    obtain ⟨S3, ss3, es3, hc3, ps3⟩ := makeRow G deg e m hm hs adj r3 c3
+    obtain ⟨S4, ss4, es4, hc4, ps4⟩ := makeRow G deg e m hm hs adj r4 c4
+    refine ⟨[S1, S2, S3, S4], ?_, ?_, ?_⟩
+    · intro T hT
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hT
+      rcases hT with rfl | rfl | rfl | rfl
+      · exact ⟨ss1, es1⟩
+      · exact ⟨ss2, es2⟩
+      · exact ⟨ss3, es3⟩
+      · exact ⟨ss4, es4⟩
+    · intro x hx
+      induction x using Sym2.inductionOn with
+      | _ a b =>
+        obtain ⟨i, rfl⟩ := e.surjective a
+        obtain ⟨j, rfl⟩ := e.surjective b
+        have h : G.Adj (e i) (e j) := mem_edgeFinset.mp hx
+        have ok : (((pick r1 i j || pick r2 i j) || pick r3 i j) || pick r4 i j) = true := by
+          rcases (adj i j).mp h with rfl | rfl | rfl
+          · rw [pickNext, pickNext, pickNext, pickNext, hr4]
+          · rw [pickPrev, pickPrev, pickPrev, pickPrev, hr4]
+          · rw [pickMatch r1 m hs, pickMatch r2 m hs, pickMatch r3 m hs, pickMatch r4 m hs, hd4]
+        simp only [Bool.or_eq_true] at ok
+        rcases ok with ((h1 | h2) | h3) | h4
+        · exact ⟨S1, by simp, ps1 i j h h1⟩
+        · exact ⟨S2, by simp, ps2 i j h h2⟩
+        · exact ⟨S3, by simp, ps3 i j h h3⟩
+        · exact ⟨S4, by simp, ps4 i j h h4⟩
+    · have hE27 : G.edgeFinset.card = 27 := edgeCard_eq_27 G deg e
+      have h2sum : 2 * (S1.card + S2.card + S3.card + S4.card) ≤ 74 := by
+        have hadd :
+            2 * (S1.card + S2.card + S3.card + S4.card) =
+            2 * S1.card + 2 * S2.card + 2 * S3.card + 2 * S4.card := by omega
+        rw [hadd, hc1, hc2, hc3, hc4, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib,
+            ← Finset.sum_add_distrib]
+        exact hbud
+      simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, hE27]
+      omega

@@ -49,30 +49,22 @@ theorem OMA.solution : type_of% @OMA.S_mo_76890.main := by
       linarith
   have ha0 : a 0 = 0 := by simp [a]
   have hb0 : b 0 = 0 := by simp [b]
-  have hbdd_a : BddBelow (Set.range fun n : ℕ => a n / (n : ℝ)) := by
-    refine ⟨min 0 (-b 1), ?_⟩
+  have hab (n : ℕ) (hn : n ≠ 0) : a n + b n = 2 * V := by simp [a, b, hn]; ring
+  have hbdd : ∀ u v : ℕ → ℝ, Subadditive v → v 0 = 0 → (∀ n, n ≠ 0 → u n + v n = 2 * V) →
+      BddBelow (Set.range fun n : ℕ => u n / (n : ℝ)) := by
+    intro u v hv hv0 huv
+    refine ⟨min 0 (-v 1), ?_⟩
     rintro _ ⟨n, rfl⟩
     by_cases hn : n = 0
     · subst hn; simp
     · have hn_pos : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
-      have hbn : b n ≤ (n : ℝ) * b 1 := hle_mul b hb hb0 n
-      have hab : a n + b n = 2 * V := by simp [a, b, hn]; ring
-      have hge : -(b 1) ≤ a n / (n : ℝ) := by
+      have hbn : v n ≤ (n : ℝ) * v 1 := hle_mul v hv hv0 n
+      have hge : -(v 1) ≤ u n / (n : ℝ) := by
         rw [le_div_iff₀ hn_pos]
-        linarith
+        linarith [huv n hn]
       exact le_trans (min_le_right _ _) hge
-  have hbdd_b : BddBelow (Set.range fun n : ℕ => b n / (n : ℝ)) := by
-    refine ⟨min 0 (-a 1), ?_⟩
-    rintro _ ⟨n, rfl⟩
-    by_cases hn : n = 0
-    · subst hn; simp
-    · have hn_pos : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
-      have han : a n ≤ (n : ℝ) * a 1 := hle_mul a ha ha0 n
-      have hab : a n + b n = 2 * V := by simp [a, b, hn]; ring
-      have hge : -(a 1) ≤ b n / (n : ℝ) := by
-        rw [le_div_iff₀ hn_pos]
-        linarith
-      exact le_trans (min_le_right _ _) hge
+  have hbdd_a := hbdd a b hb hb0 hab
+  have hbdd_b := hbdd b a ha ha0 fun n hn => by linarith [hab n hn]
   have htend_a : Filter.Tendsto (fun n : ℕ => a n / (n : ℝ)) Filter.atTop (nhds ha.lim) :=
     ha.tendsto_lim hbdd_a
   have htend_b : Filter.Tendsto (fun n : ℕ => b n / (n : ℝ)) Filter.atTop (nhds hb.lim) :=

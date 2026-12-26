@@ -72,25 +72,23 @@ end OMA.H1A373350Aux
 theorem OMA.solution : OMA.R_oeis_a373350_R1.H1 := by
   open OMA.S_oeis_a373350 OMA.H1A373350Aux in
   intro i j hij
-  rcases Nat.lt_trichotomy i j with h | h | h
-  · rcases Nat.lt_or_ge j 2 with hj2 | hj2
+  have ha0 : a 0 = 1 := by simp [a]
+  have ha1 : a 1 = 2 := by simp [a]
+  rcases Nat.lt_trichotomy i j with h | rfl | h
+  · by_cases hj : 2 ≤ j
+    · exact False.elim ((a_mem j hj).2.1 ⟨i, h⟩ hij.symm)
     · have hi0 : i = 0 := by omega
       have hj1 : j = 1 := by omega
-      subst hi0; subst hj1
-      rw [show a 0 = 1 from by simp [a], show a 1 = 2 from by simp [a]] at hij
-      exact absurd hij (by omega)
-    · have hm : (⟨i, h⟩ : Fin j).val = i := rfl
-      have hcon := (a_mem j hj2).2.1 ⟨i, h⟩
-      rw [hm, hij] at hcon
-      exact absurd rfl hcon
-  · exact h
-  · rcases Nat.lt_or_ge i 2 with hi2 | hi2
-    · have hj0 : j = 0 := by omega
-      have hi1 : i = 1 := by omega
-      subst hj0; subst hi1
-      rw [show a 0 = 1 from by simp [a], show a 1 = 2 from by simp [a]] at hij
-      exact absurd hij (by omega)
-    · have hm : (⟨j, h⟩ : Fin i).val = j := rfl
-      have hcon := (a_mem i hi2).2.1 ⟨j, h⟩
-      rw [hm, ← hij] at hcon
-      exact absurd rfl hcon
+      subst i
+      subst j
+      rw [ha0, ha1] at hij
+      omega
+  · rfl
+  · by_cases hi : 2 ≤ i
+    · exact False.elim ((a_mem i hi).2.1 ⟨j, h⟩ hij)
+    · have hi1 : i = 1 := by omega
+      have hj0 : j = 0 := by omega
+      subst i
+      subst j
+      rw [ha0, ha1] at hij
+      omega

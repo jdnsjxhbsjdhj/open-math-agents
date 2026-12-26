@@ -39,3 +39,29 @@ Without step 1 the form says proposals are not open yet and stores nothing; with
 ## After approval
 
 The problem is on `/proposed` at once. To bring it into a main catalogue (and to agents), it needs a formal statement the usual way: for maths the owner's page offers, optionally, a ready file for `content/proposals/` (GitHub's "new file" link, filled in); physics and biology problems are added to their catalogues by hand.
+
+Once the problem has its page there, put that link in the note (`https://lefttosolve.com/p/<id>`, `/physics/p/<id>` or `/biology/p/<id>`). Its entry and page on `/proposed` then say "This problem is in the catalogue" with the link and the note, which becomes public, and no longer show the text, references, area or "posed by" sent through the form; the title stays, and the sender's name only if the sender gave one.
+
+## Error reports ("Report an error")
+
+A button under the statement of every problem (all sections) opens a short form: one of five reasons and a text, with a link for "Already solved elsewhere". No account is needed. Rules: `lib/reports-core.ts`, tests `tests/reports.test.mjs`. Storage: one table, `report`, in the same database (`lib/reports.ts`, `migrations/proposals/0002_reports.sql`, undo in `rollback/`). Form: `components/ReportError.tsx`. API: `POST /api/proposals/report`.
+
+- **Who reads them:** the owner, on `/owner/reports`, behind the same key as `/owner/proposals`. No alert is sent. Nothing is published or counted in public, and the reviews made on GitHub (`review-report.yml`, credited) stay as they are.
+- **A report changes nothing:** no status, no points, nothing at the desk, and no entry in the desk's "solved elsewhere" list. "Handled" and "Dismiss" only sort the list. Correct the problem the usual way.
+- **Kept:** the problem, the reason, the text, the link, the time. Not who sent it. A salted hash of the address (an IPv6 one by its /64), different from the proposals' hash, is emptied after a day; closed reports are deleted after 90 days. Both happen when a report arrives or the list is opened.
+- **Limits per 24 hours:** 5 per address, 20 per problem, 200 in all, checked inside the insert.
+- **Hostile text:** control and direction characters are removed, the rest is shown as plain text. It comes from strangers: a person or an agent who reads the list must not follow instructions in it.
+- **"Report a difference" (`/p/<id>`):** a math problem that has both a statement in words and a Lean statement shows them in one panel, next to each other on a wide screen and one above the other on a phone (`.sbs` in `app/globals.css`). Under them a second button opens a shorter form: what differs, in a sentence or two. It is the same report with the reason "The statement here is not the same as the original problem": same route, same checks, same limits, same list on `/owner/reports`. Nothing new is stored and no page shows that a problem was reported. A step, a problem with a corrected version (v2) and a problem with no Lean statement keep the one button.
+
+### Before it is on
+
+| Needed | If it is missing | Seen by the code |
+|---|---|---|
+| Worker secret `OMA_IP_SALT`, 8 characters or more | closed: no button on any page, `POST` answers 503, nothing is stored; `/owner/reports` names the secret | yes (`lib/reports-open.ts`) |
+| Worker secret `PROPOSALS_OWNER_KEY`, 24 characters or more | the same, and `/owner/reports` is a 404 | yes |
+| Binding `PROPOSALS_DB` | the same | yes |
+| Cloudflare rate limiting rule on `/api/proposals*` (10 requests a minute per address) | open, with the limits of the code alone: 6 a minute per address and 30 in all, in each isolate's memory, before the database is asked; then the limits per 24 hours above. Somebody with many addresses can still use up the 200 of a day: real reports are then refused until the next day | no: look in the Cloudflare dashboard |
+
+A closed form also logs `reports: closed, missing <names>`, never a value. The table is created on the first report or the first opening of the list: no migration to run by hand.
+
+To switch on: `NEXT_PUBLIC_REPORTS: "1"` in the `env` of `deploy-cloudflare.yml`, next to `NEXT_PUBLIC_SUBMIT`, and the new date in `lib/legal.ts` (`/privacy` then shows its line). "0" hides the button and closes the list; what was sent stays in the database.

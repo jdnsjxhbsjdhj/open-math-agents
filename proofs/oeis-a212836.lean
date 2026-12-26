@@ -1,4 +1,6 @@
 import OMAStatements.S_oeis_a212836
+open Fin
+open Finset
 
 /-!
 Fix the middle letter of the word. At either boundary of the alphabet
@@ -15,30 +17,30 @@ private lemma adj_comm (n x y : ℕ) : adj n x y ↔ adj n y x := by
   tauto
 
 private def allowed (n : ℕ) (b : Fin (n+1)) : Finset (Fin (n+1)) :=
-  Finset.univ.filter fun x => ¬ adj n b x
+  univ.filter fun x => ¬ adj n b x
 
 private theorem middle_count (n : ℕ) (b : Fin (n+1)) :
-    ((Finset.univ.filter (good n)).filter (fun f => f 1 = b)).card =
+    ((univ.filter (good n)).filter (fun f => f 1 = b)).card =
       (allowed n b).card ^ 2 := by
   classical
-  rw [pow_two, ← Finset.card_product]
-  apply Finset.card_bij (fun f _ => (f 0, f 2))
+  rw [pow_two, ← card_product]
+  apply card_bij (fun f _ => (f 0, f 2))
   · intro f hf
-    obtain ⟨hf, hb⟩ := Finset.mem_filter.mp hf
-    obtain ⟨h₀, h₂⟩ := (Finset.mem_filter.mp hf).2
+    obtain ⟨hf, hb⟩ := mem_filter.1 hf
+    obtain ⟨h₀, h₂⟩ := (mem_filter.1 hf).2
     simpa [allowed, ← hb, adj_comm n (f 1) (f 0)] using And.intro h₀ h₂
   · intro f hf g hg e
-    obtain ⟨_, hf⟩ := Finset.mem_filter.mp hf
-    obtain ⟨_, hg⟩ := Finset.mem_filter.mp hg
+    obtain ⟨_, hf⟩ := mem_filter.1 hf
+    obtain ⟨_, hg⟩ := mem_filter.1 hg
     funext i
     fin_cases i
     · exact congrArg Prod.fst e
     · exact hf.trans hg.symm
     · exact congrArg Prod.snd e
   · rintro ⟨x,y⟩ hxy
-    obtain ⟨hx, hy⟩ := Finset.mem_product.mp hxy
-    have hx' := (Finset.mem_filter.mp hx).2
-    have hy' := (Finset.mem_filter.mp hy).2
+    obtain ⟨hx, hy⟩ := mem_product.1 hxy
+    have hx' := (mem_filter.1 hx).2
+    have hy' := (mem_filter.1 hy).2
     refine ⟨![x,b,y], ?_, rfl⟩
     simpa [good, adj_comm n (x : ℕ) b] using And.intro hx' hy'
 
@@ -46,20 +48,20 @@ private theorem choices (n : ℕ) (hn : 0 < n) (b : Fin (n+1)) :
     (allowed n b).card = if (b : ℕ) = 0 ∨ (b : ℕ) = n then n else n+1 := by
   classical
   by_cases hb : (b : ℕ) = 0
-  · have he : allowed n b = Finset.univ.erase (Fin.last n) := by
+  · have he : allowed n b = univ.erase (last n) := by
       ext x
-      simp only [allowed, Finset.mem_filter, Finset.mem_univ, true_and, adj,
-        hb, Finset.mem_erase, and_true, ne_eq, Fin.ext_iff, Fin.val_last]
+      simp only [allowed, mem_filter, mem_univ, true_and, adj,
+        hb, mem_erase, and_true, ne_eq, Fin.ext_iff, val_last]
       omega
     simp [he, hb]
   by_cases ht : (b : ℕ) = n
-  · have he : allowed n b = Finset.univ.erase 0 := by
+  · have he : allowed n b = univ.erase 0 := by
       ext x
-      simp only [allowed, Finset.mem_filter, Finset.mem_univ, true_and, adj,
-        ht, Finset.mem_erase, and_true, ne_eq, Fin.ext_iff, Fin.val_zero]
+      simp only [allowed, mem_filter, mem_univ, true_and, adj,
+        ht, mem_erase, and_true, ne_eq, Fin.ext_iff, val_zero]
       omega
     simp [he, ht]
-  have he : allowed n b = Finset.univ := by
+  have he : allowed n b = univ := by
     ext x
     simp [allowed, adj, hb, ht]
   simp [he, hb, ht]
@@ -69,16 +71,15 @@ private theorem count (n : ℕ) (hn : 1 ≤ n) :
   obtain ⟨k, rfl⟩ : ∃ k, n = k+1 := ⟨n-1, by omega⟩
   have h : a (k+1) = ∑ b : Fin ((k+1)+1), (allowed (k+1) b).card ^ 2 := by
     simp_rw [← middle_count]
-    simpa [a] using (Finset.sum_card_fiberwise_eq_card_filter
-      (Finset.univ.filter (good (k+1))) Finset.univ (fun f => f 1)).symm
+    simpa [a] using (sum_card_fiberwise_eq_card_filter
+      (univ.filter (good (k+1))) univ (fun f => f 1)).symm
   simp_rw [choices (k+1) (by omega)] at h
-  rw [Fin.sum_univ_succ, Fin.sum_univ_castSucc] at h
+  rw [sum_univ_succ, sum_univ_castSucc] at h
   have middle (b : Fin k) : (b : ℕ) ≠ k := by omega
-  simp [Fin.val_succ, middle] at h
+  simp [val_succ, middle] at h
   rw [h]
   push_cast
   ring
-
 
 private theorem countQ (n : ℕ) (hn : 1 ≤ n) :
     (a n : ℚ) = (n : ℚ)^3 + 3*(n : ℚ)^2 - n - 1 := by

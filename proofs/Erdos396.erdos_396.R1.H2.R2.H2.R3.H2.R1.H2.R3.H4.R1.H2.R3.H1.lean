@@ -6,8 +6,6 @@ import OMAReductions.R_Erdos396_erdos_396_R1_H2_R2_H2_R3_H2_R1_H2_R3_H4_R1_H2_R3
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R2_H2_R3_H2_R1_H2_R3_H4_R1_H2_R3.H1 := by
   intro m p hp hd hm
   obtain ⟨q, rfl⟩ := hd
-  have hq : q ≠ 0 := by
-    rintro rfl
-    exact hm (mul_zero p)
-  rw [Nat.mul_div_cancel_left q hp.pos, Nat.factorization_mul hp.ne_zero hq, Finsupp.add_apply,
+  have hq : q ≠ 0 := fun h => hm (by simp [h])
+  simpa [Nat.mul_div_cancel_left q hp.pos, Nat.factorization_mul hp.ne_zero hq,
     hp.factorization_self, add_comm]

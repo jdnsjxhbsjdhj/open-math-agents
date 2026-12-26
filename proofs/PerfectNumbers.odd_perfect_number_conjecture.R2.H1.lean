@@ -42,20 +42,20 @@ lemma sq_dvd_of_odd_perfect (n p : ℕ) (hp : p.Prime) (hp4 : p % 4 = 3) (hn : N
   exact (Nat.not_even_iff_odd.2 hodd) (even_iff_two_dvd.2 h2)
 
 theorem OMA.solution : OMA.R_PerfectNumbers_odd_perfect_number_conjecture_R2.H1 := by
-  unfold OMA.R_PerfectNumbers_odd_perfect_number_conjecture_R2.H1
   intro n hn hodd h105
-  have h3 : 3 ∣ n := Dvd.dvd.trans (by norm_num) h105
-  have h5 : 5 ∣ n := Dvd.dvd.trans (by norm_num) h105
-  have h7 : 7 ∣ n := Dvd.dvd.trans (by norm_num) h105
-  have h9 : 3 ^ 2 ∣ n := sq_dvd_of_odd_perfect n 3 (by norm_num) (by norm_num) hn hodd h3
-  have h49 : 7 ^ 2 ∣ n := sq_dvd_of_odd_perfect n 7 (by norm_num) (by norm_num) hn hodd h7
-  have h441 : 3 ^ 2 * 7 ^ 2 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h9 h49
-  have h2205 : 3 ^ 2 * 7 ^ 2 * 5 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h441 h5
+  have h9 := sq_dvd_of_odd_perfect n 3 (by norm_num) (by norm_num) hn hodd
+    ((by norm_num : 3 ∣ 105).trans h105)
+  have h49 := sq_dvd_of_odd_perfect n 7 (by norm_num) (by norm_num) hn hodd
+    ((by norm_num : 7 ∣ 105).trans h105)
+  have h441 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h9 h49
+  have h2205 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h441
+    ((by norm_num : 5 ∣ 105).trans h105)
   have key := abundancy_mono (3 ^ 2 * 7 ^ 2 * 5) n h2205 hn.2
-  have h2n : ∑ d ∈ n.divisors, d = 2 * n := (Nat.perfect_iff_sum_divisors_eq_two_mul hn.2).1 hn
+  have h2n : ∑ d ∈ n.divisors, d = 2 * n :=
+    (Nat.perfect_iff_sum_divisors_eq_two_mul hn.2).1 hn
   have hS : ∑ d ∈ (3 ^ 2 * 7 ^ 2 * 5 : ℕ).divisors, d = 4446 := by
-    rw [Nat.Coprime.sum_divisors_mul (by norm_num : Nat.Coprime (3 ^ 2 * 7 ^ 2) 5),
-      Nat.Coprime.sum_divisors_mul (by norm_num : Nat.Coprime (3 ^ 2) (7 ^ 2))]
+    rw [Nat.Coprime.sum_divisors_mul (by norm_num),
+      Nat.Coprime.sum_divisors_mul (by norm_num)]
     decide
   rw [h2n, hS] at key
   have hpos := hn.2

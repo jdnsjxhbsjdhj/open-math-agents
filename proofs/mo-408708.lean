@@ -1,500 +1,432 @@
 import OMAStatements.S_mo_408708
 import Mathlib
 
-open OMA.S_mo_408708
+open scoped LinearAlgebra.Projectivization
+open Projectivization Configuration Topology OMA.S_mo_408708
 
-namespace OMA.P_mo_408708
+namespace PlaneProof
 
-open Set Projectivization Matrix
-
-theorem part1 (P L : Type*) [Membership P L] [Configuration.ProjectivePlane P L]
+lemma disconnected (P L : Type*) [Membership P L] [ProjectivePlane P L]
     [TopologicalSpace P] [DiscreteTopology P] : ¬ ConnectedSpace P := by
-  intro hc
-  obtain ⟨p₁, p₂, p₃, l₁, l₂, l₃, h₁₂, -, -, h₂₂, -⟩ :=
-    Configuration.ProjectivePlane.exists_config (P := P) (L := L)
-  have hs := PreconnectedSpace.trivial_of_discrete (X := P)
-  exact h₁₂ (by rw [Subsingleton.elim p₁ p₂]; exact h₂₂)
+  intro h
+  obtain ⟨p, q, _, _, l, _, hp, _, _, hq, _⟩ :=
+    ProjectivePlane.exists_config (P := P) (L := L)
+  have he : q ∈ ({p} : Set P) := by
+    rw [(isClopen_discrete {p}).eq_univ (Set.singleton_nonempty p)]
+    trivial
+  exact hp ((show q = p from he) ▸ hq)
 
-theorem part3 (P L : Type*) [Membership P L] [Configuration.ProjectivePlane P L]
-    [TopologicalSpace P] (d : ℕ) [ChartedSpace (Fin (d + 1) → ℝ) P] : Infinite P := by
-  obtain ⟨p, -⟩ := Configuration.ProjectivePlane.exists_config (P := P) (L := L)
-  let e := chartAt (Fin (d + 1) → ℝ) p
-  have hmem : e p ∈ e.target := e.map_source (mem_chart_source _ p)
-  have hinf : e.target.Infinite := infinite_of_mem_nhds (e p) (e.open_target.mem_nhds hmem)
-  rw [← e.image_source_eq_target] at hinf
-  exact Set.infinite_univ_iff.1 ((hinf.of_image _).mono (subset_univ _))
+lemma chartInfinite (P E : Type*) [TopologicalSpace P] [TopologicalSpace E]
+    [ConnectedSpace E] [T2Space E] [Infinite E] [ChartedSpace E P] (p : P) :
+    Infinite P := by
+  by_contra! h
+  let e := chartAt E p
+  have hf : e.target.Finite := (Set.finite_range e).subset fun y hy =>
+    ⟨e.symm y, e.right_inv hy⟩
+  have hc : IsClopen e.target := ⟨hf.isClosed, e.open_target⟩
+  rw [hc.eq_univ ⟨e p, e.map_source (mem_chart_source E p)⟩] at hf
+  exact Set.infinite_univ hf
+
+abbrev V (K : Type*) := Fin 3 → K
+abbrev P (K : Type*) [Field K] := ℙ K (V K)
+abbrev NZ (K : Type*) [Field K] := {v : V K // v ≠ 0}
 
 variable {K : Type*} [NontriviallyNormedField K]
 
-abbrev PP (K : Type*) [NontriviallyNormedField K] := Projectivization K (Fin 3 → K)
+local instance projTopology : TopologicalSpace (P K) := instTopologicalSpaceQuotient
 
-def piP : {w : Fin 3 → K // w ≠ 0} → PP K := fun w => Projectivization.mk K w.1 w.2
+def q (x : NZ K) : P K := mk K x.val x.property
 
-instance topP : TopologicalSpace (PP K) := TopologicalSpace.coinduced piP inferInstance
+lemma oq : IsOpenQuotientMap (q (K := K)) := by
+  refine ⟨Quotient.mk_surjective, continuous_quotient_mk', ?_⟩
+  intro U hU
+  change IsOpen ((Quotient.mk (projectivizationSetoid K (V K))) '' U)
+  rw [isOpen_coinduced]
+  let f : Kˣ → NZ K → NZ K := fun a x =>
+    ⟨(a : K) • x.val, smul_ne_zero a.ne_zero x.property⟩
+  have he : q ⁻¹' (q '' U) = ⋃ a : Kˣ, f a ⁻¹' U := by
+    ext x
+    simp only [Set.mem_preimage, Set.mem_image, Set.mem_iUnion]
+    constructor
+    · rintro ⟨y, hy, h⟩
+      obtain ⟨a, ha⟩ := (mk_eq_mk_iff K _ _ y.property x.property).mp h
+      have hyx : f a x = y := Subtype.ext ha
+      exact ⟨a, hyx.symm ▸ hy⟩
+    · rintro ⟨a, ha⟩
+      exact ⟨f a x, ha, (mk_eq_mk_iff K _ _ (f a x).property x.property).mpr ⟨a, rfl⟩⟩
+  change IsOpen (q ⁻¹' (q '' U))
+  rw [he]
+  refine isOpen_iUnion fun a => hU.preimage ?_
+  unfold f
+  apply Continuous.subtype_mk
+  exact (continuous_const (y := (a : K))).smul (continuous_subtype_val (p := fun v : V K => v ≠ 0))
 
-lemma continuous_piP : Continuous (piP : {w : Fin 3 → K // w ≠ 0} → PP K) :=
-  continuous_coinduced_rng
+lemma hausdorff : T2Space (P K) := by
+  rw [t2Space_iff_of_isOpenQuotientMap oq]
+  have he : {x : NZ K × NZ K | q x.1 = q x.2} =
+      {x | crossProduct x.1.val x.2.val = 0} :=
+    Set.ext fun x => mk_eq_mk_iff_crossProduct_eq_zero x.1.property x.2.property
+  rw [he]
+  apply isClosed_eq _ continuous_const
+  apply continuous_pi
+  intro i
+  have h (i j : Fin 3) : Continuous (fun x : NZ K × NZ K => x.1.val i * x.2.val j) :=
+    ((continuous_apply i).comp (continuous_subtype_val.comp continuous_fst)).mul
+      ((continuous_apply j).comp (continuous_subtype_val.comp continuous_snd))
+  fin_cases i <;> simp [crossProduct] <;> exact (h _ _).sub (h _ _)
 
-lemma rep_mk (w : Fin 3 → K) (hw : w ≠ 0) : ∃ a : K, a ≠ 0 ∧ (mk K w hw).rep = a • w := by
-  obtain ⟨a, ha⟩ := Projectivization.exists_smul_eq_mk_rep K w hw
-  exact ⟨a, a.ne_zero, by rw [← ha, Units.smul_def]⟩
+def patch (i : Fin 3) : Set (P K) := {p | p.rep i ≠ 0}
 
-lemma dot_rep_mk (α w : Fin 3 → K) (hw : w ≠ 0) :
-    α ⬝ᵥ (mk K w hw).rep ≠ 0 ↔ α ⬝ᵥ w ≠ 0 := by
-  obtain ⟨a, ha, h⟩ := rep_mk w hw
-  rw [h, dotProduct_smul, smul_eq_mul]
-  exact ⟨fun h' => right_ne_zero_of_mul h', fun h' => mul_ne_zero ha h'⟩
+noncomputable def normRep (i : Fin 3) (p : P K) : V K := (p.rep i)⁻¹ • p.rep
 
-lemma ratio_mk (α β w : Fin 3 → K) (hw : w ≠ 0) :
-    β ⬝ᵥ (mk K w hw).rep / (α ⬝ᵥ (mk K w hw).rep) = β ⬝ᵥ w / (α ⬝ᵥ w) := by
-  obtain ⟨a, ha, h⟩ := rep_mk w hw
-  rw [h, dotProduct_smul, dotProduct_smul, smul_eq_mul, smul_eq_mul, mul_div_mul_left _ _ ha]
+lemma q_mem (i : Fin 3) (x : NZ K) : q x ∈ patch i ↔ x.val i ≠ 0 := by
+  obtain ⟨a, ha⟩ := exists_smul_eq_mk_rep K x.val x.property
+  change (mk K x.val x.property).rep i ≠ 0 ↔ _
+  rw [← ha]
+  simp [Units.smul_def, a.ne_zero]
 
-lemma cont_dot (α : Fin 3 → K) : Continuous fun w : Fin 3 → K => α ⬝ᵥ w := by
-  simp only [dotProduct, Fin.sum_univ_three]
-  fun_prop
+lemma patch_open (i : Fin 3) : IsOpen (patch (K := K) i) := by
+  rw [← oq.isQuotientMap.isOpen_preimage]
+  simp only [Set.preimage, q_mem]
+  exact isOpen_ne_fun ((continuous_apply i).comp continuous_subtype_val) continuous_const
 
-lemma isOpen_dot_ne (α : Fin 3 → K) : IsOpen {p : PP K | α ⬝ᵥ p.rep ≠ 0} := by
-  show IsOpen ((piP (K := K)) ⁻¹' _)
-  have : piP ⁻¹' {p : PP K | α ⬝ᵥ p.rep ≠ 0} = {w | α ⬝ᵥ w.1 ≠ 0} := by
-    ext ⟨w, hw⟩
-    exact dot_rep_mk α w hw
-  rw [this]
-  exact isOpen_ne_fun ((cont_dot α).comp continuous_subtype_val) continuous_const
+lemma normal_q (i : Fin 3) (x : NZ K) : normRep i (q x) = (x.val i)⁻¹ • x.val := by
+  obtain ⟨a, ha⟩ := exists_smul_eq_mk_rep K x.val x.property
+  unfold normRep q
+  rw [← ha]
+  simp [Units.smul_def, ← smul_assoc, a.ne_zero]
 
-lemma continuousOn_of_piP {X : Type*} [TopologicalSpace X] {f : PP K → X} {U : Set (PP K)}
-    (hU : IsOpen U) (h : ContinuousOn (f ∘ piP) (piP ⁻¹' U)) : ContinuousOn f U := by
-  rw [continuousOn_open_iff hU]
-  intro t ht
-  show IsOpen (piP ⁻¹' (U ∩ f ⁻¹' t))
-  rw [preimage_inter]
-  exact (continuousOn_open_iff (show IsOpen (piP ⁻¹' U) from hU)).1 h t ht
+lemma normal_cont (i : Fin 3) : ContinuousOn (normRep (K := K) i) (patch i) := by
+  rw [oq.isQuotientMap.continuousOn_isOpen_iff (patch_open i)]
+  simp only [Function.comp_def, normal_q]
+  exact (((continuous_apply i).comp continuous_subtype_val).continuousOn.inv₀
+    (fun x hx => (q_mem i x).mp hx)).smul continuous_subtype_val.continuousOn
 
-lemma contOn_ratio (α β : Fin 3 → K) :
-    ContinuousOn (fun p : PP K => β ⬝ᵥ p.rep / (α ⬝ᵥ p.rep)) {p | α ⬝ᵥ p.rep ≠ 0} := by
-  apply continuousOn_of_piP (isOpen_dot_ne α)
-  refine ContinuousOn.congr (f := fun w : {w : Fin 3 → K // w ≠ 0} => β ⬝ᵥ w.1 / (α ⬝ᵥ w.1)) ?_ ?_
-  · apply ContinuousOn.div ((cont_dot β).comp continuous_subtype_val).continuousOn
-      ((cont_dot α).comp continuous_subtype_val).continuousOn
-    intro w hw
-    exact (dot_rep_mk α w.1 w.2).1 hw
-  · intro w _
-    exact ratio_mk α β w.1 w.2
+lemma normal_spec (i : Fin 3) {p : P K} (hp : p ∈ patch i) :
+    normRep i p i = 1 ∧ ∀ h : normRep i p ≠ 0, q ⟨normRep i p, h⟩ = p := by
+  change p.rep i ≠ 0 at hp
+  refine ⟨inv_mul_cancel₀ hp, fun h => ?_⟩
+  exact ((mk_eq_mk_iff' K _ _ h p.rep_nonzero).mpr ⟨_, rfl⟩).trans (mk_rep p)
 
-def ell (s : K) : Fin 3 → K := ![1, s, s ^ 2]
+section Charts
 
-lemma exists_ell (v w : Fin 3 → K) (hv : v ≠ 0) (hw : w ≠ 0) :
-    ∃ s : K, ell s ⬝ᵥ v ≠ 0 ∧ ell s ⬝ᵥ w ≠ 0 := by
-  classical
-  have ev : ∀ (u : Fin 3 → K) (s : K), (Polynomial.C (u 0) + Polynomial.C (u 1) * Polynomial.X +
-      Polynomial.C (u 2) * Polynomial.X ^ 2).eval s = ell s ⬝ᵥ u := by
-    intro u s
-    simp [ell, dotProduct, Fin.sum_univ_three]
-    ring
-  have nz : ∀ u : Fin 3 → K, u ≠ 0 → (Polynomial.C (u 0) + Polynomial.C (u 1) * Polynomial.X +
-      Polynomial.C (u 2) * Polynomial.X ^ 2) ≠ 0 := by
-    intro u hu h
-    apply hu
-    have h0 := congrArg (fun p => Polynomial.coeff p 0) h
-    have h1 := congrArg (fun p => Polynomial.coeff p 1) h
-    have h2 := congrArg (fun p => Polynomial.coeff p 2) h
-    simp [Polynomial.coeff_X, Polynomial.coeff_C, Polynomial.coeff_X_pow] at h0 h1 h2
-    funext i
-    fin_cases i <;> simp [h0, h1, h2]
-  by_contra hcon
-  push Not at hcon
-  apply mul_ne_zero (nz v hv) (nz w hw)
-  apply Polynomial.eq_zero_of_infinite_isRoot
-  convert Set.infinite_univ (α := K)
-  ext s
-  simp only [mem_setOf_eq, mem_univ, iff_true, Polynomial.IsRoot, Polynomial.eval_mul, ev]
-  by_cases h : ell s ⬝ᵥ v = 0
-  · simp [h]
-  · simp [hcon s h]
+variable {X E : Type*} [TopologicalSpace X] [NormedAddCommGroup E] [NormedSpace K E]
+  {g : X → P K}
 
-def uvec (s : K) (x : Fin 2 → K) : Fin 3 → K := ![1 - s * x 0 - s ^ 2 * x 1, x 0, x 1]
+structure Frame (g : X → P K) (E : Type*) [NormedAddCommGroup E] [NormedSpace K E] where
+  i : Fin 3
+  put : E → V K
+  get : V K → E
+  put_smooth : ContDiff K ⊤ put
+  get_smooth : ContDiff K ⊤ get
+  one : ∀ t, put t i = 1
+  mem : ∀ t h, q ⟨put t, h⟩ ∈ Set.range g
+  read : ∀ t, get (put t) = t
+  rebuild : ∀ (v : V K) (h : v ≠ 0), q ⟨v, h⟩ ∈ Set.range g →
+    v i = 1 → put (get v) = v
 
-lemma ell_uvec (s t : K) (x : Fin 2 → K) :
-    ell t ⬝ᵥ uvec s x = 1 + (t - s) * x 0 + (t ^ 2 - s ^ 2) * x 1 := by
-  simp [ell, uvec, dotProduct, Fin.sum_univ_three]
-  ring
+namespace Frame
 
-lemma uvec_ne (s : K) (x : Fin 2 → K) : uvec s x ≠ 0 := by
+variable (a b : Frame g E)
+
+omit [TopologicalSpace X] in
+lemma nz (t : E) : a.put t ≠ 0 := by
   intro h
-  have := ell_uvec s s x
-  rw [h, dotProduct_zero] at this
-  simp at this
+  have he := a.one t
+  rw [h, Pi.zero_apply] at he
+  exact zero_ne_one he
 
-def e1 : Fin 3 → K := Pi.single 1 1
-def e2 : Fin 3 → K := Pi.single 2 1
+noncomputable def back (t : E) : X := (a.mem t (a.nz t)).choose
 
-noncomputable def cf (s : K) (p : PP K) : Fin 2 → K :=
-  ![e1 ⬝ᵥ p.rep / (ell s ⬝ᵥ p.rep), e2 ⬝ᵥ p.rep / (ell s ⬝ᵥ p.rep)]
+omit [TopologicalSpace X] in
+lemma back_eq (t : E) : g (a.back t) = q ⟨a.put t, a.nz t⟩ :=
+  (a.mem t (a.nz t)).choose_spec
 
-lemma cf_mk (s : K) (w : Fin 3 → K) (hw : w ≠ 0) :
-    cf s (mk K w hw) = ![e1 ⬝ᵥ w / (ell s ⬝ᵥ w), e2 ⬝ᵥ w / (ell s ⬝ᵥ w)] := by
-  simp only [cf, ratio_mk]
+omit [TopologicalSpace X] in
+lemma back_mem (t : E) : g (a.back t) ∈ patch a.i := by
+  rw [a.back_eq, q_mem]
+  exact (a.one t).trans_ne one_ne_zero
 
-lemma continuous_uvec (s : K) : Continuous (uvec s) := by
-  refine continuous_pi fun i => ?_
-  fin_cases i <;> simp [uvec] <;> fun_prop
-
-noncomputable def chartP (s : K) : OpenPartialHomeomorph (PP K) (Fin 2 → K) where
-  toFun := cf s
-  invFun x := mk K (uvec s x) (uvec_ne s x)
-  source := {p | ell s ⬝ᵥ p.rep ≠ 0}
-  target := univ
-  map_source' _ _ := mem_univ _
-  map_target' x _ := by
-    show ell s ⬝ᵥ (mk K (uvec s x) (uvec_ne s x)).rep ≠ 0
-    rw [dot_rep_mk, ell_uvec]
-    simp
-  left_inv' p hp := by
-    have hp' : ell s ⬝ᵥ p.rep ≠ 0 := hp
-    have hL : ell s ⬝ᵥ p.rep = p.rep 0 + s * p.rep 1 + s ^ 2 * p.rep 2 := by
-      simp [ell, dotProduct, Fin.sum_univ_three]
-    have key : uvec s (cf s p) = (ell s ⬝ᵥ p.rep)⁻¹ • p.rep := by
-      rw [hL] at hp' ⊢
-      funext i
-      fin_cases i <;> simp [uvec, cf, hL, e1, e2] <;> field_simp <;> ring
-    show mk K (uvec s (cf s p)) _ = p
-    conv_rhs => rw [← mk_rep p]
-    rw [mk_eq_mk_iff]
-    exact ⟨Units.mk0 _ (inv_ne_zero hp'), by rw [Units.smul_def, Units.val_mk0, key]⟩
-  right_inv' x _ := by
-    show cf s (mk K (uvec s x) _) = x
-    rw [cf_mk, ell_uvec]
-    funext i
-    fin_cases i <;> simp [uvec, e1, e2]
-  open_source := isOpen_dot_ne (ell s)
-  open_target := isOpen_univ
-  continuousOn_toFun := by
-    refine continuousOn_pi.2 (Fin.forall_fin_two.2 ⟨?_, ?_⟩)
-    · exact contOn_ratio (ell s) e1
-    · exact contOn_ratio (ell s) e2
-  continuousOn_invFun :=
-    (continuous_piP.comp (Continuous.subtype_mk (continuous_uvec s) (fun x => uvec_ne s x))).continuousOn
-
-noncomputable def sP (p : PP K) : K :=
-  (exists_ell p.rep p.rep p.rep_nonzero p.rep_nonzero).choose
-
-noncomputable instance chP : ChartedSpace (Fin 2 → K) (PP K) where
-  atlas := range chartP
-  chartAt p := chartP (sP p)
-  mem_chart_source p := (exists_ell p.rep p.rep p.rep_nonzero p.rep_nonzero).choose_spec.1
-  chart_mem_atlas p := mem_range_self _
-
-instance t2P : T2Space (PP K) := by
-  refine ⟨fun p q hpq => ?_⟩
-  obtain ⟨s, hp, hq⟩ := exists_ell p.rep q.rep p.rep_nonzero q.rep_nonzero
-  let e := chartP (K := K) s
-  have hp' : p ∈ e.source := hp
-  have hq' : q ∈ e.source := hq
-  have hne : e p ≠ e q := fun h => hpq (e.injOn hp' hq' h)
-  obtain ⟨u, v, hu, hv, hpu, hqv, huv⟩ := t2_separation hne
-  refine ⟨e.source ∩ e ⁻¹' u, e.source ∩ e ⁻¹' v, e.isOpen_inter_preimage hu,
-    e.isOpen_inter_preimage hv, ⟨hp', hpu⟩, ⟨hq', hqv⟩, ?_⟩
-  rw [Set.disjoint_left]
-  rintro x ⟨_, hx1⟩ ⟨_, hx2⟩
-  exact Set.disjoint_left.1 huv hx1 hx2
-
-lemma isPreconnected_source [ConnectedSpace K] (s : K) : IsPreconnected (chartP (K := K) s).source := by
-  rw [← (chartP s).symm_image_target_eq_source]
-  exact (isPreconnected_univ : IsPreconnected (univ : Set (Fin 2 → K))).image _
-    (chartP s).continuousOn_symm
-
-instance connP [ConnectedSpace K] : ConnectedSpace (PP K) := by
-  rw [connectedSpace_iff_univ]
-  let x0 : PP K := mk K (uvec 0 0) (uvec_ne _ _)
-  refine ⟨⟨x0, mem_univ _⟩, isPreconnected_of_forall x0 fun y _ => ?_⟩
-  obtain ⟨s, h1, h2⟩ := exists_ell x0.rep y.rep x0.rep_nonzero y.rep_nonzero
-  exact ⟨(chartP s).source, subset_univ _, h1, h2, isPreconnected_source s⟩
-
-instance manP : IsManifold (modelWithCornersSelf K (Fin 2 → K)) ⊤ (PP K) := by
-  apply isManifold_of_contDiffOn
-  rintro e e' ⟨s, rfl⟩ ⟨t, rfl⟩
-  simp only [modelWithCornersSelf_coe, modelWithCornersSelf_coe_symm, range_id, inter_univ,
-    preimage_id_eq, Function.comp_id, Function.id_comp, id_eq]
-  have hg : ContDiffOn K ⊤ (fun x : Fin 2 → K =>
-      ![x 0 / (1 + (t - s) * x 0 + (t ^ 2 - s ^ 2) * x 1),
-        x 1 / (1 + (t - s) * x 0 + (t ^ 2 - s ^ 2) * x 1)])
-      {x | 1 + (t - s) * x 0 + (t ^ 2 - s ^ 2) * x 1 ≠ 0} := by
-    refine contDiffOn_pi.2 (Fin.forall_fin_two.2 ⟨?_, ?_⟩)
-    · exact ContDiffOn.div (by fun_prop) (by fun_prop) (fun x hx => hx)
-    · exact ContDiffOn.div (by fun_prop) (by fun_prop) (fun x hx => hx)
-  refine (hg.mono ?_).congr ?_
-  · intro x hx
-    simp only [OpenPartialHomeomorph.trans_source, OpenPartialHomeomorph.symm_source,
-      mem_inter_iff, mem_preimage] at hx
-    have h2 := hx.2
-    change ell t ⬝ᵥ (mk K (uvec s x) (uvec_ne s x)).rep ≠ 0 at h2
-    rw [dot_rep_mk, ell_uvec] at h2
-    exact h2
-  · intro x _
-    rw [OpenPartialHomeomorph.coe_trans, Function.comp_apply]
-    change cf t (mk K (uvec s x) (uvec_ne s x)) = _
-    rw [cf_mk, ell_uvec]
-    funext i
-    fin_cases i <;> simp [uvec, e1, e2]
-
-/-! Lines -/
-
-def lineS (v : Fin 3 → K) : Set (PP K) := {p | ∑ i : Fin 3, v i * p.rep i = 0}
-
-lemma mem_lineS_mk (v w : Fin 3 → K) (hw : w ≠ 0) : mk K w hw ∈ lineS v ↔ v ⬝ᵥ w = 0 := by
-  obtain ⟨a, ha, h⟩ := rep_mk w hw
-  show v ⬝ᵥ (mk K w hw).rep = 0 ↔ _
-  rw [h, dotProduct_smul, smul_eq_mul]
-  exact ⟨fun h' => (mul_eq_zero.1 h').resolve_left ha, fun h' => by rw [h', mul_zero]⟩
-
-def lw (v α β : Fin 3 → K) (t : K) : Fin 3 → K := crossProduct v (β - t • α)
-
-lemma dot_lw (v α β γ : Fin 3 → K) (t : K) :
-    γ ⬝ᵥ lw v α β t = γ ⬝ᵥ crossProduct v β - t * (γ ⬝ᵥ crossProduct v α) := by
-  simp [lw, cross_apply, dotProduct, Fin.sum_univ_three]
-  ring
-
-lemma dot_lw_alpha (v α β : Fin 3 → K) (t : K) :
-    α ⬝ᵥ lw v α β t = α ⬝ᵥ crossProduct v β := by
-  simp [lw, cross_apply, dotProduct, Fin.sum_univ_three]
-  ring
-
-lemma dot_lw_beta (v α β : Fin 3 → K) (t : K) :
-    β ⬝ᵥ lw v α β t = t * (α ⬝ᵥ crossProduct v β) := by
-  simp [lw, cross_apply, dotProduct, Fin.sum_univ_three]
-  ring
-
-lemma lw_ne (v α β : Fin 3 → K) (hD : α ⬝ᵥ crossProduct v β ≠ 0) (t : K) : lw v α β t ≠ 0 := by
-  intro h
-  have := dot_lw_alpha v α β t
-  rw [h, dotProduct_zero] at this
-  exact hD this.symm
-
-lemma lw_mem (v α β : Fin 3 → K) (hD : α ⬝ᵥ crossProduct v β ≠ 0) (t : K) :
-    mk K (lw v α β t) (lw_ne v α β hD t) ∈ lineS v :=
-  (mem_lineS_mk v _ _).2 (dot_self_cross _ _)
-
-lemma continuous_lw (v α β : Fin 3 → K) : Continuous (lw v α β) := by
-  refine continuous_pi fun i => ?_
-  fin_cases i <;> simp [lw, cross_apply] <;> fun_prop
-
-noncomputable def lchart (v α β : Fin 3 → K) (hD : α ⬝ᵥ crossProduct v β ≠ 0) :
-    OpenPartialHomeomorph {p : PP K // p ∈ lineS v} K where
-  toFun q := β ⬝ᵥ q.1.rep / (α ⬝ᵥ q.1.rep)
-  invFun t := ⟨mk K (lw v α β t) (lw_ne v α β hD t), lw_mem v α β hD t⟩
-  source := {q | α ⬝ᵥ q.1.rep ≠ 0}
-  target := univ
-  map_source' _ _ := mem_univ _
-  map_target' t _ := by
-    show α ⬝ᵥ (mk K (lw v α β t) _).rep ≠ 0
-    rw [dot_rep_mk, dot_lw_alpha]
-    exact hD
-  left_inv' q hq := by
-    obtain ⟨p, hp⟩ := q
-    have hq' : α ⬝ᵥ p.rep ≠ 0 := hq
-    have hp' : v ⬝ᵥ p.rep = 0 := hp
-    apply Subtype.ext
-    show mk K (lw v α β (β ⬝ᵥ p.rep / (α ⬝ᵥ p.rep))) _ = p
-    conv_rhs => rw [← mk_rep p]
-    rw [mk_eq_mk_iff_crossProduct_eq_zero]
-    set t := β ⬝ᵥ p.rep / (α ⬝ᵥ p.rep) with ht
-    have hb : (β - t • α) ⬝ᵥ p.rep = 0 := by
-      rw [sub_dotProduct, smul_dotProduct, smul_eq_mul, ht]
-      field_simp
-      ring
-    rcases Configuration.ofField.crossProduct_eq_zero_of_dotProduct_eq_zero
-      (a := v) (b := β - t • α) (c := lw v α β t) (d := p.rep)
-      (dot_self_cross _ _) (dot_cross_self _ _) hp' hb with h | h
-    · exact absurd h (lw_ne v α β hD t)
-    · exact h
+noncomputable def chart (hg : IsEmbedding g) : OpenPartialHomeomorph X E where
+  source := g ⁻¹' patch a.i
+  target := Set.univ
+  toFun x := a.get (normRep a.i (g x))
+  invFun := a.back
+  map_source' _ _ := trivial
+  map_target' t _ := a.back_mem t
+  left_inv' x hx := by
+    obtain ⟨h1, hq⟩ := normal_spec a.i (p := g x) hx
+    have hn : normRep a.i (g x) ≠ 0 := fun h =>
+      one_ne_zero (h1.symm.trans (congrFun h a.i))
+    have hr := a.rebuild _ hn ⟨x, (hq hn).symm⟩ h1
+    apply hg.injective
+    rw [a.back_eq]
+    exact (congrArg q (Subtype.ext hr)).trans (hq hn)
   right_inv' t _ := by
-    show β ⬝ᵥ (mk K (lw v α β t) _).rep / (α ⬝ᵥ (mk K (lw v α β t) _).rep) = t
-    rw [ratio_mk, dot_lw_alpha, dot_lw_beta]
-    field_simp
-  open_source := (isOpen_dot_ne α).preimage continuous_subtype_val
+    rw [a.back_eq, normal_q]
+    simp only [a.one t, inv_one, one_smul, a.read]
+  open_source := (patch_open _).preimage hg.continuous
   open_target := isOpen_univ
-  continuousOn_toFun :=
-    (contOn_ratio α β).comp continuous_subtype_val.continuousOn (fun _ hq => hq)
+  continuousOn_toFun := a.get_smooth.continuous.comp_continuousOn
+    ((normal_cont _).comp hg.continuous.continuousOn (fun _ hx => hx))
   continuousOn_invFun := by
     apply Continuous.continuousOn
-    apply Continuous.subtype_mk
-    exact continuous_piP.comp (Continuous.subtype_mk (continuous_lw v α β) (lw_ne v α β hD))
+    rw [hg.isInducing.continuous_iff]
+    simp only [Function.comp_def, a.back_eq]
+    exact oq.continuous.comp (a.put_smooth.continuous.subtype_mk _)
 
-lemma exists_beta (v : Fin 3 → K) (hv : v ≠ 0) (r : Fin 3 → K) (hr : v ⬝ᵥ r = 0)
-    (α : Fin 3 → K) (hα : α ⬝ᵥ r ≠ 0) : ∃ β, α ⬝ᵥ crossProduct v β ≠ 0 := by
-  classical
-  have hc : crossProduct α v ≠ 0 := by
-    intro h
-    obtain ⟨i, hi⟩ := Function.ne_iff.1 hv
-    have key : ∀ j, (crossProduct (crossProduct α v) r) j = (α ⬝ᵥ r) * v j - (v ⬝ᵥ r) * α j := by
-      intro j
-      fin_cases j <;> simp [cross_apply, dotProduct, Fin.sum_univ_three] <;> ring
-    have := key i
-    rw [h, hr] at this
-    simp [cross_apply] at this
-    rcases this with h' | h'
-    · exact hα h'
-    · exact hi h'
-  obtain ⟨i, hi⟩ := Function.ne_iff.1 hc
-  refine ⟨Pi.single i 1, ?_⟩
-  have : α ⬝ᵥ crossProduct v (Pi.single i 1) = (crossProduct α v) i := by
-    fin_cases i <;> simp [cross_apply, dotProduct, Fin.sum_univ_three] <;> ring
-  rw [this]
-  exact hi
+lemma smooth (hg : IsEmbedding g) :
+    ContDiffOn K ⊤ ((a.chart hg).symm.trans (b.chart hg))
+      ((a.chart hg).symm.trans (b.chart hg)).source := by
+  let s := ((a.chart hg).symm.trans (b.chart hg)).source
+  have hn : ∀ t ∈ s, a.put t b.i ≠ 0 := by
+    intro t ht
+    have h : g (a.back t) ∈ patch b.i := ht.2
+    rw [a.back_eq, q_mem] at h
+    exact h
+  have hd : ContDiffOn K ⊤ (fun t => a.put t b.i) s :=
+    ((contDiff_apply K K b.i).comp a.put_smooth).contDiffOn
+  have he : ContDiffOn K ⊤ (fun t => (a.put t b.i)⁻¹ • a.put t) s :=
+    (hd.inv hn).smul a.put_smooth.contDiffOn
+  refine (b.get_smooth.comp_contDiffOn he).congr ?_
+  intro t _
+  change b.get (normRep b.i (g (a.back t))) = b.get ((a.put t b.i)⁻¹ • a.put t)
+  rw [a.back_eq, normal_q]
 
-lemma exists_lchart (v : Fin 3 → K) (hv : v ≠ 0) (x y : PP K) (hx : x ∈ lineS v) :
-    ∃ α β : Fin 3 → K, ∃ _ : α ⬝ᵥ crossProduct v β ≠ 0, α ⬝ᵥ x.rep ≠ 0 ∧ α ⬝ᵥ y.rep ≠ 0 := by
-  obtain ⟨s, h1, h2⟩ := exists_ell x.rep y.rep x.rep_nonzero y.rep_nonzero
-  obtain ⟨β, hβ⟩ := exists_beta v hv x.rep hx (ell s) h1
-  exact ⟨ell s, β, hβ, h1, h2⟩
+end Frame
 
-noncomputable def lineCS (v : Fin 3 → K) (hv : v ≠ 0) :
-    ChartedSpace K {p : PP K // p ∈ lineS v} where
-  atlas := {e | ∃ α β : Fin 3 → K, ∃ h : α ⬝ᵥ crossProduct v β ≠ 0, e = lchart v α β h}
-  chartAt q := lchart v (exists_lchart v hv q.1 q.1 q.2).choose
-    (exists_lchart v hv q.1 q.1 q.2).choose_spec.choose
-    (exists_lchart v hv q.1 q.1 q.2).choose_spec.choose_spec.choose
-  mem_chart_source q := (exists_lchart v hv q.1 q.1 q.2).choose_spec.choose_spec.choose_spec.1
-  chart_mem_atlas q := ⟨_, _, _, rfl⟩
+lemma fromFrames [ConnectedSpace E] {ι : Type*}
+    (hg : IsEmbedding g) (A : ι → Frame g E)
+    (cover : ∀ x, ∃ i, g x ∈ patch (A i).i)
+    (common : ∃ x, ∀ i, g x ∈ patch (A i).i) :
+    ConnectedSpace X ∧ ∃ _c : ChartedSpace E X, IsManifold (modelWithCornersSelf K E) ⊤ X := by
+  let c : ChartedSpace E X :=
+    { atlas := Set.range fun i => (A i).chart hg
+      chartAt := fun x => (A (cover x).choose).chart hg
+      mem_chart_source := fun x => (cover x).choose_spec
+      chart_mem_atlas := fun _ => ⟨_, rfl⟩ }
+  constructor
+  · obtain ⟨x, hx⟩ := common
+    rw [connectedSpace_iff_univ]
+    refine ⟨⟨x, trivial⟩, isPreconnected_of_forall x ?_⟩
+    intro y _
+    obtain ⟨i, hi⟩ := cover y
+    let e := (A i).chart hg
+    have hc : Continuous e.symm := continuousOn_univ.mp e.continuousOn_symm
+    exact ⟨Set.range e.symm, Set.subset_univ _, ⟨e x, e.left_inv (hx i)⟩,
+      ⟨e y, e.left_inv hi⟩, isPreconnected_range hc⟩
+  · refine ⟨c, isManifold_of_contDiffOn _ _ _ ?_⟩
+    rintro e e' ⟨i, rfl⟩ ⟨j, rfl⟩
+    exact ((A i).smooth (A j) hg).mono (fun _ hx => hx.1)
 
-theorem lineMan (v : Fin 3 → K) (hv : v ≠ 0) :
-    letI := lineCS v hv
-    IsManifold (modelWithCornersSelf K K) ⊤ {p : PP K // p ∈ lineS v} := by
-  letI := lineCS v hv
-  apply isManifold_of_contDiffOn
-  rintro e e' ⟨α, β, h, rfl⟩ ⟨α', β', h', rfl⟩
-  simp only [modelWithCornersSelf_coe, modelWithCornersSelf_coe_symm, range_id, inter_univ,
-    preimage_id_eq, Function.comp_id, Function.id_comp, id_eq]
-  have hg : ContDiffOn K ⊤ (fun t : K =>
-      (β' ⬝ᵥ crossProduct v β - t * (β' ⬝ᵥ crossProduct v α)) /
-        (α' ⬝ᵥ crossProduct v β - t * (α' ⬝ᵥ crossProduct v α)))
-      {t | α' ⬝ᵥ crossProduct v β - t * (α' ⬝ᵥ crossProduct v α) ≠ 0} :=
-    ContDiffOn.div (by fun_prop) (by fun_prop) (fun t ht => ht)
-  refine (hg.mono ?_).congr ?_
-  · intro t ht
-    simp only [OpenPartialHomeomorph.trans_source, OpenPartialHomeomorph.symm_source,
-      mem_inter_iff, mem_preimage] at ht
-    have h2 := ht.2
-    change α' ⬝ᵥ (mk K (lw v α β t) (lw_ne v α β h t)).rep ≠ 0 at h2
-    rw [dot_rep_mk, dot_lw] at h2
-    exact h2
-  · intro t _
-    rw [OpenPartialHomeomorph.coe_trans, Function.comp_apply]
-    change β' ⬝ᵥ (mk K (lw v α β t) (lw_ne v α β h t)).rep /
-      (α' ⬝ᵥ (mk K (lw v α β t) (lw_ne v α β h t)).rep) = _
-    rw [ratio_mk, dot_lw, dot_lw]
+end Charts
 
-lemma exists_pt (v : Fin 3 → K) (hv : v ≠ 0) : ∃ x : PP K, x ∈ lineS v := by
-  classical
-  by_contra H
-  push Not at H
-  have hz : ∀ i : Fin 3, crossProduct v (Pi.single i 1) = 0 := by
-    intro i
-    by_contra hi
-    exact H (mk K _ hi) ((mem_lineS_mk v _ hi).2 (dot_self_cross _ _))
-  apply hv
-  have a1 := congrFun (hz 0) 1
-  have a2 := congrFun (hz 0) 2
-  have a3 := congrFun (hz 1) 2
-  simp [cross_apply] at a1 a2 a3
+lemma smoothInsert {E : Type*} [NormedAddCommGroup E] [NormedSpace K E]
+    {n : ℕ} (i : Fin (n+1)) {f : E → K} {u : E → Fin n → K}
+    (hf : ContDiff K ⊤ f) (hu : ContDiff K ⊤ u) :
+    ContDiff K ⊤ (fun t => i.insertNth (α := fun _ => K) (f t) (u t)) := by
+  apply contDiff_pi.mpr
+  intro j
+  rcases i.eq_self_or_eq_succAbove j with rfl | ⟨j, rfl⟩
+  · simpa only [Fin.insertNth_apply_same] using hf
+  · simpa only [Fin.insertNth_apply_succAbove] using contDiff_pi.mp hu j
+
+lemma restore {n : ℕ} (i : Fin (n+1)) (v : Fin (n+1) → K) (h : v i = 1) :
+    i.insertNth (1 : K) (fun j => v (i.succAbove j)) = v := by
   funext j
-  fin_cases j <;> simp_all
+  rcases i.eq_self_or_eq_succAbove j with rfl | ⟨j, rfl⟩
+  · simp [h]
+  · simp
 
-lemma lineInf (v : Fin 3 → K) (hv : v ≠ 0) : Infinite {p : PP K // p ∈ lineS v} := by
-  obtain ⟨x0, hx0⟩ := exists_pt v hv
-  obtain ⟨α, β, h, -, -⟩ := exists_lchart v hv x0 x0 hx0
-  let e := lchart v α β h
-  refine Infinite.of_injective e.symm fun a b hab => ?_
-  have := congrArg e hab
-  rwa [e.right_inv (show a ∈ e.target from mem_univ a),
-    e.right_inv (show b ∈ e.target from mem_univ b)] at this
+noncomputable def planeFrame (i : Fin 3) : Frame (id : P K → P K) (Fin 2 → K) where
+  i := i
+  put t := i.insertNth (1 : K) t
+  get v j := v (i.succAbove j)
+  put_smooth := smoothInsert i contDiff_const contDiff_id
+  get_smooth := contDiff_pi.mpr fun j => contDiff_apply K K _
+  one t := by simp
+  mem _ _ := ⟨_, rfl⟩
+  read t := by ext j; simp
+  rebuild v _ _ h := restore i v h
 
-lemma line_closed (v : Fin 3 → K) : IsClosed (lineS v : Set (PP K)) := by
-  rw [← isOpen_compl_iff]
-  exact isOpen_dot_ne v
+lemma plane [ConnectedSpace K] : ConnectedSpace (P K) ∧
+    ∃ _c : ChartedSpace (Fin 2 → K) (P K),
+      IsManifold (modelWithCornersSelf K (Fin 2 → K)) ⊤ (P K) := by
+  refine fromFrames IsEmbedding.id planeFrame (fun x => Function.ne_iff.mp x.rep_nonzero) ?_
+  refine ⟨q ⟨1, one_ne_zero⟩, fun i => (q_mem i _).mpr one_ne_zero⟩
 
-lemma line_conn [ConnectedSpace K] (v : Fin 3 → K) (hv : v ≠ 0) :
-    IsConnected (lineS v : Set (PP K)) := by
-  obtain ⟨x0, hx0⟩ := exists_pt v hv
-  refine ⟨⟨x0, hx0⟩, isPreconnected_of_forall x0 fun y hy => ?_⟩
-  obtain ⟨α, β, h, h1, h2⟩ := exists_lchart v hv x0 y hx0
-  let e := lchart v α β h
-  refine ⟨Subtype.val '' e.source, ?_, ⟨⟨x0, hx0⟩, h1, rfl⟩, ⟨⟨y, hy⟩, h2, rfl⟩, ?_⟩
-  · rintro _ ⟨q, _, rfl⟩
-    exact q.2
-  · have h3 : IsPreconnected e.source := by
-      rw [← e.symm_image_target_eq_source]
-      exact (isPreconnected_univ : IsPreconnected (univ : Set K)).image _ e.continuousOn_symm
-    exact h3.image _ continuous_subtype_val.continuousOn
+def locus (v : V K) : Set (P K) := {p | v ⬝ᵥ p.rep = 0}
 
-noncomputable instance memL : Membership (PP K) (projLines K) := ⟨fun l p => p ∈ l.1⟩
+lemma mem_q (v : V K) (x : NZ K) : q x ∈ locus v ↔ v ⬝ᵥ x.val = 0 := by
+  obtain ⟨a, ha⟩ := exists_smul_eq_mk_rep K x.val x.property
+  change v ⬝ᵥ (mk K x.val x.property).rep = 0 ↔ _
+  rw [← ha, Units.smul_def, dotProduct_smul, smul_eq_mul, mul_eq_zero, or_iff_right a.ne_zero]
 
-noncomputable def lineOf (w : PP K) : projLines K := ⟨lineS w.rep, w.rep, w.rep_nonzero, rfl⟩
+lemma closed_locus (v : V K) : IsClosed (locus v) := by
+  rw [← oq.isQuotientMap.isClosed_preimage]
+  simp only [Set.preimage, mem_q]
+  apply isClosed_eq _ continuous_const
+  exact continuous_finsetSum _ fun i _ =>
+    continuous_const.mul ((continuous_apply i).comp continuous_subtype_val)
 
-lemma orth_iff (p w : PP K) : orthogonal p w ↔ p.rep ⬝ᵥ w.rep = 0 := by
-  have := orthogonal_mk p.rep_nonzero w.rep_nonzero
-  rwa [mk_rep, mk_rep] at this
+section Line
 
-lemma mem_lineOf (p w : PP K) : p ∈ lineOf w ↔ p ∈ w := by
-  rw [Configuration.ofField.mem_iff, orth_iff, dotProduct_comm]
-  exact Iff.rfl
+variable (v : V K) (k : Fin 3)
 
-lemma lineOf_surj (l : projLines K) : ∃ w, lineOf w = l := by
-  obtain ⟨S, v, hv, rfl⟩ := l
-  refine ⟨mk K v hv, Subtype.ext ?_⟩
-  obtain ⟨a, ha, h⟩ := rep_mk v hv
-  ext p
-  show (mk K v hv).rep ⬝ᵥ p.rep = 0 ↔ v ⬝ᵥ p.rep = 0
-  rw [h, smul_dotProduct, smul_eq_mul]
-  exact ⟨fun h' => (mul_eq_zero.1 h').resolve_left ha, fun h' => by rw [h', mul_zero]⟩
+noncomputable def extendVec (u : Fin 2 → K) : V K :=
+  k.insertNth (-(∑ j, v (k.succAbove j) * u j) / v k) u
 
-noncomputable def projPlane : Configuration.ProjectivePlane (PP K) (projLines K) := by
-  classical
-  choose ψ hψ using (lineOf_surj (K := K))
-  have mem' : ∀ (p : PP K) (l : projLines K), p ∈ l ↔ p ∈ ψ l := fun p l => by
-    conv_lhs => rw [← hψ l]
-    exact mem_lineOf p (ψ l)
-  have hne : ∀ {l₁ l₂ : projLines K}, l₁ ≠ l₂ → ψ l₁ ≠ ψ l₂ := fun {l₁ l₂} h e => h (by
-    rw [← hψ l₁, ← hψ l₂, e])
-  exact {
+lemma extend_get (u : Fin 2 → K) (j : Fin 2) :
+    extendVec v k u (k.succAbove j) = u j := by simp [extendVec]
+
+lemma extend_smooth : ContDiff K ⊤ (extendVec v k) := by
+  apply smoothInsert k _ contDiff_id
+  simp only [Fin.sum_univ_two]
+  fun_prop
+
+variable (hk : v k ≠ 0)
+include hk
+
+lemma extend_dot (u : Fin 2 → K) : v ⬝ᵥ extendVec v k u = 0 := by
+  rw [dotProduct, Fin.sum_univ_succAbove _ k]
+  simp only [extendVec, Fin.insertNth_apply_same, Fin.insertNth_apply_succAbove]
+  rw [mul_div_cancel₀ _ hk, neg_add_cancel]
+
+lemma recover (w : V K) (hw : v ⬝ᵥ w = 0) :
+    extendVec v k (fun j => w (k.succAbove j)) = w := by
+  funext i
+  rcases k.eq_self_or_eq_succAbove i with rfl | ⟨j, rfl⟩
+  · rw [dotProduct, Fin.sum_univ_succAbove _ i] at hw
+    simp only [extendVec, Fin.insertNth_apply_same]
+    rw [div_eq_iff hk, mul_comm, ← eq_neg_of_add_eq_zero_left hw]
+  · exact extend_get v k _ j
+
+noncomputable def lineFrame (i : Fin 2) :
+    Frame (Subtype.val : locus v → P K) K where
+  i := k.succAbove i
+  put t := extendVec v k (i.insertNth (1 : K) (fun _ => t))
+  get w := w (k.succAbove (i.succAbove 0))
+  put_smooth := (extend_smooth v k).comp
+    (smoothInsert i contDiff_const (contDiff_pi.mpr fun _ => contDiff_id))
+  get_smooth := contDiff_apply K K _
+  one t := by simp [extend_get]
+  mem t h := ⟨⟨_, (mem_q v _).mpr (extend_dot v k hk _)⟩, rfl⟩
+  read t := by simp [extend_get]
+  rebuild w h hw h1 := by
+    obtain ⟨p, hp⟩ := hw
+    have hw' : v ⬝ᵥ w = 0 := (mem_q v ⟨w, h⟩).mp (hp ▸ p.property)
+    let u : Fin 2 → K := fun j => w (k.succAbove j)
+    have hu : (fun _ : Fin 1 => u (i.succAbove 0)) = fun j => u (i.succAbove j) := by
+      funext j
+      rw [Subsingleton.elim j 0]
+    change extendVec v k (i.insertNth (1 : K) (fun _ => u (i.succAbove 0))) = w
+    rw [hu, restore i u h1]
+    exact recover v k hk w hw'
+
+end Line
+
+lemma line [ConnectedSpace K] (v : V K) (hv : v ≠ 0) :
+    ConnectedSpace (locus v) ∧ ∃ _c : ChartedSpace K (locus v),
+      IsManifold (modelWithCornersSelf K K) ⊤ (locus v) := by
+  obtain ⟨k, hk⟩ := Function.ne_iff.mp hv
+  change v k ≠ 0 at hk
+  refine fromFrames IsEmbedding.subtypeVal (lineFrame v k hk) ?_ ?_
+  · intro p
+    change ∃ i : Fin 2, p.val.rep (k.succAbove i) ≠ 0
+    by_contra! h
+    have hr := recover v k hk p.val.rep p.property
+    apply p.val.rep_nonzero
+    rw [← hr, show (fun j => p.val.rep (k.succAbove j)) = 0 from funext h]
+    funext j
+    rcases k.eq_self_or_eq_succAbove j with rfl | ⟨j, rfl⟩ <;> simp [extendVec]
+  · have hn (i : Fin 2) : extendVec v k 1 (k.succAbove i) ≠ 0 := by
+      rw [extend_get]; exact one_ne_zero
+    have hn' : extendVec v k 1 ≠ 0 := fun h => hn 0 (congrFun h _)
+    let x : NZ K := ⟨extendVec v k 1, hn'⟩
+    exact ⟨⟨q x, (mem_q v x).mpr (extend_dot v k hk _)⟩,
+      fun i => (q_mem _ x).mpr (hn i)⟩
+
+lemma lines [ConnectedSpace K] (l : projLines K) :
+    Infinite {p : P K // p ∈ l.val} ∧ IsClosed l.val ∧ IsConnected l.val ∧
+    ∃ _c : ChartedSpace K {p : P K // p ∈ l.val},
+      IsManifold (modelWithCornersSelf K K) ⊤ {p : P K // p ∈ l.val} := by
+  rcases l with ⟨_, v, hv, rfl⟩
+  obtain ⟨hc, c, hm⟩ := line v hv
+  exact ⟨chartInfinite (locus v) K (Classical.arbitrary _), closed_locus v,
+    isConnected_iff_connectedSpace.mpr hc, c, hm⟩
+
+lemma transfer {A B C : Type*} [Membership A B] [Membership A C] [ProjectivePlane A B]
+    (e : B ≃ C) (he : ∀ (p : A) (b : B), p ∈ e b ↔ p ∈ b) :
+    Nonempty (ProjectivePlane A C) := by
+  have hm (p : A) (c : C) : p ∈ c ↔ p ∈ e.symm c := by
+    rw [← he p (e.symm c), e.apply_symm_apply]
+  refine ⟨{
     exists_point := fun l => by
-      obtain ⟨p, hp⟩ := Configuration.Nondegenerate.exists_point (P := PP K) (ψ l)
-      exact ⟨p, by rwa [mem']⟩
+      obtain ⟨p, hp⟩ := Nondegenerate.exists_point (P := A) (e.symm l)
+      exact ⟨p, mt (hm p l).mp hp⟩
     exists_line := fun p => by
-      obtain ⟨w, hw⟩ := Configuration.Nondegenerate.exists_line (L := PP K) p
-      exact ⟨lineOf w, by rwa [mem_lineOf]⟩
-    eq_or_eq := fun {p₁ p₂ l₁ l₂} h1 h2 h3 h4 => by
-      rw [mem'] at h1 h2 h3 h4
-      rcases Configuration.Nondegenerate.eq_or_eq h1 h2 h3 h4 with h | h
-      · exact Or.inl h
-      · right
-        rw [← hψ l₁, ← hψ l₂, h]
-    mkPoint := fun {l₁ l₂} h => Configuration.HasPoints.mkPoint (P := PP K) (L := PP K) (hne h)
-    mkPoint_ax := fun {l₁ l₂} h => by
-      rw [mem', mem']
-      exact Configuration.HasPoints.mkPoint_ax (hne h)
-    mkLine := fun {p₁ p₂} h => lineOf (Configuration.HasLines.mkLine (P := PP K) (L := PP K) h)
-    mkLine_ax := fun {p₁ p₂} h => by
-      rw [mem_lineOf, mem_lineOf]
-      exact Configuration.HasLines.mkLine_ax h
-    exists_config := by
-      obtain ⟨p₁, p₂, p₃, l₁, l₂, l₃, h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩ :=
-        Configuration.ProjectivePlane.exists_config (P := PP K) (L := PP K)
-      refine ⟨p₁, p₂, p₃, lineOf l₁, lineOf l₂, lineOf l₃, ?_⟩
-      simp only [mem_lineOf]
-      exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩ }
+      obtain ⟨b, hb⟩ := Nondegenerate.exists_line (L := B) p
+      exact ⟨e b, mt (he p b).mp hb⟩
+    eq_or_eq := fun {p q l m} a b c d =>
+      (Nondegenerate.eq_or_eq ((hm p l).mp a) ((hm q l).mp b)
+        ((hm p m).mp c) ((hm q m).mp d)).imp_right (fun h' => e.symm.injective h')
+    mkPoint := fun h => HasPoints.mkPoint (P := A) (mt (fun h' => e.symm.injective h') h)
+    mkPoint_ax := fun h => by
+      have ha := HasPoints.mkPoint_ax (P := A) (mt (fun h' => e.symm.injective h') h)
+      exact ⟨(hm _ _).mpr ha.1, (hm _ _).mpr ha.2⟩
+    mkLine := fun h => e (HasLines.mkLine h)
+    mkLine_ax := fun h => by
+      have ha := HasLines.mkLine_ax (L := B) h
+      exact ⟨(he _ _).mpr ha.1, (he _ _).mpr ha.2⟩
+    exists_config := ?_ }⟩
+  obtain ⟨p, q, r, a, b, c, h⟩ := ProjectivePlane.exists_config (P := A) (L := B)
+  exact ⟨p, q, r, e a, e b, e c, by simpa only [he] using h⟩
 
-end OMA.P_mo_408708
+lemma polar_eq (w : P K) : {p : P K | p ∈ w} = locus w.rep := by
+  ext p
+  change p.orthogonal w ↔ w.rep ⬝ᵥ p.rep = 0
+  conv_lhs => rw [← mk_rep p, ← mk_rep w]
+  rw [orthogonal_mk, dotProduct_comm]
+
+noncomputable def polar (w : P K) : projLines K :=
+  ⟨{p : P K | p ∈ w}, w.rep, w.rep_nonzero, polar_eq w⟩
+
+lemma incidence [ConnectedSpace K] :
+    letI : Membership (P K) (projLines K) := ⟨fun l p => p ∈ l.val⟩
+    Nonempty (ProjectivePlane (P K) (projLines K)) := by
+  classical
+  let _ : Membership (P K) (projLines K) := ⟨fun l p => p ∈ l.val⟩
+  have hi : Function.Injective (polar (K := K)) := by
+    intro w z hw
+    have := (lines (polar w)).1
+    obtain ⟨p, r, h⟩ := exists_pair_ne {p : P K // p ∈ (polar w).val}
+    have hp : p.val ∈ z := (show p.val ∈ (polar z).val from hw ▸ p.property)
+    have hr : r.val ∈ z := (show r.val ∈ (polar z).val from hw ▸ r.property)
+    exact (Nondegenerate.eq_or_eq (show p.val ∈ w from p.property)
+      (show r.val ∈ w from r.property) hp hr).resolve_left (mt Subtype.ext h)
+  have hs : Function.Surjective (polar (K := K)) := by
+    rintro ⟨_, v, hv, rfl⟩
+    refine ⟨mk K v hv, Subtype.ext ?_⟩
+    ext p
+    change p.orthogonal (mk K v hv) ↔ v ⬝ᵥ p.rep = 0
+    conv_lhs => rw [← mk_rep p]
+    rw [orthogonal_mk, dotProduct_comm]
+  exact transfer (Equiv.ofBijective polar ⟨hi, hs⟩) (fun _ _ => Iff.rfl)
+
+end PlaneProof
+
+open PlaneProof
 
 theorem OMA.solution : type_of% @OMA.S_mo_408708.main := by
-  refine ⟨fun P L _ _ _ _ => OMA.P_mo_408708.part1 P L,
-    fun P L _ _ _ _ _ => OMA.P_mo_408708.part1 P L,
-    fun P L _ _ _ d _ => OMA.P_mo_408708.part3 P L d, ?_⟩
-  intro K _ _
-  refine ⟨⟨OMA.P_mo_408708.projPlane⟩, ?_, OMA.P_mo_408708.topP, OMA.P_mo_408708.chP,
-    OMA.P_mo_408708.t2P, OMA.P_mo_408708.connP, OMA.P_mo_408708.manP, ?_⟩
-  · rintro ⟨S, v, hv, rfl⟩
-    exact OMA.P_mo_408708.lineInf v hv
-  · rintro ⟨S, v, hv, rfl⟩
-    exact ⟨OMA.P_mo_408708.line_closed v, OMA.P_mo_408708.line_conn v hv,
-      OMA.P_mo_408708.lineCS v hv, OMA.P_mo_408708.lineMan v hv⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro P L _ _ _ _
+    exact disconnected P L
+  · intro P L _ _ _ _ _
+    exact disconnected P L
+  · intro P L _ _ _ d _
+    obtain ⟨p, _⟩ := ProjectivePlane.exists_config (P := P) (L := L)
+    exact chartInfinite P (Fin (d + 1) → ℝ) p
+  · intro K _ _
+    obtain ⟨hc, c, hm⟩ := plane (K := K)
+    exact ⟨incidence, fun l => (lines l).1, projTopology, c, hausdorff, hc, hm,
+      fun l => (lines l).2⟩

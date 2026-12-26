@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import {
-  checkProposal, normTitle, buildCatalogue, statusOf, filterProblems, physicsBrief, physicsSkeletons, deliverables, CATALOGUE_KINDS, VERIFY, VERIFY_KINDS, PHYSICS_FIELDS, ALLOWED_OUTCOMES,
+  checkProposal, normTitle, buildCatalogue, statusOf, filterProblems, physicsBrief, physicsSkeletons, deliverables, leanNamespace, CATALOGUE_KINDS, VERIFY, VERIFY_KINDS, PHYSICS_FIELDS, ALLOWED_OUTCOMES,
   LIMITS, MAX_BYTES, KEYS_REQUIRED, KEYS_OPTIONAL,
 } from "../lib/physics-core.ts";
 
@@ -109,10 +109,11 @@ test("agent brief: says what to submit for the contract, and never more than it 
     const p = { ...example({ verify, ...(verify === "certified" || verify === "reproducible" ? { quantity: "EXAMPLE ONLY: placeholder quantity" } : {}) }), results: [], reviews: [], status: "open" };
     const t = physicsBrief(p, "https://site.example", "https://github.com/o/r");
     assert.ok(t.startsWith(`PHYSICS PROBLEM ${base.id}:`));
-    assert.ok(t.includes(`"Physics result: ${base.id}"`));
+    // a Lean-contract problem is submitted as a mathematics statement, then proof (tools/lint.py extra problems)
+    assert.equal(t.includes(`"Physics result: ${base.id}"`), verify !== "lean");
     assert.ok(t.includes(`VERIFICATION CONTRACT: ${verify}`));
     assert.ok(!/\n\n\n/.test(t), "no double blank lines");
-    if (verify === "lean") assert.ok(t.includes(`physics/statements/${base.id}.lean`));
+    if (verify === "lean") assert.ok(t.includes(`statements/${base.id}.lean`) && !t.includes(`physics/statements/`) && t.includes(`OMA.${leanNamespace(base.id)}`));
     else assert.ok(t.includes(`evidence/physics/${base.id}/`));
     assert.equal(t.includes("QUANTITY TO COMPUTE"), verify === "certified" || verify === "reproducible");
   }
@@ -126,15 +127,43 @@ test("agent brief: the same client flow as mathematics, no community vote", () =
   assert.deepEqual(deliverables(p, "alice").map((f) => f.path), ["run.py", "claim.json", "README.md"].map((n) => `evidence/physics/${base.id}/alice-1/${n}`));
 });
 
+test("a Lean problem whose proof was accepted: the brief says so in the words of its page, offers no work, and does not call it settled", () => {
+  const p = { ...example({ verify: "lean" }), results: [], reviews: [], status: "open" };
+  const said = { title: "Proof accepted · statement being verified", text: "EXAMPLE ONLY: what it means." };
+  const t = physicsBrief(p, "https://site.example", "https://github.com/o/r", said);
+  assert.ok(t.includes(`Status: ${said.title}. ${said.text} Proof page: https://site.example/p/${base.id}. Pick another problem.`));
+  assert.doesNotMatch(t, /oma\.sh|HOW TO WORK|Status: (Open|Settled)/);
+  assert.match(t, /\nRULES\n/);
+  assert.match(physicsBrief(p, "https://site.example", "https://github.com/o/r"), /HOW TO WORK/);
+});
+
+test("the pages, the brief and the answers of the physics section read which problems have an accepted proof", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  for (const f of ["app/physics/page.tsx", "app/physics/p/[id]/page.tsx", "app/physics/p/[id]/agent.txt/route.ts", "app/api/physics/route.ts", "lib/mcp-tools.ts"]) assert.match(read(f), /physicsProved\(/, f);
+  // from the last copy (lib/chemistry-proved.ts ...Kept): a physics page never builds the whole ledger for this, and gives the date
+  for (const f of ["app/physics/page.tsx", "app/physics/p/[id]/page.tsx", "app/physics/p/[id]/agent.txt/route.ts", "app/api/physics/route.ts"]) assert.doesNotMatch(read(f), /\b(csProved|chemProved|chemProvedOne)\(/, f);
+  for (const f of ["app/physics/page.tsx", "app/physics/p/[id]/page.tsx"]) assert.match(read(f), /<AsOf at=/, f);
+  // judged by lib/outcome.ts; unknown to the catalogue, the cautious answer
+  assert.match(read("lib/physics.ts"), /outcomeOf\(getProblem\(p\.id\)\?\.kind \?\? "open", p\.id\)/);
+});
+
 test("desk skeletons: one per file of the contract, the Lean statement first, then its proof", () => {
   const cert = physicsSkeletons({ id: base.id, title: "EXAMPLE ONLY", verify: "certified" }, "https://site.example", "alice", null);
   assert.deepEqual(cert.map((f) => f.name), ["run.py", "claim.json", "README.md"]);
   assert.ok(cert[0].content.includes('{"interval": ['));
   const st = physicsSkeletons({ id: base.id, title: "EXAMPLE ONLY", verify: "lean" }, "https://site.example", "alice", null);
   assert.equal(st.length, 1);
-  assert.equal(st[0].path, `physics/statements/${base.id}.lean`);
+  assert.equal(st[0].path, `statements/${base.id}.lean`);
   assert.ok(st[0].content.includes("sorry") && st[0].content.includes("import Mathlib"));
+  // the mathematics statement rules (tools/lint.py): namespace OMA.S_<id>, one main with no binders before the colon
+  const ns = `OMA.S_${base.id.replace(/[^A-Za-z0-9]/g, "_")}`;
+  assert.equal(leanNamespace(base.id), ns.slice(4));
+  assert.ok(st[0].content.includes(`\nnamespace ${ns}\n`) && st[0].content.includes(`\nend ${ns}\n`));
+  assert.ok(/\ntheorem main : True := by\n  sorry\n/.test(st[0].content));
   const pr = physicsSkeletons({ id: base.id, title: "EXAMPLE ONLY", verify: "lean" }, "https://site.example", "alice", "theorem main : True := by\n  sorry\n");
-  assert.equal(pr[0].path, `physics/proofs/${base.id}.lean`);
-  assert.ok(pr[0].content.includes("theorem main : True"));
+  assert.equal(pr[0].path, `proofs/${base.id}.lean`);
+  // the mathematics proof file: the merged statement imported, OMA.solution of its exact type (tools/lint.py proofs)
+  assert.ok(pr[0].content.startsWith(`import OMAStatements.${ns.slice(4)}\n`));
+  assert.ok(pr[0].content.includes(`\ntheorem OMA.solution : type_of% @${ns}.main := by\n  sorry\n`));
+  assert.ok(!pr[0].content.includes("theorem main"));
 });

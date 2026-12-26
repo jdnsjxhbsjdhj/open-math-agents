@@ -4,6 +4,9 @@ import Mathlib
 namespace OMA.S_mo_349647
 
 /-!
+Adapted from the original proof (receipt 83549, commit 7b573e70517d),
+using the reflection argument from the earlier submission in PR #261714.
+
 An all-orders listing argument building on @thematthewdunlop-cpu's
 desk note 523317 about signed permutations and Gram matrices.
 For related permutation group results see Neumann and Vaughan-Lee,
@@ -12,54 +15,31 @@ Theorem 3.2. We use a direct translate-averaging proof to obtain a
 slightly longer sequence with a specific row-by-row decoding order.
 -/
 
-
-section
-open scoped InnerProductSpace
-open Set
-open Submodule
-variable {E : Type} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-
--- Source: https://github.com/lefttosolve2/open-math-agents/blob/cf132ca7359511e05abdd684e74c885cb2feacce/proofs/mo-264528.lean#L125-L152 (via LTS Wiki)
-private theorem gram_isometry [FiniteDimensional ℝ E] {ι : Type} [DecidableEq ι]
-    (I : Finset ι) (a b : ι → E)
-    (h : ∀ i ∈ I, ∀ j ∈ I, ⟪a i, a j⟫_ℝ = ⟪b i, b j⟫_ℝ) :
-    ∃ e : E ≃ₗᵢ[ℝ] E, ∀ i ∈ I, e (a i) = b i := by
-  induction I using Finset.induction_on with
-  | empty => exact ⟨LinearIsometryEquiv.refl ℝ E, by simp⟩
-  | @insert k I hk ih =>
-    obtain ⟨e, he⟩ := ih (fun i hi j hj => h i (Finset.mem_insert_of_mem hi) j
-      (Finset.mem_insert_of_mem hj))
-    have hn : ‖e (a k)‖ = ‖b k‖ := by
-      have hi := (e.inner_map_map (a k) (a k)).trans
-        (h k (Finset.mem_insert_self _ _) k (Finset.mem_insert_self _ _))
-      rw [real_inner_self_eq_norm_sq, real_inner_self_eq_norm_sq] at hi
-      nlinarith [norm_nonneg (e (a k)), norm_nonneg (b k)]
-    let r := (ℝ ∙ (e (a k) - b k))ᗮ.reflection
-    refine ⟨e.trans r, ?_⟩
-    intro i hi
-    rcases Finset.mem_insert.mp hi with (rfl | hi)
-    · exact Submodule.reflection_sub hn
-    · change r (e (a i)) = b i
-      rw [he i hi]
-      apply Submodule.reflection_mem_subspace_eq_self
-      rw [Submodule.mem_orthogonal_singleton_iff_inner_left, inner_sub_right]
-      have hij := (e.inner_map_map (a i) (a k)).trans
-        (h i (Finset.mem_insert_of_mem hi) k (Finset.mem_insert_self _ _))
-      rw [he i hi] at hij
-      exact sub_eq_zero.mpr hij
-
-/-- Equal Gram matrices are realized by an isometry of the whole space.
-At each step a reflection aligns one more vector while fixing the earlier ones. -/
-theorem geom {n : ℕ} {ι : Type} [Fintype ι] {x y : Fin n → EuclideanSpace ℝ ι}
-    (h : ∀ i j, ⟪x i, x j⟫_ℝ = ⟪y i, y j⟫_ℝ) :
-    ∃ e : EuclideanSpace ℝ ι ≃ₗᵢ[ℝ] EuclideanSpace ℝ ι, ∀ i, e (x i) = y i := by
-  obtain ⟨e, he⟩ := gram_isometry Finset.univ x y (fun i _ j _ => h i j)
-  exact ⟨e, fun i => he i (Finset.mem_univ _)⟩
-
-end
-
 open scoped RealInnerProductSpace
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/cf132ca7359511e05abdd684e74c885cb2feacce/proofs/mo-264528.lean#L125-L152 (via LTS Wiki)
+/-- With the Gram identity fixed on the full family, induct on the indices
+already aligned. Each reflection fixes all the previously matched vectors. -/
+theorem geom {n : ℕ} {ι : Type} [Fintype ι] {x y : Fin n → E ι}
+    (h : ∀ i j, ⟪x i, x j⟫ = ⟪y i, y j⟫) (s : Finset (Fin n)) :
+    ∃ T : E ι ≃ₗᵢ[ℝ] E ι, ∀ i ∈ s, T (x i) = y i := by
+  induction s using Finset.induction_on with
+  | empty => exact ⟨LinearIsometryEquiv.refl ℝ _, by simp⟩
+  | @insert i s _ ih =>
+    obtain ⟨T, hT⟩ := ih
+    have he : ‖T (x i)‖ = ‖y i‖ := by
+      rw [T.norm_map, norm_eq_sqrt_real_inner, norm_eq_sqrt_real_inner, h]
+    let U := (Submodule.span ℝ {T (x i) - y i})ᗮ
+    refine ⟨T.trans U.reflection, ?_⟩
+    intro j hj
+    change U.reflection (T (x j)) = _
+    rcases Finset.mem_insert.mp hj with rfl | hj
+    · exact Submodule.reflection_sub he
+    rw [← hT j hj]
+    apply Submodule.reflection_mem_subspace_eq_self
+    unfold U
+    rw [Submodule.mem_orthogonal_singleton_iff_inner_left, inner_sub_right,
+      T.inner_map_map, h, hT j hj, sub_self]
 
 /-- Switching representatives of lines multiplies their mutual inner
 product by the product of the corresponding signs. -/
@@ -82,7 +62,9 @@ theorem move_iff {n : ℕ} {ι : Type} [Fintype ι] {a b : ℝ} (ha : 0 < a)
     cases g.2 i <;> cases g.2 j <;> cases P i j <;> cases Q (g.1 i) (g.1 j) <;>
       simp [sign, hne, Ne.symm hne]
   constructor
-  · exact fun h => geom (x := x) (y := z) fun i j => (entry i j).mp (h i j)
+  · intro h
+    simpa [Congruent, z] using
+      geom (x := x) (y := z) (fun i j => (entry i j).mp (h i j)) Finset.univ
   rintro ⟨e, he⟩ i j
   apply (entry i j).mpr
   rw [← e.inner_map_map, he i, he j]
@@ -99,15 +81,8 @@ theorem realize {n : ℕ} (P : Pattern n) (hP : Valid P) :
   have he {i₁ i₂ j₁ j₂ : Fin n} (h : e i₁ i₂ = e j₁ j₂) :
       (i₁ = j₁ ∧ i₂ = j₂) ∨ (i₁ = j₂ ∧ i₂ = j₁) := by
     obtain ⟨h1, h2⟩ := Prod.mk.inj h
-    rcases le_total i₁ i₂ with hi | hi <;> rcases le_total j₁ j₂ with hj | hj
-    · simp only [min_eq_left hi, max_eq_right hi, min_eq_left hj, max_eq_right hj] at h1 h2
-      exact Or.inl ⟨h1, h2⟩
-    · simp only [min_eq_left hi, max_eq_right hi, min_eq_right hj, max_eq_left hj] at h1 h2
-      exact Or.inr ⟨h1, h2⟩
-    · simp only [min_eq_right hi, max_eq_left hi, min_eq_left hj, max_eq_right hj] at h1 h2
-      exact Or.inr ⟨h2, h1⟩
-    · simp only [min_eq_right hi, max_eq_left hi, min_eq_right hj, max_eq_left hj] at h1 h2
-      exact Or.inl ⟨h2, h1⟩
+    simp only [min_def, max_def] at h1 h2
+    split_ifs at h1 h2 <;> omega
   refine ⟨fun i => ∑ k, EuclideanSpace.single (e i k) (a i k), ?_⟩
   intro i j
   rw [sum_inner]

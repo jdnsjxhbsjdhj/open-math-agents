@@ -5,10 +5,8 @@ import Mathlib
 -- Credit: @ehsanmok
 
 theorem OMA.solution : OMA.R_oeis_a037063_R1.H2 := by
-  intro n p q hp hq
-  obtain ⟨hpP, hpc, hpm⟩ := hp
-  obtain ⟨hqP, hqc, hqm⟩ := hq
-  rcases lt_trichotomy p q with h | h | h
+  intro n p q ⟨hpP,hpc,hpm⟩ ⟨hqP,hqc,hqm⟩
+  rcases lt_trichotomy p q with h | rfl | h
   · exact absurd hpc (hqm p h hpP)
-  · exact h
+  · rfl
   · exact absurd hqc (hpm q h hqP)

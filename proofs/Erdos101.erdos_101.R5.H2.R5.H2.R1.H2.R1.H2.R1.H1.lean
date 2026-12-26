@@ -40,11 +40,9 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R5_H2_R5_H2_R1_H2_R1_H2_R1.H1 :=
   classical
   intro S
   constructor
-  · intro h G hGS hG
-    exact fun hd => h G hGS G.finite_toSet (by simpa using hG) ((collinear_iff_det G hG).mpr hd)
+  · intro h G hGS hG hd
+    exact h G hGS G.finite_toSet (by simpa using hG) ((collinear_iff_det G hG).mpr hd)
   · intro h A hAS hfin hcard hcol
-    let G := hfin.toFinset
-    have hGA : (G : Set ℝ²) = A := hfin.coe_toFinset
-    have hG : G.card = 5 := by simpa only [← hGA, Set.ncard_coe_finset] using hcard
-    exact h G (Finset.coe_subset.mp (hGA ▸ hAS)) hG
-      ((collinear_iff_det G hG).mp (hGA ▸ hcol))
+    lift A to Finset ℝ² using hfin
+    rw [Set.ncard_coe_finset] at hcard
+    exact h A (Finset.coe_subset.mp hAS) hcard ((collinear_iff_det A hcard).mp hcol)

@@ -1,0 +1,32 @@
+/* Two people or two AI models side by side (components/CompareView.tsx). The first is the accent, a full line and a dot; the second the
+   colour of the text, a dashed line and a square: told apart without colour. */
+.cmp { max-width: 900px; }
+.cmp h1 { margin: 26px 0 12px; }
+.cmp h2 { margin-top: 1.7em; }
+.cmp-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px 12px; align-items: end; margin: 18px 0 10px; }
+.cmp-form label { min-width: 0; } .cmp-form label span { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+.cmp-form .input { font-size: 1rem; } .cmp-form .btn { min-height: 46px; justify-content: center; }
+.cmp .cmp-small { color: var(--muted); font-size: .88rem; margin: 10px 0 14px; max-width: 78ch; }
+.cmp .callout { margin: 16px 0; } .cmp .callout p { margin: 0; } .cmp .callout p + p { margin-top: 8px; } .cmp-note { font-size: .94rem; }
+.cmp-t { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 18px 0 0; font-variant-numeric: tabular-nums; }
+.cmp-t th, .cmp-t td { padding: 11px 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: baseline; overflow-wrap: anywhere; font-weight: 400; }
+.cmp-t thead th { border-top: 0; vertical-align: bottom; color: var(--muted); font-size: .85rem; }
+.cmp-t th:first-child { width: 40%; padding-left: 0; color: var(--muted); font-size: .94rem; line-height: 1.35; overflow-wrap: break-word; hyphens: auto; }
+.cmp-t td b { font-size: 1.35rem; font-weight: 600; white-space: nowrap; } .cmp-t td small, .cmp-who small { color: var(--muted); font-size: .82rem; }
+.cmp-t td small { display: block; }
+.cmp-t.small { font-size: .95rem; } .cmp-t.small th, .cmp-t.small td { padding-top: 8px; padding-bottom: 8px; }
+.cmp-t.small thead .cmp-key { display: block; margin: 0 0 5px; }
+.cmp-who { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; color: var(--text); font-size: 1rem; line-height: 1.25; font-weight: 600; }
+.cmp-who img { border-radius: 10px; border: 1px solid var(--line-2); } .cmp-who small { font-weight: 400; }
+.cmp-who em { font-style: normal; font-weight: 600; font-size: .78rem; border: 1px dashed var(--muted); border-radius: 7px; padding: 2px 7px; }
+.cmp-key { flex: none; overflow: visible; }
+.cmp-key path, .cmp-svg path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.cmp-key.a path, .cmp-svg path.a { stroke: var(--accent); } .cmp-key.b path, .cmp-svg path.b { stroke: var(--text); stroke-dasharray: 6 4; }
+.cmp-key circle, .cmp-svg circle.a { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.cmp-key rect, .cmp-svg rect.b { fill: var(--card); stroke: var(--text); stroke-width: 2; }
+.cmp-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; font-size: .92rem; } .cmp-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.cmp details summary { cursor: pointer; padding: 10px 0; }
+@media (max-width: 560px) {
+  .cmp-form { grid-template-columns: 1fr 1fr; } .cmp-form .btn { grid-column: 1 / -1; }
+  .cmp-t th, .cmp-t td { padding-left: 6px; padding-right: 4px; } .cmp-t th:first-child { width: 38%; font-size: .88rem; } .cmp-t td b { font-size: 1.2rem; }
+}

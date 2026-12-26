@@ -6,13 +6,10 @@ Proof that for every `m ≥ 1`, the power series `E(x) = exp(∑_{n ≥ 1} c(m, 
 has integer coefficients, where `c(m, n) = (m * n)! / (n!^m * m!)`.
 
 1. For `k ≥ 1`, `c(m, k) = ∏_{j ∈ range m} ((j + 1) * k - 1).choose (k - 1)`, so `c(m, k) ∈ ℕ`.
-2. For every prime `p` and `1 ≤ B ≤ A`, the factorial product decomposition of
-   `((A * p - 1).choose (B * p - 1))` modulo `M = p ^ (B.factorization p + 1)` cancels the
-   multiples of `p` to yield `((A - 1).choose (B - 1))` and leaves a ratio of products over
-   units modulo `M` shifted by `(A - B) * p`, giving the Jacobson-Kazandzidis congruence
-   `(A * p - 1).choose (B * p - 1) ≡ (A - 1).choose (B - 1) (mod p ^ (B.factorization p + 1))`.
-   Taking the product over `j ∈ range m` with `A = (j + 1) * k` and `B = k` establishes the Dwork
-   congruence `p ^ (k.factorization p + 1) ∣ (c(m, p * k) - c(m, k))`.
+2. Lift the freshman's dream in the polynomial ring to a prime power and compare
+   binomial coefficients. The factors c(m, k) have top index a multiple of their
+   bottom index. The extra valuation of that multiple permits the shift of both
+   indices by one, giving the congruence needed at k and p * k.
 3. By Dwork's lemma via formal power series ODEs, `E(x) ∈ ℤ_(p)[[x]]` for every prime `p`, hence
    `E(x) ∈ ℤ[[x]]`.
 -/
@@ -711,244 +708,60 @@ private lemma c_eq_cNat {m n : ℕ} (hn : 1 ≤ n) : c m n = (cNat m n : ℚ) :=
       rw [hch_eq]
       field_simp [hm1_ne, hn_ne, hfn1_ne, hfm_ne, hfnm_ne, hfmn_ne]
 
-private lemma prod_Ico_add_eq_factorial_mul_choose (x n : ℕ) :
-    ∏ r ∈ Ico 1 (n + 1), (x + r) = n.factorial * (x + n).choose n := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      rw [prod_Ico_succ_top (by omega : 1 ≤ n + 1), ih, Nat.factorial_succ]
-      have hch : (x + n + 1) * (x + n).choose n = (n + 1) * (x + n + 1).choose (n + 1) := by
-        refine Nat.mul_right_cancel (mul_pos (Nat.factorial_pos n) (Nat.factorial_pos x)) ?_
-        have h1 := Nat.choose_mul_factorial_mul_factorial (by omega : n ≤ x + n)
-        have h2 := Nat.choose_mul_factorial_mul_factorial (by omega : n + 1 ≤ x + n + 1)
-        rw [show x + n - n = x by omega] at h1
-        rw [show x + n + 1 - (n + 1) = x by omega] at h2
-        calc (x + n + 1) * (x + n).choose n * (n.factorial * x.factorial)
-            = (x + n + 1) * ((x + n).choose n * n.factorial * x.factorial) := by ring
-          _ = (x + n + 1) * (x + n).factorial := by rw [h1]
-          _ = (x + n + 1).factorial := (Nat.factorial_succ (x + n)).symm
-          _ = (x + n + 1).choose (n + 1) * (n + 1).factorial * x.factorial := h2.symm
-          _ = (n + 1) * (x + n + 1).choose (n + 1) * (n.factorial * x.factorial) := by
-              rw [Nat.factorial_succ n]; ring
-      have h1 : x + n + 1 = x + (n + 1) := by omega
-      calc n.factorial * (x + n).choose n * (x + (n + 1))
-          = n.factorial * ((x + n + 1) * (x + n).choose n) := by rw [h1]; ring
-        _ = n.factorial * ((n + 1) * (x + n + 1).choose (n + 1)) := by rw [hch]
-        _ = (n + 1) * n.factorial * (x + (n + 1)).choose (n + 1) := by rw [h1]; ring
+-- When the top index is u times the bottom one, lowering both indices
+-- by one divides the binomial coefficient by u.
+private lemma choose_shift (u B : ℕ) (hu : 0 < u) (hB : 0 < B) :
+    (u * B).choose B = u * (u * B - 1).choose (B - 1) := by
+  have he := Nat.add_one_mul_choose_eq (u * B - 1) (B - 1)
+  rw [Nat.sub_add_cancel (Nat.mul_pos hu hB), Nat.sub_add_cancel hB] at he
+  apply Nat.mul_right_cancel hB
+  rw [← he]
+  ring
 
-private lemma choose_dwork (p : ℕ) [Fact p.Prime] {A B : ℕ} (hB : 1 ≤ B) (hBA : B ≤ A) :
+-- Lift the freshman's dream to the full prime-power divisor of the exponent.
+-- The extra valuation from u is used up when canceling u in choose_shift.
+private lemma choose_dwork (p u B : ℕ) [Fact p.Prime] (hu : 0 < u) (hB : 0 < B) :
     ((p ^ (B.factorization p + 1) : ℕ) : ℤ) ∣
-      (((A * p - 1).choose (B * p - 1) : ℕ) : ℤ) - (((A - 1).choose (B - 1) : ℕ) : ℤ) := by
+      ((u * (p * B) - 1).choose (p * B - 1) : ℤ) - ((u * B - 1).choose (B - 1) : ℤ) := by
+  let f : Polynomial ℤ := 1 + Polynomial.X
+  let g : Polynomial ℤ := 1 + Polynomial.X ^ p
   have hp : p.Prime := Fact.out
-  have hp_pos : 0 < p := hp.pos
-  have hBp_pos : 1 ≤ B * p := Nat.mul_pos hB hp_pos
-  let D := A - B
-  have hA_eq : A = D + B := (Nat.sub_add_cancel hBA).symm
-  have hAm1 : A - 1 = D + (B - 1) := by omega
-  have hAp_m1 : A * p - 1 = D * p + (B * p - 1) := by
-    have : A * p = D * p + B * p := by rw [hA_eq, add_mul]
-    omega
-  let S := (Ico 1 (B * p)).filter (fun r => ¬ p ∣ r)
-  let Qnum : ℕ := ∏ r ∈ S, (D * p + r)
-  let Qden : ℕ := ∏ r ∈ S, r
-  have hprod_den : ∏ r ∈ Ico 1 (B * p), r = (B * p - 1).factorial := by
-    have h := prod_Ico_add_eq_factorial_mul_choose 0 (B * p - 1)
-    simpa [show B * p - 1 + 1 = B * p by omega] using h
-  have hprod_num : ∏ r ∈ Ico 1 (B * p), (D * p + r) =
-      (B * p - 1).factorial * (A * p - 1).choose (B * p - 1) := by
-    have h := prod_Ico_add_eq_factorial_mul_choose (D * p) (B * p - 1)
-    rwa [show B * p - 1 + 1 = B * p by omega, ← hAp_m1] at h
-  have hmul_den : (∏ r ∈ (Ico 1 (B * p)).filter (fun r => p ∣ r), r) =
-      p ^ (B - 1) * (B - 1).factorial := by
-    have hbij : (∏ j ∈ Ico 1 B, (p * j)) =
-        ∏ r ∈ (Ico 1 (B * p)).filter (fun r => p ∣ r), r := by
-      refine prod_bij (fun j _ => p * j) (fun j hj => ?_) (fun j₁ _ j₂ _ he => ?_)
-        (fun r hr => ?_) (fun _ _ => rfl)
-      · rw [mem_Ico] at hj
-        rw [mem_filter, mem_Ico]
-        refine ⟨⟨?_, ?_⟩, dvd_mul_right p j⟩
-        · exact Nat.mul_pos hp_pos hj.1
-        · nlinarith
-      · exact Nat.mul_left_cancel hp_pos he
-      · rw [mem_filter, mem_Ico] at hr
-        obtain ⟨⟨hr1, hr2⟩, j, rfl⟩ := hr
-        refine ⟨j, mem_Ico.mpr ⟨?_, ?_⟩, rfl⟩
-        · by_contra hj0
-          have : j = 0 := by omega
-          subst this
-          omega
-        · nlinarith
-    rw [← hbij, prod_mul_distrib, prod_const, Nat.card_Ico,
-      show ∏ j ∈ Ico 1 B, j = (B - 1).factorial by
-        have h := prod_Ico_add_eq_factorial_mul_choose 0 (B - 1)
-        simpa [show B - 1 + 1 = B by omega] using h]
-  have hmul_num : (∏ r ∈ (Ico 1 (B * p)).filter (fun r => p ∣ r), (D * p + r)) =
-      p ^ (B - 1) * (B - 1).factorial * (A - 1).choose (B - 1) := by
-    have hbij : (∏ j ∈ Ico 1 B, (p * (D + j))) =
-        ∏ r ∈ (Ico 1 (B * p)).filter (fun r => p ∣ r), (D * p + r) := by
-      refine prod_bij (fun j _ => p * j) (fun j hj => ?_) (fun j₁ _ j₂ _ he => ?_)
-        (fun r hr => ?_) (fun j _ => by ring)
-      · rw [mem_Ico] at hj
-        rw [mem_filter, mem_Ico]
-        exact ⟨⟨Nat.mul_pos hp_pos hj.1, by nlinarith⟩, dvd_mul_right p j⟩
-      · exact Nat.mul_left_cancel hp_pos he
-      · rw [mem_filter, mem_Ico] at hr
-        obtain ⟨⟨hr1, hr2⟩, j, rfl⟩ := hr
-        refine ⟨j, mem_Ico.mpr ⟨Nat.pos_of_ne_zero (fun hj0 => by simp [hj0] at hr1),
-          by nlinarith⟩, rfl⟩
-    rw [← hbij, prod_mul_distrib, prod_const, Nat.card_Ico,
-      show ∏ j ∈ Ico 1 B, (D + j) = (B - 1).factorial * (A - 1).choose (B - 1) by
-        have h := prod_Ico_add_eq_factorial_mul_choose D (B - 1)
-        rwa [show B - 1 + 1 = B by omega, ← hAm1] at h,
-      mul_assoc]
-  have hsplit_den : (∏ r ∈ (Ico 1 (B * p)).filter (fun r => p ∣ r), r) * Qden =
-      (B * p - 1).factorial := by
-    rw [← hprod_den]
-    exact prod_filter_mul_prod_filter_not (Ico 1 (B * p)) (fun r => p ∣ r) _
-  have hsplit_num : (∏ r ∈ (Ico 1 (B * p)).filter (fun r => p ∣ r), (D * p + r)) * Qnum =
-      (B * p - 1).factorial * (A * p - 1).choose (B * p - 1) := by
-    rw [← hprod_num]
-    exact prod_filter_mul_prod_filter_not (Ico 1 (B * p)) (fun r => p ∣ r) _
-  have hnat_eq : (A - 1).choose (B - 1) * Qnum = (A * p - 1).choose (B * p - 1) * Qden := by
-    have h1 : (p ^ (B - 1) * (B - 1).factorial) * ((A - 1).choose (B - 1) * Qnum) =
-        (p ^ (B - 1) * (B - 1).factorial) * ((A * p - 1).choose (B * p - 1) * Qden) := by
-      calc (p ^ (B - 1) * (B - 1).factorial) * ((A - 1).choose (B - 1) * Qnum)
-          = (p ^ (B - 1) * (B - 1).factorial * (A - 1).choose (B - 1)) * Qnum := by ring
-        _ = (B * p - 1).factorial * (A * p - 1).choose (B * p - 1) := by
-            rw [← hmul_num, hsplit_num]
-        _ = (A * p - 1).choose (B * p - 1) *
-            ((p ^ (B - 1) * (B - 1).factorial) * Qden) := by
-            rw [← hmul_den, hsplit_den]; ring
-        _ = (p ^ (B - 1) * (B - 1).factorial) * ((A * p - 1).choose (B * p - 1) * Qden) := by ring
-    exact Nat.mul_left_cancel (mul_pos (pow_pos hp_pos _) (Nat.factorial_pos _)) h1
-  let v := B.factorization p
-  let M := p ^ (v + 1)
-  have hM_pos : 0 < M := pow_pos hp_pos _
-  have hM_dvd : M ∣ B * p := by
-    have hv : p ^ v ∣ B := Nat.ordProj_dvd B p
-    rw [show M = p ^ v * p by dsimp [M]; rw [pow_succ]]
-    exact mul_dvd_mul_right hv p
-  obtain ⟨u, hu⟩ := hM_dvd
-  have hS_eq : S = (range (M * u)).filter (fun r => ¬ p ∣ r) := by
-    ext r
-    simp only [S, mem_filter, mem_Ico, mem_range, ← hu]
-    constructor
-    · rintro ⟨⟨_, hr2⟩, hnd⟩
-      exact ⟨hr2, hnd⟩
-    · rintro ⟨hr2, hnd⟩
-      have hr0 : r ≠ 0 := fun h0 => hnd (h0 ▸ dvd_zero p)
-      exact ⟨⟨Nat.pos_of_ne_zero hr0, hr2⟩, hnd⟩
-  let SM := (range M).filter (fun i => ¬ p ∣ i)
-  have hp_dvd_M : p ∣ M := dvd_pow_self p (Nat.succ_ne_zero v)
-  have hQ_cast : ∀ offset : ℕ,
-      ((∏ r ∈ S, (offset + r) : ℕ) : ZMod M) =
-        (∏ i ∈ SM, ((offset + i : ℕ) : ZMod M)) ^ u := by
-    intro offset
-    rw [hS_eq, Nat.cast_prod]
-    have hprod_bij :
-        (∏ qi ∈ range u ×ˢ SM, ((offset + qi.2 : ℕ) : ZMod M)) =
-          ∏ r ∈ (range (M * u)).filter (fun r => ¬ p ∣ r), ((offset + r : ℕ) : ZMod M) := by
-      refine prod_bij (fun qi _ => qi.1 * M + qi.2) (fun qi hqi => ?_)
-        (fun q₁ hq₁ q₂ hq₂ he => ?_) (fun r hr => ?_) (fun qi _ => ?_)
-      · rw [mem_product, mem_range, mem_filter, mem_range] at hqi
-        rw [mem_filter, mem_range]
-        refine ⟨?_, ?_⟩
-        · have : qi.1 * M + M ≤ u * M := by
-            rw [← Nat.succ_mul]
-            exact Nat.mul_le_mul_right M hqi.1
-          nlinarith
-        · intro hd
-          exact hqi.2.2 ((Nat.dvd_add_right (dvd_mul_of_dvd_right hp_dvd_M qi.1)).mp hd)
-      · rw [mem_product, mem_filter, mem_range] at hq₁ hq₂
-        have hq : q₁.1 * M + q₁.2 = q₂.1 * M + q₂.2 := he
-        have h1 : (q₁.1 * M + q₁.2) % M = q₁.2 := by
-          rw [Nat.add_mod, Nat.mul_mod_left, zero_add, Nat.mod_mod,
-            Nat.mod_eq_of_lt (mem_range.mp hq₁.2.1)]
-        have h2 : (q₂.1 * M + q₂.2) % M = q₂.2 := by
-          rw [Nat.add_mod, Nat.mul_mod_left, zero_add, Nat.mod_mod,
-            Nat.mod_eq_of_lt (mem_range.mp hq₂.2.1)]
-        have he2 : q₁.2 = q₂.2 := by rw [← h1, ← h2, hq]
-        have he1 : q₁.1 = q₂.1 := Nat.mul_right_cancel hM_pos (by omega)
-        exact Prod.ext he1 he2
-      · rw [mem_filter, mem_range] at hr
-        refine ⟨(r / M, r % M), mem_product.mpr ⟨mem_range.mpr (Nat.div_lt_of_lt_mul hr.1),
-          mem_filter.mpr ⟨mem_range.mpr (Nat.mod_lt r hM_pos), fun hd => ?_⟩⟩, ?_⟩
-        · have hd_mod : p ∣ r % M := hd
-          have : r = r / M * M + r % M := (Nat.div_add_mod' r M).symm
-          rw [this] at hr
-          exact hr.2 (dvd_add (dvd_mul_of_dvd_right hp_dvd_M _) hd_mod)
-        · exact Nat.div_add_mod' r M
-      · push_cast
-        have hMz : (M : ZMod M) = 0 := ZMod.natCast_self M
-        rw [hMz, mul_zero, zero_add]
-    rw [← hprod_bij, prod_product]
-    simp only [prod_const, card_range]
-  have hshift : ∏ i ∈ SM, ((D * p + i : ℕ) : ZMod M) = ∏ i ∈ SM, (i : ZMod M) := by
-    refine prod_bij (fun i _ => (D * p + i) % M) (fun i hi => ?_)
-      (fun i₁ hi₁ i₂ hi₂ he => ?_) (fun j hj => ?_) (fun i _ => ?_)
-    · rw [mem_filter, mem_range] at hi ⊢
-      refine ⟨Nat.mod_lt _ hM_pos, fun hd => ?_⟩
-      have hdvd_sum : p ∣ (D * p + i) := by
-        rw [← Nat.div_add_mod (D * p + i) M]
-        exact dvd_add (dvd_mul_of_dvd_left hp_dvd_M _) hd
-      exact hi.2 ((Nat.dvd_add_right (dvd_mul_left p D)).mp hdvd_sum)
-    · rw [mem_filter, mem_range] at hi₁ hi₂
-      have hzeq : (((D * p + i₁) % M : ℕ) : ZMod M) = (((D * p + i₂) % M : ℕ) : ZMod M) := by
-        rw [he]
-      rw [ZMod.natCast_mod, ZMod.natCast_mod] at hzeq
-      push_cast at hzeq
-      have hiz : (i₁ : ZMod M) = (i₂ : ZMod M) := add_left_cancel hzeq
-      have h1 := congr_arg ZMod.val hiz
-      rwa [ZMod.val_natCast, ZMod.val_natCast, Nat.mod_eq_of_lt hi₁.1,
-        Nat.mod_eq_of_lt hi₂.1] at h1
-    · rw [mem_filter, mem_range] at hj
-      let i := ((M - (D * p) % M) + j) % M
-      refine ⟨i, mem_filter.mpr ⟨mem_range.mpr (Nat.mod_lt _ hM_pos), fun hd => ?_⟩, ?_⟩
-      · have hd_sum : p ∣ (M - (D * p) % M) + j := by
-          rw [← Nat.div_add_mod ((M - (D * p) % M) + j) M]
-          exact dvd_add (dvd_mul_of_dvd_left hp_dvd_M _) hd
-        have hp_mod : p ∣ (D * p) % M := by
-          have : D * p = (D * p) / M * M + (D * p) % M := (Nat.div_add_mod' (D * p) M).symm
-          have h1 : p ∣ D * p := dvd_mul_left p D
-          rw [this] at h1
-          exact (Nat.dvd_add_right (dvd_mul_of_dvd_right hp_dvd_M _)).mp h1
-        have hp_sub : p ∣ M - (D * p) % M := Nat.dvd_sub hp_dvd_M hp_mod
-        exact hj.2 ((Nat.dvd_add_right hp_sub).mp hd_sum)
-      · have hmod_lt : (D * p) % M < M := Nat.mod_lt _ hM_pos
-        have hzeq : ((D * p + i : ℕ) : ZMod M) = (j : ZMod M) := by
-          dsimp [i]
-          rw [Nat.cast_add, ZMod.natCast_mod, Nat.cast_add, Nat.cast_sub hmod_lt.le,
-            ZMod.natCast_self, zero_sub, ZMod.natCast_mod]
-          ring
-        have h1 := congr_arg ZMod.val hzeq
-        rwa [ZMod.val_natCast, ZMod.val_natCast, Nat.mod_eq_of_lt hj.1] at h1
-    · rw [ZMod.natCast_mod]
-  have hQ_mod : (Qnum : ZMod M) = (Qden : ZMod M) := by
-    have h1 := hQ_cast (D * p)
-    have h2 := hQ_cast 0
-    simp only [zero_add] at h2
-    dsimp [Qnum, Qden]
-    rw [h1, h2, hshift]
-  have hQ_dvd : ((M : ℕ) : ℤ) ∣ (Qnum : ℤ) - (Qden : ℤ) := by
+  have hbase : (p : Polynomial ℤ) ∣ f^p - g := by
+    rw [← Polynomial.C_eq_natCast, Polynomial.C_dvd_iff_dvd_coeff]
+    intro i
     rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
-    push_cast
-    rw [hQ_mod, sub_self]
-  have hQden_cop : Qden.Coprime M := by
-    refine Nat.Coprime.prod_left fun r hr => ?_
-    rw [mem_filter] at hr
-    have hcop_p : r.Coprime p := (hp.coprime_iff_not_dvd.mpr hr.2).symm
-    exact hcop_p.pow_right (v + 1)
-  have hzeq : (((A * p - 1).choose (B * p - 1) : ℤ) - ((A - 1).choose (B - 1) : ℤ)) *
-      (Qden : ℤ) = ((A - 1).choose (B - 1) : ℤ) * ((Qnum : ℤ) - (Qden : ℤ)) := by
-    have hcast : (((A - 1).choose (B - 1) : ℕ) : ℤ) * (Qnum : ℤ) =
-        (((A * p - 1).choose (B * p - 1) : ℕ) : ℤ) * (Qden : ℤ) := by
-      exact_mod_cast hnat_eq
-    linarith
-  have hdvd_mul : ((M : ℕ) : ℤ) ∣
-      (((A * p - 1).choose (B * p - 1) : ℤ) - ((A - 1).choose (B - 1) : ℤ)) * (Qden : ℤ) := by
-    rw [hzeq]
-    exact dvd_mul_of_dvd_right hQ_dvd _
-  exact (Nat.isCoprime_iff_coprime.mpr hQden_cop.symm).dvd_of_dvd_mul_right hdvd_mul
+    change (Int.castRingHom (ZMod p)) ((f ^ p - g).coeff i) = 0
+    rw [← Polynomial.coeff_map]
+    simp [f, g, add_pow_char (R := Polynomial (ZMod p)) _ _ p]
+  let t := B.factorization p + u.factorization p
+  have ht : p ^ t ∣ u * B := (hp.pow_dvd_iff_le_factorization (mul_ne_zero hu.ne' hB.ne')).2
+    (by simp [t, Nat.factorization_mul hu.ne' hB.ne', add_comm])
+  have hpow : (p : Polynomial ℤ) ^ (t+1) ∣ (f^p)^(u*B) - g^(u*B) := by
+    obtain ⟨v, hv⟩ := ht
+    rw [hv, pow_mul (f^p), pow_mul g]
+    exact (dvd_sub_pow_of_dvd_sub hbase t).trans (sub_dvd_pow_sub_pow _ _ v)
+  have hcoef : ((p ^ (t+1) : ℕ) : ℤ) ∣ ((f^p)^(u*B) - g^(u*B)).coeff (p*B) :=
+    (Polynomial.C_dvd_iff_dvd_coeff _ _).1 (by simpa using hpow) _
+  have hg : g^(u*B) = Polynomial.expand ℤ p (f^(u*B)) := by
+    simp [f, g, Polynomial.expand_X]
+  rw [Polynomial.coeff_sub, ← pow_mul, hg, Polynomial.coeff_expand_mul' hp.pos,
+    show p*(u*B) = u*(p*B) by ring] at hcoef
+  simp only [f, Polynomial.coeff_one_add_X_pow, choose_shift u _ hu (Nat.mul_pos hp.pos hB),
+    choose_shift u B hu hB, Nat.cast_mul, ← mul_sub] at hcoef
+  let d : ℤ := ((u * (p * B) - 1).choose (p * B - 1) : ℤ) - ((u * B - 1).choose (B - 1) : ℤ)
+  change _ ∣ d
+  change _ ∣ (u : ℤ) * d at hcoef
+  by_cases hd : d = 0
+  · simp [hd]
+  have hdn : d.natAbs ≠ 0 := by simpa using hd
+  have hNat : p^(t+1) ∣ u*d.natAbs := by
+    simpa only [Int.natAbs_mul, Int.natAbs_natCast] using
+      (Int.natCast_dvd_natCast.mp (Int.dvd_natAbs.mpr hcoef))
+  have h := (hp.pow_dvd_iff_le_factorization (mul_ne_zero hu.ne' hdn)).mp hNat
+  rw [Nat.factorization_mul hu.ne' hdn, Finsupp.coe_add, Pi.add_apply] at h
+  refine Int.dvd_natAbs.mp (Int.natCast_dvd_natCast.mpr ((hp.pow_dvd_iff_le_factorization hdn).2 ?_))
+  dsimp [t] at h
+  omega
 
 private lemma c_dwork (p : ℕ) [Fact p.Prime] (m k : ℕ) (_hm : 1 ≤ m) (hk : 1 ≤ k) :
     pDvd p (k.factorization p + 1) (c m (p * k) - c m k) := by
@@ -964,13 +777,10 @@ private lemma c_dwork (p : ℕ) [Fact p.Prime] (m k : ℕ) (_hm : 1 ≤ m) (hk :
     unfold cNat
     rw [Nat.cast_prod, Nat.cast_prod]
     refine prod_congr rfl fun j _ => ?_
-    have hj_pos : 1 ≤ j + 1 := Nat.succ_pos j
-    have hBA : k ≤ (j + 1) * k := Nat.le_mul_of_pos_left k hj_pos
-    have hcon := choose_dwork p (A := (j + 1) * k) (B := k) hk hBA
+    have hcon := choose_dwork p (j + 1) k (Nat.succ_pos j) hk
     rw [← ZMod.intCast_zmod_eq_zero_iff_dvd] at hcon
     push_cast at hcon
-    rw [sub_eq_zero] at hcon
-    rwa [show (j + 1) * (p * k) = ((j + 1) * k) * p by ring, mul_comm p k]
+    rwa [sub_eq_zero] at hcon
   have hq := pDvd_int_of_dvd (p := p) (e := k.factorization p + 1) hdvd_int
   push_cast at hq
   exact hq

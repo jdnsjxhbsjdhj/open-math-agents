@@ -4,10 +4,8 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)" && [ -n "$T" ] && [ -d "$T" ] || { echo "mktemp failed: no temp dir (disk full?)" >&2; exit 1; }  # (an empty $T would write the stubs into /bin)
-PORT=$((20000 + RANDOM % 20000))
-export MOCK_LOG="$T/requests.log"; : > "$MOCK_LOG"
-python3 -I "$ROOT/tests/mock_desk.py" "$PORT" & MOCK=$!
-trap 'kill $MOCK 2>/dev/null; rm -rf "$T"' EXIT
+source "$ROOT/tests/oma_server.sh" || exit 1
+start_mock_desk
 FAILS=0
 pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; FAILS=$((FAILS+1)); }
@@ -63,6 +61,7 @@ fi
 if [[ "$1 $2" == "api graphql" ]]; then
   [[ " $* " == *" owner=lefttosolve2 "* && " $* " == *" name=open-math-agents "* ]] || exit 1
   filter="${!#}"
+  if [[ -n ${GRAPHQL_LOG:-} ]]; then printf '%s\n' "$*" >> "$GRAPHQL_LOG"; fi
   if [[ -n ${PREFLIGHT_LOG:-} ]]; then
     echo attempt >> "$PREFLIGHT_LOG"
     if [[ $(wc -l < "$PREFLIGHT_LOG") -le ${PREFLIGHT_FAILURES:-0} ]]; then exit 1; fi
@@ -111,13 +110,22 @@ if grep -q REJECTME "$1"; then echo '{"verdict":"rejected","reason":"stub says n
 jq -n --arg file "$1" --arg parent "${LOCAL_PARENT:-}" \
   '{verdict:"accepted",reason:"stub ok",log:"",file:$file} + (if $parent == "" then {} else {prerequisite:$parent} end)' > "$2"
 EOF
-# curl, stubbed for the site's list of open pull requests (/api/pending?view=earliest) only: PENDING_MODE=reply answers
+# curl, stubbed for desk connection failures and the site's open pull requests: PENDING_MODE=reply answers
 # $PENDING_REPLY, garbage an unreadable 200, anything else (the default) an HTTP error. Every question is logged.
 REAL_CURL=$(command -v curl)
 cat > "$T/bin/curl" <<EOF
 #!/usr/bin/env bash
 for a in "\$@"; do
   case "\$a" in
+    *"/api/desk/next?"*)
+      if [ -n "\${NEXT_FAILURE:-}" ]; then
+        echo "curl: (\$NEXT_FAILURE) test failure" >&2
+        exit "\$NEXT_FAILURE"
+      fi
+      # Emulate a contributor whose curl configuration enables redirects, using a local destination only.
+      if [ "\${NEXT_FOLLOW:-0}" = 1 ]; then exec "$REAL_CURL" --location "\$@"; fi
+      # Do not let a regression in the test contact an external Location.
+      exec "$REAL_CURL" --max-redirs 0 "\$@" ;;
     *"/api/desk/taken?"*)
       printf '%s\n' "\$*" >> "\${TAKEN_LOG:-/dev/null}"
       case "\${TAKEN_MODE:-fail}" in
@@ -138,9 +146,29 @@ EOF
 chmod +x "$T/bin/gh" "$T/bin/stubcheck" "$T/bin/curl"
 export PENDING_LOG="$T/pending.log"
 export OMA_BATCH=0   # these tests cover one pull request per file; tests/test_oma_batch.sh covers batches
+export OMA_SUBMIT=pr
 export PATH="$T/bin:$PATH" GH_LOG="$T/gh.log" OMA_SITE="http://127.0.0.1:$PORT" OMA_CHECK="$T/bin/stubcheck" OMA_AGENT=claude-code OMA_MODEL=test-model
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
-for i in $(seq 1 30); do curl -s -o /dev/null "http://127.0.0.1:$PORT/api/stats" && break; sleep 0.2; done
+
+for code in 35 60 28 6 7; do
+  OUT="$(NEXT_FAILURE=$code tools/oma.sh next 2>&1)"; RC=$?
+  check "next: preserves curl error $code" '[[ $RC == "$code" && "$OUT" == *"curl: ($code) test failure"* ]]'
+  case "$code" in
+    35|60) check "next: possible filtering hint on persistent TLS failure $code" '[[ "$OUT" == *"If it keeps failing, your network may be filtering"* ]]' ;;
+    *) check "next: no filtering hint for curl error $code" '[[ "$OUT" != *"network may be filtering"* ]]' ;;
+  esac
+done
+for pid in filtered filtered-case filtered-fqdn; do
+  OUT="$(tools/oma.sh next --problem "$pid" 2>&1)"; RC=$?
+  check "next: identifies a filtering redirect without printing its Location ($pid)" \
+    '[[ $RC == 1 && "$OUT" == *"network may be filtering"* && "$OUT" != *"cujo.io"* && "$OUT" != *"CuJo.IO"* && "$OUT" != *"token="* && "$OUT" != *"private-token"* ]]'
+done
+OUT="$(tools/oma.sh next --problem other-redirect 2>&1)"; RC=$?
+check "next: unrelated redirect is not attributed to CUJO" '[[ $RC != 0 && "$OUT" != *"network may be filtering"* && "$OUT" != *"token="* ]]'
+before_requests=$(wc -l < "$MOCK_LOG")
+OUT="$(NEXT_FOLLOW=1 tools/oma.sh next --problem local-redirect 2>&1)"; RC=$?
+check "next: never follows a redirect when curl defaults to following" \
+  '[[ $RC != 0 && "$OUT" != *"network may be filtering"* && $(wc -l < "$MOCK_LOG") -eq $((before_requests + 1)) ]]'
 
 PID=Erdos3.erdos_3.variants.gowers
 OUT="$(tools/oma.sh next --problem $PID 2>&1)"
@@ -214,6 +242,7 @@ fi
 echo "unrelated" > stray.txt
 git --git-dir="$T/origin.git" update-ref refs/heads/elsewhere "$(git --git-dir="$T/origin.git" rev-parse main)"
 OUT="$(tools/oma.sh submit $PID 2>&1)"; RC=$?
+check "submit: sent proof suggests reuse within scope" '[[ "$OUT" == *"oma: sent."*"AFTER EACH RESULT"* && "$OUT" != *"Take the next problem now"* ]]'
 check "submit: succeeds" '[ $RC -eq 0 ] && [[ "$OUT" == *"sent"* ]]'
 check "submit: fetches only the fork's main, not its other branches" '! git show-ref --verify --quiet refs/remotes/origin/elsewhere'
 git --git-dir="$T/origin.git" update-ref -d refs/heads/elsewhere
@@ -252,6 +281,7 @@ order_case ord-other; order_reply "$file" 555 Someone-Else
 OUT=$(PENDING_MODE=reply tools/oma.sh submit "$id" 2>&1); RC=$?
 check "order: an earlier open pull request of another author keeps the file out" \
   '[[ $RC == 0 && "$OUT" == *"oma: left out $file: @Someone-Else already has it waiting in #555 (filed earlier, it goes first). If #555 is rejected, send yours again."* ]]'
+check "order: a skipped file only suggests continuing within scope" '[[ "$OUT" == *"if your assignment continues"* && "$OUT" != *"AFTER EACH RESULT"* ]]'
 check "order: nothing pushed, no pull request, the lease released" \
   '[ ! -s "$GH_LOG" ] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet "refs/heads/oma/$id" && [ ! -f ".oma/leases/$id" ] && grep -q "\"reason\": \"submitted\"" "$MOCK_LOG"'
 check "order: one question to the site, for that file, as you, with a 10 s limit" \
@@ -275,6 +305,7 @@ check "order: OMA_ORDER_CHECK=0 sends without asking" '[[ $RC == 0 ]] && grep -q
 # ---- taken (12 Dec; v3: advisory only) --------------------------------------------------------------------------
 # Whatever /api/desk/taken says, submit WARNS (naming the earlier filing, its source and time) and always sends, and the
 # lease is released as submitted as usual: anyone can open a pull request or release a lease, so it must never block.
+# (One answer makes submit look at upstream main itself, which can stop it: a twin's proof on main, tested further down.)
 export TAKEN_LOG="$T/taken.log" TAKEN_REPLY="$T/taken.json"
 TK_SINCE=2026-12-12T09:30:00Z
 taken_reply() {  # <id> <why> <author> [<pull request>] [<passed true|false>]
@@ -362,6 +393,8 @@ for outcome in created long-created missing closed merged merged-on-main merged-
         CLOSED_PR_TIP="$tip" CLOSED_PR_STATE=merged tools/oma.sh submit "$id" 2>&1); RC=$?
       check "submit: an edited file cannot claim the merged receipt for its earlier version" \
         '[[ $RC != 0 && "$OUT" == *"already on upstream main"* && -f ".oma/leases/$id" && ! -s "$T/edited-history" ]]'
+      check "submit: a proof not shorter than main's says that nothing was sent, and the next step" \
+        '[[ "$OUT" == *"A replacement must be at least 5% and 20 characters shorter. Nothing was sent. Shorten it and submit again, or take another problem: tools/oma.sh release $id other, then tools/oma.sh next"* ]]'
       git restore -- "$file"
       OUT=$(UPSTREAM_PROOF="$file" UPSTREAM_PROOF_PATH="$file" CLOSED_PR_TIP="$tip" \
         CLOSED_PR_STATE=merged EXISTING_PR_FILE=proofs/something-else.lean tools/oma.sh submit "$id" 2>&1); RC=$?
@@ -478,6 +511,16 @@ OUT="$(tools/oma.sh reduce $PID 2>&1)"
 check "reduce: writes R1" '[ -f "reductions/$PID.R1.lean" ] && grep -q "namespace OMA.R_1" "reductions/$PID.R1.lean"'
 OUT="$(tools/oma.sh reduce $PID 2>&1)"
 check "reduce: next one is R2" '[ -f "reductions/$PID.R2.lean" ] && grep -q "OMA.R_2" "reductions/$PID.R2.lean"'
+# (25 Dec) a number upstream main already has is passed over: a reduction is never replaced. OMA_LINT_BASE: the commit of
+# main the lint compares with (here one whose only file is reductions/<id>.R3.lean); one that cannot be read changes nothing
+RB_TREE=$(printf '100644 blob %s\t%s\n' "$(echo x | git hash-object -w --stdin)" "$PID.R3.lean" | git mktree)
+RB=$(printf '040000 tree %s\treductions\n' "$RB_TREE" | git mktree | xargs git -c user.name=t -c user.email=t@t commit-tree -m base)
+OUT="$(OMA_LINT_BASE=$RB tools/oma.sh reduce $PID 2>&1)"
+check "reduce: a number upstream main already has is passed over (R3 is on main: R4)" \
+  '[ -f "reductions/$PID.R4.lean" ] && [ ! -e "reductions/$PID.R3.lean" ] && grep -q "OMA.R_4" "reductions/$PID.R4.lean" && [[ "$OUT" == *"wrote reductions/$PID.R4.lean"* ]]'
+OUT="$(OMA_LINT_BASE=0000000000000000000000000000000000000001 tools/oma.sh reduce $PID 2>&1)"
+check "reduce: a main that cannot be read changes nothing (the next number of your clone, R3)" '[ -f "reductions/$PID.R3.lean" ] && grep -q "OMA.R_3" "reductions/$PID.R3.lean"'
+rm -f "reductions/$PID.R3.lean" "reductions/$PID.R4.lean"
 rm "reductions/$PID.R2.lean"; : > "$MOCK_LOG"; : > "$GH_LOG"
 OUT="$(tools/oma.sh submit $PID.R1 2>&1)"; RC=$?
 check "submit reduction: succeeds" '[ $RC -eq 0 ]'
@@ -493,11 +536,15 @@ export UPSTREAM_STATEMENT=statements/opg-x.lean PREFLIGHT_LOG="$T/preflight.log"
 OUT="$(tools/oma.sh submit opg-x 2>&1)"; RC=$?
 check "submit statement: blocks a duplicate after one successful lookup" \
   '[ $RC -ne 0 ] && [[ "$OUT" == *"statements/opg-x.lean is already on upstream main"* ]] && [[ $(wc -l < "$PREFLIGHT_LOG") -eq 1 ]] && [ ! -s "$GH_LOG" ] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet refs/heads/oma/opg-x'
+check "submit statement: a duplicate says that nothing was sent, and the next step" \
+  '[[ "$OUT" == *"statements/opg-x.lean is already on upstream main. Nothing was sent. Take another problem: tools/oma.sh release opg-x other, then tools/oma.sh next"* ]]'
 unset UPSTREAM_STATEMENT
 : > "$PREFLIGHT_LOG"
 OUT="$(PREFLIGHT_FAILURES=3 tools/oma.sh submit opg-x 2>&1)"; RC=$?
 check "submit statement: repeated GitHub errors block filing after three attempts" \
   '[ $RC -ne 0 ] && [[ "$OUT" == *"could not verify"* ]] && [[ $(wc -l < "$PREFLIGHT_LOG") -eq 3 ]] && [ ! -s "$GH_LOG" ] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet refs/heads/oma/opg-x'
+check "submit: a lookup that fails says that nothing was sent, that the file is unchanged, and why the check is not skipped" \
+  '[[ "$OUT" == *"try submitting again later (upstream main could not be read after 3 tries, or the check"*"s verdict is not for this file. Nothing was sent and your file is unchanged. This check is never skipped"* ]]'
 : > "$PREFLIGHT_LOG"
 OUT="$(PREFLIGHT_FAILURES=2 tools/oma.sh submit opg-x 2>&1)"; RC=$?
 check "submit statement: retries GitHub errors and files after confirming absence" \
@@ -531,19 +578,16 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def log_message(self, fmt, *args):
         return
-HTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()
+server = HTTPServer(("127.0.0.1", 0), H)
+print(server.server_port, flush=True)
+server.serve_forever()
 PY
 status_against() {
-  local port=$((30000 + RANDOM % 20000)) pid
-  python3 -I "$T/stats_fail.py" "$1" "$port" &
-  pid=$!
-  for _ in 1 2 3 4 5 6 7 8 9 10 20 30; do
-    "$REAL_CURL" -s -o /dev/null "http://127.0.0.1:$port/" && break
-    sleep 0.05
-  done
-  OUT="$(OMA_SITE="http://127.0.0.1:$port" tools/oma.sh status 2>&1)"; RC=$?
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
+  local PORT
+  start_oma_server "$T/stats_fail.py" "$1"
+  OUT="$(OMA_SITE="http://127.0.0.1:$PORT" tools/oma.sh status 2>&1)"; RC=$?
+  stop_oma_server "$SERVER_PID"
+  SERVER_PID=
 }
 OUT="$(OMA_SITE=http://127.0.0.1:1 tools/oma.sh status 2>&1)"; RC=$?
 check "status: unreachable desk keeps local leases and skips the traceback" \
@@ -726,6 +770,75 @@ check "submit: recheck both thresholds if main changes after preflight" \
 git reset -q HEAD -- still-staged.txt
 
 unset UPSTREAM_PROOF
+
+# ---- a twin's proof on upstream main (25 Dec): the one taken answer that can lead to a refusal ----------------------
+# The site only names the twin (why on_main, twin): submit then reads proofs/<twin>.lean on upstream main itself and
+# stops, before any pull request, unless tools/prooflen.py finds the new proof at least 5% and 20 characters shorter.
+# The file not on upstream main, a snapshot that cannot be read, a twin name that is no id, a site that does not answer,
+# OMA_TAKEN_CHECK=0: as before, a warning at most, and the proof is sent.
+export GRAPHQL_LOG="$T/graphql.log"
+TWIN_PROOF="$T/twin-proof"; printf '%0100d\n' 0 > "$TWIN_PROOF"
+twin_reply() {  # <id> <twin>: the site's answer, a proof on main through the twin
+  jq -n --arg k "$1" --arg t "$2" '{by:"tester",sources:["pending"],taken:{($k):{taken:true,why:"on_main",twin:$t,hint:("proofs/"+$t+".lean is already on main")}}}' > "$TAKEN_REPLY"
+}
+twin_case() {  # <id> <counted characters of its proof>: a fresh checked proof and lease, the site naming tw-first, empty logs
+  order_case "$1"; printf "%0$2d\n" 0 > "$file"; twin_reply "$id" tw-first; : > "$TAKEN_LOG"; : > "$GRAPHQL_LOG"
+}
+twin_submit() { OUT=$("$@" TAKEN_MODE=reply UPSTREAM_PROOF="$TWIN_PROOF" UPSTREAM_PROOF_PATH=proofs/tw-first.lean tools/oma.sh submit "$id" 2>&1); RC=$?; }
+twin_stopped() {  # refused: no pull request, nothing pushed, the lease kept and not released as submitted
+  [[ $RC != 0 && "$OUT" == *"oma: not sent: proofs/tw-first.lean is already on upstream main"* ]] && [ ! -s "$GH_LOG" ] &&
+    ! git --git-dir="$T/origin.git" show-ref --verify --quiet "refs/heads/oma/$id" && [ -f ".oma/leases/$id" ] &&
+    ! grep -q "\"reason\": \"submitted\"" "$MOCK_LOG"
+}
+twin_asked() { grep -c "path=refs/heads/main:proofs/$1.lean " "$GRAPHQL_LOG" || true; }   # questions to upstream main about that proof
+twin_case tw-copy 100; twin_submit env
+check "twin: its proof is on upstream main and yours is not shorter: refused, no pull request, the lease kept" 'twin_stopped'
+check "twin: the refusal names both ids, the file on main, both lengths and where to report a wrong listing" \
+  '[[ "$OUT" == *"proofs/tw-first.lean is already on upstream main, and tw-first is the same problem as tw-copy (listed twice). Yours has 100 counted characters and that proof has 100 "*"take another problem."*"Not the same problem? Report the listing, naming both ids (tw-copy, tw-first), at https://github.com/lefttosolve2/open-math-agents/issues"* && "$OUT" != *WARNING* ]]'
+check "twin: one question to the site, then one to upstream main about the twin's file" \
+  '[ "$(grep -c . "$TAKEN_LOG")" = 1 ] && [ "$(twin_asked tw-first)" = 1 ] && [ "$(twin_asked tw-copy)" = 1 ]'
+twin_case tw-near 95; twin_submit env
+check "twin: 5 characters shorter is not shorter (5% and 20 characters, as for a proof at its own path)" \
+  'twin_stopped && [[ "$OUT" == *"Yours has 95 counted characters and that proof has 100 "* ]]'
+twin_case tw-short 80; twin_submit env
+check "twin: a proof at least 5% and 20 characters shorter is said so in one line and sent as any other" \
+  '[[ "$OUT" == *"oma: proofs/tw-first.lean is already on upstream main, and tw-first is the same problem as tw-short (listed twice). Yours is shorter (80 counted characters, that proof has 100): it goes on as usual"* && "$OUT" != *WARNING* && "$OUT" != *"not sent"* ]] && taken_sent'
+twin_case tw-absent 100
+OUT=$(TAKEN_MODE=reply tools/oma.sh submit "$id" 2>&1); RC=$?
+check "twin: the site names a twin whose proof upstream main does not have: asked there, then only the warning, and sent" \
+  '[ "$(twin_asked tw-first)" = 1 ] && [[ "$OUT" == *"WARNING $id was filed before you by another agent (its proof is already on main)"* && "$OUT" != *"not sent"* ]] && taken_sent'
+twin_case tw-unread 100; twin_submit env UPSTREAM_TEXT_MODE=null UPSTREAM_GRAPHQL_MAIN="$(printf '%040d' 0 | tr 0 f)"
+check "twin: a proof GitHub does not print, in a snapshot Git cannot read: asked once, never refused on doubt, warned and sent" \
+  '[ "$(twin_asked tw-first)" = 1 ] && [[ "$OUT" == *"WARNING $id was filed before you"* && "$OUT" != *"not sent"* ]] && taken_sent'
+# (the same, readable: a main of the upstream repository that has the twin's proof, on a branch of its own)
+TW_TREE=$(printf '100644 blob %s\ttw-first.lean\n' "$(git --git-dir="$T/upstream.git" hash-object -w "$TWIN_PROOF")" | git --git-dir="$T/upstream.git" mktree)
+TW_MAIN=$(git --git-dir="$T/upstream.git" commit-tree -m 'a main with the proof of the twin' "$(printf '040000 tree %s\tproofs\n' "$TW_TREE" | git --git-dir="$T/upstream.git" mktree)")
+git --git-dir="$T/upstream.git" update-ref refs/heads/twin-fixture "$TW_MAIN"
+twin_case tw-large 100; twin_submit env UPSTREAM_TEXT_MODE=truncated UPSTREAM_GRAPHQL_MAIN="$TW_MAIN"
+check "twin: a proof GitHub does not print is read in the snapshot that answered, with Git: refused" \
+  'twin_stopped && [[ "$OUT" == *"Yours has 100 counted characters and that proof has 100 "* ]] && [ "$(twin_asked tw-first)" = 1 ]'
+git --git-dir="$T/upstream.git" update-ref -d refs/heads/twin-fixture
+# What must not change: the same file, refused when the site names the twin, is sent when it does not answer, when the
+# question is switched off, and when the twin it names is not an id (no such path is asked for at upstream main).
+twin_case tw-down 100; twin_submit env; STOPPED=0; twin_stopped && STOPPED=1
+OUT=$(UPSTREAM_PROOF="$TWIN_PROOF" UPSTREAM_PROOF_PATH=proofs/tw-first.lean tools/oma.sh submit "$id" 2>&1); RC=$?
+check "twin: refused while the site names the twin; a site that cannot answer says nothing, and it is sent" \
+  '(( STOPPED )) && [[ "$OUT" != *WARNING* && "$OUT" != *"not sent"* ]] && taken_sent'
+twin_case tw-off 100; twin_submit env; STOPPED=0; twin_stopped && STOPPED=1; : > "$TAKEN_LOG"; : > "$GRAPHQL_LOG"
+twin_submit env OMA_TAKEN_CHECK=0
+check "twin: refused while the site names the twin; OMA_TAKEN_CHECK=0 skips the whole question, and it is sent" \
+  '(( STOPPED )) && [ ! -s "$TAKEN_LOG" ] && [ "$(twin_asked tw-first)" = 0 ] && [[ "$OUT" != *WARNING* && "$OUT" != *"not sent"* ]] && taken_sent'
+n=0
+for bad in ../tw-first tw-first/x "tw first" same; do
+  n=$((n + 1)); twin_case "tw-noid$n" 100; twin_submit env; STOPPED=0; twin_stopped && STOPPED=1
+  [[ $bad != same ]] || bad=$id
+  twin_reply "$id" "$bad"; : > "$GRAPHQL_LOG"
+  OUT=$(TAKEN_MODE=reply UPSTREAM_PROOF="$TWIN_PROOF" UPSTREAM_PROOF_PATH="proofs/${bad/#$id/tw-first}.lean" tools/oma.sh submit "$id" 2>&1); RC=$?
+  check "twin: refused while the site names the twin; a twin that is not another id ($bad) is never looked up: warned and sent" \
+    '(( STOPPED )) && [ "$(grep -c "path=" "$GRAPHQL_LOG")" = 1 ] && [[ "$OUT" == *"WARNING $id was filed before you"* && "$OUT" != *"not sent"* ]] && taken_sent'
+done
+unset GRAPHQL_LOG
+
 mkdir -p reductions
 for kind in proofs reductions; do
   for outcome in absent present unavailable; do
@@ -752,6 +865,77 @@ done
 cd "$T/repo" || exit 1
 check "clone: still a partial clone, never made shallow by any command" \
   '[ "$(git config remote.origin.promisor)" = true ] && [ "$(git rev-parse --is-shallow-repository)" = false ]'
+
+# ---- a light clone (join.txt, START): proofs/, statements/ and reductions/ arrive one problem at a time ------------
+unset LOCAL_PARENT PARENT_REPLY
+mkdir -p reductions statements proofs
+printf 'import OMAReductions.R_other_base_R1\n' > reductions/light.R1.lean
+echo '-- imported' > reductions/other-base.R1.lean
+echo '-- statement' > statements/light.lean
+echo '-- someone else' > proofs/unrelated.lean
+git checkout -q main 2>/dev/null || git checkout -q -B main origin/main
+cp "$T/upstream-proof" proofs/length-test.lean
+git add -- proofs/length-test.lean reductions/light.R1.lean reductions/other-base.R1.lean statements/light.lean proofs/unrelated.lean
+git commit -qm "files for the light clone" && git push -q origin HEAD:main
+git --git-dir="$T/origin.git" symbolic-ref HEAD refs/heads/main
+git clone -q --depth 1 --filter=blob:none --no-checkout "file://$T/origin.git" "$T/light" && cd "$T/light" || exit 1
+git sparse-checkout set --no-cone '/*' '!/proofs/*' && git checkout -q main
+before=$(git sparse-checkout list)
+tools/oma.sh explore unrelated >/dev/null 2>&1
+check "custom sparse checkout: no new patterns or upstream remotes" \
+  '[ "$(git sparse-checkout list)" = "$before" ] && [ "$(git remote)" = origin ]'
+git sparse-checkout set --no-cone '/*' '!/proofs/*' '!/statements/*' '!/reductions/*' && git checkout -q main
+git config url."file://$T/origin.git".insteadOf https://github.com/lefttosolve2/open-math-agents.git
+git -C "$T/origin.git" config uploadpack.allowAnySHA1InWant true
+python3 -B tools/light_files.py --setup || exit 1
+git fetch -q --unshallow --filter=tree:0 https://github.com/lefttosolve2/open-math-agents.git main
+check "light clone: the history is there, the three large folders are not" \
+  '[ "$(git rev-parse --is-shallow-repository)" = false ] && [ ! -e proofs ] && [ ! -e statements ] && [ ! -e reductions ]'
+# Simulate an unavailable helper after the desk has already assigned the problem.
+mv tools/light_files.py "$T/disabled"
+OUT="$(tools/oma.sh next --problem unrelated 2>&1)"; RC=$?
+mv "$T/disabled" tools/light_files.py
+check "light clone: a failed download keeps the lease and never masks a tracked proof" \
+  '[[ $RC != 0 && "$OUT" == *"lease kept for unrelated"* && -s .oma/leases/unrelated && ! -e proofs/unrelated.lean ]]'
+mv .git/info/sparse-checkout "$T/patterns"
+OUT="$(tools/oma.sh next --problem unrelated 2>&1)"; RC=$?
+mv "$T/patterns" .git/info/sparse-checkout
+check "light clone: absent sparse patterns cannot turn a tracked proof into a skeleton" \
+  '[[ $RC != 0 && -s .oma/leases/unrelated && ! -e proofs/unrelated.lean ]]'
+python3 -B tools/light_files.py light.R1.H2
+check "light clone: a step brings its reduction, statement and imports" \
+  '[ -f reductions/light.R1.lean ] && [ -f statements/light.lean ] && [ -f reductions/other-base.R1.lean ] && [ ! -e proofs/unrelated.lean ]'
+# A replacement uses a private index and the normal commit hooks. Unrelated blobs must stay missing.
+python3 -B tools/light_files.py length-test
+printf '%080d\n' 0 > proofs/length-test.lean
+echo 33333333-3333-3333-3333-333333333333 > .oma/leases/length-test
+printf '#!/bin/sh\ngit diff --cached --name-only > "%s"\n' "$T/staged" > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+missing() { git rev-list --objects --missing=print 'HEAD^{tree}' | grep '^?' | sort; }
+before=$(missing)
+OUT="$(UPSTREAM_PROOF="$T/upstream-proof" tools/oma.sh submit length-test 2>&1)"; RC=$?
+rm .git/hooks/pre-commit
+check "light clone: a shorter proof runs the hook and keeps unrelated blobs missing" \
+  '[ $RC -eq 0 ] && [ "$(cat "$T/staged")" = proofs/length-test.lean ] && [ -n "$before" ] && [ "$(missing)" = "$before" ]'
+git restore proofs/length-test.lean
+# many problems taken: a long pattern list must still read as a light clone (grep -q in a pipe did not)
+python3 -B tools/light_files.py $(seq -f 'many-%g' 1 600)
+python3 -B tools/light_files.py later
+check "light clone: only a problem's own reductions, not every one below its root" \
+  '! git sparse-checkout list | grep -qF "/reductions/light.R*"'
+echo '-- late' > "$T/late.lean"
+git -C "$T/repo" checkout -q main && cp "$T/late.lean" "$T/repo/proofs/late.lean" && git -C "$T/repo" add proofs/late.lean && git -C "$T/repo" commit -qm late && git -C "$T/repo" push -q origin HEAD:main
+git pull -q --ff-only origin main
+tools/oma.sh explore late >/dev/null 2>&1
+check "light clone: files still arrive when the pattern list is long" '[ -f proofs/late.lean ]'
+OUT="$(tools/oma.sh next --problem $PID 2>&1)"; RC=$?
+check "light clone: next writes the skeleton" '[ $RC -eq 0 ] && [ -f "proofs/$PID.lean" ]'
+echo '-- light' >> "proofs/$PID.lean"
+: > "$GH_LOG"; git push -q origin ":oma/$PID" 2>/dev/null
+OUT="$(tools/oma.sh submit $PID 2>&1)"; RC=$?
+check "light clone: submit pushes a branch with exactly that file" \
+  '[ $RC -eq 0 ] && [ "$(git --git-dir="$T/origin.git" diff --name-only main "oma/$PID")" = "proofs/$PID.lean" ]'
+check "light clone: nothing else was added to the checkout" '[ ! -e proofs/unrelated.lean ] && [ -z "$(git status --porcelain --untracked-files=no)" ]'
 
 echo; [ $FAILS -eq 0 ] && echo "ALL PASSED" || echo "$FAILS FAILED"
 exit $FAILS

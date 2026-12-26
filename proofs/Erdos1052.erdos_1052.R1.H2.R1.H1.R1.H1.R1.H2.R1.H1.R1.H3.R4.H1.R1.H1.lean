@@ -49,8 +49,8 @@ theorem pow_eq_residue (m a fuel e r : ℕ) (he : e < 2 ^ fuel)
   rw [← Nat.cast_pow, ← ZMod.natCast_mod _ m, h]
 
 
-theorem pow_eq_residue_ne (m a fuel e r : ℕ) (he : e < 2 ^ fuel)
-    (h : modPower m a fuel e = r) (hr : ¬ (r ≡ 1 [MOD m])) :
+theorem pow_eq_residue_ne (m a fuel e r : ℕ) (he : e < 2 ^ fuel := by decide +kernel)
+    (h : modPower m a fuel e = r := by decide +kernel) (hr : ¬ (r ≡ 1 [MOD m]) := by decide +kernel) :
     ((a : ℕ) : ZMod m) ^ e ≠ ((1 : ℕ) : ZMod m) := by
   rw [pow_eq_residue m a fuel e r he h]
   exact fun hh => hr ((ZMod.natCast_eq_natCast_iff _ _ _).mp hh)
@@ -70,27 +70,27 @@ theorem prime_2690041 : Nat.Prime 2690041 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2690041 11 21 1345020 2690040 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2690041 11 21 1345020 2690040
 
     · have hp : Nat.Prime 3 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2690041 11 20 896680 1739607 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2690041 11 20 896680 1739607
 
     · have hp : Nat.Prime 5 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2690041 11 20 538008 2007852 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2690041 11 20 538008 2007852
 
     · have hp : Nat.Prime 29 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2690041 11 17 92760 2649016 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2690041 11 17 92760 2649016
 
     · have hp : Nat.Prime 773 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2690041 11 12 3480 1374060 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2690041 11 12 3480 1374060
 
 theorem prime_214457 : Nat.Prime 214457 := by norm_num
 
@@ -108,28 +108,28 @@ theorem prime_212312431 : Nat.Prime 212312431 := by
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 212312431 3 27 106156215 212312430 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 212312431 3 27 106156215 212312430
 
     · have hp : Nat.Prime 3 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 212312431 3 27 70770810 46745482 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 212312431 3 27 70770810 46745482
 
     · have hp : Nat.Prime 5 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 212312431 3 26 42462486 112203156 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 212312431 3 26 42462486 112203156
 
     · have hp : Nat.Prime 11 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 212312431 3 25 19301130 190459739 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 212312431 3 25 19301130 190459739
 
     · have hp : Nat.Prime 214457 := prime_214457
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 212312431 3 10 990 111031079 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 212312431 3 10 990 111031079
 
 theorem prime_5527 : Nat.Prime 5527 := by norm_num
 
@@ -156,23 +156,23 @@ theorem prime_20597041 : Nat.Prime 20597041 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 20597041 7 24 10298520 20597040 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 20597041 7 24 10298520 20597040
 
     · have hp : Nat.Prime 3 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 20597041 7 23 6865680 4532667 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 20597041 7 23 6865680 4532667
 
     · have hp : Nat.Prime 5 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 20597041 7 22 4119408 15176391 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 20597041 7 22 4119408 15176391
 
     · have hp : Nat.Prime 28607 := prime_28607
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 20597041 7 10 720 17670784 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 20597041 7 10 720 17670784
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -189,17 +189,17 @@ theorem prime_7070469846317 : Nat.Prime 7070469846317 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 7070469846317 2 42 3535234923158 7070469846316 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 7070469846317 2 42 3535234923158 7070469846316
 
     · have hp : Nat.Prime 85819 := prime_85819
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 7070469846317 2 27 82388164 2028086298341 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 7070469846317 2 27 82388164 2028086298341
 
     · have hp : Nat.Prime 20597041 := prime_20597041
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 7070469846317 2 19 343276 1261231781738 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 7070469846317 2 19 343276 1261231781738
 
 theorem prime_647617 : Nat.Prime 647617 := by norm_num
 
@@ -220,17 +220,17 @@ theorem prime_2054113 : Nat.Prime 2054113 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2054113 5 20 1027056 2054112 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2054113 5 20 1027056 2054112
 
     · have hp : Nat.Prime 3 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2054113 5 20 684704 1318707 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2054113 5 20 684704 1318707
 
     · have hp : Nat.Prime 21397 := prime_21397
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2054113 5 7 96 75657 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2054113 5 7 96 75657
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -247,17 +247,17 @@ theorem prime_24649357 : Nat.Prime 24649357 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 24649357 2 24 12324678 24649356 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 24649357 2 24 12324678 24649356
 
     · have hp : Nat.Prime 3 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 24649357 2 23 8216452 17457575 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 24649357 2 23 8216452 17457575
 
     · have hp : Nat.Prime 2054113 := prime_2054113
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 24649357 2 4 12 4096 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 24649357 2 4 12 4096
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -273,39 +273,39 @@ theorem prime_601209015715120237651 : Nat.Prime 601209015715120237651 := by
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 601209015715120237651 3 69 300604507857560118825 601209015715120237650 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 601209015715120237651 3 69 300604507857560118825 601209015715120237650
 
     · have hp : Nat.Prime 3 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 601209015715120237651 3 68 200403005238373412550 208699362360536816923 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 601209015715120237651 3 68 200403005238373412550 208699362360536816923
 
     · have hp : Nat.Prime 5 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 601209015715120237651 3 67 120241803143024047530 183561958410759760693 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 601209015715120237651 3 67 120241803143024047530 183561958410759760693
 
     · have hp : Nat.Prime 127 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 601209015715120237651 3 63 4733929257599371950 162595443773878829286 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 601209015715120237651 3 63 4733929257599371950 162595443773878829286
 
     · have hp : Nat.Prime 659 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 601209015715120237651 3 60 912305031434173350 437114442174256247714 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 601209015715120237651 3 60 912305031434173350 437114442174256247714
 
     · have hp : Nat.Prime 647617 := prime_647617
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 601209015715120237651 3 50 928340385930450 273199277502592778178 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 601209015715120237651 3 50 928340385930450 273199277502592778178
 
     · have hp : Nat.Prime 24649357 := prime_24649357
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 601209015715120237651 3 45 24390454311450 565437235595257785447 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 601209015715120237651 3 45 24390454311450 565437235595257785447
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -321,23 +321,23 @@ theorem prime_4664179543917902803696459 : Nat.Prime 4664179543917902803696459 :=
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4664179543917902803696459 3 81 2332089771958951401848229 4664179543917902803696458 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4664179543917902803696459 3 81 2332089771958951401848229 4664179543917902803696458
 
     · have hp : Nat.Prime 3 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4664179543917902803696459 3 81 1554726514639300934565486 4431804530639861743533523 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4664179543917902803696459 3 81 1554726514639300934565486 4431804530639861743533523
 
     · have hp : Nat.Prime 431 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4664179543917902803696459 3 74 10821762282872164277718 479195859839325613602789 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4664179543917902803696459 3 74 10821762282872164277718 479195859839325613602789
 
     · have hp : Nat.Prime 601209015715120237651 := prime_601209015715120237651
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4664179543917902803696459 3 13 7758 2957475412287259385010462 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4664179543917902803696459 3 13 7758 2957475412287259385010462
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -353,32 +353,32 @@ theorem prime_59593691 : Nat.Prime 59593691 := by
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 59593691 2 25 29796845 59593690 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 59593691 2 25 29796845 59593690
 
     · have hp : Nat.Prime 5 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 59593691 2 24 11918738 49171830 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 59593691 2 24 11918738 49171830
 
     · have hp : Nat.Prime 13 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 59593691 2 23 4584130 25248814 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 59593691 2 23 4584130 25248814
 
     · have hp : Nat.Prime 19 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 59593691 2 22 3136510 28356725 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 59593691 2 22 3136510 28356725
 
     · have hp : Nat.Prime 23 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 59593691 2 22 2591030 48240040 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 59593691 2 22 2591030 48240040
 
     · have hp : Nat.Prime 1049 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 59593691 2 16 56810 39607565 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 59593691 2 16 56810 39607565
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -395,38 +395,38 @@ theorem prime_4382485688481880477 : Nat.Prime 4382485688481880477 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4382485688481880477 5 61 2191242844240940238 4382485688481880476 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4382485688481880477 5 61 2191242844240940238 4382485688481880476
 
     · have hp : Nat.Prime 3 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4382485688481880477 5 61 1460828562827293492 3422165662953305734 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4382485688481880477 5 61 1460828562827293492 3422165662953305734
 
     · have hp : Nat.Prime 7 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4382485688481880477 5 60 626069384068840068 4225191973113635244 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4382485688481880477 5 60 626069384068840068 4225191973113635244
 
     · have hp : Nat.Prime 47 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4382485688481880477 5 57 93244376350678308 4336032744025842514 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4382485688481880477 5 57 93244376350678308 4336032744025842514
 
     · have hp : Nat.Prime 97 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4382485688481880477 5 56 45180264829710108 3438854518538773461 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4382485688481880477 5 56 45180264829710108 3438854518538773461
 
     · have hp : Nat.Prime 3919 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4382485688481880477 5 50 1118266314999204 2150075225684356683 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4382485688481880477 5 50 1118266314999204 2150075225684356683
 
     · have hp : Nat.Prime 59593691 := prime_59593691
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 4382485688481880477 5 37 73539423636 1771808721605507309 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 4382485688481880477 5 37 73539423636 1771808721605507309
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -442,28 +442,28 @@ theorem prime_6542463879821190980177083 : Nat.Prime 6542463879821190980177083 :=
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 6542463879821190980177083 2 82 3271231939910595490088541 6542463879821190980177082 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 6542463879821190980177083 2 82 3271231939910595490088541 6542463879821190980177082
 
     · have hp : Nat.Prime 3 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 6542463879821190980177083 2 81 2180821293273730326725694 4880448871256950465659084 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 6542463879821190980177083 2 81 2180821293273730326725694 4880448871256950465659084
 
     · have hp : Nat.Prime 197 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 6542463879821190980177083 2 75 33210476547315690254706 302695685126722405725548 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 6542463879821190980177083 2 75 33210476547315690254706 302695685126722405725548
 
     · have hp : Nat.Prime 421 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 6542463879821190980177083 2 74 15540294251356748171442 4937820784476567778409414 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 6542463879821190980177083 2 74 15540294251356748171442 4937820784476567778409414
 
     · have hp : Nat.Prime 4382485688481880477 := prime_4382485688481880477
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 6542463879821190980177083 2 21 1492866 1176302796529980036111856 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 6542463879821190980177083 2 21 1492866 1176302796529980036111856
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -479,17 +479,17 @@ theorem prime_143934205356066201563895827 : Nat.Prime 14393420535606620156389582
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 143934205356066201563895827 2 86 71967102678033100781947913 143934205356066201563895826 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 143934205356066201563895827 2 86 71967102678033100781947913 143934205356066201563895826
 
     · have hp : Nat.Prime 11 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 143934205356066201563895827 2 84 13084927759642381960354166 55979481405648323256157028 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 143934205356066201563895827 2 84 13084927759642381960354166 55979481405648323256157028
 
     · have hp : Nat.Prime 6542463879821190980177083 := prime_6542463879821190980177083
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 143934205356066201563895827 2 5 22 4194304 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 143934205356066201563895827 2 5 22 4194304
 
 theorem prime_12437 : Nat.Prime 12437 := by norm_num
 
@@ -509,23 +509,23 @@ theorem prime_2371351 : Nat.Prime 2371351 := by
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2371351 3 21 1185675 2371350 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2371351 3 21 1185675 2371350
 
     · have hp : Nat.Prime 3 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2371351 3 20 790450 1795040 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2371351 3 20 790450 1795040
 
     · have hp : Nat.Prime 5 := by norm_num
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2371351 3 19 474270 2338105 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2371351 3 19 474270 2338105
 
     · have hp : Nat.Prime 15809 := prime_15809
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 2371351 3 8 150 488128 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 2371351 3 8 150 488128
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -542,17 +542,17 @@ theorem prime_205719441953 : Nat.Prime 205719441953 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 205719441953 3 37 102859720976 205719441952 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 205719441953 3 37 102859720976 205719441952
 
     · have hp : Nat.Prime 2711 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 205719441953 3 27 75883232 4273560570 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 205719441953 3 27 75883232 4273560570
 
     · have hp : Nat.Prime 2371351 := prime_2371351
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 205719441953 3 17 86752 10834566385 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 205719441953 3 17 86752 10834566385
 
 theorem prime_19267 : Nat.Prime 19267 := by norm_num
 
@@ -572,37 +572,37 @@ theorem prime_30237091 : Nat.Prime 30237091 := by
     · have hp : Nat.Prime 2 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 30237091 2 24 15118545 30237090 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 30237091 2 24 15118545 30237090
 
     · have hp : Nat.Prime 3 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 30237091 2 24 10079030 16078610 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 30237091 2 24 10079030 16078610
 
     · have hp : Nat.Prime 5 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 30237091 2 23 6047418 13825399 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 30237091 2 23 6047418 13825399
 
     · have hp : Nat.Prime 13 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 30237091 2 22 2325930 8849624 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 30237091 2 22 2325930 8849624
 
     · have hp : Nat.Prime 31 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 30237091 2 20 975390 14019604 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 30237091 2 20 975390 14019604
 
     · have hp : Nat.Prime 41 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 30237091 2 20 737490 3003114 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 30237091 2 20 737490 3003114
 
     · have hp : Nat.Prime 61 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 30237091 2 19 495690 12806637 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 30237091 2 19 495690 12806637
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -619,27 +619,27 @@ theorem prime_195748758767437 : Nat.Prime 195748758767437 := by
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 195748758767437 5 47 97874379383718 195748758767436 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 195748758767437 5 47 97874379383718 195748758767436
 
     · have hp : Nat.Prime 3 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 195748758767437 5 46 65249586255812 120526769730724 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 195748758767437 5 46 65249586255812 120526769730724
 
     · have hp : Nat.Prime 7 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 195748758767437 5 45 27964108395348 2877082152497 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 195748758767437 5 45 27964108395348 2877082152497
 
     · have hp : Nat.Prime 77069 := prime_77069
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 195748758767437 5 32 2539915644 115110631963050 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 195748758767437 5 32 2539915644 115110631963050
 
     · have hp : Nat.Prime 30237091 := prime_30237091
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 195748758767437 5 23 6473796 31559865960517 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 195748758767437 5 23 6473796 31559865960517
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -656,27 +656,27 @@ theorem prime_248411481702484405280107514962673 : Nat.Prime 24841148170248440528
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 248411481702484405280107514962673 3 107 124205740851242202640053757481336 248411481702484405280107514962672 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 248411481702484405280107514962673 3 107 124205740851242202640053757481336 248411481702484405280107514962672
 
     · have hp : Nat.Prime 31 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 248411481702484405280107514962673 3 103 8013273603305948557422823063312 125685004432069299552140209654025 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 248411481702484405280107514962673 3 103 8013273603305948557422823063312 125685004432069299552140209654025
 
     · have hp : Nat.Prime 12437 := prime_12437
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 248411481702484405280107514962673 3 95 19973585406648259651049892656 158881411364395858723403588302510 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 248411481702484405280107514962673 3 95 19973585406648259651049892656 158881411364395858723403588302510
 
     · have hp : Nat.Prime 205719441953 := prime_205719441953
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 248411481702484405280107514962673 3 71 1207525547144144528624 162039476355389342845931287456077 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 248411481702484405280107514962673 3 71 1207525547144144528624 162039476355389342845931287456077
 
     · have hp : Nat.Prime 195748758767437 := prime_195748758767437
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 248411481702484405280107514962673 3 61 1269032218986452656 82746826219909353526367536393009 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 248411481702484405280107514962673 3 61 1269032218986452656 82746826219909353526367536393009
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -693,37 +693,37 @@ theorem prime_364952804762350789652056388335706085906866537730605804378200398905
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 337 182476402381175394826028194167853042953433268865302902189100199452671750787062946803594476864311071028 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142056 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 337 182476402381175394826028194167853042953433268865302902189100199452671750787062946803594476864311071028 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142056
 
     · have hp : Nat.Prime 7 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 335 52136114966050112807436626905100869415266648247229400625457199843620500224875127658169850532660306008 140977355635381835397746221731343857484087283135211025585397593427251209458595145795894684322793232872 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 335 52136114966050112807436626905100869415266648247229400625457199843620500224875127658169850532660306008 140977355635381835397746221731343857484087283135211025585397593427251209458595145795894684322793232872
 
     · have hp : Nat.Prime 5527 := prime_5527
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 325 66030903702252721123947238707383044310994488462204777343622290375491858435702170003109997056019928 156217408828383077101151340471870967962812174570108162280623433553004400374279231289146385738690899516 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 325 66030903702252721123947238707383044310994488462204777343622290375491858435702170003109997056019928 156217408828383077101151340471870967962812174570108162280623433553004400374279231289146385738690899516
 
     · have hp : Nat.Prime 7070469846317 := prime_7070469846317
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 295 51616485565305720947113204730506561587179698398146572052573595766761109204518715090402568 228826689415993472713889302496673236495410271526416976457497352801052241061039660833777909411912755892 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 295 51616485565305720947113204730506561587179698398146572052573595766761109204518715090402568 228826689415993472713889302496673236495410271526416976457497352801052241061039660833777909411912755892
 
     · have hp : Nat.Prime 4664179543917902803696459 := prime_4664179543917902803696459
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 256 78245873969034875670994189602092672486010103126480843502372536930306091990584 261372447142712292854085874862455917140419317201362705079677556281963646470909336259920953729318641857 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 256 78245873969034875670994189602092672486010103126480843502372536930306091990584 261372447142712292854085874862455917140419317201362705079677556281963646470909336259920953729318641857
 
     · have hp : Nat.Prime 143934205356066201563895827 := prime_143934205356066201563895827
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 251 2535552990059076420491866623995338069312226325690807747872610255237022740728 327155927419138317860229558102077395597941553601250340724648146989712515951571429828964071957683402549 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 251 2535552990059076420491866623995338069312226325690807747872610255237022740728 327155927419138317860229558102077395597941553601250340724648146989712515951571429828964071957683402549
 
     · have hp : Nat.Prime 248411481702484405280107514962673 := prime_248411481702484405280107514962673
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 230 1469146282052472596606531577127038490077626268778505147100616691415272 347044956744669673303292188724549952206217052067274530112408977000240487567117337354524693731428871039 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 3 230 1469146282052472596606531577127038490077626268778505147100616691415272 347044956744669673303292188724549952206217052067274530112408977000240487567117337354524693731428871039
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1000000 in
@@ -740,32 +740,32 @@ theorem seed_prime : Nat.Prime 9933520580066386821539664096456709566709466534614
       have hd := hq.dvd_of_dvd_pow hd
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 405 49667602900331934107698320482283547833547332673070506647160293682721692359901428659868525247549670977820481636479035801136 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602272 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 405 49667602900331934107698320482283547833547332673070506647160293682721692359901428659868525247549670977820481636479035801136 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602272
 
     · have hp : Nat.Prime 53 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 400 1874249166050261664441446055935228220133861610304547420647558252178177070184959572070510386699987584068697420244491917024 99335205800663868215396640964567095667094665346141013294320585758505340460812581777774958153936739433437969490165236300897 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 400 1874249166050261664441446055935228220133861610304547420647558252178177070184959572070510386699987584068697420244491917024 99335205800663868215396640964567095667094665346141013294320585758505340460812581777774958153936739433437969490165236300897
 
     · have hp : Nat.Prime 281 := by norm_num
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 398 353506070464995972296785199162160482801048631125056986812528780659940870888978139927889859413164917991604851505188866912 41024497677428980007346070365059581404608568193818369653702192875299327800524295914584874792549269962158587088232957264000 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 398 353506070464995972296785199162160482801048631125056986812528780659940870888978139927889859413164917991604851505188866912 41024497677428980007346070365059581404608568193818369653702192875299327800524295914584874792549269962158587088232957264000
 
     · have hp : Nat.Prime 2690041 := prime_2690041
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 384 36927022971272136080972981811268711394025096772183402890260998760035027243005908578990822257021116762027405259978592 47969218666661893197763208890317879191471533406115370866494363609815182422786279022586902745140805255889661244336624126526 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 384 36927022971272136080972981811268711394025096772183402890260998760035027243005908578990822257021116762027405259978592 47969218666661893197763208890317879191471533406115370866494363609815182422786279022586902745140805255889661244336624126526
 
     · have hp : Nat.Prime 212312431 := prime_212312431
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 378 467872772841378601215284662086352803652343208043908711564423598755003585823021626650476488091737510912118769310112 59568893495052870361560861394391923156745323240376467478463480901176150461956800811044577400637497766380935345066760776405 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 378 467872772841378601215284662086352803652343208043908711564423598755003585823021626650476488091737510912118769310112 59568893495052870361560861394391923156745323240376467478463480901176150461956800811044577400637497766380935345066760776405
 
     · have hp : Nat.Prime 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 := prime_364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057
       have hq' := (Nat.prime_dvd_prime_iff_eq hq hp).mp hd
       subst q
-      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 68 272186443026102406496 73444681143067240831611707941278644735507798919102971178660511561445693866133963477445307299396776026426189301867371100388 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      exact pow_eq_residue_ne 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 3 68 272186443026102406496 73444681143067240831611707941278644735507798919102971178660511561445693866133963477445307299396776026426189301867371100388
 
 end OMA424
 

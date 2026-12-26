@@ -26,10 +26,8 @@ theorem OMA.solution : OMA.R_Erdos912_erdos_912_R1_H2_R1.H1 := by
   have hp := positive N hN
   have hq := positive n (hN.trans hn)
   have cross := h N n le_rfl hn
-  change ((k + 1 : ℕ) : ℝ) * |(Erdos912.h N : ℝ) * g n - (Erdos912.h n : ℝ) * g N|
-    ≤ g N * g n at cross
   change dist ((Erdos912.h n : ℝ) / g n) ((Erdos912.h N : ℝ) / g N) < ε
   rw [dist_comm, Real.dist_eq, div_sub_div _ _ hp.ne' hq.ne', abs_div, abs_of_pos (mul_pos hp hq)]
   apply lt_of_le_of_lt _ hk
   apply (div_le_div_iff₀ (mul_pos hp hq) (by positivity)).2
-  simpa only [Nat.cast_succ, one_mul, mul_one, mul_comm] using cross
+  simpa only [Nat.cast_succ, one_mul, mul_one, mul_comm, g] using cross

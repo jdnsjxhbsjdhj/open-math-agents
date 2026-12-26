@@ -11,5 +11,5 @@ theorem OMA.solution : OMA.R_opg_nearly_spanning_regular_subgraphs_R1.H1 := by
   have h5 := (Nat.cast_le (α := ℝ)).2 h3
   push_cast [Nat.add_sub_cancel] at h5
   by_contra hc
-  push Not at hc
-  nlinarith [Nat.cast_nonneg (α := ℝ) (Fintype.card V), Nat.cast_nonneg (α := ℝ) ⌈1 / ε⌉₊, mul_le_mul_of_nonneg_right h4 (Nat.cast_nonneg (α := ℝ) (Fintype.card V))]
+  nlinarith [h4, h5, Nat.cast_nonneg (α := ℝ) (Fintype.card V),
+    Nat.cast_nonneg (α := ℝ) ⌈1 / ε⌉₊]

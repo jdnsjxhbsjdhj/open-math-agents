@@ -1,6 +1,4 @@
 import OMAStatements.S_mo_313333
-import Mathlib
-open OMA.S_mo_313333
 theorem OMA.solution : type_of% @OMA.S_mo_313333.main := by
   intro f₁ f₂ D hD hrep P
   constructor

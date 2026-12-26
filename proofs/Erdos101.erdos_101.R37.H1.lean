@@ -69,47 +69,34 @@ end OMA.E101Core
 open OMA.E101Core in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R37.H1 := by
   intro Θ δ dp hΘ M hup S hnc hbig hdense
-  obtain ⟨S', hS'mem, hmax⟩ := Finset.exists_max_image S.powerset
-    (fun X : Finset ℝ² => ((linesWithPointsFor 4 (X : Set ℝ²)).ncard : ℝ) -
+  obtain ⟨T, ht, hmax⟩ := Finset.exists_max_image S.powerset
+    (fun X => ((linesWithPointsFor 4 (X : Set ℝ²)).ncard : ℝ) -
       (Θ - 2 * δ) * (X.card : ℝ) ^ 2) ⟨S, Finset.mem_powerset.mpr subset_rfl⟩
-  have hsub : S' ⊆ S := Finset.mem_powerset.mp hS'mem
-  have hmaxS := hmax S (Finset.mem_powerset.mpr subset_rfl)
-  have hΦ : δ * (S.card : ℝ) ^ 2 ≤ ((linesWithPointsFor 4 (S' : Set ℝ²)).ncard : ℝ) -
-      (Θ - 2 * δ) * (S'.card : ℝ) ^ 2 := by
-    linarith
-  have hM : M ≤ S'.card := by
-    by_contra hlt
-    push Not at hlt
-    have h1 : ((linesWithPointsFor 4 (S' : Set ℝ²)).ncard : ℝ) ≤ (S'.card : ℝ) ^ 2 := by
-      exact_mod_cast OMA.R_Erdos101_erdos_101_R37.lines_le_sq S'
-    have h2 : (S'.card : ℝ) ^ 2 < (M : ℝ) ^ 2 := by
-      have h : (S'.card : ℝ) < (M : ℝ) := by exact_mod_cast hlt
-      exact pow_lt_pow_left₀ h (Nat.cast_nonneg _) (by norm_num)
-    have h3 : 0 ≤ (Θ - 2 * δ) * (S'.card : ℝ) ^ 2 := mul_nonneg (by linarith) (sq_nonneg _)
-    linarith
-  have hnc' : NonCollinearFor 5 (S' : Set ℝ²) := hnc.subset (by exact_mod_cast hsub)
-  have hupS' := hup S' hM hnc'
-  refine ⟨S', hsub, ?_, ?_, ?_⟩
-  · have h1 : δ * (S.card : ℝ) ^ 2 ≤ δ * (3 * (S'.card : ℝ) ^ 2) := by linarith
-    have h2 := le_of_mul_le_mul_left h1 dp
-    exact_mod_cast h2
+  have hs := Finset.mem_powerset.mp ht
+  have hm := hmax S (Finset.mem_powerset.mpr subset_rfl)
+  refine ⟨T, hs, ?_, ?_, ?_⟩
+  · have hM : M ≤ T.card := by
+      by_contra! h
+      have h1 := (Nat.cast_le (α := ℝ)).mpr
+        (OMA.R_Erdos101_erdos_101_R37.lines_le_sq T)
+      push_cast at h1
+      have h2 : (T.card : ℝ) < M := by exact_mod_cast h
+      have h3 := mul_nonneg (sub_nonneg.mpr hΘ) (sq_nonneg (T.card : ℝ))
+      nlinarith [Nat.cast_nonneg (α := ℝ) T.card]
+    have hu := hup T hM (hnc.subset (by exact_mod_cast hs))
+    have h : δ * (S.card : ℝ) ^ 2 ≤ δ * (3 * (T.card : ℝ) ^ 2) := by linarith
+    exact_mod_cast le_of_mul_le_mul_left h dp
   · intro p hp
-    refine ⟨(lines_finite S').toFinset.filter (fun L => p ∈ L), ?_, ?_⟩
-    · have hC := hmax (S'.erase p)
-        (Finset.mem_powerset.mpr ((Finset.erase_subset _ _).trans hsub))
-      have hpos : 1 ≤ S'.card := Finset.card_pos.mpr ⟨p, hp⟩
-      have hcard : ((S'.erase p).card : ℝ) = (S'.card : ℝ) - 1 := by
-        rw [Finset.card_erase_of_mem hp, Nat.cast_sub hpos, Nat.cast_one]
-      rw [hcard] at hC
-      have hdel : ((linesWithPointsFor 4 (S' : Set ℝ²)).ncard : ℝ) ≤
-          ((linesWithPointsFor 4 ((S'.erase p : Finset ℝ²) : Set ℝ²)).ncard : ℝ) +
-            (((lines_finite S').toFinset.filter (fun L => p ∈ L)).card : ℝ) := by
-        exact_mod_cast lines_le_erase_add S' p
-      nlinarith
+    refine ⟨(lines_finite T).toFinset.filter (fun L => p ∈ L), ?_, ?_⟩
+    · have hc := hmax (T.erase p)
+        (Finset.mem_powerset.mpr ((Finset.erase_subset _ _).trans hs))
+      have hpos : 1 ≤ T.card := Finset.card_pos.mpr ⟨p, hp⟩
+      rw [Finset.card_erase_of_mem hp, Nat.cast_sub hpos, Nat.cast_one] at hc
+      have hd := (Nat.cast_le (α := ℝ)).mpr (lines_le_erase_add T p)
+      rw [Nat.cast_add] at hd
+      linarith
     · intro L hL
-      obtain ⟨h1, h2⟩ := Finset.mem_filter.mp hL
-      exact ⟨h2, (lines_finite S').mem_toFinset.mp h1⟩
+      obtain ⟨h, hpL⟩ := Finset.mem_filter.mp hL
+      exact ⟨hpL, (lines_finite T).mem_toFinset.mp h⟩
   · intro C hC
-    have h := hmax C (Finset.mem_powerset.mpr (hC.trans hsub))
-    linarith
-
+    linarith [hmax C (Finset.mem_powerset.mpr (hC.trans hs))]

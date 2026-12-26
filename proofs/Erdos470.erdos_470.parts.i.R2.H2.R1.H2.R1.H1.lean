@@ -11,17 +11,13 @@ theorem OMA.solution : OMA.R_Erdos470_erdos_470_parts_i_R2_H2_R1_H2_R1.H1 := by
       (Nat.one_mem_divisors.mpr hm.ne')
     omega
   have hDpq : D * (p * q) + E = s * (p + q + 1) := by
-    have h1 : s * ((p + 1) * (q + 1)) = (s + D) * (p * q) + E := by rw [hsD]; exact hbal
-    have h2 : s * ((p + 1) * (q + 1)) = s * (p * q) + s * (p + q + 1) := by ring
-    have h3 : (s + D) * (p * q) = s * (p * q) + D * (p * q) := by ring
-    omega
+    rw [← hsD] at hbal
+    nlinarith [hbal]
   have hDp_gt_s : s < D * p := by
     by_contra! hle
-    have hmul : D * p * q ≤ s * q := Nat.mul_le_mul_right q hle
-    have hsp : p ≤ s * p := Nat.le_mul_of_pos_left p hs_pos
-    have : D * (p * q) = D * p * q := by ring
-    have : s * (p + q + 1) = s * q + s * p + s := by ring
-    omega
+    have hmul := Nat.mul_le_mul_right q hle
+    have hsp := Nat.le_mul_of_pos_left p hs_pos
+    nlinarith [hDpq]
   have hDq_gt_Dp : D * p < D * q := Nat.mul_lt_mul_of_pos_left hpq hDpos
   let x := D * p - s
   let y := D * q - s

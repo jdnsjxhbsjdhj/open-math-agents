@@ -2,1317 +2,501 @@ import OMAStatements.S_mo_404473
 
 open OMA.S_mo_404473
 
-namespace OMA.P_mo_404473
-
-section General
-
 variable {V : Type*} [AddCommGroup V] [Module (ZMod 2) V]
 
-lemma quantum_eq_homological (G : Pieces V) (δ q : ℤ) :
+private theorem homological_antitone (G : Pieces V) (δ : ℤ) :
+    Antitone (homological G δ) := by
+  intro a b hab
+  exact iSup_le fun h => iSup_le fun hbh =>
+    le_iSup_of_le h (le_iSup_of_le (hab.trans hbh) le_rfl)
+
+private theorem quantum_eq (G : Pieces V) (δ q : ℤ) :
     quantum G δ q = homological G δ ((q - δ + 1) / 2) := by
-  simp only [quantum, homological]
-  refine iSup_congr fun h => ?_
-  have hiff : q ≤ 2 * h + δ ↔ (q - δ + 1) / 2 ≤ h := by omega
-  exact iSup_congr_Prop hiff fun _ => rfl
+  unfold quantum homological
+  apply le_antisymm
+  · exact iSup_le fun h => iSup_le fun hh =>
+      le_iSup_of_le h (le_iSup_of_le (show (q - δ + 1) / 2 ≤ h by omega) le_rfl)
+  · exact iSup_le fun h => iSup_le fun hh =>
+      le_iSup_of_le h (le_iSup_of_le (show q ≤ 2 * h + δ by omega) le_rfl)
 
-lemma compressedQuantum_eq_homological (G : Pieces V) (δ k : ℤ) :
+private theorem compressed_eq (G : Pieces V) (δ k : ℤ) :
     compressedQuantum G δ k = homological G δ (k - δ / 2) := by
-  rw [compressedQuantum, quantum_eq_homological]
-  have hk : (2 * k + δ % 2 - δ + 1) / 2 = k - δ / 2 := by omega
-  rw [hk]
+  rw [compressedQuantum, quantum_eq]
+  congr 1
+  omega
 
-lemma homological_antitone (G : Pieces V) (δ : ℤ) : Antitone (homological G δ) := by
-  intro p₁ p₂ hp
-  simp only [homological]
-  refine iSup₂_le fun h hh => ?_
-  exact le_iSup₂ (f := fun h _ => G δ h) h (le_trans hp hh)
+private theorem page_congr (F F' : Pieces V) (d : Differential V) (δ p p' r r' : ℤ)
+    (hbase : F δ p = F' δ p')
+    (hnext : F (δ - 2) (p + r) = F' (δ - 2) (p' + r'))
+    (hcut : F δ (p + 1) = F' δ (p' + 1))
+    (hprev : F (δ + 2) (p - r + 1) = F' (δ + 2) (p' - r' + 1)) :
+    page F d δ p r = page F' d δ p' r' := by
+  simp only [page, hbase, hnext, hcut, hprev]
 
-lemma homological_diff (G : Pieces V) (d : Differential V)
-    (hG : ∀ δ h, G δ h ≤ (homological G (δ - 2) (h + 1)).comap d) (δ p : ℤ) :
-    homological G δ p ≤ (homological G (δ - 2) (p + 1)).comap d := by
-  simp only [homological]
-  refine iSup₂_le fun h hh => ?_
-  refine le_trans (hG δ h) (Submodule.comap_mono ?_)
-  exact homological_antitone G (δ - 2) (by omega)
+private theorem quantum_page_eq (G : Pieces V) (d : Differential V) (δ p s r : ℤ)
+    (hlo : 2 * s - 1 ≤ r) (hhi : r ≤ 2 * s) :
+    page (quantum G) d δ (2 * p + δ) r = page (homological G) d δ p (s + 1) := by
+  apply page_congr <;> rw [quantum_eq] <;> congr 1 <;> omega
 
-lemma isFiltered_homological (G : Pieces V) (d : Differential V)
-    (hG : ∀ δ h, G δ h ≤ (homological G (δ - 2) (h + 1)).comap d) :
-    IsFiltered d (homological G) := by
-  refine ⟨homological_antitone G, fun δ p => ?_⟩
-  refine le_trans (homological_diff G d hG δ p) (Submodule.comap_mono ?_)
-  exact homological_antitone G (δ - 2) (by omega)
+private theorem compressed_page_eq (G : Pieces V) (d : Differential V) (δ p s : ℤ) :
+    page (compressedQuantum G) d δ (p + δ / 2) s =
+      page (homological G) d δ p (s + 1) := by
+  apply page_congr <;> rw [compressed_eq] <;> congr 1 <;> omega
 
-lemma isFiltered_quantum (G : Pieces V) (d : Differential V)
-    (hG : ∀ δ h, G δ h ≤ (homological G (δ - 2) (h + 1)).comap d) :
-    IsFiltered d (quantum G) := by
-  refine ⟨fun δ q₁ q₂ hq => ?_, fun δ q => ?_⟩
-  · simp only [quantum_eq_homological]
-    exact homological_antitone G δ (by omega)
-  · simp only [quantum_eq_homological]
-    have h1 : (q - (δ - 2) + 1) / 2 = (q - δ + 1) / 2 + 1 := by omega
-    rw [h1]
-    exact homological_diff G d hG δ ((q - δ + 1) / 2)
+private theorem boundaries_le_cycles (F : Pieces V) (d : Differential V)
+    (hF : ∀ δ, Antitone (F δ)) (hd : ∀ x, d (d x) = 0) (δ p r : ℤ) :
+    (page F d δ p r).boundaries ≤ (page F d δ p r).cycles := by
+  unfold page
+  apply sup_le
+  · exact inf_le_inf (hF δ (by omega)) le_rfl
+  · intro x hx
+    obtain ⟨y, hy, rfl⟩ := Submodule.mem_map.mp hx
+    refine ⟨hy.2, ?_⟩
+    change d (d y) ∈ F (δ - 2) (p + r)
+    rw [hd]
+    exact Submodule.zero_mem _
 
-lemma isFiltered_compressedQuantum (G : Pieces V) (d : Differential V)
-    (hG : ∀ δ h, G δ h ≤ (homological G (δ - 2) (h + 1)).comap d) :
-    IsFiltered d (compressedQuantum G) := by
-  refine ⟨fun δ k₁ k₂ hk => ?_, fun δ k => ?_⟩
-  · simp only [compressedQuantum_eq_homological]
-    exact homological_antitone G δ (by omega)
-  · simp only [compressedQuantum_eq_homological]
-    have h1 : k - (δ - 2) / 2 = k - δ / 2 + 1 := by omega
-    rw [h1]
-    exact homological_diff G d hG δ (k - δ / 2)
-
-lemma page_descends (F : Pieces V) (d : Differential V)
-    (hd2 : ∀ x, d (d x) = 0) (δ p r : ℤ) :
+private theorem page_descends (F : Pieces V) (d : Differential V)
+    (hd : ∀ x, d (d x) = 0) (δ p r : ℤ) :
     PageData.Descends d (page F d δ p r) (page F d (δ - 2) (p + r) r) := by
   constructor
   · intro x hx
-    simp only [page] at hx ⊢
     refine ⟨hx.2, ?_⟩
     change d (d x) ∈ F (δ - 2 - 2) (p + r + r)
-    rw [hd2 x]
+    rw [hd]
     exact Submodule.zero_mem _
-  · intro x hx
-    simp only [page] at hx ⊢
-    rcases Submodule.mem_sup.mp hx with ⟨y, hy, z, hz, rfl⟩
-    refine Submodule.add_mem _ ?_ ?_
-    · refine Submodule.mem_sup_right ?_
-      have h1 : δ - 2 + 2 = δ := by omega
-      have h2 : p + r - r + 1 = p + 1 := by omega
-      rw [h1, h2]
-      exact Submodule.mem_map_of_mem hy
-    · rcases Submodule.mem_map.mp hz with ⟨w, _, rfl⟩
-      change d (d w) ∈ (page F d (δ - 2) (p + r) r).boundaries
-      rw [hd2 w]
+  · unfold page
+    apply sup_le
+    · intro x hx
+      have hImage : d x ∈
+          (F (δ - 2 + 2) (p + r - r + 1) ⊓ (F (δ - 2) (p + r)).comap d).map d := by
+        refine Submodule.mem_map.mpr ⟨x, ⟨?_, hx.2⟩, rfl⟩
+        simpa only [show δ - 2 + 2 = δ by omega, show p + r - r + 1 = p + 1 by omega]
+          using hx.1
+      exact Submodule.mem_sup_right hImage
+    · intro x hx
+      obtain ⟨y, _, rfl⟩ := Submodule.mem_map.mp hx
+      change d (d y) ∈ (page F d (δ - 2) (p + r) r).boundaries
+      rw [hd]
       exact Submodule.zero_mem _
 
-lemma page_sameDifferential_of_eq (d : Differential V) {A B A' B' : PageData V}
+private theorem compare_differentials {d : Differential V} {A B A' B' : PageData V}
     (hA : A = A') (hB : B = B') (hd : PageData.Descends d A B) :
     PageData.SameDifferential d A B A' B' := by
-  subst hA
-  subst hB
-  exact ⟨rfl, rfl, hd, hd, rfl⟩
+  subst A'
+  subst B'
+  exact ⟨rfl, rfl, hd, hd, by ext x; rfl⟩
 
-lemma page_quantum_even_eq_homological (G : Pieces V) (d : Differential V) (δ p s : ℤ) :
-    page (quantum G) d δ (2 * p + δ) (2 * s) = page (homological G) d δ p (s + 1) := by
-  simp only [page, quantum_eq_homological]
-  have e1 : (2 * p + δ - δ + 1) / 2 = p := by omega
-  have e2 : (2 * p + δ + 2 * s - (δ - 2) + 1) / 2 = p + (s + 1) := by omega
-  have e3 : (2 * p + δ + 1 - δ + 1) / 2 = p + 1 := by omega
-  have e4 : (2 * p + δ - 2 * s + 1 - (δ + 2) + 1) / 2 = p - (s + 1) + 1 := by omega
-  rw [e1, e2, e3, e4]
-
-lemma page_quantum_odd_eq_even (G : Pieces V) (d : Differential V) (δ p s : ℤ) :
-    page (quantum G) d δ (2 * p + δ) (2 * s - 1) =
-      page (quantum G) d δ (2 * p + δ) (2 * s) := by
-  simp only [page, quantum_eq_homological]
-  have e1 : (2 * p + δ + (2 * s - 1) - (δ - 2) + 1) / 2 =
-      (2 * p + δ + 2 * s - (δ - 2) + 1) / 2 := by omega
-  have e2 : (2 * p + δ - (2 * s - 1) + 1 - (δ + 2) + 1) / 2 =
-      (2 * p + δ - 2 * s + 1 - (δ + 2) + 1) / 2 := by omega
-  rw [e1, e2]
-
-lemma page_compressedQuantum_eq_homological (G : Pieces V) (d : Differential V) (δ p s : ℤ) :
-    page (compressedQuantum G) d δ (p + δ / 2) s = page (homological G) d δ p (s + 1) := by
-  simp only [page, compressedQuantum_eq_homological]
-  have e1 : p + δ / 2 - δ / 2 = p := by omega
-  have e2 : p + δ / 2 + s - (δ - 2) / 2 = p + (s + 1) := by omega
-  have e3 : p + δ / 2 + 1 - δ / 2 = p + 1 := by omega
-  have e4 : p + δ / 2 - s + 1 - (δ + 2) / 2 = p - (s + 1) + 1 := by omega
-  rw [e1, e2, e3, e4]
-
-lemma quantum_page_odd_boundaries_eq_cycles (G : Pieces V) (d : Differential V)
-    (hd2 : ∀ x, d (d x) = 0) (δ q r : ℤ) (hq : (q - δ) % 2 = 1) :
+private theorem quantum_empty_column (G : Pieces V) (d : Differential V)
+    (hd : ∀ x, d (d x) = 0) (δ q r : ℤ) (hpar : (q - δ) % 2 = 1) :
     (page (quantum G) d δ q r).boundaries = (page (quantum G) d δ q r).cycles := by
-  have hanti : quantum G δ (q + 1) ≤ quantum G δ q := by
-    simp only [quantum_eq_homological]
-    exact homological_antitone G δ (by omega)
-  have hodd : quantum G δ (q + 1) = quantum G δ q := by
-    simp only [quantum_eq_homological]
-    have e1 : (q + 1 - δ + 1) / 2 = (q - δ + 1) / 2 := by omega
-    rw [e1]
   apply le_antisymm
-  · simp only [page]
-    refine sup_le (inf_le_inf_right _ hanti) ?_
-    refine Submodule.map_le_iff_le_comap.mpr ?_
-    intro x hx
-    refine ⟨hx.2, ?_⟩
-    change d (d x) ∈ quantum G (δ - 2) (q + r)
-    rw [hd2 x]
-    exact Submodule.zero_mem _
-  · simp only [page]
-    rw [← hodd]
+  · apply boundaries_le_cycles _ _ _ hd
+    intro δ a b hab
+    rw [quantum_eq, quantum_eq]
+    exact homological_antitone _ _ (by omega)
+  · have hcut : quantum G δ q = quantum G δ (q + 1) := by
+      rw [quantum_eq, quantum_eq]
+      congr 1
+      omega
+    unfold page
+    rw [← hcut]
     exact le_sup_left
 
-lemma generalComparison : GeneralComparison := by
-  intro V _ _ G d hd2 hG H Q C
-  refine ⟨isFiltered_homological G d hG, isFiltered_quantum G d hG,
-    isFiltered_compressedQuantum G d hG, ?_, ?_⟩
-  · intro δ p s _
-    have hHdesc : PageData.Descends d (H δ p (s + 1)) (H (δ - 2) (p + s + 1) (s + 1)) := by
-      simpa only [H, add_assoc] using page_descends (homological G) d hd2 δ p (s + 1)
-    have hQeq1 : H δ p (s + 1) = Q δ (2 * p + δ) (2 * s) :=
-      (page_quantum_even_eq_homological G d δ p s).symm
-    have hQeq2 : H (δ - 2) (p + s + 1) (s + 1) = Q (δ - 2) (2 * p + δ + 2 * s) (2 * s) := by
-      have e : 2 * p + δ + 2 * s = 2 * (p + s + 1) + (δ - 2) := by omega
-      rw [e]
-      exact (page_quantum_even_eq_homological G d (δ - 2) (p + s + 1) s).symm
-    have hCeq1 : H δ p (s + 1) = C δ (p + δ / 2) s :=
-      (page_compressedQuantum_eq_homological G d δ p s).symm
-    have hCeq2 : H (δ - 2) (p + s + 1) (s + 1) = C (δ - 2) (p + δ / 2 + s) s := by
-      have e : p + δ / 2 + s = p + s + 1 + (δ - 2) / 2 := by omega
-      rw [e]
-      exact (page_compressedQuantum_eq_homological G d (δ - 2) (p + s + 1) s).symm
-    refine ⟨page_sameDifferential_of_eq d hQeq1 hQeq2 hHdesc,
-      page_quantum_odd_eq_even G d δ p s, ?_,
-      page_sameDifferential_of_eq d hCeq1 hCeq2 hHdesc⟩
-    · refine ⟨page_descends (quantum G) d hd2 δ (2 * p + δ) (2 * s - 1), ?_⟩
-      have hbd : (Q (δ - 2) (2 * p + δ + (2 * s - 1)) (2 * s - 1)).boundaries =
-          (Q (δ - 2) (2 * p + δ + (2 * s - 1)) (2 * s - 1)).cycles := by
-        apply quantum_page_odd_boundaries_eq_cycles G d hd2
-        omega
-      apply LinearMap.ext
-      intro z
-      rw [LinearMap.zero_apply]
-      refine Quotient.ind' (fun y => ?_) (PageData.differential _ z)
-      change Submodule.Quotient.mk y = (0 : (Q (δ - 2) (2 * p + δ + (2 * s - 1)) (2 * s - 1)).Page)
-      rw [Submodule.Quotient.mk_eq_zero]
-      change (y : V) ∈ (Q (δ - 2) (2 * p + δ + (2 * s - 1)) (2 * s - 1)).boundaries
-      rw [hbd]
-      exact y.property
-  · intro δ q r _ hq
-    exact quantum_page_odd_boundaries_eq_cycles G d hd2 δ q r hq
+private theorem differential_eq_zero {d : Differential V} {A B : PageData V}
+    (hd : PageData.Descends d A B) (hB : B.boundaries = B.cycles) :
+    PageData.differential hd = 0 := by
+  apply LinearMap.ext
+  intro z
+  obtain ⟨x, rfl⟩ := A.relations.mkQ_surjective z
+  change B.relations.mkQ ⟨d x, hd.1 x.property⟩ = 0
+  rw [← LinearMap.mem_ker, Submodule.ker_mkQ]
+  change d x ∈ B.boundaries
+  rw [hB]
+  exact hd.1 x.property
 
-end General
-
-section Torus
-
-def circlesChunk0 (I : ℕ) : List (List ℕ) :=
-  if I.testBit 3 then
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,23,26,29,32,35,2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,27,30,33]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,27,30,33],[1,4,7,8,5,2,35,32,29,26,23,22,25,28,31,34]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,23,26,29,32,35,2,5,8,11,14,17,20,19,16,15,18,21,24,27,30,33],[3,4,7,10,13,12,9,6]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,31,28,25,22,23,26,29,32,35,2,5,8,11,14,17,20,19,16,15,18,21,24,27,30,33]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,23,26,29,32,35,2,5,8,7,4,3,6,9,12,15,18,21,24,27,30,33],[10,11,14,17,20,19,16,13]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,8,5,2,35,32,29,26,23,22,25,28,31,34],[10,11,14,17,20,19,16,13]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,23,26,29,32,35,2,5,8,11,14,17,20,19,16,13,10,7,4,3,6,9,12,15,18,21,24,27,30,33]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,10,13,16,19,20,17,14,11,8,5,2,35,32,29,26,23,22,25,28,31,34]]
-  else
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,19,16,15,18,21,24,27,30,33],[2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,23,26,29,32,35]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,23,26,29,32,35,2,5,8,7,4,1,34,31,28,25,22,19,16,15,18,21,24,27,30,33]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,19,16,15,18,21,24,27,30,33],[2,5,8,11,14,17,20,23,26,29,32,35],[3,4,7,10,13,12,9,6]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,31,28,25,22,19,16,15,18,21,24,27,30,33],[2,5,8,11,14,17,20,23,26,29,32,35]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,19,16,13,10,11,14,17,20,23,26,29,32,35,2,5,8,7,4,3,6,9,12,15,18,21,24,27,30,33]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,8,5,2,35,32,29,26,23,20,17,14,11,10,13,16,19,22,25,28,31,34]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,25,22,19,16,13,10,7,4,3,6,9,12,15,18,21,24,27,30,33],[2,5,8,11,14,17,20,23,26,29,32,35]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,10,13,16,19,22,25,28,31,34],[2,5,8,11,14,17,20,23,26,29,32,35]]
-
-def circlesChunk1 (I : ℕ) : List (List ℕ) :=
-  if I.testBit 3 then
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,35]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,35,2,5,8,7,4,1,34,31,28,27,30,33]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,35],[3,4,7,10,13,12,9,6]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,31,28,27,30,33],[2,5,8,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,35]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,7,4,3,6,9,12,15,18,21,24,25,22,23,26,29,32,35],[10,11,14,17,20,19,16,13]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,23,26,29,32,35,2,5,8,7,4,1,34,31,28,27,30,33],[10,11,14,17,20,19,16,13]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,11,14,17,20,19,16,13,10,7,4,3,6,9,12,15,18,21,24,25,22,23,26,29,32,35]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,23,26,29,32,35,2,5,8,11,14,17,20,19,16,13,10,7,4,1,34,31,28,27,30,33]]
-  else
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,23,26,29,32,35],[15,16,19,22,25,24,21,18]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,23,26,29,32,35,2,5,8,7,4,1,34,31,28,27,30,33],[15,16,19,22,25,24,21,18]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,11,14,17,20,23,26,29,32,35],[3,4,7,10,13,12,9,6],[15,16,19,22,25,24,21,18]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,31,28,27,30,33],[2,5,8,11,14,17,20,23,26,29,32,35],[15,16,19,22,25,24,21,18]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,7,4,3,6,9,12,15,18,21,24,25,22,19,16,13,10,11,14,17,20,23,26,29,32,35]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,19,16,13,10,11,14,17,20,23,26,29,32,35,2,5,8,7,4,1,34,31,28,27,30,33]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,31,28,27,30,33],[2,5,8,11,14,17,20,23,26,29,32,35],[3,4,7,10,13,16,19,22,25,24,21,18,15,12,9,6]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,19,16,13,10,7,4,1,34,31,28,27,30,33],[2,5,8,11,14,17,20,23,26,29,32,35]]
-
-def circlesChunk2 (I : ℕ) : List (List ℕ) :=
-  if I.testBit 3 then
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,27,30,33],[22,23,26,29,32,31,28,25]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,27,30,33],[1,4,7,8,5,2,35,34],[22,23,26,29,32,31,28,25]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,19,16,15,18,21,24,27,30,33],[3,4,7,10,13,12,9,6],[22,23,26,29,32,31,28,25]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,35,2,5,8,11,14,17,20,19,16,15,18,21,24,27,30,33],[22,23,26,29,32,31,28,25]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,15,18,21,24,27,30,33],[10,11,14,17,20,19,16,13],[22,23,26,29,32,31,28,25]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,8,5,2,35,34],[10,11,14,17,20,19,16,13],[22,23,26,29,32,31,28,25]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,19,16,13,10,7,4,3,6,9,12,15,18,21,24,27,30,33],[22,23,26,29,32,31,28,25]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,10,13,16,19,20,17,14,11,8,5,2,35,34],[22,23,26,29,32,31,28,25]]
-  else
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,23,26,29,32,31,28,25,22,19,16,15,18,21,24,27,30,33]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,23,26,29,32,31,28,25,22,19,16,15,18,21,24,27,30,33],[1,4,7,8,5,2,35,34]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,23,26,29,32,31,28,25,22,19,16,15,18,21,24,27,30,33],[3,4,7,10,13,12,9,6]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,35,2,5,8,11,14,17,20,23,26,29,32,31,28,25,22,19,16,15,18,21,24,27,30,33]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,15,18,21,24,27,30,33],[10,11,14,17,20,23,26,29,32,31,28,25,22,19,16,13]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,8,5,2,35,34],[10,11,14,17,20,23,26,29,32,31,28,25,22,19,16,13]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,23,26,29,32,31,28,25,22,19,16,13,10,7,4,3,6,9,12,15,18,21,24,27,30,33]]
-        else
-          [[0,3,6,9,12,15,18,21,24,27,30,33],[1,4,7,10,13,16,19,22,25,28,31,32,29,26,23,20,17,14,11,8,5,2,35,34]]
-
-def circlesChunk3 (I : ℕ) : List (List ℕ) :=
-  if I.testBit 3 then
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33],[1,4,7,8,5,2,35,34]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33],[3,4,7,10,13,12,9,6]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,35,2,5,8,11,14,17,20,19,16,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33],[10,11,14,17,20,19,16,13]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33],[1,4,7,8,5,2,35,34],[10,11,14,17,20,19,16,13]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,19,16,13,10,7,4,3,6,9,12,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,23,26,29,32,31,28,27,30,33],[1,4,7,10,13,16,19,20,17,14,11,8,5,2,35,34]]
-  else
-    if I.testBit 2 then
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,13,10,11,14,17,20,23,26,29,32,31,28,27,30,33],[15,16,19,22,25,24,21,18]]
-        else
-          [[0,3,6,9,12,13,10,11,14,17,20,23,26,29,32,31,28,27,30,33],[1,4,7,8,5,2,35,34],[15,16,19,22,25,24,21,18]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,23,26,29,32,31,28,27,30,33],[3,4,7,10,13,12,9,6],[15,16,19,22,25,24,21,18]]
-        else
-          [[0,3,6,9,12,13,10,7,4,1,34,35,2,5,8,11,14,17,20,23,26,29,32,31,28,27,30,33],[15,16,19,22,25,24,21,18]]
-    else
-      if I.testBit 1 then
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,7,4,3,6,9,12,15,18,21,24,25,22,19,16,13,10,11,14,17,20,23,26,29,32,31,28,27,30,33]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,19,16,13,10,11,14,17,20,23,26,29,32,31,28,27,30,33],[1,4,7,8,5,2,35,34]]
-      else
-        if I.testBit 0 then
-          [[0,1,34,35,2,5,8,11,14,17,20,23,26,29,32,31,28,27,30,33],[3,4,7,10,13,16,19,22,25,24,21,18,15,12,9,6]]
-        else
-          [[0,3,6,9,12,15,18,21,24,25,22,19,16,13,10,7,4,1,34,35,2,5,8,11,14,17,20,23,26,29,32,31,28,27,30,33]]
-
-def circlesTree (I : ℕ) : List (List ℕ) :=
-  if I.testBit 5 then
-    if I.testBit 4 then circlesChunk3 I else circlesChunk2 I
-  else
-    if I.testBit 4 then circlesChunk1 I else circlesChunk0 I
-
-def list51 : List (Fin 64 × Fin 16) := [(1, 1), (1, 2), (2, 1), (2, 2), (4, 1), (4, 2), (8, 1), (8, 2), (16, 1), (16, 2), (32, 1), (32, 2)]
-def list32 : List (Fin 64 × Fin 16) := [(3, 1), (5, 3), (5, 5), (5, 6), (6, 1), (9, 1), (10, 3), (10, 5), (10, 6), (12, 1), (17, 3), (17, 5), (17, 6), (18, 1), (20, 3), (20, 5), (20, 6), (24, 1), (33, 1), (34, 3), (34, 5), (34, 6), (36, 1), (40, 3), (40, 5), (40, 6), (48, 1)]
-def list33 : List (Fin 64 × Fin 16) := [(7, 1), (7, 2), (11, 1), (11, 2), (13, 1), (13, 2), (14, 1), (14, 2), (19, 1), (19, 2), (21, 3), (21, 5), (21, 6), (21, 9), (21, 10), (21, 12), (22, 1), (22, 2), (25, 1), (25, 2), (26, 1), (26, 2), (28, 1), (28, 2), (35, 1), (35, 2), (37, 1), (37, 2), (38, 1), (38, 2), (41, 1), (41, 2), (42, 3), (42, 5), (42, 6), (42, 9), (42, 10), (42, 12), (44, 1), (44, 2), (49, 1), (49, 2), (50, 1), (50, 2), (52, 1), (52, 2), (56, 1), (56, 2)]
-def list13 : List (Fin 64 × Fin 16) := [(7, 3), (11, 3), (13, 3), (14, 3), (19, 3), (21, 7), (21, 11), (21, 13), (21, 14), (22, 3), (25, 3), (26, 3), (28, 3), (35, 3), (37, 3), (38, 3), (41, 3), (42, 7), (42, 11), (42, 13), (42, 14), (44, 3), (49, 3), (50, 3), (52, 3), (56, 3)]
-def list14 : List (Fin 64 × Fin 16) := [(15, 1), (23, 3), (23, 5), (23, 6), (27, 3), (27, 5), (27, 6), (29, 3), (29, 5), (29, 6), (30, 1), (39, 1), (43, 3), (43, 5), (43, 6), (45, 3), (45, 5), (45, 6), (46, 3), (46, 5), (46, 6), (51, 1), (53, 3), (53, 5), (53, 6), (54, 3), (54, 5), (54, 6), (57, 1), (58, 3), (58, 5), (58, 6), (60, 1)]
-def repMask : ℕ := 9585795
-def wMask : ℕ := 25165824
-def xiMask : ℕ := 180552426
-def LRows : List ℕ := [8192, 393487, 16640, 256, 417806, 65536, 188430, 319502, 376844, 81924, 393551, 4194304, 0, 4596063, 393327, 4211072, 0, 4654415, 0, 450574, 0, 0, 0, 0, 0, 0, 0]
-def RRows : List ℕ := [266240, 4096, 26214400, 2097152, 4259840, 65536, 16777216, 33554432, 67108864, 0, 0, 0]
-def M32_13Rows : List ℕ := [23, 417, 556, 848, 11265, 17416, 66562, 34820, 69640, 106512, 134176, 139648, 180736, 3407873, 4456460, 6815760, 50593824, 8913024, 17301568, 17825920, 35651840, 54526464, 67377152, 69738496, 71401472, 109182976]
-def M51_32Rows : List ℕ := [15, 34, 17, 34, 60, 195, 68, 68, 136, 240, 514, 257, 514, 780, 544, 272, 544, 960, 3075, 1028, 1028, 2056, 3120, 1088, 1088, 2176, 3840]
-
-def circlesFast (I : ℕ) : List (List ℕ) :=
-  if I < 64 then circlesTree I else TorusLink.circles I
-
-lemma circles_eq_tree : ∀ I : Fin 64, TorusLink.circles I.val = circlesTree I.val := by
-  decide
-
-lemma circles_eq_fast : TorusLink.circles = circlesFast := by
-  funext I
-  by_cases h : I < 64
-  · simp only [circlesFast, h, ↓reduceIte]
-    exact circles_eq_tree ⟨I, h⟩
-  · simp [circlesFast, h]
-
-def quantumDegreeFast (a : TorusLink.Label) : ℤ :=
-  6 + (TorusLink.height a.1 : ℤ) + (circlesFast a.1).length -
-    2 * (((List.range 4).filter a.2.testBit).length : ℤ)
-
-def validFast (a : TorusLink.Label) : Bool := decide (a.2 < 2 ^ (circlesFast a.1).length)
-
-def deltaFast (I m : ℕ) : ℤ := quantumDegreeFast (I, m) - 2 * (TorusLink.height I : ℤ)
-
-def edgeFast (a : TorusLink.Label) (row : ℕ) : List TorusLink.Label :=
-  let J := a.1 + 2 ^ row
-  let src := circlesFast a.1
-  let tgt := circlesFast J
-  let input := TorusLink.active src (TorusLink.ports row)
-  let output := TorusLink.active tgt (TorusLink.ports row)
-  let marked := (input.filter a.2.testBit).length
-  let passive := TorusLink.passiveMask src tgt [row] a.2
-  let outputs :=
-    if input.length == 2 then
-      if marked == 0 then [0] else if marked == 1 then [TorusLink.mask output] else []
-    else if marked == 0 then output.map (fun i => 2 ^ i) else [TorusLink.mask output]
-  outputs.map fun m => (J, passive + m)
-
-def squareFast (a : TorusLink.Label) (i j : ℕ) : List TorusLink.Label :=
-  let J := a.1 + 2 ^ i + 2 ^ j
-  let src := circlesFast a.1
-  let tgt := circlesFast J
-  let input := TorusLink.active src (TorusLink.ports i ++ TorusLink.ports j)
-  let output := TorusLink.active tgt (TorusLink.ports i ++ TorusLink.ports j)
-  let marked := input.filter a.2.testBit
-  let passive := TorusLink.passiveMask src tgt [i, j] a.2
-  let central := (TorusLink.active tgt (TorusLink.ports i)).filter
-    (TorusLink.active tgt (TorusLink.ports j)).contains
-  let a₀ := TorusLink.endpoint src i false
-  let a₁ := TorusLink.endpoint src i true
-  let b₀ := TorusLink.endpoint src j false
-  let b₁ := TorusLink.endpoint src j true
-  let results :=
-    match input.length with
-    | 3 =>
-      if (a₀.circle == b₀.circle && marked == input.filter (· != a₀.circle)) ||
-         (a₁.circle == b₁.circle && marked == input.filter (· != a₁.circle))
-      then [TorusLink.mask output] else []
-    | 2 =>
-      let aLoop := a₀.circle == a₁.circle
-      let bLoop := b₀.circle == b₁.circle
-      if !aLoop && !bLoop then
-        if a₀.circle == b₀.circle then
-          if marked.isEmpty then [0] else []
-        else if marked == input then [TorusLink.mask output] else []
-      else if aLoop != bLoop then
-        let (tail, head, u, v) :=
-          if aLoop then (a₀, a₁, b₀, b₁) else (b₀, b₁, a₀, a₁)
-        let outwards := u.circle == tail.circle
-        let join := if outwards then u else v
-        let inInterval := TorusLink.between tail.position join.position head.position
-        if (inInterval == tail.rightSide) == outwards &&
-           marked == input.filter (· != tail.circle) then
-          central.map (fun c => 2 ^ c)
-        else []
-      else []
-    | 1 =>
-      let tailInside := TorusLink.between a₀.position b₀.position a₁.position
-      let headInside := TorusLink.between a₀.position b₁.position a₁.position
-      if tailInside != headInside then
-        if tailInside == a₀.rightSide then
-          if marked.isEmpty then [0] else [TorusLink.mask output]
-        else []
-      else
-        let tailsSeparate :=
-          TorusLink.between a₀.position a₁.position b₀.position !=
-            TorusLink.between a₀.position b₁.position b₀.position
-        if (tailsSeparate == (a₀.rightSide == b₀.rightSide)) && marked.isEmpty then
-          central.map (fun c => 2 ^ c)
-        else []
-    | _ => []
-  results.map fun m => (J, passive + m)
-
-def coeffBool (k : ℕ) (a b : TorusLink.Label) : Bool :=
-  let rows := (List.range 6).filter fun i => b.1.testBit i && !a.1.testBit i
-  let output :=
-    match k, rows with
-    | 1, [i] => edgeFast a i
-    | 2, [i, j] => squareFast a i j
-    | _, _ => []
-  output.contains b
-
-lemma quantumDegreeFast_eq : quantumDegreeFast = TorusLink.quantumDegree := by
-  funext a
-  unfold quantumDegreeFast TorusLink.quantumDegree
-  simp_rw [circles_eq_fast]
-
-lemma validFast_eq : validFast = TorusLink.valid := by
-  funext a
-  unfold validFast TorusLink.valid
-  simp_rw [circles_eq_fast]
-
-lemma deltaFast_eq (a : TorusLink.Generator) :
-    deltaFast a.val.1.val a.val.2.val = TorusLink.delta a := by
-  simp only [deltaFast, TorusLink.delta, TorusLink.h, TorusLink.label, quantumDegreeFast_eq]
-
-lemma edgeFast_eq : edgeFast = TorusLink.edge := by
-  funext x r
-  unfold edgeFast TorusLink.edge
-  simp_rw [circles_eq_fast]
-
-lemma squareFast_eq : squareFast = TorusLink.square := by
-  funext x i j
-  unfold squareFast TorusLink.square
-  simp_rw [circles_eq_fast]
-  rcases (TorusLink.active (circlesFast x.1) (TorusLink.ports i ++ TorusLink.ports j)).length with
-    _ | _ | _ | _ <;> rfl
-
-lemma coeffBool_eq (k : ℕ) (a b : TorusLink.Label) :
-    (if coeffBool k a b then (1 : ZMod 2) else 0) = TorusLink.coefficient k a b := by
-  unfold coeffBool TorusLink.coefficient
-  rw [edgeFast_eq, squareFast_eq]
+private theorem general_comparison : GeneralComparison := by
+  intro V _ _ G d hd hshift
   dsimp only
-  rfl
+  have hh : ∀ δ p, homological G δ p ≤ (homological G (δ - 2) (p + 1)).comap d := by
+    intro δ p
+    apply iSup_le
+    intro h
+    apply iSup_le
+    intro hph
+    exact (hshift δ h).trans (Submodule.comap_mono (homological_antitone _ _ (by omega)))
+  refine ⟨⟨homological_antitone G, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, ?_, ?_⟩
+  · intro δ p
+    exact (hh δ p).trans (Submodule.comap_mono (homological_antitone _ _ (by omega)))
+  · intro δ a b hab
+    rw [quantum_eq, quantum_eq]
+    exact homological_antitone _ _ (by omega)
+  · intro δ q
+    rw [quantum_eq, quantum_eq]
+    rw [show (q - (δ - 2) + 1) / 2 = (q - δ + 1) / 2 + 1 by omega]
+    exact hh δ ((q - δ + 1) / 2)
+  · intro δ a b hab
+    rw [compressed_eq, compressed_eq]
+    exact homological_antitone _ _ (by omega)
+  · intro δ k
+    rw [compressed_eq, compressed_eq]
+    rw [show k - (δ - 2) / 2 = k - δ / 2 + 1 by omega]
+    exact hh δ (k - δ / 2)
+  · intro δ p s _
+    have hEven := quantum_page_eq G d δ p s (2 * s) (by omega) (by omega)
+    have hOdd := quantum_page_eq G d δ p s (2 * s - 1) (by omega) (by omega)
+    have hStep : PageData.Descends d (page (homological G) d δ p (s + 1))
+        (page (homological G) d (δ - 2) (p + s + 1) (s + 1)) := by
+      rw [show p + s + 1 = p + (s + 1) by omega]
+      exact page_descends (homological G) d hd δ p (s + 1)
+    refine ⟨compare_differentials hEven.symm ?_ hStep, hOdd.trans hEven.symm, ?_,
+      compare_differentials (compressed_page_eq G d δ p s).symm ?_ hStep⟩
+    · have hEvenTarget := quantum_page_eq G d (δ - 2) (p + s + 1) s (2 * s)
+        (by omega) (by omega)
+      rw [show 2 * (p + s + 1) + (δ - 2) = 2 * p + δ + 2 * s by omega] at hEvenTarget
+      exact hEvenTarget.symm
+    · exact ⟨page_descends (quantum G) d hd δ (2 * p + δ) (2 * s - 1),
+        differential_eq_zero _ (quantum_empty_column G d hd _ _ _ (by omega))⟩
+    · have hTarget := compressed_page_eq G d (δ - 2) (p + s + 1) s
+      rw [show p + s + 1 + (δ - 2) / 2 = p + δ / 2 + s by omega] at hTarget
+      exact hTarget.symm
+  · intro δ q r _ hpar
+    exact quantum_empty_column G d hd δ q r hpar
 
-def b2z (b : Bool) : ZMod 2 := if b then 1 else 0
+namespace TorusLinkProof
 
-lemma b2z_xor (a b : Bool) : b2z (xor a b) = b2z a + b2z b := by
-  cases a <;> cases b <;> decide
+open TorusLink
 
-lemma b2z_and (a b : Bool) : b2z (a && b) = b2z a * b2z b := by
-  cases a <;> cases b <;> decide
+/-- The enhanced states appearing with coefficient one in the cycle. -/
+private def source : List Generator :=
+  [⟨(5, 3), by decide⟩, ⟨(6, 1), by decide⟩, ⟨(10, 3), by decide⟩,
+   ⟨(17, 3), by decide⟩, ⟨(18, 1), by decide⟩, ⟨(20, 3), by decide⟩,
+   ⟨(24, 1), by decide⟩, ⟨(34, 3), by decide⟩, ⟨(40, 3), by decide⟩]
 
-def dotBool : ℕ → (ℕ → Bool) → (ℕ → Bool) → Bool
-  | 0, _, _ => false
-  | n + 1, f, g => xor (dotBool n f g) (f n && g n)
+/-- The coordinates summed by the functional on the target chain group. -/
+private def dual : List Generator :=
+  [⟨(27, 3), by decide⟩, ⟨(27, 6), by decide⟩, ⟨(43, 5), by decide⟩,
+   ⟨(43, 6), by decide⟩, ⟨(45, 3), by decide⟩, ⟨(45, 6), by decide⟩,
+   ⟨(46, 3), by decide⟩, ⟨(46, 5), by decide⟩, ⟨(51, 1), by decide⟩,
+   ⟨(54, 5), by decide⟩, ⟨(54, 6), by decide⟩, ⟨(57, 1), by decide⟩,
+   ⟨(58, 3), by decide⟩, ⟨(58, 6), by decide⟩]
 
-lemma dotBool_eq_sum (n : ℕ) (f g : ℕ → Bool) :
-    b2z (dotBool n f g) = ∑ i : Fin n, b2z (f i.val) * b2z (g i.val) := by
-  induction n with
-  | zero => simp [dotBool, b2z]
-  | succ n ih =>
-    rw [dotBool, b2z_xor, b2z_and, ih, Fin.sum_univ_castSucc]
-    rfl
+private theorem source_grade (a : Generator) (ha : a ∈ source) :
+    delta a = 3 ∧ h a = 2 :=
+  List.all_eq_true.mp
+    (show source.all (fun a => decide (delta a = 3 ∧ h a = 2)) = true by decide) a ha
+    |> of_decide_eq_true
 
-def bitAt (m i : ℕ) : Bool := m.testBit i
+private theorem dual_grade (b : Generator) (hb : b ∈ dual) :
+    delta b = 1 ∧ h b = 4 :=
+  List.all_eq_true.mp
+    (show dual.all (fun b => decide (delta b = 1 ∧ h b = 4)) = true by decide) b hb
+    |> of_decide_eq_true
 
-def matBit (rows : List ℕ) (r c : ℕ) : Bool := (rows.getD r 0).testBit c
+private def labels : List Label :=
+  (List.range 64).flatMap fun I => (List.range 16).map fun m => (I, m)
 
-def rawGet (xs : List (Fin 64 × Fin 16)) (i : ℕ) : Fin 64 × Fin 16 := xs.getD i (0, 0)
+private theorem label_mem (a : Generator) : label a ∈ labels := by
+  exact List.mem_flatMap.mpr
+    ⟨a.val.1.val, List.mem_range.mpr a.val.1.isLt,
+      List.mem_map.mpr ⟨a.val.2.val, List.mem_range.mpr a.val.2.isLt, rfl⟩⟩
 
-def rawLabel (xs : List (Fin 64 × Fin 16)) (i : ℕ) : TorusLink.Label :=
-  let p := rawGet xs i
-  (p.1.val, p.2.val)
+private def gradeCheck (q : ℤ) (a : Label) : Prop :=
+  height a.1 = 3 ∧ quantumDegree a = q ∧ valid a = true
 
-lemma list51_valid : ∀ i : Fin 12, TorusLink.valid (rawLabel list51 i.val) = true := by
-  rw [← validFast_eq]; decide
-lemma list32_valid : ∀ i : Fin 27, TorusLink.valid (rawLabel list32 i.val) = true := by
-  rw [← validFast_eq]; decide
-lemma list33_valid : ∀ i : Fin 48, TorusLink.valid (rawLabel list33 i.val) = true := by
-  rw [← validFast_eq]; decide
-lemma list13_valid : ∀ i : Fin 26, TorusLink.valid (rawLabel list13 i.val) = true := by
-  rw [← validFast_eq]; decide
-lemma list14_valid : ∀ i : Fin 33, TorusLink.valid (rawLabel list14 i.val) = true := by
-  rw [← validFast_eq]; decide
+private theorem gradeCheck_of (a : Generator) (hd : delta a = δ) (hh : h a = 3) :
+    gradeCheck (δ + 6) (label a) := by
+  have hh' : (height (label a).1 : ℤ) = 3 := hh
+  refine ⟨by exact_mod_cast hh', ?_, a.property⟩
+  change quantumDegree (label a) - 2 * h a = δ at hd
+  omega
 
-def g51 (i : Fin 12) : TorusLink.Generator := ⟨rawGet list51 i.val, list51_valid i⟩
-def g32 (i : Fin 27) : TorusLink.Generator := ⟨rawGet list32 i.val, list32_valid i⟩
-def g33 (i : Fin 48) : TorusLink.Generator := ⟨rawGet list33 i.val, list33_valid i⟩
-def g13 (i : Fin 26) : TorusLink.Generator := ⟨rawGet list13 i.val, list13_valid i⟩
-def g14 (i : Fin 33) : TorusLink.Generator := ⟨rawGet list14 i.val, list14_valid i⟩
+private def incoming (b : Label) : ZMod 2 :=
+  (source.map fun a => coefficient 1 (label a) b).sum
 
-lemma label_g51 (i : Fin 12) : TorusLink.label (g51 i) = rawLabel list51 i.val := rfl
-lemma label_g32 (i : Fin 27) : TorusLink.label (g32 i) = rawLabel list32 i.val := rfl
-lemma label_g33 (i : Fin 48) : TorusLink.label (g33 i) = rawLabel list33 i.val := rfl
-lemma label_g13 (i : Fin 26) : TorusLink.label (g13 i) = rawLabel list13 i.val := rfl
-lemma label_g14 (i : Fin 33) : TorusLink.label (g14 i) = rawLabel list14 i.val := rfl
+private def pairing (k : ℕ) (a : Label) : ZMod 2 :=
+  (dual.map fun b => coefficient k a (label b)).sum
 
-lemma g51_inj : Function.Injective g51 := by
-  intro i j hij
-  have : rawGet list51 i.val = rawGet list51 j.val := congrArg Subtype.val hij
-  revert i j this; decide
+private def isZeroAtGrade (q : ℤ) (f : Label → ZMod 2) (a : Label) : Bool :=
+  if decide (height a.1 = 3) && decide (quantumDegree a = q) && valid a
+  then decide (f a = 0) else true
 
-lemma g32_inj : Function.Injective g32 := by
-  intro i j hij
-  have : rawGet list32 i.val = rawGet list32 j.val := congrArg Subtype.val hij
-  revert i j this; decide
-
-lemma g33_inj : Function.Injective g33 := by
-  intro i j hij
-  have : rawGet list33 i.val = rawGet list33 j.val := congrArg Subtype.val hij
-  revert i j this; decide
-
-lemma exists_rawGet_of_contains {n : ℕ} (xs : List (Fin 64 × Fin 16)) (hlen : xs.length = n)
-    (p : Fin 64 × Fin 16) (hc : xs.contains p = true) :
-    ∃ i : Fin n, rawGet xs i.val = p := by
-  have hmem : p ∈ xs := List.mem_of_elem_eq_true hc
-  rcases List.getElem_of_mem hmem with ⟨k, hk, rfl⟩
-  refine ⟨⟨k, hlen ▸ hk⟩, ?_⟩
-  simp [rawGet, List.getD_eq_getElem?_getD, hk]
-
-lemma g51_mem : ∀ a : TorusLink.Generator,
-    (TorusLink.delta a = 5 ∧ TorusLink.h a = 1) ↔ ∃ i : Fin 12, g51 i = a := by
-  intro a
-  constructor
-  · rintro ⟨hd, hh⟩
-    rw [← deltaFast_eq] at hd
-    have hc : ∀ p : Fin 64 × Fin 16, validFast (p.1.val, p.2.val) = true →
-        deltaFast p.1.val p.2.val = 5 → (TorusLink.height p.1.val : ℤ) = 1 →
-        list51.contains p = true := by decide +kernel
-    have hv : validFast (a.val.1.val, a.val.2.val) = true := by
-      rw [validFast_eq]; exact a.property
-    rcases exists_rawGet_of_contains list51 rfl a.val (hc a.val hv hd hh) with ⟨i, hi⟩
-    exact ⟨i, Subtype.ext hi⟩
-  · rintro ⟨i, rfl⟩
-    rw [← deltaFast_eq]
-    have hc : ∀ j : Fin 12, deltaFast (rawGet list51 j.val).1.val (rawGet list51 j.val).2.val = 5 ∧
-        (TorusLink.height (rawGet list51 j.val).1.val : ℤ) = 1 := by decide
-    exact hc i
-
-lemma g32_mem : ∀ a : TorusLink.Generator,
-    (TorusLink.delta a = 3 ∧ TorusLink.h a = 2) ↔ ∃ i : Fin 27, g32 i = a := by
-  intro a
-  constructor
-  · rintro ⟨hd, hh⟩
-    rw [← deltaFast_eq] at hd
-    have hc : ∀ p : Fin 64 × Fin 16, validFast (p.1.val, p.2.val) = true →
-        deltaFast p.1.val p.2.val = 3 → (TorusLink.height p.1.val : ℤ) = 2 →
-        list32.contains p = true := by decide +kernel
-    have hv : validFast (a.val.1.val, a.val.2.val) = true := by
-      rw [validFast_eq]; exact a.property
-    rcases exists_rawGet_of_contains list32 rfl a.val (hc a.val hv hd hh) with ⟨i, hi⟩
-    exact ⟨i, Subtype.ext hi⟩
-  · rintro ⟨i, rfl⟩
-    rw [← deltaFast_eq]
-    have hc : ∀ j : Fin 27, deltaFast (rawGet list32 j.val).1.val (rawGet list32 j.val).2.val = 3 ∧
-        (TorusLink.height (rawGet list32 j.val).1.val : ℤ) = 2 := by decide
-    exact hc i
-
-lemma g33_mem : ∀ a : TorusLink.Generator,
-    (TorusLink.delta a = 3 ∧ TorusLink.h a = 3) ↔ ∃ i : Fin 48, g33 i = a := by
-  intro a
-  constructor
-  · rintro ⟨hd, hh⟩
-    rw [← deltaFast_eq] at hd
-    have hc : ∀ p : Fin 64 × Fin 16, validFast (p.1.val, p.2.val) = true →
-        deltaFast p.1.val p.2.val = 3 → (TorusLink.height p.1.val : ℤ) = 3 →
-        list33.contains p = true := by decide +kernel
-    have hv : validFast (a.val.1.val, a.val.2.val) = true := by
-      rw [validFast_eq]; exact a.property
-    rcases exists_rawGet_of_contains list33 rfl a.val (hc a.val hv hd hh) with ⟨i, hi⟩
-    exact ⟨i, Subtype.ext hi⟩
-  · rintro ⟨i, rfl⟩
-    rw [← deltaFast_eq]
-    have hc : ∀ j : Fin 48, deltaFast (rawGet list33 j.val).1.val (rawGet list33 j.val).2.val = 3 ∧
-        (TorusLink.height (rawGet list33 j.val).1.val : ℤ) = 3 := by decide
-    exact hc i
-
-lemma g13_mem : ∀ a : TorusLink.Generator,
-    (TorusLink.delta a = 1 ∧ TorusLink.h a = 3) ↔ ∃ j : Fin 26, g13 j = a := by
-  intro a
-  constructor
-  · rintro ⟨hd, hh⟩
-    rw [← deltaFast_eq] at hd
-    have hc : ∀ p : Fin 64 × Fin 16, validFast (p.1.val, p.2.val) = true →
-        deltaFast p.1.val p.2.val = 1 → (TorusLink.height p.1.val : ℤ) = 3 →
-        list13.contains p = true := by decide +kernel
-    have hv : validFast (a.val.1.val, a.val.2.val) = true := by
-      rw [validFast_eq]; exact a.property
-    rcases exists_rawGet_of_contains list13 rfl a.val (hc a.val hv hd hh) with ⟨j, hj⟩
-    exact ⟨j, Subtype.ext hj⟩
-  · rintro ⟨j, rfl⟩
-    rw [← deltaFast_eq]
-    have hc : ∀ k : Fin 26, deltaFast (rawGet list13 k.val).1.val (rawGet list13 k.val).2.val = 1 ∧
-        (TorusLink.height (rawGet list13 k.val).1.val : ℤ) = 3 := by decide
-    exact hc j
-
-lemma g14_spec : ∀ m : Fin 33, TorusLink.delta (g14 m) = 1 ∧ TorusLink.h (g14 m) = 4 := by
-  intro m
-  rw [← deltaFast_eq]
-  have hc : ∀ k : Fin 33, deltaFast (rawGet list14 k.val).1.val (rawGet list14 k.val).2.val = 1 ∧
-      (TorusLink.height (rawGet list14 k.val).1.val : ℤ) = 4 := by decide
-  exact hc m
-
-lemma cert_circles_len : ∀ I : Fin 64, (TorusLink.circles I.val).length ≤ 4 := by
-  intro I
-  rw [circles_eq_tree]
-  have hc : ∀ J : Fin 64, (circlesTree J.val).length ≤ 4 := by decide
-  exact hc I
-
-lemma cert_M32_13 : ∀ (j : Fin 26) (i : Fin 27),
-    TorusLink.coefficient 1 (TorusLink.label (g32 i)) (TorusLink.label (g13 j)) =
-      b2z (matBit M32_13Rows j.val i.val) := by
-  intro j i
-  rw [← coeffBool_eq, label_g32, label_g13]
-  have hc : ∀ (j' : Fin 26) (i' : Fin 27),
-      coeffBool 1 (rawLabel list32 i'.val) (rawLabel list13 j'.val) =
-        matBit M32_13Rows j'.val i'.val := by decide
-  change (if coeffBool 1 (rawLabel list32 i.val) (rawLabel list13 j.val) then (1 : ZMod 2) else 0) = _
-  rw [hc j i]
-  rfl
-
-lemma cert_M51_32 : ∀ (i : Fin 27) (k : Fin 12),
-    TorusLink.coefficient 1 (TorusLink.label (g51 k)) (TorusLink.label (g32 i)) =
-      b2z (matBit M51_32Rows i.val k.val) := by
-  intro i k
-  rw [← coeffBool_eq, label_g51, label_g32]
-  have hc : ∀ (i' : Fin 27) (k' : Fin 12),
-      coeffBool 1 (rawLabel list51 k'.val) (rawLabel list32 i'.val) =
-        matBit M51_32Rows i'.val k'.val := by decide
-  change (if coeffBool 1 (rawLabel list51 k.val) (rawLabel list32 i.val) then (1 : ZMod 2) else 0) = _
-  rw [hc i k]
-  rfl
-
-lemma cert_d1_rep : ∀ j : Fin 26,
-    ∑ i : Fin 27, b2z (bitAt repMask i.val) * b2z (matBit M32_13Rows j.val i.val) = 0 := by
-  intro j
-  rw [← dotBool_eq_sum 27 (bitAt repMask) (fun i => matBit M32_13Rows j.val i)]
-  have hc : ∀ j' : Fin 26,
-      dotBool 27 (bitAt repMask) (fun i => matBit M32_13Rows j'.val i) = false := by decide
-  rw [hc j]
-  rfl
-
-lemma cert_w_rep :
-    ∑ i : Fin 27, b2z (bitAt wMask i.val) * b2z (bitAt repMask i.val) = 1 := by
-  rw [← dotBool_eq_sum 27 (bitAt wMask) (bitAt repMask)]
-  have hc : dotBool 27 (bitAt wMask) (bitAt repMask) = true := by decide
-  rw [hc]
-  rfl
-
-lemma cert_w_M51 : ∀ k : Fin 12,
-    ∑ i : Fin 27, b2z (bitAt wMask i.val) * b2z (matBit M51_32Rows i.val k.val) = 0 := by
-  intro k
-  rw [← dotBool_eq_sum 27 (bitAt wMask) (fun i => matBit M51_32Rows i k.val)]
-  have hc : ∀ k' : Fin 12,
-      dotBool 27 (bitAt wMask) (fun i => matBit M51_32Rows i k'.val) = false := by decide
-  rw [hc k]
-  rfl
-
-lemma cert_LM_id : ∀ i j : Fin 27,
-    (∑ k : Fin 26, b2z (matBit LRows i.val k.val) * b2z (matBit M32_13Rows k.val j.val)) +
-      (∑ r : Fin 12, b2z (matBit M51_32Rows i.val r.val) * b2z (matBit RRows r.val j.val)) +
-      b2z (bitAt repMask i.val) * b2z (bitAt wMask j.val) =
-      if i = j then (1 : ZMod 2) else 0 := by
-  intro i j
-  rw [← dotBool_eq_sum 26 (fun k => matBit LRows i.val k) (fun k => matBit M32_13Rows k j.val),
-      ← dotBool_eq_sum 12 (fun r => matBit M51_32Rows i.val r) (fun r => matBit RRows r j.val),
-      ← b2z_and, ← b2z_xor, ← b2z_xor]
-  have hc : ∀ i' j' : Fin 27,
-      xor (xor (dotBool 26 (fun k => matBit LRows i'.val k) (fun k => matBit M32_13Rows k j'.val))
-               (dotBool 12 (fun r => matBit M51_32Rows i'.val r) (fun r => matBit RRows r j'.val)))
-          (bitAt repMask i'.val && bitAt wMask j'.val) = decide (i' = j') := by decide +kernel
-  rw [hc i j]
-  by_cases h : i = j <;> simp [b2z, h]
-
-def d2RepMask : ℕ := 4563407874
-
-lemma cert_xi_M33 : ∀ k : Fin 48,
-    ∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-      TorusLink.coefficient 1 (TorusLink.label (g33 k)) (TorusLink.label (g14 m)) = 0 := by
-  intro k
-  have hc : ∀ k' : Fin 48,
-      dotBool 33 (bitAt xiMask)
-        (fun m => if bitAt xiMask m then coeffBool 1 (rawLabel list33 k'.val) (rawLabel list14 m)
-                  else false) = false := by decide +kernel
-  have hs : (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-      TorusLink.coefficient 1 (TorusLink.label (g33 k)) (TorusLink.label (g14 m))) =
-      b2z (dotBool 33 (bitAt xiMask)
-        (fun m => if bitAt xiMask m then coeffBool 1 (rawLabel list33 k.val) (rawLabel list14 m)
-                  else false)) := by
-    rw [dotBool_eq_sum]
-    refine Finset.sum_congr rfl fun m _ => ?_
-    rw [← coeffBool_eq, label_g33, label_g14]
-    by_cases hm : bitAt xiMask m.val
-    · simp only [hm, ↓reduceIte, b2z, one_mul]
-    · simp only [Bool.eq_false_iff.mpr hm, Bool.false_eq_true, ↓reduceIte, b2z, zero_mul]
-  rw [hs, hc k]
-  rfl
-
-def d2RepAt (m : ℕ) : Bool :=
-  dotBool 27 (bitAt repMask)
-    (fun i => if bitAt repMask i then coeffBool 2 (rawLabel list32 i) (rawLabel list14 m) else false)
-
-lemma cert_d2_rep_at : ∀ m : Fin 33,
-    bitAt xiMask m.val = true → d2RepAt m.val = bitAt d2RepMask m.val := by
-  decide +kernel
-
-lemma cert_xi_d2_dot : dotBool 33 (bitAt xiMask) (bitAt d2RepMask) = true := by
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 4000000 in
+private theorem cycle_check : labels.all (isZeroAtGrade 7 incoming) = true := by
   decide
 
-lemma cert_xi_d2_rep :
-    ∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-      (∑ i : Fin 27, b2z (bitAt repMask i.val) *
-        TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m))) = 1 := by
-  have hs : (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-      (∑ i : Fin 27, b2z (bitAt repMask i.val) *
-        TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m)))) =
-      b2z (dotBool 33 (bitAt xiMask) (bitAt d2RepMask)) := by
-    rw [dotBool_eq_sum]
-    refine Finset.sum_congr rfl fun m _ => ?_
-    by_cases hm : bitAt xiMask m.val
-    · have hrow : (∑ i : Fin 27, b2z (bitAt repMask i.val) *
-          TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m))) =
-          b2z (d2RepAt m.val) := by
-        rw [d2RepAt, dotBool_eq_sum]
-        refine Finset.sum_congr rfl fun i _ => ?_
-        rw [← coeffBool_eq, label_g32, label_g14]
-        by_cases hi : bitAt repMask i.val
-        · simp only [hi, ↓reduceIte, b2z, one_mul]
-        · simp only [Bool.eq_false_iff.mpr hi, Bool.false_eq_true, ↓reduceIte, b2z, zero_mul]
-      rw [hrow, cert_d2_rep_at m hm]
-    · simp only [Bool.eq_false_iff.mpr hm, b2z, Bool.false_eq_true, ↓reduceIte, zero_mul]
-  rw [hs, cert_xi_d2_dot]
-  rfl
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 4000000 in
+private theorem cocycle_check : labels.all (isZeroAtGrade 9 (pairing 1)) = true := by
+  decide
 
-lemma basisVector_mem_grading (a : TorusLink.Generator) :
-    TorusLink.basisVector a ∈ TorusLink.grading (TorusLink.delta a) (TorusLink.h a) := by
+set_option maxRecDepth 16384 in
+set_option maxHeartbeats 4000000 in
+private theorem nonzero_check :
+    (source.map fun a => pairing 2 (label a)).sum = 1 := by
+  decide
+
+private theorem zero_at_grade (a : Generator) (q : ℤ) (f : Label → ZMod 2)
+    (hc : labels.all (isZeroAtGrade q f) = true) (ha : gradeCheck q (label a)) :
+    f (label a) = 0 := by
+  have he := List.all_eq_true.mp hc _ (label_mem a)
+  simpa only [isZeroAtGrade, ha.1, ha.2.1, ha.2.2, decide_true, Bool.and_self,
+    if_true, decide_eq_true_eq] using he
+
+private theorem sum_basis (x : Space) : (∑ a : Generator, x a • basisVector a) = x := by
+  classical
+  funext a
+  rw [Finset.sum_apply, Finset.sum_eq_single a]
+  · simp [basisVector]
+  · intro b _ hne
+    simp [basisVector, hne]
+  · simp
+
+private theorem basis_supported (a : Generator) {P : Generator → Prop} (ha : P a) :
+    basisVector a ∈ supported P := by
+  classical
   intro b hb
-  have hne : b ≠ a := by
-    rintro rfl
-    exact hb ⟨rfl, rfl⟩
-  simp [TorusLink.basisVector, hne]
+  have hne : b ≠ a := fun he => hb (he.symm ▸ ha)
+  simp [basisVector, hne]
 
-lemma mem_homological_grading_iff (δ p : ℤ) (x : TorusLink.Space) :
-    x ∈ homological TorusLink.grading δ p ↔
-      ∀ a : TorusLink.Generator, ¬ (TorusLink.delta a = δ ∧ p ≤ TorusLink.h a) → x a = 0 := by
-  constructor
-  · intro hx
-    have hle : homological TorusLink.grading δ p ≤
-        TorusLink.supported fun a => TorusLink.delta a = δ ∧ p ≤ TorusLink.h a := by
-      simp only [homological]
-      refine iSup₂_le fun h hh y hy a ha => ?_
-      exact hy a fun ⟨hd, hph⟩ => ha ⟨hd, by omega⟩
-    exact hle hx
-  · intro hx
-    have hsum : x = ∑ a : TorusLink.Generator, x a • TorusLink.basisVector a := by
-      ext b
-      simp [TorusLink.basisVector, Finset.sum_apply, Pi.single_apply]
-    rw [hsum]
-    refine Submodule.sum_mem _ fun a _ => ?_
-    by_cases ha : TorusLink.delta a = δ ∧ p ≤ TorusLink.h a
-    · refine Submodule.smul_mem _ _ ?_
-      simp only [homological]
-      refine le_iSup₂ (f := fun h _ => TorusLink.grading δ h) (TorusLink.h a) ha.2 ?_
-      rw [← ha.1]
-      exact basisVector_mem_grading a
-    · rw [hx a ha, zero_smul]
+private theorem filtration_eq (δ p : ℤ) :
+    homological grading δ p = supported (fun a => delta a = δ ∧ p ≤ h a) := by
+  apply le_antisymm
+  · apply iSup_le
+    intro j
+    apply iSup_le
+    intro hp x hx a ha
+    exact hx a (fun hj => ha ⟨hj.1, hj.2 ▸ hp⟩)
+  · intro x hx
+    classical
+    rw [← sum_basis x]
+    apply Submodule.sum_mem
+    intro a _
+    by_cases ha : delta a = δ ∧ p ≤ h a
+    · apply Submodule.smul_mem
+      have hle : grading δ (h a) ≤ homological grading δ p :=
+        le_iSup_of_le (h a) (le_iSup_of_le ha.2 le_rfl)
+      exact hle (basis_supported a (show delta a = δ ∧ h a = h a from ⟨ha.1, rfl⟩))
+    · have hz : x a = 0 := hx a ha
+      rw [hz, zero_smul]
       exact Submodule.zero_mem _
 
-lemma sum_subtype_eq_fin {N : ℕ} (g : Fin N → TorusLink.Generator)
-    (hinj : Function.Injective g) (P : TorusLink.Generator → Prop)
-    (hmem : ∀ a, P a ↔ ∃ i, g i = a) (f : TorusLink.Generator → ZMod 2)
-    (hf : ∀ a, ¬ P a → f a = 0) :
-    ∑ a : TorusLink.Generator, f a = ∑ i : Fin N, f (g i) := by
-  have himg : ∑ i : Fin N, f (g i) = ∑ a ∈ Finset.univ.image g, f a := by
-    rw [Finset.sum_image (fun i _ j _ hij => hinj hij)]
-  rw [himg]
-  refine (Finset.sum_subset (Finset.subset_univ _) ?_).symm
-  intro a _ ha
-  refine hf a fun hP => ha ?_
-  rcases (hmem a).mp hP with ⟨i, rfl⟩
-  exact Finset.mem_image_of_mem _ (Finset.mem_univ i)
+private theorem d_basis_zero {d : OMA.S_mo_404473.Differential Space}
+    (hs : ∀ δ p, grading δ p ≤ (homological grading (δ - 2) (p + 1)).comap d)
+    (a b : Generator) (hab : ¬ (delta b = delta a - 2 ∧ h a + 1 ≤ h b)) :
+    d (basisVector a) b = 0 := by
+  have hm : d (basisVector a) ∈ homological grading (delta a - 2) (h a + 1) :=
+    hs _ _ (basis_supported a (show delta a = delta a ∧ h a = h a from ⟨rfl, rfl⟩))
+  rw [filtration_eq] at hm
+  exact hm b hab
 
-lemma d_basis_eq_zero_of (d : S_mo_404473.Differential TorusLink.Space)
-    (hd_grad : ∀ δ p, TorusLink.grading δ p ≤
-      (homological TorusLink.grading (δ - 2) (p + 1)).comap d)
-    (a b : TorusLink.Generator) (hb : ¬ (TorusLink.delta b = TorusLink.delta a - 2 ∧
-      TorusLink.h a + 1 ≤ TorusLink.h b)) :
-    d (TorusLink.basisVector a) b = 0 := by
-  have hmem : d (TorusLink.basisVector a) ∈
-      homological TorusLink.grading (TorusLink.delta a - 2) (TorusLink.h a + 1) :=
-    hd_grad (TorusLink.delta a) (TorusLink.h a) (basisVector_mem_grading a)
-  exact (mem_homological_grading_iff _ _ _).mp hmem b hb
+private theorem sum_map_zero {α : Type*} (l : List α) (f : α → ZMod 2)
+    (hf : ∀ a ∈ l, f a = 0) : (l.map f).sum = 0 := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.map_cons, List.sum_cons]
+    rw [hf a (by simp), ih (fun b hb => hf b (by simp [hb])), add_zero]
 
-lemma d_apply_eq_sum (d : S_mo_404473.Differential TorusLink.Space) (x : TorusLink.Space)
-    (b : TorusLink.Generator) :
-    d x b = ∑ a : TorusLink.Generator, x a * d (TorusLink.basisVector a) b := by
-  have hsum : x = ∑ a : TorusLink.Generator, x a • TorusLink.basisVector a := by
-    ext c
-    simp [TorusLink.basisVector, Finset.sum_apply, Pi.single_apply]
-  conv_lhs => rw [hsum]
-  rw [map_sum, Finset.sum_apply]
-  refine Finset.sum_congr rfl fun a _ => ?_
-  rw [map_smul, Pi.smul_apply, smul_eq_mul]
+private noncomputable def cycle : Space := (source.map basisVector).sum
 
-lemma d_apply_step1 (d : S_mo_404473.Differential TorusLink.Space)
-    (hd_grad : ∀ δ p, TorusLink.grading δ p ≤
-      (homological TorusLink.grading (δ - 2) (p + 1)).comap d)
-    (hd_first : TorusLink.FirstTwo d)
-    {δ p : ℤ} {x : TorusLink.Space} (hx : x ∈ homological TorusLink.grading δ p)
-    {b : TorusLink.Generator} (hbδ : TorusLink.delta b = δ - 2) (hbh : TorusLink.h b = p + 1)
-    {N : ℕ} (g : Fin N → TorusLink.Generator) (hinj : Function.Injective g)
-    (hmem : ∀ a, (TorusLink.delta a = δ ∧ TorusLink.h a = p) ↔ ∃ i, g i = a) :
-    d x b = ∑ i : Fin N, x (g i) *
-      TorusLink.coefficient 1 (TorusLink.label (g i)) (TorusLink.label b) := by
-  rw [d_apply_eq_sum]
-  have hzero : ∀ a : TorusLink.Generator, ¬ (TorusLink.delta a = δ ∧ TorusLink.h a = p) →
-      x a * d (TorusLink.basisVector a) b = 0 := by
+private theorem on_cycle (L : Space →ₗ[ZMod 2] ZMod 2) :
+    L cycle = (source.map fun a => L (basisVector a)).sum := by
+  unfold cycle
+  exact (List.sum_map_hom source basisVector L).symm
+
+private noncomputable def dualMap (bs : List Generator) : Space →ₗ[ZMod 2] ZMod 2 :=
+  (bs.map fun b => LinearMap.proj b).sum
+
+private theorem dualMap_apply (bs : List Generator) (x : Space) :
+    dualMap bs x = (bs.map x).sum := by
+  induction bs with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [dualMap, List.map_cons, List.sum_cons, LinearMap.add_apply,
+      LinearMap.proj_apply]
+    rw [← ih]
+    rfl
+
+private theorem in_cycles {d : OMA.S_mo_404473.Differential Space}
+    (hs : ∀ δ p, grading δ p ≤ (homological grading (δ - 2) (p + 1)).comap d)
+    (hc : FirstTwo d) : cycle ∈ (page (homological grading) d 3 2 2).cycles := by
+  change cycle ∈ homological grading 3 2 ∧ d cycle ∈ homological grading (3 - 2) (2 + 2)
+  rw [filtration_eq, filtration_eq]
+  constructor
+  · intro b hb
+    rw [show cycle b = (LinearMap.proj b : Space →ₗ[ZMod 2] ZMod 2) cycle from rfl,
+      on_cycle]
+    apply sum_map_zero
     intro a ha
-    by_cases hxa : TorusLink.delta a = δ ∧ p ≤ TorusLink.h a
-    · have hdb : d (TorusLink.basisVector a) b = 0 := by
-        apply d_basis_eq_zero_of d hd_grad a b
-        intro ⟨_, hh⟩
-        apply ha
-        exact ⟨hxa.1, by omega⟩
-      rw [hdb, mul_zero]
-    · rw [(mem_homological_grading_iff _ _ _).mp hx a hxa, zero_mul]
-  rw [sum_subtype_eq_fin g hinj (fun a => TorusLink.delta a = δ ∧ TorusLink.h a = p) hmem _ hzero]
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rcases (hmem (g i)).mpr ⟨i, rfl⟩ with ⟨haδ, hah⟩
-  congr 1
-  exact hd_first 1 (Or.inl rfl) (g i) b (by omega) (by omega)
+    exact basis_supported a (P := fun c => delta c = 3 ∧ 2 ≤ h c)
+      ⟨(source_grade a ha).1, by rw [(source_grade a ha).2]⟩ b hb
+  · intro b hb
+    rw [show d cycle b = ((LinearMap.proj b).comp d) cycle from rfl, on_cycle]
+    by_cases hgrade : delta b = 1 ∧ h b = 3
+    · change (source.map fun a => d (basisVector a) b).sum = 0
+      have he : (source.map fun a => d (basisVector a) b) =
+          source.map (fun a => coefficient 1 (label a) (label b)) := by
+        apply List.map_congr_left
+        intro a ha
+        obtain ⟨haδ, hah⟩ := source_grade a ha
+        exact hc 1 (Or.inl rfl) a b (by omega) (by omega)
+      rw [he]
+      exact zero_at_grade b 7 incoming cycle_check (gradeCheck_of b hgrade.1 hgrade.2)
+    · apply sum_map_zero
+      intro a ha
+      apply d_basis_zero hs
+      obtain ⟨haδ, hah⟩ := source_grade a ha
+      simp only [haδ, hah] at *
+      omega
 
-lemma d_apply_step2 (d : S_mo_404473.Differential TorusLink.Space)
-    (hd_grad : ∀ δ p, TorusLink.grading δ p ≤
-      (homological TorusLink.grading (δ - 2) (p + 1)).comap d)
-    (hd_first : TorusLink.FirstTwo d)
-    {δ p : ℤ} {x : TorusLink.Space} (hx : x ∈ homological TorusLink.grading δ p)
-    {b : TorusLink.Generator} (hbδ : TorusLink.delta b = δ - 2) (hbh : TorusLink.h b = p + 2)
-    {N₁ N₂ : ℕ}
-    (g₁ : Fin N₁ → TorusLink.Generator) (hinj₁ : Function.Injective g₁)
-    (hmem₁ : ∀ a, (TorusLink.delta a = δ ∧ TorusLink.h a = p) ↔ ∃ i, g₁ i = a)
-    (g₂ : Fin N₂ → TorusLink.Generator) (hinj₂ : Function.Injective g₂)
-    (hmem₂ : ∀ a, (TorusLink.delta a = δ ∧ TorusLink.h a = p + 1) ↔ ∃ i, g₂ i = a) :
-    d x b =
-      (∑ i : Fin N₁, x (g₁ i) *
-        TorusLink.coefficient 2 (TorusLink.label (g₁ i)) (TorusLink.label b)) +
-      (∑ i : Fin N₂, x (g₂ i) *
-        TorusLink.coefficient 1 (TorusLink.label (g₂ i)) (TorusLink.label b)) := by
-  rw [d_apply_eq_sum]
-  have hsplit : ∀ a : TorusLink.Generator,
-      x a * d (TorusLink.basisVector a) b =
-        (if TorusLink.delta a = δ ∧ TorusLink.h a = p then
-          x a * d (TorusLink.basisVector a) b else 0) +
-        (if TorusLink.delta a = δ ∧ TorusLink.h a = p + 1 then
-          x a * d (TorusLink.basisVector a) b else 0) := by
-    intro a
-    by_cases h1 : TorusLink.delta a = δ ∧ TorusLink.h a = p
-    · simp [h1]
-    · by_cases h2 : TorusLink.delta a = δ ∧ TorusLink.h a = p + 1
-      · simp [h2]
-      · simp only [h1, h2, ↓reduceIte, add_zero]
-        by_cases hxa : TorusLink.delta a = δ ∧ p ≤ TorusLink.h a
-        · have hdb : d (TorusLink.basisVector a) b = 0 := by
-            apply d_basis_eq_zero_of d hd_grad a b
-            intro ⟨_, hh⟩
-            have hle : TorusLink.h a = p ∨ TorusLink.h a = p + 1 := by omega
-            rcases hle with hEq | hEq
-            · exact h1 ⟨hxa.1, hEq⟩
-            · exact h2 ⟨hxa.1, hEq⟩
-          rw [hdb, mul_zero]
-        · rw [(mem_homological_grading_iff _ _ _).mp hx a hxa, zero_mul]
-  rw [Finset.sum_congr rfl fun a _ => hsplit a, Finset.sum_add_distrib]
-  refine congrArg₂ (· + ·) ?_ ?_
-  · rw [sum_subtype_eq_fin g₁ hinj₁ (fun a => TorusLink.delta a = δ ∧ TorusLink.h a = p) hmem₁]
-    · refine Finset.sum_congr rfl fun i _ => ?_
-      rcases (hmem₁ (g₁ i)).mpr ⟨i, rfl⟩ with ⟨haδ, hah⟩
-      rw [if_pos ⟨haδ, hah⟩]
-      congr 1
-      exact hd_first 2 (Or.inr rfl) (g₁ i) b (by omega) (by omega)
-    · intro a ha
-      rw [if_neg ha]
-  · rw [sum_subtype_eq_fin g₂ hinj₂ (fun a => TorusLink.delta a = δ ∧ TorusLink.h a = p + 1) hmem₂]
-    · refine Finset.sum_congr rfl fun i _ => ?_
-      rcases (hmem₂ (g₂ i)).mpr ⟨i, rfl⟩ with ⟨haδ, hah⟩
-      rw [if_pos ⟨haδ, hah⟩]
-      congr 1
-      exact hd_first 1 (Or.inl rfl) (g₂ i) b (by omega) (by omega)
-    · intro a ha
-      rw [if_neg ha]
+private theorem nonzero_on_cycle {d : OMA.S_mo_404473.Differential Space} (hc : FirstTwo d) :
+    ((dualMap dual).comp d) cycle = 1 := by
+  rw [on_cycle]
+  have he : (source.map fun a => ((dualMap dual).comp d) (basisVector a)) =
+      source.map (fun a => pairing 2 (label a)) := by
+    apply List.map_congr_left
+    intro a ha
+    change dualMap dual (d (basisVector a)) = _
+    rw [dualMap_apply]
+    apply congrArg List.sum
+    apply List.map_congr_left
+    intro b hb
+    obtain ⟨haδ, hah⟩ := source_grade a ha
+    obtain ⟨hbδ, hbh⟩ := dual_grade b hb
+    exact hc 2 (Or.inr rfl) a b (by omega) (by omega)
+  rw [he]
+  exact nonzero_check
 
-lemma decomp_of_M32_zero (x2 : Fin 27 → ZMod 2)
-    (hx : ∀ k : Fin 26, ∑ j : Fin 27, x2 j * b2z (matBit M32_13Rows k.val j.val) = 0)
-    (i : Fin 27) :
-    x2 i = (∑ r : Fin 12,
-        (∑ j : Fin 27, b2z (matBit RRows r.val j.val) * x2 j) *
-          b2z (matBit M51_32Rows i.val r.val)) +
-      (∑ j : Fin 27, b2z (bitAt wMask j.val) * x2 j) * b2z (bitAt repMask i.val) := by
-  have h1 : x2 i = ∑ j : Fin 27, (if i = j then (1 : ZMod 2) else 0) * x2 j := by
-    simp [Finset.sum_ite_eq]
-  have h2 : (∑ j : Fin 27, (if i = j then (1 : ZMod 2) else 0) * x2 j) =
-      ∑ j : Fin 27,
-        ((∑ k : Fin 26, b2z (matBit LRows i.val k.val) * b2z (matBit M32_13Rows k.val j.val)) +
-          (∑ r : Fin 12, b2z (matBit M51_32Rows i.val r.val) * b2z (matBit RRows r.val j.val)) +
-          b2z (bitAt repMask i.val) * b2z (bitAt wMask j.val)) * x2 j := by
-    refine Finset.sum_congr rfl fun j _ => by rw [cert_LM_id i j]
-  have h3 : (∑ j : Fin 27,
-        ((∑ k : Fin 26, b2z (matBit LRows i.val k.val) * b2z (matBit M32_13Rows k.val j.val)) +
-          (∑ r : Fin 12, b2z (matBit M51_32Rows i.val r.val) * b2z (matBit RRows r.val j.val)) +
-          b2z (bitAt repMask i.val) * b2z (bitAt wMask j.val)) * x2 j) =
-      (∑ k : Fin 26, b2z (matBit LRows i.val k.val) *
-          (∑ j : Fin 27, x2 j * b2z (matBit M32_13Rows k.val j.val))) +
-        (∑ r : Fin 12, (∑ j : Fin 27, b2z (matBit RRows r.val j.val) * x2 j) *
-          b2z (matBit M51_32Rows i.val r.val)) +
-        (∑ j : Fin 27, b2z (bitAt wMask j.val) * x2 j) * b2z (bitAt repMask i.val) := by
-    have hsplit : (∑ j : Fin 27,
-        ((∑ k : Fin 26, b2z (matBit LRows i.val k.val) * b2z (matBit M32_13Rows k.val j.val)) +
-          (∑ r : Fin 12, b2z (matBit M51_32Rows i.val r.val) * b2z (matBit RRows r.val j.val)) +
-          b2z (bitAt repMask i.val) * b2z (bitAt wMask j.val)) * x2 j) =
-        (∑ j : Fin 27, (∑ k : Fin 26, b2z (matBit LRows i.val k.val) * b2z (matBit M32_13Rows k.val j.val)) * x2 j) +
-        (∑ j : Fin 27, (∑ r : Fin 12, b2z (matBit M51_32Rows i.val r.val) * b2z (matBit RRows r.val j.val)) * x2 j) +
-        (∑ j : Fin 27, (b2z (bitAt repMask i.val) * b2z (bitAt wMask j.val)) * x2 j) := by
-      rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rw [add_mul, add_mul]
-    rw [hsplit]
-    refine congrArg₂ (· + ·) (congrArg₂ (· + ·) ?_ ?_) ?_
-    · rw [Finset.sum_congr rfl fun j _ => Finset.sum_mul .., Finset.sum_comm]
-      refine Finset.sum_congr rfl fun k _ => ?_
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rw [mul_assoc, mul_comm (b2z (matBit M32_13Rows k.val j.val)) (x2 j)]
-    · rw [Finset.sum_congr rfl fun j _ => Finset.sum_mul .., Finset.sum_comm]
-      refine Finset.sum_congr rfl fun r _ => ?_
-      rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rw [mul_assoc, mul_comm (b2z (matBit RRows r.val j.val)) (x2 j),
-          mul_comm (b2z (matBit M51_32Rows i.val r.val)) (x2 j * b2z (matBit RRows r.val j.val)),
-          mul_assoc, mul_comm (x2 j)]
-    · rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rw [mul_assoc, mul_comm (b2z (bitAt wMask j.val)) (x2 j),
-          mul_comm (b2z (bitAt repMask i.val)) (x2 j * b2z (bitAt wMask j.val)),
-          mul_assoc, mul_comm (x2 j)]
-  have hzero : (∑ k : Fin 26, b2z (matBit LRows i.val k.val) *
-      (∑ j : Fin 27, x2 j * b2z (matBit M32_13Rows k.val j.val))) = 0 := by
-    refine Finset.sum_eq_zero fun k _ => ?_
-    rw [hx k, mul_zero]
-  rw [h1, h2, h3, hzero, zero_add]
+private theorem vanishes_above {d : OMA.S_mo_404473.Differential Space}
+    (hs : ∀ δ p, grading δ p ≤ (homological grading (δ - 2) (p + 1)).comap d)
+    (hc : FirstTwo d) {x : Space} (hx : x ∈ homological grading 3 3) :
+    ((dualMap dual).comp d) x = 0 := by
+  rw [filtration_eq] at hx
+  rw [← sum_basis x, map_sum]
+  apply Finset.sum_eq_zero
+  intro a _
+  rw [map_smul, smul_eq_mul]
+  by_cases ha : delta a = 3 ∧ 3 ≤ h a
+  · apply mul_eq_zero.mpr
+    right
+    change dualMap dual (d (basisVector a)) = 0
+    rw [dualMap_apply]
+    by_cases ha3 : h a = 3
+    · have he : (dual.map fun b => d (basisVector a) b) =
+          dual.map (fun b => coefficient 1 (label a) (label b)) := by
+        apply List.map_congr_left
+        intro b hb
+        obtain ⟨hbδ, hbh⟩ := dual_grade b hb
+        exact hc 1 (Or.inl rfl) a b (by omega) (by omega)
+      rw [he]
+      exact zero_at_grade a 9 (pairing 1) cocycle_check (gradeCheck_of a ha.1 ha3)
+    · apply sum_map_zero
+      intro b hb
+      apply d_basis_zero hs
+      obtain ⟨hbδ, hbh⟩ := dual_grade b hb
+      omega
+  · have hzero : x a = 0 := hx a ha
+    rw [hzero, zero_mul]
 
-noncomputable def repVec : TorusLink.Space :=
-  ∑ i : Fin 27, b2z (bitAt repMask i.val) • TorusLink.basisVector (g32 i)
-
-lemma repVec_at (i : Fin 27) : repVec (g32 i) = b2z (bitAt repMask i.val) := by
-  simp only [repVec, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, TorusLink.basisVector,
-    Pi.single_apply]
-  rw [Finset.sum_eq_single i]
-  · simp
-  · intro j _ hji
-    have hne : g32 i ≠ g32 j := fun h => hji (g32_inj h).symm
-    simp [hne]
-  · intro hi; exact absurd (Finset.mem_univ i) hi
-
-lemma repVec_mem_grading : repVec ∈ TorusLink.grading 3 2 := by
-  refine Submodule.sum_mem _ fun i _ => Submodule.smul_mem _ _ ?_
-  rcases (g32_mem (g32 i)).mpr ⟨i, rfl⟩ with ⟨hd, hh⟩
-  rw [← hd, ← hh]
-  exact basisVector_mem_grading (g32 i)
-
-lemma repVec_mem_hom : repVec ∈ homological TorusLink.grading 3 2 := by
-  simp only [homological]
-  exact le_iSup₂ (f := fun h _ => TorusLink.grading 3 h) (2 : ℤ) (le_refl 2) repVec_mem_grading
-
-lemma repVec_cyc (d : S_mo_404473.Differential TorusLink.Space)
-    (hd_grad : ∀ δ p, TorusLink.grading δ p ≤
-      (homological TorusLink.grading (δ - 2) (p + 1)).comap d)
-    (hd_first : TorusLink.FirstTwo d) :
-    repVec ∈ (page (homological TorusLink.grading) d 3 2 2).cycles := by
-  refine ⟨repVec_mem_hom, ?_⟩
-  have hrep_d_grad : d repVec ∈ homological TorusLink.grading 1 3 := hd_grad 3 2 repVec_mem_grading
-  change d repVec ∈ homological TorusLink.grading 1 4
-  rw [mem_homological_grading_iff]
-  intro b hb
-  by_cases hb1 : TorusLink.delta b = 1 ∧ 3 ≤ TorusLink.h b
-  · have hbh : TorusLink.h b = 3 := by omega
-    rcases (g13_mem b).mp ⟨hb1.1, hbh⟩ with ⟨j, rfl⟩
-    rw [d_apply_step1 d hd_grad hd_first repVec_mem_hom hb1.1 hbh g32 g32_inj g32_mem]
-    simp_rw [repVec_at, cert_M32_13]
-    exact cert_d1_rep j
-  · exact (mem_homological_grading_iff _ _ _).mp hrep_d_grad b hb1
-
-lemma repVec_not_bd (d : S_mo_404473.Differential TorusLink.Space)
-    (hd_grad : ∀ δ p, TorusLink.grading δ p ≤
-      (homological TorusLink.grading (δ - 2) (p + 1)).comap d)
-    (hd_first : TorusLink.FirstTwo d) :
-    repVec ∉ (page (homological TorusLink.grading) d 3 2 2).boundaries := by
-  let wFunc : TorusLink.Space → ZMod 2 :=
-    fun x => ∑ i : Fin 27, b2z (bitAt wMask i.val) * x (g32 i)
-  have hw_add : ∀ x y, wFunc (x + y) = wFunc x + wFunc y := by
-    intro x y
-    simp only [wFunc, Pi.add_apply, mul_add, Finset.sum_add_distrib]
-  have hw_high : ∀ z ∈ homological TorusLink.grading 3 3, wFunc z = 0 := by
+private theorem rank_drop (A B : PageData Space)
+    (hBA : B.cycles ≤ A.cycles)
+    (hRel : ∀ x ∈ B.cycles, x ∈ A.boundaries → x ∈ B.boundaries)
+    (L : Space →ₗ[ZMod 2] ZMod 2)
+    (hA : A.boundaries ≤ L.ker) (hB : B.cycles ≤ L.ker)
+    (x : A.cycles) (hx : L x = 1) :
+    Module.finrank (ZMod 2) B.Page < Module.finrank (ZMod 2) A.Page := by
+  classical
+  let i : B.cycles →ₗ[ZMod 2] A.cycles := Submodule.inclusion hBA
+  let q : B.cycles →ₗ[ZMod 2] A.Page := A.relations.mkQ.comp i
+  have hker : q.ker ≤ B.relations := by
     intro z hz
-    simp only [wFunc]
-    refine Finset.sum_eq_zero fun i _ => ?_
-    rcases (g32_mem (g32 i)).mpr ⟨i, rfl⟩ with ⟨hd, hh⟩
-    have hz0 : z (g32 i) = 0 :=
-      (mem_homological_grading_iff _ _ _).mp hz (g32 i) (by omega)
-    rw [hz0, mul_zero]
-  have hw_dy : ∀ y ∈ homological TorusLink.grading 5 1, wFunc (d y) = 0 := by
-    intro y hy
-    simp only [wFunc]
-    have hdy : ∀ i : Fin 27, d y (g32 i) =
-        ∑ k : Fin 12, y (g51 k) * b2z (matBit M51_32Rows i.val k.val) := by
-      intro i
-      rcases (g32_mem (g32 i)).mpr ⟨i, rfl⟩ with ⟨hd, hh⟩
-      rw [d_apply_step1 d hd_grad hd_first hy (by omega) (by omega) g51 g51_inj g51_mem]
-      simp_rw [cert_M51_32]
-    simp_rw [hdy, Finset.mul_sum]
-    rw [Finset.sum_comm]
-    refine Finset.sum_eq_zero fun k _ => ?_
-    have hpull : (∑ i : Fin 27, b2z (bitAt wMask i.val) *
-        (y (g51 k) * b2z (matBit M51_32Rows i.val k.val))) =
-        y (g51 k) * ∑ i : Fin 27, b2z (bitAt wMask i.val) * b2z (matBit M51_32Rows i.val k.val) := by
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [mul_left_comm]
-    rw [hpull, cert_w_M51 k, mul_zero]
-  have hw_bd : ∀ v ∈ (page (homological TorusLink.grading) d 3 2 2).boundaries,
-      wFunc v = 0 := by
-    intro v hv
-    simp only [page] at hv
-    rcases Submodule.mem_sup.mp hv with ⟨z, hz, dy, hdy, rfl⟩
-    rcases Submodule.mem_map.mp hdy with ⟨y, hy, rfl⟩
-    rw [hw_add, hw_high z hz.1, hw_dy y hy.1, add_zero]
-  intro hmem
-  have h0 : wFunc repVec = 0 := hw_bd repVec hmem
-  have h1 : wFunc repVec = 1 := by
-    simp only [wFunc]
-    simp_rw [repVec_at]
-    exact cert_w_rep
-  rw [h1] at h0
-  exact absurd h0 (by decide)
+    apply hRel z z.property
+    have hh : A.relations.mkQ (i z) = 0 := LinearMap.mem_ker.mp hz
+    rw [← LinearMap.mem_ker, Submodule.ker_mkQ] at hh
+    exact hh
+  let f : A.Page →ₗ[ZMod 2] ZMod 2 :=
+    A.relations.liftQ (L.comp A.cycles.subtype) fun _ hz => hA hz
+  have hf (z : A.cycles) : f (A.relations.mkQ z) = L z := rfl
+  have hproper : q.range < ⊤ := by
+    refine lt_of_le_of_ne le_top ?_
+    intro he
+    have hmem : A.relations.mkQ x ∈ q.range := by rw [he]; trivial
+    obtain ⟨z, hz⟩ := hmem
+    have hh : f (q z) = 0 := by
+      rw [show q z = A.relations.mkQ (i z) from rfl, hf]
+      exact hB z.property
+    rw [hz, hf, hx] at hh
+    exact one_ne_zero hh
+  have hr := Submodule.finrank_lt_finrank_of_lt hproper
+  rw [(Submodule.topEquiv : (⊤ : Submodule (ZMod 2) A.Page) ≃ₗ[ZMod 2] A.Page).finrank_eq] at hr
+  have hd := q.finrank_range_add_finrank_ker
+  have hq := B.relations.finrank_quotient_add_finrank
+  change Module.finrank (ZMod 2) B.Page + _ = _ at hq
+  have hk := Submodule.finrank_mono hker
+  omega
 
-lemma h3_page_eq_zero (d : S_mo_404473.Differential TorusLink.Space)
-    (hd2 : ∀ x, d (d x) = 0)
-    (hd_grad : ∀ δ p, TorusLink.grading δ p ≤
-      (homological TorusLink.grading (δ - 2) (p + 1)).comap d)
-    (hd_first : TorusLink.FirstTwo d)
-    (q : (page (homological TorusLink.grading) d 3 2 3).Page) : q = 0 := by
-  refine Quotient.ind' (fun ⟨x, hx⟩ => ?_) q
-  change Submodule.Quotient.mk ⟨x, hx⟩ = (0 : (page (homological TorusLink.grading) d 3 2 3).Page)
-  rw [Submodule.Quotient.mk_eq_zero]
-  change x ∈ (page (homological TorusLink.grading) d 3 2 3).boundaries
-  have hx32 : x ∈ homological TorusLink.grading 3 2 := hx.1
-  have hdx15 : d x ∈ homological TorusLink.grading 1 5 := hx.2
-  have hM32_x : ∀ j : Fin 26,
-      ∑ i : Fin 27, x (g32 i) * b2z (matBit M32_13Rows j.val i.val) = 0 := by
-    intro j
-    rcases (g13_mem (g13 j)).mpr ⟨j, rfl⟩ with ⟨hd, hh⟩
-    have h0 : d x (g13 j) = 0 :=
-      (mem_homological_grading_iff _ _ _).mp hdx15 (g13 j) (by omega)
-    rw [d_apply_step1 d hd_grad hd_first hx32 (by omega) (by omega) g32 g32_inj g32_mem] at h0
-    simp_rw [cert_M32_13] at h0
-    exact h0
-  let x2 : Fin 27 → ZMod 2 := fun i => x (g32 i)
-  let rVec : Fin 12 → ZMod 2 := fun r =>
-    ∑ j : Fin 27, b2z (matBit RRows r.val j.val) * x2 j
-  let c : ZMod 2 := ∑ j : Fin 27, b2z (bitAt wMask j.val) * x2 j
-  have hx2_decomp : ∀ i : Fin 27,
-      x2 i = (∑ r : Fin 12, rVec r * b2z (matBit M51_32Rows i.val r.val)) +
-        c * b2z (bitAt repMask i.val) := decomp_of_M32_zero x2 hM32_x
-  let u : TorusLink.Space :=
-    ∑ r : Fin 12, rVec r • TorusLink.basisVector (g51 r)
-  have hu_mem_51 : u ∈ TorusLink.grading 5 1 := by
-    refine Submodule.sum_mem _ fun r _ => Submodule.smul_mem _ _ ?_
-    rcases (g51_mem (g51 r)).mpr ⟨r, rfl⟩ with ⟨hd, hh⟩
-    rw [← hd, ← hh]
-    exact basisVector_mem_grading (g51 r)
-  have hu_hom_51 : u ∈ homological TorusLink.grading 5 1 := by
-    simp only [homological]
-    exact le_iSup₂ (f := fun h _ => TorusLink.grading 5 h) (1 : ℤ) (le_refl 1) hu_mem_51
-  have hu_hom_50 : u ∈ homological TorusLink.grading 5 0 :=
-    homological_antitone TorusLink.grading 5 (by omega) hu_hom_51
-  have hdu_hom_32 : d u ∈ homological TorusLink.grading 3 2 := by
-    have h := hd_grad 5 1 hu_mem_51
-    simpa using h
-  have hdu_bd : d u ∈ (page (homological TorusLink.grading) d 3 2 3).boundaries := by
-    simp only [page]
-    refine Submodule.mem_sup_right ?_
-    exact Submodule.mem_map_of_mem ⟨hu_hom_50, hdu_hom_32⟩
-  have hu_at : ∀ r : Fin 12, u (g51 r) = rVec r := by
-    intro r
-    simp only [u, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, TorusLink.basisVector,
-      Pi.single_apply]
-    rw [Finset.sum_eq_single r]
-    · simp
-    · intro s _ hsr
-      have hne : g51 r ≠ g51 s := fun h => hsr (g51_inj h).symm
-      simp [hne]
-    · intro hr; exact absurd (Finset.mem_univ r) hr
-  have hdu_at : ∀ i : Fin 27,
-      d u (g32 i) = ∑ r : Fin 12, rVec r * b2z (matBit M51_32Rows i.val r.val) := by
-    intro i
-    rcases (g32_mem (g32 i)).mpr ⟨i, rfl⟩ with ⟨hd, hh⟩
-    rw [d_apply_step1 d hd_grad hd_first hu_hom_51 (by omega) (by omega) g51 g51_inj g51_mem]
-    simp_rw [hu_at, cert_M51_32]
-  let x' : TorusLink.Space := x - d u
-  have hx'_32 : x' ∈ homological TorusLink.grading 3 2 :=
-    Submodule.sub_mem _ hx32 hdu_hom_32
-  have hdx'_15 : d x' ∈ homological TorusLink.grading 1 5 := by
-    have hdx' : d x' = d x := by
-      simp only [x', map_sub, hd2 u, sub_zero]
-    rw [hdx']
-    exact hdx15
-  have hx'_at : ∀ i : Fin 27, x' (g32 i) = c * b2z (bitAt repMask i.val) := by
-    intro i
-    change x (g32 i) - d u (g32 i) = c * b2z (bitAt repMask i.val)
-    rw [show x (g32 i) = x2 i from rfl, hx2_decomp i, hdu_at i, add_sub_cancel_left]
-  have hc_eq : c = 0 := by
-    have hsum0 : ∑ m : Fin 33, b2z (bitAt xiMask m.val) * d x' (g14 m) = 0 := by
-      refine Finset.sum_eq_zero fun m _ => ?_
-      rcases g14_spec m with ⟨hd, hh⟩
-      have h0 : d x' (g14 m) = 0 :=
-        (mem_homological_grading_iff _ _ _).mp hdx'_15 (g14 m) (by omega)
-      rw [h0, mul_zero]
-    have hdx'_14 : ∀ m : Fin 33, d x' (g14 m) =
-        c * (∑ i : Fin 27, b2z (bitAt repMask i.val) *
-          TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m))) +
-        ∑ k : Fin 48, x' (g33 k) *
-          TorusLink.coefficient 1 (TorusLink.label (g33 k)) (TorusLink.label (g14 m)) := by
-      intro m
-      rcases g14_spec m with ⟨hd, hh⟩
-      rw [d_apply_step2 d hd_grad hd_first hx'_32 (by omega) (by omega)
-        g32 g32_inj g32_mem g33 g33_inj g33_mem]
-      refine congrArg (· + _) ?_
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [hx'_at i, mul_assoc]
-    have hsum1 : ∑ m : Fin 33, b2z (bitAt xiMask m.val) * d x' (g14 m) =
-        (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-          (c * ∑ i : Fin 27, b2z (bitAt repMask i.val) *
-            TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m)))) +
-        (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-          ∑ k : Fin 48, x' (g33 k) *
-            TorusLink.coefficient 1 (TorusLink.label (g33 k)) (TorusLink.label (g14 m))) := by
-      rw [← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun m _ => ?_
-      rw [hdx'_14 m, mul_add]
-    rw [hsum1] at hsum0
-    have hterm1 : (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-        (c * ∑ i : Fin 27, b2z (bitAt repMask i.val) *
-          TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m)))) = c := by
-      have hpull : (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-          (c * ∑ i : Fin 27, b2z (bitAt repMask i.val) *
-            TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m)))) =
-          c * ∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-            (∑ i : Fin 27, b2z (bitAt repMask i.val) *
-              TorusLink.coefficient 2 (TorusLink.label (g32 i)) (TorusLink.label (g14 m))) := by
-        rw [Finset.mul_sum]
-        refine Finset.sum_congr rfl fun m _ => ?_
-        rw [mul_left_comm]
-      rw [hpull, cert_xi_d2_rep, mul_one]
-    have hterm2 : (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-        ∑ k : Fin 48, x' (g33 k) *
-          TorusLink.coefficient 1 (TorusLink.label (g33 k)) (TorusLink.label (g14 m))) = 0 := by
-      rw [Finset.sum_congr rfl fun m _ => Finset.mul_sum .., Finset.sum_comm]
-      refine Finset.sum_eq_zero fun k _ => ?_
-      have hpull : (∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-          (x' (g33 k) *
-            TorusLink.coefficient 1 (TorusLink.label (g33 k)) (TorusLink.label (g14 m)))) =
-          x' (g33 k) * ∑ m : Fin 33, b2z (bitAt xiMask m.val) *
-            TorusLink.coefficient 1 (TorusLink.label (g33 k)) (TorusLink.label (g14 m)) := by
-        rw [Finset.mul_sum]
-        refine Finset.sum_congr rfl fun m _ => ?_
-        rw [mul_left_comm]
-      rw [hpull, cert_xi_M33 k, mul_zero]
-    rw [hterm1, hterm2, add_zero] at hsum0
-    exact hsum0
-  have hx'_33 : x' ∈ homological TorusLink.grading 3 3 := by
-    rw [mem_homological_grading_iff]
-    intro a ha
-    by_cases ha32 : TorusLink.delta a = 3 ∧ 2 ≤ TorusLink.h a
-    · have hah : TorusLink.h a = 2 := by omega
-      rcases (g32_mem a).mp ⟨ha32.1, hah⟩ with ⟨i, rfl⟩
-      rw [hx'_at i, hc_eq, zero_mul]
-    · exact (mem_homological_grading_iff _ _ _).mp hx'_32 a ha32
-  have hx'_bd : x' ∈ (page (homological TorusLink.grading) d 3 2 3).boundaries := by
-    simp only [page]
-    exact Submodule.mem_sup_left ⟨hx'_33, hdx'_15⟩
-  have hx_eq : x = x' + d u := by simp [x']
-  rw [hx_eq]
-  exact Submodule.add_mem _ hx'_bd hdu_bd
+set_option maxRecDepth 16384 in
+private theorem circle_count_check :
+    (List.range 64).all (fun I => decide ((circles I).length ≤ 4)) = true := by
+  decide
 
-lemma h2_ne_zero (d : S_mo_404473.Differential TorusLink.Space)
-    (hd_grad : ∀ δ p, TorusLink.grading δ p ≤
-      (homological TorusLink.grading (δ - 2) (p + 1)).comap d)
-    (hd_first : TorusLink.FirstTwo d) :
-    ∃ x : (page (homological TorusLink.grading) d 3 2 2).Page, x ≠ 0 := by
-  have hcyc := repVec_cyc d hd_grad hd_first
-  have hnotbd := repVec_not_bd d hd_grad hd_first
-  refine ⟨Submodule.Quotient.mk ⟨repVec, hcyc⟩, ?_⟩
-  intro heq
-  change Submodule.Quotient.mk ⟨repVec, hcyc⟩ =
-    (0 : (page (homological TorusLink.grading) d 3 2 2).Page) at heq
-  rw [Submodule.Quotient.mk_eq_zero] at heq
-  exact hnotbd heq
-
-lemma torusLinkComparison : TorusLinkComparison := by
-  refine ⟨cert_circles_len, fun d hd2 hd_grad hd_first => ?_⟩
-  have hQ_eq : page (quantum TorusLink.grading) d 3 7 2 =
-      page (homological TorusLink.grading) d 3 2 2 := by
-    have h := page_quantum_even_eq_homological TorusLink.grading d 3 2 1
-    norm_num at h
-    exact h
+private theorem torus_link_comparison : TorusLinkComparison := by
+  constructor
+  · intro I
+    exact of_decide_eq_true (List.all_eq_true.mp circle_count_check I.val
+      (List.mem_range.mpr I.isLt))
+  intro d hd hs hc
+  let F := homological grading
+  let A := page F d 3 2 2
+  let B := page F d 3 2 3
+  let L := (dualMap dual).comp d
+  have hBA : B.cycles ≤ A.cycles := by
+    apply inf_le_inf_left
+    exact Submodule.comap_mono (homological_antitone _ _ (by norm_num))
+  have hRel : ∀ x ∈ B.cycles, x ∈ A.boundaries → x ∈ B.boundaries := by
+    intro x hx hxA
+    obtain ⟨y, hy, z, hz, rfl⟩ := Submodule.mem_sup.mp hxA
+    obtain ⟨w, hw, rfl⟩ := Submodule.mem_map.mp hz
+    have hy' : d y ∈ F (3 - 2) (2 + 3) := by
+      have hsum := hx.2
+      change d (y + d w) ∈ F (3 - 2) (2 + 3) at hsum
+      rwa [map_add, hd, add_zero] at hsum
+    have hw' : w ∈ F (3 + 2) (2 - 3 + 1) :=
+      homological_antitone _ _ (by norm_num) hw.1
+    apply Submodule.add_mem
+    · exact Submodule.mem_sup_left ⟨hy.1, hy'⟩
+    · exact Submodule.mem_sup_right (Submodule.mem_map.mpr ⟨w, ⟨hw', hw.2⟩, rfl⟩)
+  have hA : A.boundaries ≤ L.ker := by
+    apply sup_le
+    · intro x hx
+      exact LinearMap.mem_ker.mpr (vanishes_above hs hc hx.1)
+    · intro x hx
+      obtain ⟨y, _, rfl⟩ := Submodule.mem_map.mp hx
+      apply LinearMap.mem_ker.mpr
+      change dualMap dual (d (d y)) = 0
+      rw [hd, map_zero]
+  have hB : B.cycles ≤ L.ker := by
+    intro x hx
+    have hx' : d x ∈ F 1 5 := hx.2
+    change d x ∈ homological grading 1 5 at hx'
+    rw [filtration_eq] at hx'
+    apply LinearMap.mem_ker.mpr
+    change dualMap dual (d x) = 0
+    rw [dualMap_apply]
+    apply sum_map_zero
+    intro b hb
+    obtain ⟨_, hbh⟩ := dual_grade b hb
+    exact hx' b (by omega)
+  have hlt := rank_drop A B hBA hRel L hA hB ⟨cycle, in_cycles hs hc⟩ (nonzero_on_cycle hc)
+  change ¬ Nonempty ((page (quantum grading) d 3 7 2).Page ≃ₗ[ZMod 2] B.Page)
+  rw [show page (quantum grading) d 3 7 2 = A from
+    quantum_page_eq grading d 3 2 1 2 (by norm_num) (by norm_num)]
   rintro ⟨e⟩
-  rw [hQ_eq] at e
-  rcases h2_ne_zero d hd_grad hd_first with ⟨x0, hx0⟩
-  have heq : e x0 = e 0 := by
-    rw [h3_page_eq_zero d hd2 hd_grad hd_first (e x0),
-        h3_page_eq_zero d hd2 hd_grad hd_first (e 0)]
-  exact hx0 (e.injective heq)
+  exact (Nat.ne_of_lt hlt) e.finrank_eq.symm
 
-end Torus
-
-end OMA.P_mo_404473
+end TorusLinkProof
 
 theorem OMA.solution : type_of% @OMA.S_mo_404473.main :=
-  ⟨OMA.P_mo_404473.generalComparison, OMA.P_mo_404473.torusLinkComparison⟩
+  ⟨general_comparison, TorusLinkProof.torus_link_comparison⟩

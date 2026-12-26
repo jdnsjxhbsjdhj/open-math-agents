@@ -5,9 +5,6 @@ theorem OMA.solution : OMA.R_Erdos477_erdos_477_variants_X_pow_three_R1.H1 := by
   intro h A
   by_contra hall
   push_neg at hall
-  have hf : ∀ k : ℤ, Polynomial.eval k (Polynomial.X ^ 3 : Polynomial ℤ) = k ^ 3 := by
-    intro k
-    simp
   have rep : ∀ z : ℤ, ∃ a ∈ A, ∃ k : ℤ, z = a + k ^ 3 := by
     intro z
     obtain ⟨⟨a, c⟩, ⟨⟨ha, k, hk⟩, hz⟩, -⟩ := hall z

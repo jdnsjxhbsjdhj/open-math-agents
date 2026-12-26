@@ -2,555 +2,430 @@ import OMAStatements.S_mo_167498
 import Mathlib
 
 open OMA.S_mo_167498
+namespace Artin
 
-namespace OMA.P_mo_167498
+section
+variable {V : Type} [DecidableEq V] {K : V → Type} [∀ v, CommGroup (K v)]
+  {U : ∀ v, UnitSubgroup (K v)} {G : Type} [CommGroup G]
+  {ψ : ∀ v, K v → G}
 
-open Polynomial
+def Good (ψ : ∀ v, K v → G) (x : Idele K U) (s : List V) :=
+  ∀ v, v ∉ s → (U v).mem (x.val v) ∧ ∀ u, (U v).mem u → ψ v u = 1
 
-theorem listProd_eq {G : Type} [CommGroup G] : ∀ l : List G, listProd l = l.prod
-  | [] => rfl
-  | a :: l => by rw [listProd, listProd_eq l, List.prod_cons]
+lemma cover (h : IsUnramifiedAE U ψ) (x : Idele K U) :
+    ∃ s, List.Nodup s ∧ Good ψ x s := by
+  obtain ⟨a, ha⟩ := h
+  obtain ⟨b, hb⟩ := x.fin_support
+  refine ⟨(a ++ b).dedup, List.nodup_dedup _, fun v hv => ?_⟩
+  simp at hv
+  exact ⟨hb v hv.2, ha v hv.1⟩
 
-section P1
-variable {V : Type} {K : V → Type} [∀ v, CommGroup (K v)] {U : ∀ v, UnitSubgroup (K v)}
+noncomputable def F (ψ : ∀ v, K v → G) (x : Idele K U) :=
+  ∏ᶠ v, ψ v (x.val v)
 
-theorem idele_ext : ∀ {x y : Idele K U}, (∀ v, x.val v = y.val v) → x = y
-  | ⟨xv, _⟩, ⟨yv, _⟩, h => by
-    have : xv = yv := funext h
-    subst this; rfl
+lemma supp {x : Idele K U} {s : List V} (hs : Good ψ x s) :
+    Function.mulSupport (fun v => ψ v (x.val v)) ⊆ (s.toFinset : Set V) := by
+  intro v hv
+  by_contra hn
+  obtain ⟨a,b⟩ := hs v (by simpa using hn)
+  exact hv (b _ a)
 
-variable [DecidableEq V]
+lemma finite (h : IsUnramifiedAE U ψ) (x : Idele K U) :
+    Function.HasFiniteMulSupport (fun v => ψ v (x.val v)) := by
+  obtain ⟨s,_,hs⟩ := cover h x
+  exact s.toFinset.finite_toSet.subset (supp hs)
 
-theorem emb_self (v : V) (a : K v) : (embedLocal (U := U) v a).val v = a := by
-  simp [embedLocal]
+lemma formula (s : List V) (x : Idele K U) (hn : s.Nodup) (hs : Good ψ x s) :
+    F ψ x = listProd (s.map fun v => ψ v (x.val v)) := by
+  unfold F
+  rw [finprod_eq_prod_of_mulSupport_subset _ (supp hs), List.prod_toFinset _ hn]
+  generalize s.map _ = l
+  clear hn hs
+  induction l <;> simp_all [listProd]
 
-theorem emb_ne {v w : V} (a : K v) (h : w ≠ v) : (embedLocal (U := U) v a).val w = 1 := by
-  simp [embedLocal, h]
+lemma oneF (h : ∀ v, IsGroupHom (ψ v)) : F ψ (ideleOne (U := U)) = 1 := by
+  simp [F, ideleOne, fun v => (h v).1]
 
-variable {G : Type} [CommGroup G]
+lemma mulF (h : ∀ v, IsGroupHom (ψ v)) (r : IsUnramifiedAE U ψ) (x y : Idele K U) :
+    F ψ (ideleMul x y) = F ψ x * F ψ y := by
+  simp only [F, ideleMul, fun v => (h v).2]
+  exact finprod_mul_distrib (finite r x) (finite r y)
 
-def Good (ψ : ∀ v : V, K v → G) (x : Idele K U) (T : Finset V) : Prop :=
-  ∀ v, v ∉ T → (U v).mem (x.val v) ∧ ∀ u, (U v).mem u → ψ v u = 1
+lemma locF (h : ∀ v, IsGroupHom (ψ v)) (v : V) (a : K v) :
+    F ψ (embedLocal (U := U) v a) = ψ v a := by
+  unfold F
+  rw [finprod_eq_single _ v]
+  · simp [embedLocal]
+  · intro w hw
+    simp [embedLocal, hw, (h w).1]
 
-theorem good_mono {ψ : ∀ v, K v → G} {x : Idele K U} {T T' : Finset V} (h : Good ψ x T)
-    (hT : T ⊆ T') : Good ψ x T' :=
-  fun v hv => h v (fun hm => hv (hT hm))
+lemma uniqueF (h : ∀ v, IsGroupHom (ψ v)) (r : IsUnramifiedAE U ψ)
+    (f : Idele K U → G) (hm : ∀ x y, f (ideleMul x y) = f x * f y)
+    (hl : ∀ v a, f (embedLocal v a) = ψ v a)
+    (hu : ∀ x : Idele K U, (∀ v, (U v).mem (x.val v) → ψ v (x.val v) = 1) →
+      (∀ v, (U v).mem (x.val v)) → f x = 1) (x : Idele K U) : f x = F ψ x := by
+  obtain ⟨s,hn,hs⟩ := cover r x
+  clear hn
+  replace hs : ∀ w, w ∉ s → (U w).mem (x.val w) ∧ ψ w (x.val w) = 1 :=
+    fun w hw => ⟨(hs w hw).1, (hs w hw).2 _ (hs w hw).1⟩
+  induction s generalizing x with
+  | nil =>
+    rw [hu x (fun v _ => (hs v (by simp)).2) (fun v => (hs v (by simp)).1)]
+    simp [F, fun v => (hs v (by simp)).2]
+  | cons v s ih =>
+    let y := embedLocal (U := U) v (x.val v)⁻¹
+    have hy : ∀ w, w ∉ s → (U w).mem ((ideleMul x y).val w) ∧ ψ w ((ideleMul x y).val w) = 1 := by
+      intro w hw
+      by_cases e : w = v
+      · subst w
+        simp [ideleMul, y, embedLocal, (U v).one_mem, (h v).1]
+      · simpa [ideleMul, y, embedLocal, e] using hs w (by simp [e,hw])
+    have eq := ih _ hy
+    rw [hm, mulF h r, show f y = F ψ y from (hl _ _).trans (locF h _ _).symm] at eq
+    exact mul_right_cancel eq
 
-theorem good_indep {ψ : ∀ v, K v → G} {x : Idele K U} {T T' : Finset V}
-    (h : Good ψ x T) (h' : Good ψ x T') :
-    ∏ v ∈ T, ψ v (x.val v) = ∏ v ∈ T', ψ v (x.val v) := by
-  have e1 : ∏ v ∈ T, ψ v (x.val v) = ∏ v ∈ T ∪ T', ψ v (x.val v) :=
-    Finset.prod_subset Finset.subset_union_left (fun v _ hv => (h v hv).2 _ (h v hv).1)
-  have e2 : ∏ v ∈ T', ψ v (x.val v) = ∏ v ∈ T ∪ T', ψ v (x.val v) :=
-    Finset.prod_subset Finset.subset_union_right (fun v _ hv => (h' v hv).2 _ (h' v hv).1)
-  rw [e1, e2]
+lemma generated (r : IsUnramifiedAE U ψ) (x : Idele K U) :
+    InGeneratedByLocalImages ψ (F ψ x) := by
+  obtain ⟨s,hn,hs⟩ := cover r x
+  refine ⟨s.map (fun v => ⟨v,x.val v⟩), ?_⟩
+  rw [formula s x hn hs, List.map_map]
+  rfl
 
-theorem good_exists {ψ : ∀ v, K v → G} (hU : IsUnramifiedAE U ψ) (x : Idele K U) :
-    ∃ T, Good ψ x T := by
-  obtain ⟨S, hS⟩ := hU
-  obtain ⟨Sx, hSx⟩ := x.fin_support
-  refine ⟨(Sx ++ S).toFinset, fun v hv => ?_⟩
-  simp only [List.mem_toFinset, List.mem_append, not_or] at hv
-  exact ⟨hSx v hv.1, hS v hv.2⟩
-
-open Classical in
-noncomputable def glob (ψ : ∀ v : V, K v → G) (x : Idele K U) : G :=
-  if h : ∃ T, Good ψ x T then ∏ v ∈ h.choose, ψ v (x.val v) else 1
-
-theorem glob_eq {ψ : ∀ v, K v → G} {x : Idele K U} {T : Finset V} (h : Good ψ x T) :
-    glob ψ x = ∏ v ∈ T, ψ v (x.val v) := by
-  unfold glob
-  rw [dif_pos ⟨T, h⟩]
-  exact good_indep (Classical.choose_spec (⟨T, h⟩ : ∃ T, Good ψ x T)) h
-
-variable {ψ : ∀ v, K v → G}
-
-theorem glob_one (hψ : ∀ v, IsGroupHom (ψ v)) (hU : IsUnramifiedAE U ψ) : glob ψ (ideleOne (U := U)) = 1 := by
-  obtain ⟨T, hT⟩ := good_exists hU (ideleOne (U := U))
-  rw [glob_eq hT]
-  exact Finset.prod_eq_one (fun v _ => (hψ v).1)
-
-theorem glob_mul (hψ : ∀ v, IsGroupHom (ψ v)) (hU : IsUnramifiedAE U ψ) (x y : Idele K U) : glob ψ (ideleMul x y) = glob ψ x * glob ψ y := by
-  obtain ⟨Tx, hx⟩ := good_exists hU x
-  obtain ⟨Ty, hy⟩ := good_exists hU y
-  have hxy : Good ψ (ideleMul x y) (Tx ∪ Ty) := by
-    intro v hv
-    have h1 := hx v (fun h => hv (Finset.mem_union_left _ h))
-    have h2 := hy v (fun h => hv (Finset.mem_union_right _ h))
-    exact ⟨(U v).mul_mem h1.1 h2.1, h1.2⟩
-  rw [glob_eq hxy, glob_eq (good_mono hx Finset.subset_union_left),
-    glob_eq (good_mono hy (Finset.subset_union_right (s₁ := Tx))), ← Finset.prod_mul_distrib]
-  exact Finset.prod_congr rfl (fun v _ => (hψ v).2 _ _)
-
-theorem glob_emb (hψ : ∀ v, IsGroupHom (ψ v)) (hU : IsUnramifiedAE U ψ) (v : V) (a : K v) : glob ψ (embedLocal (U := U) v a) = ψ v a := by
-  obtain ⟨S, hS⟩ := hU
-  have hg : Good ψ (embedLocal (U := U) v a) (insert v S.toFinset) := by
-    intro w hw
-    have hwv : w ≠ v := fun h => hw (h ▸ Finset.mem_insert_self _ _)
-    have hwS : w ∉ S := fun h => hw (Finset.mem_insert_of_mem (List.mem_toFinset.2 h))
-    rw [emb_ne a hwv]
-    exact ⟨(U w).one_mem, hS w hwS⟩
-  rw [glob_eq hg, Finset.prod_eq_single_of_mem v (Finset.mem_insert_self _ _), emb_self]
-  intro w _ hw
-  rw [emb_ne a hw]
-  exact (hψ w).1
-
-theorem glob_inv (hψ : ∀ v, IsGroupHom (ψ v)) (hU : IsUnramifiedAE U ψ) (x : Idele K U) : glob ψ (ideleInv x) = (glob ψ x)⁻¹ := by
-  apply eq_inv_of_mul_eq_one_left
-  rw [← glob_mul hψ hU]
-  have : ideleMul (ideleInv x) x = ideleOne := idele_ext (fun v => inv_mul_cancel (x.val v))
-  rw [this, glob_one hψ hU]
-
-theorem glob_list (hψ : ∀ v, IsGroupHom (ψ v)) (hU : IsUnramifiedAE U ψ) (S : List V) (x : Idele K U) (hS : S.Nodup)
-    (hv : ∀ v, v ∉ S → (U v).mem (x.val v) ∧ ∀ u, (U v).mem u → ψ v u = 1) :
-    glob ψ x = listProd (S.map (fun v => ψ v (x.val v))) := by
-  have hg : Good ψ x S.toFinset := fun v hvS => hv v (fun h => hvS (List.mem_toFinset.2 h))
-  rw [glob_eq hg, listProd_eq, List.prod_toFinset _ hS]
-
-theorem uniq_aux (hψ : ∀ v, IsGroupHom (ψ v)) (ψK' : Idele K U → G)
-    (hmul : ∀ x y : Idele K U, ψK' (ideleMul x y) = ψK' x * ψK' y)
-    (hemb : ∀ (v : V) (a : K v), ψK' (embedLocal v a) = ψ v a)
-    (hker : ∀ x : Idele K U, (∀ v, (U v).mem (x.val v) → ψ v (x.val v) = 1) →
-      (∀ v, (U v).mem (x.val v)) → ψK' x = 1) (T : Finset V) :
-    ∀ x : Idele K U, (∀ v, v ∉ T → (U v).mem (x.val v) ∧ ψ v (x.val v) = 1) →
-      ψK' x = ∏ v ∈ T, ψ v (x.val v) := by
-  induction T using Finset.induction_on with
-  | empty =>
-    intro x hx
-    rw [Finset.prod_empty]
-    exact hker x (fun v _ => (hx v (Finset.notMem_empty v)).2)
-      (fun v => (hx v (Finset.notMem_empty v)).1)
-  | insert w T hw ih =>
-    intro x hx
-    obtain ⟨x', hx'⟩ : ∃ x' : Idele K U, ∀ v, x'.val v = if v = w then 1 else x.val v := by
-      refine ⟨ideleMul (embedLocal w (x.val w)⁻¹) x, fun v => ?_⟩
-      show (embedLocal (U := U) w (x.val w)⁻¹).val v * x.val v = _
-      by_cases hv : v = w
-      · subst hv; rw [emb_self, if_pos rfl, inv_mul_cancel]
-      · rw [emb_ne _ hv, if_neg hv, one_mul]
-    have hdec : x = ideleMul (embedLocal w (x.val w)) x' := by
-      apply idele_ext
-      intro v
-      show x.val v = (embedLocal (U := U) w (x.val w)).val v * x'.val v
-      by_cases hv : v = w
-      · subst hv; rw [emb_self, hx', if_pos rfl, mul_one]
-      · rw [emb_ne _ hv, hx', if_neg hv, one_mul]
-    have ih' := ih x' (fun v hv => by
-      rw [hx']
-      by_cases hvw : v = w
-      · rw [if_pos hvw]; subst hvw; exact ⟨(U v).one_mem, (hψ v).1⟩
-      · rw [if_neg hvw]
-        exact hx v (fun h => by
-          rcases Finset.mem_insert.1 h with h | h
-          · exact hvw h
-          · exact hv h))
-    calc ψK' x = ψK' (ideleMul (embedLocal w (x.val w)) x') := by rw [← hdec]
-      _ = ψ w (x.val w) * ∏ v ∈ T, ψ v (x'.val v) := by rw [hmul, hemb, ih']
-      _ = ∏ v ∈ insert w T, ψ v (x.val v) := by
-        rw [Finset.prod_insert hw]
-        congr 1
-        refine Finset.prod_congr rfl (fun v hv => ?_)
-        have : v ≠ w := fun h => hw (h ▸ hv)
-        rw [hx', if_neg this]
-
-def ofList : List (Sigma K) → Idele K U
-  | [] => ideleOne
-  | p :: l => ideleMul (embedLocal p.1 p.2) (ofList l)
-
-theorem glob_ofList (hψ : ∀ v, IsGroupHom (ψ v)) (hU : IsUnramifiedAE U ψ) : ∀ l : List (Sigma K),
-    glob ψ (ofList (U := U) l) = listProd (l.map fun p => ψ p.1 p.2)
-  | [] => glob_one hψ hU
-  | p :: l => by
-    rw [ofList, glob_mul hψ hU, glob_emb hψ hU, glob_ofList hψ hU l]
+lemma realize (h : ∀ v, IsGroupHom (ψ v)) (r : IsUnramifiedAE U ψ)
+    {g : G} (hg : InGeneratedByLocalImages ψ g) : ∃ x : Idele K U, F ψ x = g := by
+  obtain ⟨l,rfl⟩ := hg
+  induction l with
+  | nil => exact ⟨ideleOne, oneF h⟩
+  | cons p l ih =>
+    obtain ⟨x,hx⟩ := ih
+    refine ⟨ideleMul (embedLocal p.1 p.2) x, ?_⟩
+    rw [mulF h r, locF h, hx]
     rfl
 
-end P1
+lemma project {H : Type} [CommGroup H] {φ : ∀ v, K v → H}
+    {p : G → H} (hp : IsGroupHom p) (r : IsUnramifiedAE U ψ)
+    (hc : ∀ v a, p (ψ v a) = φ v a) (x : Idele K U) :
+    p (F ψ x) = F φ x := by
+  obtain ⟨s,hn,hs⟩ := cover r x
+  have ht : Good φ x s := by
+    intro v hv
+    refine ⟨(hs v hv).1, fun u hu => ?_⟩
+    rw [← hc, (hs v hv).2 u hu, hp.1]
+  rw [formula s x hn hs, formula s x hn ht]
+  clear hn hs ht
+  induction s <;> simp_all [listProd, hp.1, hp.2]
 
-section P4
+end
+
+section
+open Polynomial
 variable {k : Type} [Field k] [DecidableEq k]
 
-noncomputable def toP : List k → k[X]
+noncomputable def P : List k → k[X]
   | [] => 0
-  | a :: l => C a + X * toP l
+  | a :: l => C a + X * P l
 
-theorem toP_add : ∀ p q : List k, toP (polyAdd p q) = toP p + toP q
-  | [], q => by simp [polyAdd, toP]
-  | a :: p, [] => by simp [polyAdd, toP]
-  | a :: p, b :: q => by simp only [polyAdd, toP, toP_add p q, C_add]; ring
+lemma zeroP (l : List k) : P l = 0 ↔ polyTrim l = [] := by
+  induction l with
+  | nil => simp [P, polyTrim]
+  | cons a l ih =>
+    have e : P (a :: l) = 0 ↔ P l = 0 ∧ a = 0 := by
+      constructor
+      · intro h
+        have ha : a = 0 := by simpa [P] using congrArg constantCoeff h
+        simpa [P,ha] using h
+      · rintro ⟨h,rfl⟩
+        simp [P,h]
+    rw [e, ih, polyTrim]
+    split <;> simp_all
 
-theorem toP_scale (c : k) : ∀ p : List k, toP (polyScale c p) = C c * toP p
-  | [] => by simp [polyScale, toP]
-  | a :: p => by simp only [polyScale, toP, toP_scale c p, C_mul]; ring
+lemma trim {l m : List k} : polyTrim l = polyTrim m ↔ P l = P m := by
+  induction l generalizing m with
+  | nil => change [] = polyTrim m ↔ 0 = P m
+           exact eq_comm.trans ((zeroP m).symm.trans eq_comm)
+  | cons a l ih =>
+    cases m with
+    | nil => rw [P, zeroP]; rfl
+    | cons b m =>
+      have e : P (a :: l) = P (b :: m) ↔ a = b ∧ P l = P m := by
+        constructor
+        · intro h
+          have ha : a = b := by simpa [P] using congrArg constantCoeff h
+          subst b
+          exact ⟨rfl, mul_left_cancel₀ X_ne_zero (add_left_cancel h)⟩
+        · rintro ⟨rfl,h⟩
+          simp [P,h]
+      rw [e, ← ih, polyTrim, polyTrim]
+      split <;> split <;> grind
 
-theorem toP_mul : ∀ p q : List k, toP (polyMul p q) = toP p * toP q
-  | [], q => by simp [polyMul, toP]
-  | a :: p, q => by
-    simp only [polyMul, toP_add, toP_scale, toP, toP_mul p q, map_zero, zero_add]; ring
+lemma info (l : List k) :
+    polyDeg l = (P l).natDegree ∧ polyLead l = (P l).leadingCoeff := by
+  induction l with
+  | nil => simp [polyDeg, polyLead, P, polyTrim]
+  | cons a l ih =>
+    by_cases h : P l = 0
+    · simp [polyDeg, polyLead, P, polyTrim, (zeroP l).mp h, h]
+      split <;> simp_all
+    have hn := mt (zeroP l).mpr h
+    have hd : (C a).degree < (X * P l).degree := by
+      apply degree_lt_degree
+      simp [natDegree_X_mul h]
+    rw [P, natDegree_add_eq_right_of_degree_lt hd, leadingCoeff_add_of_degree_lt hd,
+      natDegree_X_mul h, leadingCoeff_mul, leadingCoeff_X, one_mul, ← ih.1, ← ih.2]
+    have hl := List.length_pos_iff.mpr hn
+    have hr : (polyTrim l).reverse ≠ [] := by simpa using hn
+    simp only [polyDeg, polyLead, polyTrim, hn, false_and, if_false, List.length_cons,
+      List.reverse_cons]
+    constructor
+    · omega
+    · cases e : (polyTrim l).reverse <;> simp_all
 
-open Classical in
-noncomputable def ofP (P : k[X]) : List k :=
-  if P = 0 then [] else (List.range (P.natDegree + 1)).map P.coeff
+lemma scale (c : k) (p : List k) : P (polyScale c p) = C c * P p := by
+  induction p <;> simp [polyScale,P, *] <;> ring
 
-theorem toP_map_range : ∀ (m : ℕ) (f : ℕ → k),
-    toP ((List.range m).map f) = ∑ i ∈ Finset.range m, C (f i) * X ^ i
-  | 0, f => by simp [toP]
-  | m + 1, f => by
-    rw [List.range_succ_eq_map, List.map_cons, List.map_map, toP, toP_map_range m,
-      Finset.sum_range_succ', Finset.mul_sum]
-    simp only [Function.comp, pow_succ, pow_zero, mul_one]
-    rw [add_comm]
-    congr 1
-    refine Finset.sum_congr rfl (fun i _ => ?_)
-    ring
+lemma plus (p q : List k) : P (polyAdd p q) = P p + P q := by
+  induction p generalizing q with
+  | nil => simp [polyAdd,P]
+  | cons a p ih => cases q <;> simp [polyAdd,P,ih] <;> ring
 
-theorem toP_ofP (P : k[X]) : toP (ofP P) = P := by
-  unfold ofP
-  split_ifs with h
-  · simp [toP, h]
-  · rw [toP_map_range]
-    exact (as_sum_range_C_mul_X_pow P).symm
+lemma times (p q : List k) : P (polyMul p q) = P p * P q := by
+  induction p <;> simp [polyMul,plus,scale,P, *] <;> ring
 
-theorem trim_eq : ∀ l : List k, polyTrim l = ofP (toP l)
-  | [] => by simp [polyTrim, ofP, toP]
-  | a :: l => by
-    have ih := trim_eq l
-    show (if polyTrim l = [] ∧ a = 0 then [] else a :: polyTrim l) = _
-    rw [ih]
-    by_cases hP : toP l = 0
-    · have e : ofP (toP l) = [] := by simp [ofP, hP]
-      rw [e]
-      by_cases ha : a = 0
-      · simp [ha, toP, hP, ofP]
-      · simp [ha, toP, hP, ofP]
-    · have hne : ofP (toP l) ≠ [] := by simp [ofP, hP]
-      rw [if_neg (fun h => hne h.1)]
-      have hdeg : (toP (a :: l)).natDegree = (toP l).natDegree + 1 := by
-        show (C a + X * toP l).natDegree = _
-        rw [natDegree_add_eq_right_of_natDegree_lt] <;> rw [natDegree_X_mul hP]
-        simp
-      have hQ : toP (a :: l) ≠ 0 := by
-        intro h; rw [h] at hdeg; simp at hdeg
-      simp only [ofP, if_neg hP, if_neg hQ]
-      rw [hdeg]
-      conv_rhs => rw [List.range_succ_eq_map, List.map_cons, List.map_map]
-      congr 1
-      · simp [toP]
-      · apply List.map_congr_left
-        intro i _
-        simp [toP, coeff_X_mul]
+lemma app (l m : List (List k)) :
+    P (polyProd (l ++ m)) = P (polyProd l) * P (polyProd m) := by
+  induction l <;> simp [polyProd,times,P, *,mul_assoc]
 
-theorem toP_trim (l : List k) : toP (polyTrim l) = toP l := by rw [trim_eq, toP_ofP]
+lemma degs (l : List (List k)) (h : ∀ p ∈ l, polyIsMonic p ∧ polyIsIrred p) :
+    P (polyProd l) ≠ 0 ∧ natListSum (l.map polyDeg) = (P (polyProd l)).natDegree := by
+  induction l with
+  | nil => simp [polyProd,P,natListSum]
+  | cons p l ih =>
+    have hp := mt (zeroP p).mp (h p (by simp)).1.1
+    obtain ⟨hn,he⟩ := ih (fun q hq => h q (by simp [hq]))
+    simp [polyProd,times,mul_ne_zero hp hn,natDegree_mul hp hn,natListSum,he,(info p).1]
 
-theorem trim_nil_iff (l : List k) : polyTrim l = [] ↔ toP l = 0 := by
-  rw [trim_eq]; unfold ofP; split_ifs with h <;> simp [h]
+lemma total {f : List k} {c : k} {l : List (List k)} (hc : c ≠ 0)
+    (h : ∀ p ∈ l, polyIsMonic p ∧ polyIsIrred p)
+    (e : polyTrim f = polyTrim (polyScale c (polyProd l))) :
+    natListSum (l.map polyDeg) = polyDeg f := by
+  rw [(info f).1, trim.mp e, scale, natDegree_C_mul hc, (degs l h).2]
 
-theorem deg_eq (l : List k) : polyDeg l = (toP l).natDegree := by
-  unfold polyDeg; rw [trim_eq]; unfold ofP; split_ifs with h <;> simp [h]
+lemma splitDeg {f a b : List k} (hn : P f ≠ 0)
+    (e : polyTrim (polyMul a b) = polyTrim f) :
+    P a ≠ 0 ∧ P b ≠ 0 ∧ polyDeg f = polyDeg a + polyDeg b := by
+  have he := trim.mp e
+  rw [times] at he
+  rw [← he, mul_ne_zero_iff] at hn
+  exact ⟨hn.1, hn.2, by rw [(info f).1, ← he, natDegree_mul hn.1 hn.2,
+    (info a).1, (info b).1]⟩
 
-theorem lead_eq (l : List k) : polyLead l = (toP l).leadingCoeff := by
-  unfold polyLead; rw [trim_eq]; unfold ofP
-  split_ifs with h
-  · simp [h]
-  · rw [List.range_succ, List.map_append, List.reverse_append]
-    simp only [List.map_cons, List.map_nil, List.reverse_cons, List.reverse_nil,
-      List.nil_append, List.cons_append]
-    rfl
+lemma factor (f : List k) (hn : P f ≠ 0) :
+    ∃ (c : k) (l : List (List k)), c ≠ 0 ∧
+      (∀ p ∈ l, polyIsMonic p ∧ polyIsIrred p) ∧ P f = C c * P (polyProd l) := by
+  induction f using WellFounded.induction (measure (fun f : List k => polyDeg f)).wf with
+  | h f ih =>
+    by_cases hz : polyDeg f = 0
+    · have he := eq_C_of_natDegree_eq_zero ((info f).1.symm.trans hz)
+      refine ⟨(P f).coeff 0, [], ?_, by simp, by simpa [polyProd,P] using he⟩
+      intro h
+      exact hn (he.trans (by simp [h]))
+    let c := (P f).leadingCoeff
+    have hc : c ≠ 0 := by simpa [c] using hn
+    let p := polyScale c⁻¹ f
+    have ep : P p = C c⁻¹ * P f := scale _ _
+    have hp : P p ≠ 0 := by rw [ep]; simp [hc,hn]
+    have dp : polyDeg p = polyDeg f := by
+      rw [(info p).1, ep, natDegree_C_mul (inv_ne_zero hc), (info f).1]
+    have ef : P f = C c * P p := by
+      rw [ep, ← mul_assoc, ← map_mul, mul_inv_cancel₀ hc, map_one, one_mul]
+    by_cases hi : polyIsIrred p
+    · have hm : polyIsMonic p := by
+        refine ⟨mt (zeroP p).mpr hp, ?_⟩
+        rw [(info p).2, ep, leadingCoeff_mul, leadingCoeff_C]
+        exact inv_mul_cancel₀ hc
+      exact ⟨c,[p],hc,by simpa using And.intro hm hi, by simpa [polyProd,times,P] using ef⟩
+    unfold polyIsIrred at hi
+    have hpos : 1 ≤ polyDeg p := by omega
+    replace hi := mt (And.intro hpos) hi
+    push Not at hi
+    obtain ⟨a,b,e,da,db⟩ := hi
+    obtain ⟨ha,hb,de⟩ := splitDeg hp e
+    obtain ⟨u,l,hu,hl,el⟩ := ih a (show polyDeg a < polyDeg f by omega) ha
+    obtain ⟨v,m,hv,hm,em⟩ := ih b (show polyDeg b < polyDeg f by omega) hb
+    refine ⟨c*u*v,l++m,mul_ne_zero (mul_ne_zero hc hu) hv,?_,?_⟩
+    · intro q hq
+      exact (List.mem_append.mp hq).elim (hl q) (hm q)
+    · rw [ef, ← trim.mp e, times, el, em, app, map_mul, map_mul]
+      ring
 
-theorem monic_iff (l : List k) : polyIsMonic l ↔ (toP l).Monic := by
-  unfold polyIsMonic
-  rw [Ne, trim_nil_iff, lead_eq]
-  constructor
-  · rintro ⟨_, h⟩; exact h
-  · intro h; exact ⟨h.ne_zero, h⟩
+end
 
-theorem irred_of (l : List k) (hI : Irreducible (toP l)) : polyIsIrred l := by
-  refine ⟨?_, fun a b hab => ?_⟩
-  · rw [deg_eq]; exact natDegree_pos_iff_degree_pos.mpr (degree_pos_of_irreducible hI)
-  · have h : toP a * toP b = toP l := by rw [← toP_mul, ← toP_trim (polyMul a b), hab, toP_trim]
-    rw [deg_eq, deg_eq]
-    rcases hI.isUnit_or_isUnit h.symm with h | h
-    · exact Or.inl (natDegree_eq_zero_of_isUnit h)
-    · exact Or.inr (natDegree_eq_zero_of_isUnit h)
+open Nat in
+def acc : ℕ → ℕ
+  | 0 => 0
+  | n+1 => acc n + factorial n
 
-theorem toP_prod : ∀ ps : List (List k), toP (polyProd ps) = (ps.map toP).prod
-  | [] => by simp [polyProd, toP]
-  | p :: ps => by rw [polyProd, toP_mul, toP_prod ps, List.map_cons, List.prod_cons]
+open Nat
 
-theorem prod_monic : ∀ ps : List (List k), (∀ p ∈ ps, polyIsMonic p) →
-    (toP (polyProd ps)).Monic ∧ (toP (polyProd ps)).natDegree = natListSum (ps.map polyDeg)
-  | [], _ => by simp [polyProd, toP, natListSum]
-  | p :: ps, h => by
-    have hp : (toP p).Monic := (monic_iff p).1 (h p (List.mem_cons_self ..))
-    obtain ⟨h1, h2⟩ := prod_monic ps (fun q hq => h q (List.mem_cons_of_mem _ hq))
-    rw [polyProd, toP_mul]
-    refine ⟨hp.mul h1, ?_⟩
-    rw [hp.natDegree_mul h1, h2, List.map_cons, natListSum, deg_eq]
-
-theorem deg_of_fact (f : List k) (c : k) (ps : List (List k)) (hc : c ≠ 0)
-    (hps : ∀ p ∈ ps, polyIsMonic p ∧ polyIsIrred p)
-    (h : polyTrim f = polyTrim (polyScale c (polyProd ps))) :
-    polyDeg f = natListSum (ps.map polyDeg) := by
-  have e : toP f = C c * toP (polyProd ps) := by
-    rw [← toP_trim f, h, toP_trim, toP_scale]
-  rw [deg_eq, e, natDegree_C_mul hc]
-  exact (prod_monic ps (fun p hp => (hps p hp).1)).2
-
-theorem fact_base (F : k[X]) (hd : F.natDegree = 0) (hF : F ≠ 0) :
-    ∃ (c : k) (L : List k[X]), c ≠ 0 ∧ (∀ q ∈ L, q.Monic ∧ Irreducible q) ∧
-      F = C c * L.prod := by
-  refine ⟨F.coeff 0, [], fun h => hF ?_, by simp, ?_⟩
-  · rw [eq_C_of_natDegree_eq_zero hd, h, C_0]
-  · rw [List.prod_nil, mul_one]; exact eq_C_of_natDegree_eq_zero hd
-
-theorem fact_exists (n : ℕ) : ∀ F : k[X], F.natDegree ≤ n → F ≠ 0 →
-    ∃ (c : k) (L : List k[X]), c ≠ 0 ∧ (∀ q ∈ L, q.Monic ∧ Irreducible q) ∧
-      F = C c * L.prod := by
+lemma bound (n : ℕ) : acc n ≤ factorial n := by
   induction n with
-  | zero => intro F hn hF; exact fact_base F (by omega) hF
+  | zero => decide
   | succ n ih =>
-    intro F hn hF
-    by_cases hd : F.natDegree = 0
-    · exact fact_base F hd hF
-    · obtain ⟨g, hgm, hgi, F', rfl⟩ :=
-        exists_monic_irreducible_factor F (not_isUnit_of_natDegree_pos F (Nat.pos_of_ne_zero hd))
-      have hF' : F' ≠ 0 := right_ne_zero_of_mul hF
-      have hg1 : 0 < g.natDegree := natDegree_pos_iff_degree_pos.mpr (degree_pos_of_irreducible hgi)
-      rw [hgm.natDegree_mul' hF'] at hn
-      obtain ⟨c, L, hc, hL, hE⟩ := ih F' (by omega) hF'
-      refine ⟨c, g :: L, hc, ?_, ?_⟩
-      · intro q hq
-        rcases List.mem_cons.1 hq with rfl | hq
-        · exact ⟨hgm, hgi⟩
-        · exact hL q hq
-      · rw [List.prod_cons, hE]; ring
+    rw [acc, factorial_succ]
+    cases n with
+    | zero => decide
+    | succ n => nlinarith
 
-end P4
+lemma stable {d i j : ℕ} (h : i ≤ j) (hd : d ∣ factorial i) :
+    acc j % d = acc i % d := by
+  induction j, h using Nat.le_induction with
+  | base => rfl
+  | succ j hj ih =>
+    rw [acc, Nat.add_mod, Nat.mod_eq_zero_of_dvd (hd.trans (factorial_dvd_factorial hj)),
+      Nat.add_zero, Nat.mod_mod, ih]
 
-section P5
+def limitZ : ZHat where
+  val m _ := acc m % m
+  lt_mod _ hm := Nat.mod_lt _ hm
+  compat d m hd hm h := by
+    rw [Nat.mod_mod_of_dvd _ h]
+    exact stable (Nat.le_of_dvd hm h) (dvd_factorial hd le_rfl)
 
-theorem zhat_ext {x y : ZHat} (h : ∀ m hm, x.val m hm = y.val m hm) : x = y := by
-  cases x; cases y
-  simp only [ZHat.mk.injEq]
+lemma residue {a : ℤ} {m : ℕ} (hm : 0 < m) :
+    ((zToZHat a).val m hm : ℤ) = a % m :=
+  Int.toNat_of_nonneg (Int.emod_nonneg _ (by omega))
+
+lemma missed (n : ℤ) : zToZHat n ≠ limitZ := by
+  intro e
+  let i := n.natAbs + 3
+  let m := factorial (i+1)
+  have hm : 0 < m := factorial_pos _
+  have hi : 4 * factorial i ≤ m := by
+    unfold m
+    rw [factorial_succ]
+    exact Nat.mul_le_mul_right _ (by unfold i; omega)
+  have ha := self_le_factorial i
+  have hb := bound i
+  have hc : i+1 ≤ m := self_le_factorial _
+  have hr := residue (a := n) hm
+  rw [e] at hr
+  change ((acc m % m : ℕ) : ℤ) = _ at hr
+  rw [stable hc (dvd_refl m), Int.natCast_emod] at hr
+  have hd : (m : ℤ) ∣ (acc (i+1) : ℤ) - n := Int.modEq_iff_dvd.mp hr.symm
+  rw [acc] at hd
+  have hpos : 0 < ((acc i + factorial i : ℕ) : ℤ) - n := by unfold i at *; omega
+  have := Int.le_of_dvd hpos hd
+  unfold i at *
+  omega
+
+lemma zext {a b : ZHat} (h : ∀ m hm, a.val m hm = b.val m hm) : a = b := by
+  cases a
+  cases b
+  congr
   funext m hm
   exact h m hm
+end Artin
 
-theorem idem (d : ℕ) (hd : 0 < d) :
-    2 ^ (Nat.factorial d) * 2 ^ (Nat.factorial d) ≡ 2 ^ (Nat.factorial d) [MOD d] := by
-  obtain ⟨e, o, ho, rfl⟩ := Nat.exists_eq_two_pow_mul_odd (Nat.pos_iff_ne_zero.1 hd)
-  have hco : (2 ^ e).Coprime o := Nat.Coprime.pow_left e (Nat.coprime_two_left.2 ho)
-  have ho0 : 0 < o := ho.pos
-  have he : e ≤ Nat.factorial (2 ^ e * o) := by
-    have h1 : e < 2 ^ e := Nat.lt_two_pow_self
-    have h2 : 2 ^ e ≤ 2 ^ e * o := Nat.le_mul_of_pos_right _ ho0
-    have h3 := Nat.self_le_factorial (2 ^ e * o)
-    omega
-  apply (Nat.modEq_and_modEq_iff_modEq_mul hco).1
-  constructor
-  · have hdv : 2 ^ e ∣ 2 ^ (Nat.factorial (2 ^ e * o)) := pow_dvd_pow 2 he
-    unfold Nat.ModEq
-    rw [Nat.mod_eq_zero_of_dvd (dvd_mul_of_dvd_left hdv _), Nat.mod_eq_zero_of_dvd hdv]
-  · have hφ : Nat.totient o ∣ Nat.factorial (2 ^ e * o) := by
-      apply Nat.dvd_factorial (Nat.totient_pos.2 ho0)
-      exact le_trans (Nat.totient_le o) (Nat.le_mul_of_pos_left _ (by positivity))
-    obtain ⟨t, ht⟩ := hφ
-    have h1 : 2 ^ (Nat.factorial (2 ^ e * o)) ≡ 1 [MOD o] := by
-      rw [ht, pow_mul]
-      have := (Nat.ModEq.pow_totient (Nat.coprime_two_left.2 ho)).pow t
-      simpa using this
-    have := h1.mul h1
-    rw [mul_one] at this
-    exact this.trans h1.symm
+open Artin
 
-theorem pow_idem (d : ℕ) (hd : 0 < d) : ∀ t : ℕ,
-    (2 ^ (Nat.factorial d)) ^ (t + 1) ≡ 2 ^ (Nat.factorial d) [MOD d]
-  | 0 => by rw [pow_one]
-  | t + 1 => by
-    rw [pow_succ]
-    exact ((pow_idem d hd t).mul_right _).trans (idem d hd)
-
-theorem zw_compat (d m : ℕ) (hd : 0 < d) (hm : 0 < m) (hdm : d ∣ m) :
-    2 ^ (Nat.factorial m) % m % d = 2 ^ (Nat.factorial d) % d := by
-  rw [Nat.mod_mod_of_dvd _ hdm]
-  have hle : d ≤ m := Nat.le_of_dvd hm hdm
-  obtain ⟨t, ht⟩ := Nat.factorial_dvd_factorial hle
-  have ht0 : t ≠ 0 := by
-    rintro rfl; simp at ht; exact Nat.factorial_ne_zero m ht
-  obtain ⟨s, rfl⟩ := Nat.exists_eq_succ_of_ne_zero ht0
-  rw [ht, pow_mul]
-  exact pow_idem d hd s
-
-def zw : ZHat where
-  val := fun m _ => 2 ^ (Nat.factorial m) % m
-  lt_mod := fun m hm => Nat.mod_lt _ hm
-  compat := fun d m hd hm hdm => zw_compat d m hd hm hdm
-
-end P5
-
-end OMA.P_mo_167498
-
-open OMA.P_mo_167498 Polynomial in
 theorem OMA.solution : type_of% @OMA.S_mo_167498.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- Part 1
-    intro V _ K _ U G _ ψ hψ hU
-    refine ⟨glob ψ, ⟨glob_one hψ hU, glob_mul hψ hU, glob_inv hψ hU, glob_emb hψ hU,
-      fun S x hS hv => glob_list hψ hU S x hS hv⟩, ?_⟩
-    rintro ψK' ⟨_, hmul, hemb, hker⟩ x
-    obtain ⟨T, hT⟩ := good_exists hU x
-    rw [glob_eq hT]
-    exact uniq_aux hψ ψK' hmul hemb hker T x (fun v hv => ⟨(hT v hv).1, (hT v hv).2 _ (hT v hv).1⟩)
-  · -- Part 2
-    intro V _ K _ U I sys ψ hψ hU hcomp hsurj
-    let inst : ∀ i, CommGroup (sys.G i) := sys.instG
-    have compat : ∀ {i j : I} (h : sys.le i j) (x : Idele K U),
-        sys.proj h (glob (ψ j) x) = glob (ψ i) x := by
-      intro i j h x
-      obtain ⟨Ti, hi⟩ := good_exists (hU i) x
-      obtain ⟨Tj, hj⟩ := good_exists (hU j) x
-      rw [glob_eq (good_mono hj (Finset.subset_union_right (s₁ := Ti))),
-        glob_eq (good_mono hi (Finset.subset_union_left (s₂ := Tj)))]
-      let f : sys.G j →* sys.G i := MonoidHom.mk' (sys.proj h) (sys.proj_hom h).2
-      have hf : sys.proj h = f := rfl
-      rw [hf, map_prod]
-      exact Finset.prod_congr rfl (fun v _ => hcomp h v _)
-    refine ⟨fun x => ⟨fun i => glob (ψ i) x, fun h => compat h x⟩,
-      fun i v a => glob_emb (hψ i) (hU i) v a, ?_⟩
-    constructor
+  · intro V d K k U G g ψ h r
+    refine ⟨F ψ, ⟨oneF h, mulF h r, ?_, locF h, formula⟩,
+      fun f hf => uniqueF h r f hf.2.1 hf.2.2.1 hf.2.2.2⟩
+    intro x
+    apply eq_inv_of_mul_eq_one_left
+    rw [← mulF h r, show ideleMul (ideleInv x) x = ideleOne by
+      simp [ideleMul, ideleInv, ideleOne], oneF h]
+  · intro V d K k U I sys ψ h r c lift
+    letI := sys.instG
+    let f : Idele K U → ProfiniteLim sys := fun x =>
+      ⟨fun i => F (ψ i) x, fun {i j} e => project (sys.proj_hom e) (r j) (c e) x⟩
+    refine ⟨f, fun i => locF (U := U) (h i), ?_, ?_⟩
     · intro hd i g
-      obtain ⟨lim, hlim⟩ := hsurj i g
-      obtain ⟨h, ⟨x, rfl⟩, hx⟩ := hd lim i
-      obtain ⟨T, hT⟩ := good_exists (hU i) x
-      refine ⟨T.toList.map (fun v => (⟨v, x.val v⟩ : Sigma K)), ?_⟩
-      rw [← hlim, ← hx]
-      show _ = glob (ψ i) x
-      rw [listProd_eq, List.map_map, glob_eq hT, ← Finset.prod_map_toList]
-      rfl
-    · intro hgen g i
-      obtain ⟨l, hl⟩ := hgen i (g.val i)
-      refine ⟨_, ⟨ofList l, rfl⟩, ?_⟩
-      show glob (ψ i) (ofList l) = g.val i
-      rw [← hl, glob_ofList (hψ i) (hU i)]
-  · -- Part 3
-    rintro V _ K _ U G _ Kg diag ψ ψK hψ hU ⟨_, hKmul, hKemb, _⟩ hdiag v₀ α αi x₀ hα hαi hl _ hne
-    have hk : ∀ (v : V) (a : K v),
-        (if v = v₀ then α (ψ v a) else ψ v a) = 1 ↔ ψ v a = 1 := by
-      intro v a
-      split_ifs
-      · constructor
-        · intro h; have := hl (ψ v a); rw [h, hαi.1] at this; exact this.symm
-        · intro h; rw [h, hα.1]
-      · exact Iff.rfl
-    refine ⟨fun v a => if v = v₀ then α (ψ v a) else ψ v a,
-      fun x => ψK x * (ψ v₀ (x.val v₀))⁻¹ * α (ψ v₀ (x.val v₀)), ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro v
+      obtain ⟨z,hz⟩ := lift i g
+      obtain ⟨_,⟨x,rfl⟩,hx⟩ := hd z i
+      rw [← hz, ← hx]
+      exact generated (r i) x
+    · intro hg z i
+      obtain ⟨x,hx⟩ := realize (h i) (r i) (hg i (z.val i))
+      exact ⟨f x, ⟨x,rfl⟩, hx⟩
+  · intro V d K k U G g D diag ψ f h r hf hd v a b x ha hb ba ab ne
+    let φ := fun w (u : K w) => if w = v then a (ψ w u) else ψ w u
+    let t := fun y : Idele K U => f y * a (ψ v (y.val v)) / ψ v (y.val v)
+    have ker : ∀ w u, φ w u = 1 ↔ ψ w u = 1 := by
+      intro w u
+      unfold φ
+      split
+      · exact ⟨fun e => by rw [← ba (ψ w u), e, hb.1], fun e => by rw [e, ha.1]⟩
+      · rfl
+    refine ⟨φ,t,?_,?_,ker,?_,?_,?_,?_⟩
+    · intro w
       constructor
-      · show (if v = v₀ then α (ψ v 1) else ψ v 1) = 1
-        rw [(hψ v).1]; split_ifs <;> simp [hα.1]
-      · intro x y
-        show (if v = v₀ then α (ψ v (x * y)) else ψ v (x * y)) =
-          (if v = v₀ then α (ψ v x) else ψ v x) * (if v = v₀ then α (ψ v y) else ψ v y)
-        rw [(hψ v).2]; split_ifs <;> simp [hα.2]
-    · obtain ⟨S, hS⟩ := hU
-      exact ⟨S, fun v hv u hu => (hk v u).2 (hS v hv u hu)⟩
-    · exact hk
-    · intro v
-      exact ⟨fun h u hu => (hk v u).1 (h u hu), fun h u hu => (hk v u).2 (h u hu)⟩
-    · intro v a
-      show ψK (embedLocal v a) * (ψ v₀ ((embedLocal (U := U) v a).val v₀))⁻¹ *
-        α (ψ v₀ ((embedLocal (U := U) v a).val v₀)) = if v = v₀ then α (ψ v a) else ψ v a
-      by_cases hv : v = v₀
-      · subst hv
-        rw [emb_self, hKemb, if_pos rfl, mul_inv_cancel, one_mul]
-      · rw [emb_ne a (fun h => hv h.symm), (hψ v₀).1, hα.1, inv_one, mul_one, mul_one, hKemb,
-          if_neg hv]
-    · intro x y
-      show ψK (ideleMul x y) * (ψ v₀ (x.val v₀ * y.val v₀))⁻¹ * α (ψ v₀ (x.val v₀ * y.val v₀)) =
-        (ψK x * (ψ v₀ (x.val v₀))⁻¹ * α (ψ v₀ (x.val v₀))) *
-          (ψK y * (ψ v₀ (y.val v₀))⁻¹ * α (ψ v₀ (y.val v₀)))
-      rw [hKmul, (hψ v₀).2, hα.2, mul_inv]
+      · exact (ker w _).mpr (h w).1
+      · intro u z
+        simp only [φ, (h w).2, ha.2]
+        split <;> rfl
+    · obtain ⟨s,hs⟩ := r
+      exact ⟨s, fun w hw u hu => (ker w u).mpr (hs w hw u hu)⟩
+    · simp only [ker, implies_true]
+    · intro w u
+      by_cases e : w = v
+      · subst w
+        unfold t
+        rw [hf.2.2.1]
+        simp [embedLocal, φ, mul_comm]
+      · unfold t
+        rw [hf.2.2.1]
+        simp [embedLocal, φ, e, Ne.symm e, (h v).1, ha.1]
+    · intro y z
+      unfold t
+      rw [hf.2.1]
+      simp only [ideleMul, (h v).2, ha.2, div_eq_mul_inv, mul_inv]
       ac_rfl
-    · intro h0
-      have h : ψK (diag x₀) * (ψ v₀ ((diag x₀).val v₀))⁻¹ * α (ψ v₀ ((diag x₀).val v₀)) = 1 := h0
-      rw [hdiag x₀, one_mul, inv_mul_eq_one] at h
-      exact hne h.symm
-  · -- Part 4
-    intro k _ _
-    have hX : toP ([0, 1] : List k) = X := by simp [toP]
-    have h1 : toP ([1] : List k) = 1 := by simp [toP]
-    refine ⟨?_, ?_, ?_⟩
+    · simpa [t, hd, div_eq_one] using ne
+  · intro k inst d
+    refine ⟨?_,?_,?_,?_,?_,?_,?_⟩
     · intro f hf
-      have hF : toP f ≠ 0 := fun h => hf ((trim_nil_iff f).2 h)
-      obtain ⟨c, L, hc, hL, hE⟩ := fact_exists _ (toP f) le_rfl hF
-      have htr : polyTrim f = polyTrim (polyScale c (polyProd (L.map ofP))) := by
-        rw [trim_eq, trim_eq, toP_scale, toP_prod, List.map_map]
-        have : L.map (toP ∘ ofP) = L := by
-          conv_rhs => rw [← List.map_id L]
-          exact List.map_congr_left (fun q _ => toP_ofP q)
-        rw [this, ← hE]
-      have hps : ∀ p ∈ L.map ofP, polyIsMonic p ∧ polyIsIrred p := by
-        intro p hp
-        obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hp
-        refine ⟨(monic_iff _).2 ?_, irred_of _ ?_⟩
-        · rw [toP_ofP]; exact (hL q hq).1
-        · rw [toP_ofP]; exact (hL q hq).2
-      exact ⟨c, L.map ofP, hc, hps, htr, (deg_of_fact f c _ hc hps htr).symm⟩
-    · intro f g cf cg psf psg hcf hcg hpf hpg hf hg
-      have e1 := deg_of_fact f cf psf hcf hpf hf
-      have e2 := deg_of_fact g cg psg hcg hpg hg
-      rw [e1, e2]; ring
-    · have hd1 : polyDeg ([0, 1] : List k) = 1 := by rw [deg_eq, hX, natDegree_X]
-      have hd0 : polyDeg ([1] : List k) = 0 := by rw [deg_eq, h1, natDegree_one]
-      refine ⟨(monic_iff _).2 (by rw [hX]; exact monic_X), irred_of _ (by rw [hX]; exact irreducible_X),
-        hd1, ?_, ?_⟩
-      · rw [hd1, hd0]; norm_num
-      · intro m hm; rw [Nat.mod_eq_of_lt (by omega)]; omega
-  · -- Part 5
-    refine ⟨?_, ?_, ?_, ?_⟩
+      obtain ⟨c,l,hc,hl,he⟩ := factor f (mt (zeroP f).mp hf)
+      have e : polyTrim f = polyTrim (polyScale c (polyProd l)) :=
+        trim.mpr (by rw [scale,he])
+      exact ⟨c,l,hc,hl,e,total hc hl e⟩
+    · intro f g c d l m hc hd hl hm ef eg
+      rw [total hc hl ef, total hd hm eg]
+      omega
+    · simp [polyIsMonic,polyTrim,polyLead]
+    · have h : polyDeg ([0,1] : List k) = 1 := by simp [polyDeg,polyTrim]
+      refine ⟨h.ge, fun a b e => ?_⟩
+      have hn : P ([0,1] : List k) ≠ 0 := by simp [P]
+      have := (splitDeg hn e).2.2
+      omega
+    · simp [polyDeg,polyTrim]
+    · norm_num [polyDeg,polyTrim]
+    · intro m hm
+      rw [Nat.mod_eq_of_lt (by omega : 2 < m)]
+      decide
+  · refine ⟨?_,?_,?_,limitZ,missed⟩
     · intro a b
-      apply zhat_ext
+      apply zext
       intro m hm
-      show ((a + b) % (m : Int)).toNat = ((a % (m : Int)).toNat + (b % (m : Int)).toNat) % m
-      have hm0 : (m : Int) ≠ 0 := by omega
-      obtain ⟨n1, hn1⟩ : ∃ n : ℕ, a % (m : Int) = n :=
-        ⟨_, (Int.toNat_of_nonneg (Int.emod_nonneg a hm0)).symm⟩
-      obtain ⟨n2, hn2⟩ : ∃ n : ℕ, b % (m : Int) = n :=
-        ⟨_, (Int.toNat_of_nonneg (Int.emod_nonneg b hm0)).symm⟩
-      rw [Int.add_emod, hn1, hn2, Int.toNat_natCast, Int.toNat_natCast, ← Nat.cast_add,
-        ← Int.natCast_emod, Int.toNat_natCast]
-    · intro a b h
-      have hv := congrArg (fun z : ZHat => z.val ((a - b).natAbs + 1) (Nat.succ_pos _)) h
-      simp only [zToZHat] at hv
-      have hm0 : (((a - b).natAbs + 1 : ℕ) : Int) ≠ 0 := by omega
-      have e : a % (((a - b).natAbs + 1 : ℕ) : Int) = b % (((a - b).natAbs + 1 : ℕ) : Int) := by
-        have h1 := Int.toNat_of_nonneg (Int.emod_nonneg a hm0)
-        have h2 := Int.toNat_of_nonneg (Int.emod_nonneg b hm0)
-        rw [← h1, ← h2, hv]
-      have hd : (((a - b).natAbs + 1 : ℕ) : Int) ∣ a - b := Int.ModEq.dvd e.symm
-      have := Int.eq_zero_of_dvd_of_natAbs_lt_natAbs hd (by rw [Int.natAbs_natCast]; omega)
+      apply Int.ofNat.inj
+      change ((zToZHat (a+b)).val m hm : ℤ) =
+        ((((zToZHat a).val m hm + (zToZHat b).val m hm) % m : ℕ) : ℤ)
+      rw [Int.natCast_emod, Int.natCast_add, residue, residue, residue, Int.add_emod a b]
+    · intro a b e
+      let m := (b-a).natAbs + 1
+      have hm : 0 < m := Nat.succ_pos _
+      have hd : (m : ℤ) ∣ b-a := Int.modEq_iff_dvd.mp (by
+        show a % m = b % m
+        rw [← residue hm, ← residue hm, e])
+      have hn := Int.natAbs_dvd_natAbs.mpr hd
+      simp only [Int.natAbs_natCast] at hn
+      by_contra h
+      have := Nat.le_of_dvd (by omega : 0 < (b-a).natAbs) hn
+      unfold m at this
       omega
     · intro x m hm
-      refine ⟨(x.val m hm : Int), ?_⟩
-      show (((x.val m hm : ℕ) : Int) % (m : Int)).toNat = x.val m hm
-      rw [← Int.natCast_emod, Int.toNat_natCast, Nat.mod_eq_of_lt (x.lt_mod m hm)]
-    · refine ⟨zw, fun n h => ?_⟩
-      have h3 := congrArg (fun z : ZHat => z.val 3 (by norm_num)) h
-      simp only [zToZHat, zw] at h3
-      have h3' : (n % 3).toNat = 1 := by
-        rw [show ((3 : ℕ) : Int) = 3 from rfl] at h3
-        rw [h3]; norm_num [Nat.factorial]
-      have hpos : 0 < 2 ^ n.natAbs := by positivity
-      have h2 := congrArg (fun z : ZHat => z.val (2 ^ n.natAbs) hpos) h
-      simp only [zToZHat, zw] at h2
-      have hz : 2 ^ (Nat.factorial (2 ^ n.natAbs)) % 2 ^ n.natAbs = 0 := by
-        apply Nat.mod_eq_zero_of_dvd
-        apply pow_dvd_pow
-        exact le_trans (Nat.lt_two_pow_self).le (Nat.self_le_factorial _)
-      rw [hz] at h2
-      have hm0 : ((2 ^ n.natAbs : ℕ) : Int) ≠ 0 := by positivity
-      have hnn := Int.emod_nonneg n hm0
-      have hmod : n % ((2 ^ n.natAbs : ℕ) : Int) = 0 := by omega
-      have hd : ((2 ^ n.natAbs : ℕ) : Int) ∣ n := Int.dvd_of_emod_eq_zero hmod
-      have := Int.eq_zero_of_dvd_of_natAbs_lt_natAbs hd
-        (by rw [Int.natAbs_natCast]; exact Nat.lt_two_pow_self)
-      subst this
-      simp at h3'
+      exact ⟨x.val m hm, by
+        apply Int.ofNat.inj
+        exact (residue hm).trans (Int.emod_eq_of_lt (by omega) (by exact_mod_cast x.lt_mod m hm))⟩

@@ -4,19 +4,17 @@ open OMA.S_wpc_yang_mills_existence_and_mass_gap YangMills
 
 theorem OMA.solution : OMA.R_wpc_yang_mills_existence_and_mass_gap_R1_H2_R1_H3_R1_H2_R1_H1_R1.H2 := by
   intro g C order T k hn hsimple hreg hord hprop hcurv hstress hU z space hz
-  have tube : ∀ w : Hierarchy.OPEComplexTimes 2, w ∈ Hierarchy.orderedTube 2 ↔ (w 0).im < (w 1).im := by
-    intro w
-    show StrictMono (fun i => (w i).im) ↔ _
-    rw [Fin.strictMono_iff_lt_succ]
-    simp [Fin.forall_fin_one]
   obtain ⟨U, hUo, ⟨z₀, hz₀⟩, hUsub, hU0⟩ := hU space
-  set v : Fin 2 → T.Tag := fun _ => ⟨4, T.centeredTrace⟩ with hv
+  set v : Fin 2 → T.Tag := fun _ => ⟨4, T.centeredTrace⟩
   set ℓ : ℂ → Hierarchy.OPEComplexTimes 2 := fun t => z₀ + t • (z - z₀) with hℓ
   have hℓc : Continuous ℓ := by fun_prop
   have hℓd : Differentiable ℂ ℓ := by fun_prop
   set S : Set ℂ := ℓ ⁻¹' Hierarchy.orderedTube 2 with hS
   have hSeq : S = {t : ℂ | (ℓ t 0).im < (ℓ t 1).im} := by
-    ext t; exact tube (ℓ t)
+    ext t
+    change StrictMono (fun i => (ℓ t i).im) ↔ _
+    rw [Fin.strictMono_iff_lt_succ]
+    simp [Fin.forall_fin_one]
   have hSo : IsOpen S := by
     rw [hSeq]
     exact isOpen_lt (by fun_prop) (by fun_prop)

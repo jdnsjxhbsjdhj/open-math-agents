@@ -61,25 +61,21 @@ lemma amod (n : ℕ) (hn : 1 ≤ n) :
 end OMA.AuxStep
 
 theorem OMA.solution : OMA.R_oeis_a245322_R1.H1 := by
-  unfold OMA.R_oeis_a245322_R1.H1
   intro n hn
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
-  have e1 : 2 * (m + 1) - 1 = 2 * m + 1 := by omega
-  rw [e1]
+  rw [show 2 * (m + 1) - 1 = 2 * m + 1 by omega]
   obtain ⟨k1, hk1⟩ := OMA.AuxStep.amod (2 * (m + 1)) (by omega)
   obtain ⟨k2, hk2⟩ := OMA.AuxStep.amod (2 * m + 1) (by omega)
   have p1 : OMA.S_oeis_a245322.partOdd (2 * (m + 1)) 1 = 0 := by
-    have : 2 * (m + 1) = (2 * m + 1) + 1 := by omega
-    rw [this, OMA.AuxStep.po1]
-    have : ¬ Even (2 * m + 1) := by simp
-    simp [this]
+    simp [show 2 * (m + 1) = (2 * m + 1) + 1 by omega, OMA.AuxStep.po1]
   have p2 : OMA.S_oeis_a245322.partOdd (2 * m + 1) 1 = 1 := by
-    have : 2 * m + 1 = (2 * m) + 1 := rfl
-    rw [OMA.AuxStep.po1]
-    simp
+    simpa [OMA.AuxStep.po1]
   refine ⟨?_, ?_⟩
-  · rw [hk1, p1]; exact ⟨k1, by push_cast; ring⟩
+  · rw [hk1, p1]
+    exact ⟨k1, by push_cast; ring⟩
   · rw [hk2, p2]
     rcases neg_one_pow_eq_or ℤ ((2 * m + 1 - 1) / 2) with h | h
-    · rw [h]; exact ⟨k2, by push_cast; ring⟩
-    · rw [h]; exact ⟨k2 - 1, by push_cast; ring⟩
+    · rw [h]
+      exact ⟨k2, by push_cast; ring⟩
+    · rw [h]
+      exact ⟨k2 - 1, by push_cast; ring⟩

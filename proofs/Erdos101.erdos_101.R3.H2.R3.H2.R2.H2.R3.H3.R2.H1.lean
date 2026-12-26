@@ -4,6 +4,6 @@ import OMAReductions.R_Erdos101_erdos_101_R3_H2_R3_H2_R2_H2_R3_H3_R2
 -- finsets has the sum of their cardinalities (two applications of card_union_of_disjoint).
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R3_H2_R2_H2_R3_H3_R2.H1 := by
-  intro A B C hab hac hbc
-  rw [Finset.card_union_of_disjoint (Finset.disjoint_union_left.2 ⟨hac, hbc⟩),
-    Finset.card_union_of_disjoint hab]
+  intro A B C h i j
+  erw [Finset.card_union_of_disjoint (i.sup_left j),
+    Finset.card_union_of_disjoint h]

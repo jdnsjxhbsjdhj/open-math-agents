@@ -9,9 +9,7 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H1_R3_H2_R1_H2_R3.H1 := by
   intro T B L4 hL4
   calc _ ≤ ((B ×ˢ T).image fun e => line[ℝ, e.1, e.2]).card := card_le_card fun L hL => by
         obtain ⟨hL, a, ha, onL⟩ := mem_filter.mp hL
-        have h := hL4 L hL
-        dsimp only [linesWithPointsFor] at h
-        obtain ⟨⟨p, hp, q, hq, pq, rfl⟩, -⟩ := h
+        obtain ⟨⟨p, hp, q, hq, pq, rfl⟩, -⟩ := hL4 L hL
         obtain ⟨x, hx, ne, hx'⟩ : ∃ x ∈ T, a ≠ x ∧ x ∈ line[ℝ, p, q] := by
           by_cases ap : a = p
           · exact ⟨q, hq, ap ▸ pq, right_mem_affineSpan_pair ..⟩

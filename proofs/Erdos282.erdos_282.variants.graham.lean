@@ -18,6 +18,13 @@ import FormalConjectures.ErdosProblems.«282»
 -- Port of Ilia Pauzner’s Graham counterexample (Apache-2.0).
 -- Source: https://github.com/ilpauzner/formal-conjectures/blob/9f462120f7a12b6ebd0286a53bdbde1d7b4e3781/FormalConjectures/ErdosProblems/282.lean
 -- Adapted for the pinned statement by @marcusbuffett.
+/-!
+# A counterexample to the greedy Egyptian fraction conjecture
+
+The denominators selected for `1/119` in the class `1 mod 3` follow a six-step
+cycle. The transition equation forces denominator growth at every step, and a
+finite check modulo 350 propagates the two possible residue states.
+-/
 
 open Filter Real
 namespace Erdos282
@@ -32,13 +39,23 @@ private def ValidSet (A : Set ℕ) (q : ℕ) : Prop :=
 private noncomputable def sFrac (m q : ℕ) : ℚ := (m : ℚ) / (3 * m * q - 1)
 
 /-- One greedy step from `sFrac m q` selects `3 * q + 1` and transitions to `sFrac m' q'`. -/
-private lemma greedy_step (m m' : ℕ) {A : Set ℕ} {q q' : ℕ} (hA : ValidSet A q) (hlt : q < q')
+private lemma greedy_step (m m' : ℕ) {A : Set ℕ} {q q' : ℕ} (hA : ValidSet A q)
     (hrel : ((m : ℚ) + 1) * (3 * m' * q' - 1) = m' * (3 * m * q - 1) * (3 * q + 1))
     (hm : 1 ≤ m := by decide) (hm' : 1 ≤ m' := by decide) :
     ValidSet (A \ {3 * q + 1}) q' ∧
       greedyUnitFractionRem A (sFrac m q) 0 = sFrac m' q' ∧
       ∀ t, greedyUnitFractionRem A (sFrac m q) (t + 1) =
         greedyUnitFractionRem (A \ {3 * q + 1}) (sFrac m' q') t := by
+  -- The transition identity already forces the next denominator to increase.
+  have hlt : q < q' := by
+    by_contra! h
+    have hmQ : (1 : ℚ) ≤ m := mod_cast hm
+    have hmq : (m : ℚ) ≤ m * q :=
+      le_mul_of_one_le_right (by positivity) (by exact_mod_cast hA.1)
+    have hpos : (0 : ℚ) ≤ (3 * m * q - 1) - (m + 1) := by linarith
+    have hqq : (0 : ℚ) ≤ q - q' := sub_nonneg.mpr (by exact_mod_cast h)
+    nlinarith [mul_nonneg hpos (show (0 : ℚ) ≤ m' * (3 * q + 1) by positivity),
+      mul_nonneg hqq (show (0 : ℚ) ≤ 3 * m' * (m + 1) by positivity)]
   have hden {a b : ℕ} (ha : 1 ≤ a) (hb : 1 ≤ b) : (0 : ℚ) < 3 * a * b - 1 := by
     nlinarith [show (1 : ℚ) ≤ a from mod_cast ha, show (1 : ℚ) ≤ b from mod_cast hb]
   have hd := hden hm hA.1
@@ -68,57 +85,46 @@ private lemma pos_at_six_mul (K : ℕ) {A : Set ℕ} {c : ℕ} (hA : ValidSet A 
   induction K generalizing A c with
   | zero =>
     have hc1 : 1 ≤ c := by have := hA.1; omega
-    rw [(greedy_step 1 2 hA (q' := 6 * c ^ 2) (by nlinarith) (by push_cast; ring)).2.1]
+    rw [(greedy_step 1 2 hA (q' := 6 * c ^ 2) (by push_cast; ring)).2.1]
     exact div_pos zero_lt_two (by push_cast; nlinarith [show (1 : ℚ) ≤ c from mod_cast hc1])
   | succ K ih =>
-    have hc1 : 1 ≤ c := by have := hA.1; omega
     generalize hu2 : c ^ 2 * (36 * c ^ 2 + 1) = u2
     generalize hq3 : u2 * (9 * u2 + 1) = q3
-    have hq3_2 : q3 % 2 = 0 := by
-      rcases Nat.mod_two_eq_zero_or_one u2 with h | h <;>
-        simp [← hq3, Nat.mul_mod, Nat.add_mod, h]
-    have hq3_25 : q3 % 25 = 0 ∨ q3 % 25 = 10 := by
-      rcases hc5 with h | h
-      · obtain ⟨r, rfl⟩ := Nat.dvd_of_mod_eq_zero h
-        exact Or.inl (by simp [← hq3, ← hu2, show (5 * r) ^ 2 = 25 * r ^ 2 by ring, Nat.mul_mod])
-      · exact Or.inr (by simp [← hq3, ← hu2, Nat.mul_mod, Nat.add_mod, Nat.pow_mod, h])
-    obtain ⟨v3, hv3⟩ : 10 ∣ q3 := Nat.dvd_of_mod_eq_zero (by clear * - hq3_2 hq3_25; omega)
+    -- Both states of the cycle are detected by congruences modulo 350.
+    let F := fun c : ℕ => let u := c ^ 2 * (36 * c ^ 2 + 1); u * (9 * u + 1)
+    have table : ∀ x : Fin 350, x.val % 7 = 6 → (x.val % 5 = 0 ∨ x.val % 25 = 18) →
+        F x % 350 = 10 ∨ F x % 350 = 150 := by decide +kernel
+    have calcF : q3 % 350 = F (c % 350) % 350 := by
+      simp [F, ← hq3, ← hu2, Nat.mul_mod, Nat.pow_mod, Nat.add_mod]
+    have hq := table ⟨c % 350, Nat.mod_lt _ (by decide)⟩ (by dsimp; omega) (by dsimp; omega)
+    change F (c % 350) % 350 = _ ∨ F (c % 350) % 350 = _ at hq
+    rw [← calcF] at hq
+    obtain ⟨v3, hv3⟩ : 10 ∣ q3 := by omega
     generalize hu4 : v3 * (40 * v3 + 1) = u4
     generalize hk5 : u4 * (45 * u4 + 2) = k5
-    have hq3_7 : q3 % 7 = 3 := by
-      simp [← hq3, ← hu2, Nat.mul_mod, Nat.add_mod, Nat.pow_mod, hc7]
-    have hk5_7 : k5 % 7 = 1 := by
-      have hv3_7 : v3 % 7 = 1 := by clear * - hv3 hq3_7; omega
-      simp [← hk5, ← hu4, Nat.mul_mod, Nat.add_mod, hv3_7]
+    have hk : k5 % 35 = 22 ∨ k5 % 35 = 15 := by
+      rcases (show v3 % 35 = 1 ∨ v3 % 35 = 15 by omega) with h | h <;>
+        simp [← hk5, ← hu4, Nat.mul_mod, Nat.add_mod, h]
     generalize ht : k5 / 7 = t
     generalize hc' : 7 * (36 * t ^ 2 + 11 * t) + 6 = c'
     have h7c' : 7 * c' = 36 * k5 ^ 2 + 5 * k5 + 1 := by
-      rw [← hc', show k5 = 7 * t + 1 by clear * - hk5_7 ht; omega]
+      rw [← hc', show k5 = 7 * t + 1 by clear * - hk ht; omega]
       ring
     have hc'5 : c' % 5 = 0 ∨ c' % 25 = 18 := by
-      rcases (show v3 % 5 = 0 ∨ v3 % 5 = 1 by clear * - hv3 hq3_25; omega) with h | h
-      · obtain ⟨r, hr⟩ : 5 ∣ k5 :=
-          Nat.dvd_of_mod_eq_zero (by simp [← hk5, ← hu4, Nat.mul_mod, h])
-        have hm : 7 * c' = 25 * (36 * r ^ 2 + r) + 1 := by rw [h7c', hr]; ring
-        exact Or.inr (by clear * - hm; omega)
-      · have hm : (7 * c') % 5 = 0 := by
-          simp [h7c', ← hk5, ← hu4, Nat.add_mod, Nat.mul_mod, Nat.pow_mod, h]
-        exact Or.inl (by clear * - hm; omega)
+      rcases hk with h | h <;>
+        have he := Nat.mod_add_div k5 35 <;> rw [h] at he <;>
+        rw [← he] at h7c' <;> ring_nf at h7c' <;> omega
     obtain ⟨hA1, -, hs0⟩ := greedy_step 1 2 hA (q' := 6 * c ^ 2)
-      (by clear * - hc1; nlinarith) (by push_cast; ring)
+      (by push_cast; ring)
     obtain ⟨hA2, -, hs1⟩ := greedy_step 2 3 hA1 (q' := 2 * u2)
-      (by
-        clear * - hu2 hc1
-        nlinarith [Nat.mul_le_mul_right (36 * c ^ 2 + 1) (one_le_pow₀ hc1 (n := 2))])
       (by push_cast [← hu2]; ring)
     obtain ⟨hA3, -, hs2⟩ := greedy_step 3 4 hA2 (q' := q3)
-      (by clear * - hq3 hA2; nlinarith [hA2.1]) (by push_cast [← hq3]; ring)
+      (by push_cast [← hq3]; ring)
     obtain ⟨hA4, -, hs3⟩ := greedy_step 4 5 hA3 (q' := 6 * u4)
-      (by clear * - hu4 hv3 hA3; nlinarith [hA3.1]) (by push_cast [← hu4, hv3]; ring)
+      (by push_cast [← hu4, hv3]; ring)
     obtain ⟨hA5, -, hs4⟩ := greedy_step 5 6 hA4 (q' := 2 * k5)
-      (by clear * - hk5 hA4; nlinarith [hA4.1]) (by push_cast [← hk5]; ring)
+      (by push_cast [← hk5]; ring)
     obtain ⟨hA6, -, hs5⟩ := greedy_step 6 1 hA5 (q' := 2 * c')
-      (by clear * - h7c' hA5; nlinarith [hA5.1])
       (by
         push_cast
         linear_combination 6 * (mod_cast h7c' : 7 * c' = (36 * k5 ^ 2 + 5 * k5 + 1 : ℚ)))

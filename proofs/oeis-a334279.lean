@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a334279
 
+open Nat Finset Fintype Polynomial
 /-!
 # Disproof of OEIS A334279
 
@@ -58,82 +59,82 @@ private def coloringEquiv (q : ℕ) : (crossGraph 2).Coloring (Fin q) ≃ ValidQ
     rfl
 
 private lemma card_validQuad (q : ℕ) :
-    (Fintype.card (ValidQuad q) : ℤ) = (q : ℤ) ^ 4 - 4 * (q : ℤ) ^ 3 + 6 * (q : ℤ) ^ 2 - 3 * (q : ℤ) := by
-  have hcard : Fintype.card (ValidQuad q) =
-      ∑ ab : Fin q × Fin q, (((Finset.univ : Finset (Fin q)).erase ab.1).erase ab.2).card ^ 2 := by
+    (card (ValidQuad q) : ℤ) = (q : ℤ) ^ 4 - 4 * (q : ℤ) ^ 3 + 6 * (q : ℤ) ^ 2 - 3 * (q : ℤ) := by
+  have hcard : card (ValidQuad q) =
+      ∑ ab : Fin q × Fin q, (((univ : Finset (Fin q)).erase ab.1).erase ab.2).card ^ 2 := by
     rw [Fintype.card_subtype]
     have hfilt :
-        Finset.univ.filter (fun p : (Fin q × Fin q) × (Fin q × Fin q) =>
+        univ.filter (fun p : (Fin q × Fin q) × (Fin q × Fin q) =>
           p.1.1 ≠ p.2.1 ∧ p.1.1 ≠ p.2.2 ∧ p.1.2 ≠ p.2.1 ∧ p.1.2 ≠ p.2.2) =
-        (Finset.univ.sigma (fun ab : Fin q × Fin q =>
-          (((Finset.univ : Finset (Fin q)).erase ab.1).erase ab.2) ×ˢ
-            (((Finset.univ : Finset (Fin q)).erase ab.1).erase ab.2))).map
+        (univ.sigma (fun ab : Fin q × Fin q =>
+          (((univ : Finset (Fin q)).erase ab.1).erase ab.2) ×ˢ
+            (((univ : Finset (Fin q)).erase ab.1).erase ab.2))).map
           ⟨fun x => (x.1, x.2), fun x y h => by
             cases x; cases y; cases h; rfl⟩ := by
       ext ⟨⟨a, b⟩, ⟨c, d⟩⟩
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, and_true, Finset.mem_map,
-        Finset.mem_sigma, Finset.mem_product, Finset.mem_erase]
+      simp only [mem_filter, mem_univ, true_and, and_true, mem_map,
+        mem_sigma, mem_product, mem_erase]
       constructor
       · rintro ⟨h1, h2, h3, h4⟩
         exact ⟨⟨(a, b), (c, d)⟩, ⟨⟨h3.symm, h1.symm⟩, ⟨h4.symm, h2.symm⟩⟩, rfl⟩
       · rintro ⟨⟨⟨a', b'⟩, ⟨c', d'⟩⟩, ⟨⟨h3, h1⟩, ⟨h4, h2⟩⟩, heq⟩
         cases heq
         exact ⟨h1.symm, h2.symm, h3.symm, h4.symm⟩
-    rw [hfilt, Finset.card_map, Finset.card_sigma]
+    rw [hfilt, card_map, card_sigma]
     refine Finset.sum_congr rfl fun ab _ => ?_
-    rw [Finset.card_product, sq]
+    rw [card_product, sq]
   rw [hcard]
   have hterm : ∀ ab : Fin q × Fin q,
-      (((Finset.univ : Finset (Fin q)).erase ab.1).erase ab.2).card =
+      (((univ : Finset (Fin q)).erase ab.1).erase ab.2).card =
         if ab.1 = ab.2 then q - 1 else q - 2 := by
     intro ⟨a, b⟩
     dsimp only
     split_ifs with h
     · subst h
-      rw [Finset.erase_idem, Finset.card_erase_of_mem (Finset.mem_univ _),
+      rw [erase_idem, card_erase_of_mem (mem_univ _),
         Finset.card_univ, Fintype.card_fin]
-    · have hb : b ∈ (Finset.univ : Finset (Fin q)).erase a :=
-        Finset.mem_erase.mpr ⟨Ne.symm h, Finset.mem_univ _⟩
-      rw [Finset.card_erase_of_mem hb, Finset.card_erase_of_mem (Finset.mem_univ _),
+    · have hb : b ∈ (univ : Finset (Fin q)).erase a :=
+        mem_erase.mpr ⟨Ne.symm h, mem_univ _⟩
+      rw [card_erase_of_mem hb, card_erase_of_mem (mem_univ _),
         Finset.card_univ, Fintype.card_fin]
       omega
   have hsum :
-      (∑ ab : Fin q × Fin q, (((Finset.univ : Finset (Fin q)).erase ab.1).erase ab.2).card ^ 2) =
+      (∑ ab : Fin q × Fin q, (((univ : Finset (Fin q)).erase ab.1).erase ab.2).card ^ 2) =
         q * (q - 1) ^ 2 + (q * q - q) * (q - 2) ^ 2 := by
     simp only [hterm]
     have hsplit :
         (∑ ab : Fin q × Fin q, (if ab.1 = ab.2 then q - 1 else q - 2) ^ 2) =
           (∑ ab : Fin q × Fin q, if ab.1 = ab.2 then (q - 1) ^ 2 else 0) +
           (∑ ab : Fin q × Fin q, if ab.1 = ab.2 then 0 else (q - 2) ^ 2) := by
-      rw [← Finset.sum_add_distrib]
+      rw [← sum_add_distrib]
       refine Finset.sum_congr rfl fun ab _ => ?_
       split_ifs <;> simp
     rw [hsplit]
     have hdiag : (∑ ab : Fin q × Fin q, if ab.1 = ab.2 then (q - 1) ^ 2 else 0) =
         q * (q - 1) ^ 2 := by
-      rw [Fintype.sum_prod_type]
+      rw [sum_prod_type]
       simp
     have hoff : (∑ ab : Fin q × Fin q, if ab.1 = ab.2 then 0 else (q - 2) ^ 2) =
         (q * q - q) * (q - 2) ^ 2 := by
-      rw [← Finset.sum_filter_not_add_sum_filter (s := (Finset.univ : Finset (Fin q × Fin q)))
+      rw [← sum_filter_not_add_sum_filter (s := (univ : Finset (Fin q × Fin q)))
         (p := fun ab => ab.1 = ab.2)]
-      have h1 : (∑ ab ∈ Finset.univ.filter (fun ab : Fin q × Fin q => ab.1 = ab.2),
+      have h1 : (∑ ab ∈ univ.filter (fun ab : Fin q × Fin q => ab.1 = ab.2),
           if ab.1 = ab.2 then 0 else (q - 2) ^ 2) = 0 :=
-        Finset.sum_eq_zero fun ab hab => by simp [(Finset.mem_filter.mp hab).2]
-      have h2 : (∑ ab ∈ Finset.univ.filter (fun ab : Fin q × Fin q => ¬ ab.1 = ab.2),
+        sum_eq_zero fun ab hab => by simp [(mem_filter.mp hab).2]
+      have h2 : (∑ ab ∈ univ.filter (fun ab : Fin q × Fin q => ¬ ab.1 = ab.2),
           if ab.1 = ab.2 then 0 else (q - 2) ^ 2) =
-          (Finset.univ.filter (fun ab : Fin q × Fin q => ¬ ab.1 = ab.2)).card * (q - 2) ^ 2 := by
-        rw [Finset.sum_congr rfl fun ab hab => if_neg (Finset.mem_filter.mp hab).2,
-          Finset.sum_const, smul_eq_mul]
-      have hcf : (Finset.univ.filter (fun ab : Fin q × Fin q => ab.1 = ab.2)).card = q := by
-        have hbij : Finset.univ.filter (fun ab : Fin q × Fin q => ab.1 = ab.2) =
-            Finset.univ.image (fun x : Fin q => (x, x)) := by
+          (univ.filter (fun ab : Fin q × Fin q => ¬ ab.1 = ab.2)).card * (q - 2) ^ 2 := by
+        rw [Finset.sum_congr rfl fun ab hab => if_neg (mem_filter.mp hab).2,
+          sum_const, smul_eq_mul]
+      have hcf : (univ.filter (fun ab : Fin q × Fin q => ab.1 = ab.2)).card = q := by
+        have hbij : univ.filter (fun ab : Fin q × Fin q => ab.1 = ab.2) =
+            univ.image (fun x : Fin q => (x, x)) := by
           ext ⟨a, b⟩
           simp [eq_comm]
         rw [hbij, Finset.card_image_of_injective _ (fun _ _ h => (Prod.mk.inj h).1),
           Finset.card_univ, Fintype.card_fin]
-      have htot := Finset.card_filter_add_card_filter_not
-        (s := (Finset.univ : Finset (Fin q × Fin q))) (p := fun ab => ab.1 = ab.2)
+      have htot := card_filter_add_card_filter_not
+        (s := (univ : Finset (Fin q × Fin q))) (p := fun ab => ab.1 = ab.2)
       rw [Finset.card_univ, Fintype.card_prod, Fintype.card_fin, hcf] at htot
       rw [h1, h2, add_zero]
       congr 1
@@ -145,18 +146,18 @@ private lemma card_validQuad (q : ℕ) :
   · norm_num
   · have hq1 : 1 ≤ q + 2 := by omega
     have hq2 : 2 ≤ q + 2 := by omega
-    have hqq : q + 2 ≤ (q + 2) * (q + 2) := Nat.le_mul_self _
-    push_cast [Nat.cast_sub hq1, Nat.cast_sub hq2, Nat.cast_sub hqq]
+    have hqq : q + 2 ≤ (q + 2) * (q + 2) := le_mul_self _
+    push_cast [cast_sub hq1, cast_sub hq2, cast_sub hqq]
     ring
 
 private lemma isChromatic_P2 : IsChromatic 2 P2 := by
   intro q
-  rw [Nat.card_congr (coloringEquiv q), Nat.card_eq_fintype_card, card_validQuad]
+  rw [Nat.card_congr (coloringEquiv q), card_eq_fintype_card, card_validQuad]
   simp [P2]
 
 private lemma P2_coeff_three : P2.coeff 3 = -4 := by
   unfold P2
-  simp [Polynomial.coeff_X_pow, Polynomial.coeff_X]
+  simp [coeff_X_pow, coeff_X]
 
 end OMA.P_oeis_a334279
 

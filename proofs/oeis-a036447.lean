@@ -1,5 +1,16 @@
 import OMAStatements.S_oeis_a036447
 import Mathlib.Tactic
+/-!
+The two flags tracking leading and trailing digits also determine the
+offset between n and twice the decimal scale k. The offset is exactly
+3 + h.toNat + l.toNat, so we can carry it through each individual step.
+
+Based on the digit reversal argument in #223134 by @1-13rm0d.
+-/
+
+-- Credit: @1-13rm0d, @qwe75983
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/223134
+
 open Filter OMA.S_oeis_a036447
 section
 open Nat
@@ -12,7 +23,7 @@ lemma rl (k x) : R k x < 10^k := by
   | succ k ih =>
     have := ih (x/10)
     have := mul_le_mul_right (10^k) (show x%10 ≤ 9 by omega)
-    simp only [R, pow_succ]
+    rw [R, pow_succ]
     omega
 lemma rd (l : List ℕ) (h : ∀ d ∈ l, d < 10) : R l.length (ofDigits 10 l) = ofDigits 10 l.reverse := by
   induction l with
@@ -50,31 +61,26 @@ lemma A (n k h l) (H : S (a n) k h l) : S (a (n+1)) (k + if h then 1 else 0) l (
   rw [a]
   cases h <;> cases l <;> simp [S, R, pow_succ, ← Nat.div_div_eq_div_mul] at * <;>
   obtain ⟨⟨u, v⟩, w⟩ := H <;> obtain ⟨t, b⟩ := hE (by omega) (by omega) <;>
-  generalize 2 * a n / 10 ^ k = q at * <;> generalize a n / 10 ^ k = c at * <;>
+  generalize 2 * a n / 10 ^ k = q, a n / 10 ^ k = c at * <;>
   interval_cases c <;> interval_cases q <;> omega
-lemma C (j) : S (a (4*j+6)) (2*j+1) false true := by
-  induction j with
-  | zero => unfold S; decide
-  | succ j ih => exact A _ _ _ _ (A _ _ _ _ (A _ _ _ _ (A _ _ _ _ ih)))
-lemma B (n) (hn : 6 ≤ n) : ∃ k, (10^(k+1) ≤ a n ∧ a n < 10^(k+2)) ∧ n ≤ 2*k+8 ∧ 2*k ≤ n := by
-  obtain ⟨j, i, hi, rfl⟩ : ∃ j i, i < 4 ∧ n = 4*j+6+i := ⟨(n-6)/4, (n-6)%4, by omega, by omega⟩
-  have L {m k h l} (H : S (a m) k h l) : 10^(k+1) ≤ a m ∧ a m < 10^(k+2) := by
-    have := H.1
-    have s : 0 < 10^k := by positivity
-    rw [pow_succ', show 10^(k+2) = 100*10^k by ring, ← le_div_iff_mul_le s, ← div_lt_iff_lt_mul s]
-    cases h <;> simp_all <;> omega
-  have s1 := A _ _ _ _ (C j)
-  have s2 := A _ _ _ _ s1
-  interval_cases i
-  · exact ⟨_, L (C j), by omega⟩
-  · exact ⟨_, L s1, by simp; omega⟩
-  · exact ⟨_, L s2, by simp; omega⟩
-  · exact ⟨_, L (A _ _ _ _ s2), by simp; omega⟩
+
+lemma B (n) (hn : 6 ≤ n) : ∃ k, (10^(k+1) ≤ a n ∧ a n < 10^(k+2)) ∧ n ≤ 2*k+5 ∧ 2*k ≤ n := by
+  have inv : ∃ k h l, S (a n) k h l ∧ n = 2*k + 3 + h.toNat + l.toNat := by
+    induction n, hn using Nat.le_induction with
+    | base => exact ⟨1, false, true, by unfold S; decide⟩
+    | succ n _ ih =>
+      obtain ⟨k,h,l,H,e⟩ := ih
+      exact ⟨_,_,_, A _ _ _ _ H, by cases h <;> simp_all; omega⟩
+  obtain ⟨k,h,l,⟨H,_⟩,e⟩ := inv
+  refine ⟨k, ?_⟩
+  have s : 0 < 10^k := by positivity
+  rw [_root_.pow_succ', show 10^(k+2) = 100*10^k by ring, ← le_div_iff_mul_le s, ← div_lt_iff_lt_mul s]
+  cases h <;> cases l <;> simp_all <;> omega
 end
 open Real in
 theorem OMA.solution : type_of% @OMA.S_oeis_a036447.main := by
   let c := log 10 * (1/2)
-  let e (n : ℕ) : ℝ := 3 * log 10 / n
+  let e (n : ℕ) := 3 * log 10 / n
   have b : ∀ᶠ n : ℕ in atTop, 0 < (a n : ℝ) ∧ c - e n ≤ log (a n) * (1/n) ∧ log (a n) * (1/n) ≤ c + e n := by
     filter_upwards [eventually_ge_atTop 6] with n hn
     obtain ⟨k, ⟨h1, h2⟩, h3, h4⟩ := B n hn

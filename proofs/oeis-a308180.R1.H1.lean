@@ -11,7 +11,5 @@ theorem OMA.solution : OMA.R_oeis_a308180_R1.H1 := by
   rw [hT 0 0 le_rfl]
   apply Nat.eq_zero_of_le_zero
   apply Nat.sInf_le
-  intro x' y' _ hp _
-  exfalso
-  unfold OMA.S_oeis_a308180.Precedes at hp
-  omega
+  intros
+  simp [OMA.S_oeis_a308180.Precedes] at *

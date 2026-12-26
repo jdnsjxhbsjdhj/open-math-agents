@@ -5,17 +5,13 @@ open scoped Asymptotics
 
 theorem OMA.solution : OMA.R_Erdos323_erdos_323_parts_i_R2.H1 := by
   intro h k hk ε hε
-  obtain ⟨j0, hj0⟩ := exists_nat_gt (1 / ε)
-  let j := max j0 1
-  have hj1 : 0 < j := lt_of_lt_of_le (by decide : 0 < 1) (le_max_right j0 1)
-  have hε_ge : (1 : ℝ) / (j : ℝ) ≤ ε := by
-    have hj_pos : (0 : ℝ) < (j : ℝ) := by exact_mod_cast hj1
-    rw [div_le_iff₀ hj_pos]
-    have h1 : 1 < ε * (j0 : ℝ) := by
-      have := (div_lt_iff₀ hε).mp hj0
-      linarith
-    have h2 : (j0 : ℝ) ≤ (j : ℝ) := by exact_mod_cast le_max_left j0 1
-    nlinarith
+  obtain ⟨j, hj⟩ := exists_nat_gt (1 / ε)
+  have hj1 : 0 < j := by
+    exact_mod_cast (lt_trans (by positivity : (0 : ℝ) < 1 / ε) hj)
+  have hj_pos : (0 : ℝ) < (j : ℝ) := by exact_mod_cast hj1
+  have hrec : 1 / (j : ℝ) ≤ ε := by
+    apply (div_le_iff₀ hj_pos).2
+    nlinarith [((div_lt_iff₀ hε).mp hj)]
   obtain ⟨C, N, hbound⟩ := h k hk j hj1
   rw [Asymptotics.isBigO_iff]
   refine ⟨(C : ℝ), ?_⟩
@@ -27,7 +23,6 @@ theorem OMA.solution : OMA.R_Erdos323_erdos_323_parts_i_R2.H1 := by
   have hbn : (x : ℝ) ^ j ≤ (C : ℝ) ^ j * (Erdos323.f k k x : ℝ) ^ j * (x : ℝ) := by
     exact_mod_cast hbound x hxN
   have hpow : ((x : ℝ) ^ (1 - 1 / (j : ℝ))) ^ j ≤ ((C : ℝ) * (Erdos323.f k k x : ℝ)) ^ j := by
-    have hj_pos : (0 : ℝ) < (j : ℝ) := by exact_mod_cast hj1
     have hlhs : ((x : ℝ) ^ (1 - 1 / (j : ℝ))) ^ j * (x : ℝ) = (x : ℝ) ^ j := by
       rw [← Real.rpow_natCast, ← Real.rpow_mul hx_pos.le, sub_mul, one_mul,
           div_mul_cancel₀ _ hj_pos.ne', Real.rpow_sub hx_pos, Real.rpow_one,

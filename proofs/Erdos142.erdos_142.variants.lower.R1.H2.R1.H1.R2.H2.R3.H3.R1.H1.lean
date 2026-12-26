@@ -19,15 +19,9 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R2_H2
     intro t ht hAP
     exfalso
     obtain ⟨a, d, hcard, heq⟩ := hAP
-    have h0 : a ∈ t := by
+    have hmem (i : ℕ) (hi : i < 3) : a + i * d ∈ t := by
       rw [heq]
-      exact ⟨0, by exact_mod_cast (by norm_num : (0 : ℕ) < 3), by simp⟩
-    have h1 : a + d ∈ t := by
-      rw [heq]
-      exact ⟨1, by exact_mod_cast (by norm_num : (1 : ℕ) < 3), by simp⟩
-    have h2 : a + 2 * d ∈ t := by
-      rw [heq]
-      exact ⟨2, by exact_mod_cast (by norm_num : (2 : ℕ) < 3), by simp⟩
+      exact ⟨i, by exact_mod_cast hi, by simp⟩
     have hd : d ≠ 0 := by
       rintro rfl
       have ht1 : t = {a} := by
@@ -40,12 +34,9 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R2_H2
           exact ⟨0, by exact_mod_cast (by norm_num : (0 : ℕ) < 3), by simpa using hx.symm⟩
       rw [ht1] at hcard
       simp at hcard
-    obtain ⟨x, hx, hxa⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (ht h0))
-    obtain ⟨y, hy, hya⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (ht h1))
-    obtain ⟨z, hz, hza⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (ht h2))
-    have hxa' : x + 1 = a := hxa
-    have hya' : y + 1 = a + d := hya
-    have hza' : z + 1 = a + 2 * d := hza
+    obtain ⟨x, hx, hxa⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (ht (hmem 0 (by norm_num))))
+    obtain ⟨y, hy, hya⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (ht (hmem 1 (by norm_num))))
+    obtain ⟨z, hz, hza⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (ht (hmem 2 (by norm_num))))
     have hxy : x = y := hTfree (Finset.mem_coe.mpr hx) (Finset.mem_coe.mpr hy) (Finset.mem_coe.mpr hz) (by omega)
     omega
   have hle : T.card ≤ Erdos142.r 3 N := by

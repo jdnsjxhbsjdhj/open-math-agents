@@ -15,8 +15,7 @@ theorem OMA.solution : OMA.R_oeis_a001013_R1_H2_R2.H1 := by
   obtain ⟨t, rfl⟩ := Multiset.exists_cons_of_mem hmem
   refine ⟨t, fun j hj => (hs j (Multiset.mem_cons_of_mem hj)).1, ?_⟩
   rw [Multiset.map_cons, Multiset.prod_cons] at hprod
-  have hk' : k ! = (k - 1) ! * k := by
-    conv_lhs => rw [show k = (k - 1) + 1 by omega]
-    rw [Nat.factorial_succ, show k - 1 + 1 = k by omega, mul_comm]
-  rw [hk'] at hprod
+  conv_rhs at hprod =>
+    rw [show k = (k - 1) + 1 by omega, Nat.factorial_succ,
+      Nat.sub_add_cancel (by omega), mul_comm]
   exact Nat.eq_of_mul_eq_mul_left (Nat.factorial_pos _) hprod

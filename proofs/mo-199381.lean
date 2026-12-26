@@ -1,96 +1,79 @@
 import OMAStatements.S_mo_199381
-import Mathlib
+
+open OMA.S_mo_199381
 
 theorem OMA.solution : type_of% @OMA.S_mo_199381.main := by
-  intro x y S IsLen
-  let ex : FreeGroup (Fin 2) →* Multiplicative ℤ :=
-    FreeGroup.lift (fun i => if i = 0 then Multiplicative.ofAdd 1 else 1)
-  let ey : FreeGroup (Fin 2) →* Multiplicative ℤ :=
-    FreeGroup.lift (fun i => if i = 1 then Multiplicative.ofAdd 1 else 1)
-  let φ : FreeGroup (Fin 2) → ℕ := fun g =>
-    ((Multiplicative.toAdd (ex g)).natAbs + 1) / 2 + (Multiplicative.toAdd (ey g)).natAbs
-  have hx1 : Multiplicative.toAdd (ex x) = 1 := by simp [ex, x]
-  have hx2 : Multiplicative.toAdd (ey x) = 0 := by simp [ey, x]
-  have hy1 : Multiplicative.toAdd (ex y) = 0 := by simp [ex, y]
-  have hy2 : Multiplicative.toAdd (ey y) = 1 := by simp [ey, y]
-  have step : ∀ s ∈ S, ∀ h, φ (s * h) ≤ φ h + 1 := by
-    intro s hs h
-    simp only [S, Set.mem_insert_iff, Set.mem_singleton_iff] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl | rfl <;>
-      simp only [φ, map_mul, map_inv, map_pow, toAdd_mul, toAdd_inv, toAdd_pow, hx1, hx2, hy1,
-        hy2, nsmul_eq_mul, mul_one, mul_zero, mul_neg, neg_zero] <;> omega
-  have lower : ∀ l : List (FreeGroup (Fin 2)), (∀ s ∈ l, s ∈ S) → φ l.prod ≤ l.length := by
+  let x : FreeGroup (Fin 2) := FreeGroup.of 0
+  let y : FreeGroup (Fin 2) := FreeGroup.of 1
+  let S : Set (FreeGroup (Fin 2)) := {x, x⁻¹, x ^ 2, x⁻¹ ^ 2, y, y⁻¹}
+  let IsLen : FreeGroup (Fin 2) → ℕ → Prop := fun g L =>
+    (∃ l : List (FreeGroup (Fin 2)), (∀ s ∈ l, s ∈ S) ∧ l.prod = g ∧ l.length = L) ∧
+    ∀ l : List (FreeGroup (Fin 2)), (∀ s ∈ l, s ∈ S) → l.prod = g → L ≤ l.length
+  change (∀ k : ℕ, 1 ≤ k → IsLen (x ^ (2 * k)) k ∧ IsLen (x⁻¹ * x ^ (2 * k)) k) ∧
+    (∀ n m : ℕ, IsLen (x ^ (2 * n + 1) * y ^ m) (n + 1 + m) ∧
+      IsLen (x⁻¹ * (x ^ (2 * n + 1) * y ^ m)) (n + m))
+  let f : FreeGroup (Fin 2) →* Multiplicative ℤ :=
+    FreeGroup.lift (fun i => Multiplicative.ofAdd (if i = 0 then 1 else 2))
+  have hx : (f x).toAdd = 1 := by simp [f, x]
+  have hy : (f y).toAdd = 2 := by simp [f, y]
+  have hs : ∀ s ∈ S, (f s).toAdd ≤ 2 := by
+    intro s h
+    simp only [S, Set.mem_insert_iff, Set.mem_singleton_iff] at h
+    rcases h with h | h | h | h | h | h <;>
+      rw [h] <;>
+      norm_num [map_pow, map_inv, toAdd_pow, toAdd_inv, hx, hy]
+  have hl : ∀ l : List (FreeGroup (Fin 2)), (∀ s ∈ l, s ∈ S) →
+      (f l.prod).toAdd ≤ 2 * (l.length : ℤ) := by
     intro l
     induction l with
-    | nil => intro _; simp [φ]
-    | cons s l ih =>
-      intro hl
-      simp only [List.prod_cons, List.length_cons]
-      have h1 := step s (hl s (by simp)) l.prod
-      have h2 := ih (fun t ht => hl t (by simp [ht]))
+    | nil => simp
+    | cons a l ih =>
+      intro h
+      have ha := hs a (h a (by simp))
+      have ht := ih (fun s hsl => h s (by simp [hsl]))
+      simp only [List.prod_cons, map_mul, toAdd_mul, List.length_cons, Nat.cast_add, Nat.cast_one]
       omega
-  have hxS : x ∈ S := by simp [S]
-  have hx2S : x ^ 2 ∈ S := by simp [S]
-  have hyS : y ∈ S := by simp [S]
-  have memS : ∀ l : List (FreeGroup (Fin 2)), (∀ s ∈ l, s = x ∨ s = x ^ 2 ∨ s = y) →
-      ∀ s ∈ l, s ∈ S := by
-    intro l hl s hs
-    rcases hl s hs with rfl | rfl | rfl
-    · exact hxS
-    · exact hx2S
-    · exact hyS
-  have pw : ∀ k : ℕ, (x ^ 2) ^ k = x ^ (2 * k) := fun k => (pow_mul x 2 k).symm
-  refine ⟨fun k hk => ⟨⟨⟨List.replicate k (x ^ 2), ?_, ?_, by simp⟩, ?_⟩,
-      ⟨⟨x :: List.replicate (k - 1) (x ^ 2), ?_, ?_, ?_⟩, ?_⟩⟩,
-    fun n m => ⟨⟨⟨List.replicate n (x ^ 2) ++ x :: List.replicate m y, ?_, ?_, ?_⟩, ?_⟩,
-      ⟨⟨List.replicate n (x ^ 2) ++ List.replicate m y, ?_, ?_, ?_⟩, ?_⟩⟩⟩
-  · exact memS _ (fun s hs => by rw [List.eq_of_mem_replicate hs]; simp)
-  · rw [List.prod_replicate, pw]
-  · intro l hl hp
-    have := lower l hl
-    rw [hp] at this
-    simp only [φ, map_pow, toAdd_pow, hx1, hx2, nsmul_eq_mul, mul_one, mul_zero, mul_neg, neg_zero] at this
-    omega
-  · refine memS _ (fun s hs => ?_)
-    rcases List.mem_cons.mp hs with h | h
-    · exact Or.inl h
-    · rw [List.eq_of_mem_replicate h]; simp
-  · obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-    simp only [List.prod_cons, List.prod_replicate, pw, Nat.add_sub_cancel]
-    rw [show 2 * (j + 1) = (2 * j + 1) + 1 by ring, pow_succ' x (2 * j + 1), pow_succ' x (2 * j),
-      inv_mul_cancel_left]
-  · simp; omega
-  · intro l hl hp
-    have := lower l hl
-    rw [hp] at this
-    simp only [φ, map_mul, map_inv, map_pow, toAdd_mul, toAdd_inv, toAdd_pow, hx1, hx2,
-      nsmul_eq_mul, mul_one, mul_zero, mul_neg, neg_zero] at this
-    omega
-  · refine memS _ (fun s hs => ?_)
-    rcases List.mem_append.mp hs with h | h
-    · rw [List.eq_of_mem_replicate h]; simp
-    · rcases List.mem_cons.mp h with h | h
-      · exact Or.inl h
-      · rw [List.eq_of_mem_replicate h]; simp
-  · simp only [List.prod_append, List.prod_cons, List.prod_replicate, pw]
-    rw [pow_succ, mul_assoc]
-  · simp; ring
-  · intro l hl hp
-    have := lower l hl
-    rw [hp] at this
-    simp only [φ, map_mul, map_pow, toAdd_mul, toAdd_pow, hx1, hx2, hy1, hy2,
-      nsmul_eq_mul, mul_one, mul_zero, mul_neg, neg_zero] at this
-    omega
-  · refine memS _ (fun s hs => ?_)
-    rcases List.mem_append.mp hs with h | h
-    · rw [List.eq_of_mem_replicate h]; simp
-    · rw [List.eq_of_mem_replicate h]; simp
-  · simp only [List.prod_append, List.prod_replicate, pw]
-    rw [pow_succ' x (2 * n), ← mul_assoc, ← mul_assoc, inv_mul_cancel, one_mul]
-  · simp
-  · intro l hl hp
-    have := lower l hl
-    rw [hp] at this
-    simp only [φ, map_mul, map_inv, map_pow, toAdd_mul, toAdd_inv, toAdd_pow, hx1, hx2, hy1,
-      hy2, nsmul_eq_mul, mul_one, mul_zero, mul_neg, neg_zero] at this
-    omega
+  have even : ∀ n m : ℕ, IsLen (x ^ (2 * n) * y ^ m) (n + m) := by
+    intro n m
+    constructor
+    · refine ⟨List.replicate n (x ^ 2) ++ List.replicate m y, ?_, ?_, ?_⟩
+      · intro s h
+        simp only [List.mem_append, List.mem_replicate] at h
+        rcases h with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> simp [S]
+      · simp [List.prod_append, List.prod_replicate, pow_mul]
+      · simp
+    · intro l h hp
+      have hb := hl l h
+      rw [hp] at hb
+      simp [map_mul, map_pow, toAdd_mul, toAdd_pow,
+        hx, hy, nsmul_eq_mul] at hb
+      omega
+  have odd : ∀ n m : ℕ, IsLen (x ^ (2 * n + 1) * y ^ m) (n + 1 + m) := by
+    intro n m
+    constructor
+    · refine ⟨(List.replicate n (x ^ 2) ++ [x]) ++ List.replicate m y, ?_, ?_, ?_⟩
+      · intro s h
+        simp only [List.mem_append, List.mem_replicate, List.mem_singleton] at h
+        rcases h with (⟨_, rfl⟩ | rfl) | ⟨_, rfl⟩ <;> simp [S]
+      · simp [List.prod_append, List.prod_replicate, pow_add, pow_mul, mul_assoc]
+      · simp <;> omega
+    · intro l h hp
+      have hb := hl l h
+      rw [hp] at hb
+      simp [map_mul, map_pow, toAdd_mul, toAdd_pow,
+        hx, hy, nsmul_eq_mul] at hb
+      omega
+  have hc (t : ℕ) : x⁻¹ * x ^ (t + 1) = x ^ t := by
+    rw [pow_succ', inv_mul_cancel_left]
+  constructor
+  · intro k hk
+    constructor
+    · simpa using even k 0
+    · obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : k ≠ 0)
+      have he : 2 * (n + 1) = (2 * n + 1) + 1 := by omega
+      rw [show n.succ = n + 1 by rfl, he, hc]
+      simpa using odd n 0
+  · intro n m
+    refine ⟨odd n m, ?_⟩
+    rw [← mul_assoc, hc]
+    exact even n m

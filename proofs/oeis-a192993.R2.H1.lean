@@ -33,8 +33,6 @@ theorem OMA.solution : OMA.R_oeis_a192993_R2.H1 := by
     zify at *
     by_cases h : (D:ℤ) = 1
     · rw [h] at h1 h2 hs2
-      have hxv : (x:ℤ) < v := by nlinarith
-      have hsq := sq_pos_of_pos (sub_pos.mpr hxv)
       nlinarith [sq_nonneg ((y:ℤ)-u)]
     · have hd' : (0:ℤ) < (D-1)*(u^2+v^2) :=
         mul_pos (by omega) (by positivity)

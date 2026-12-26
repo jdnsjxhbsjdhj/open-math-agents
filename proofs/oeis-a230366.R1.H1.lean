@@ -1,442 +1,328 @@
 import OMAReductions.R_oeis_a230366_R1
-import Mathlib
 
-/-!
-# H1 for oeis-a230366: the doubling lemma
+-- Step oeis-a230366.R1.H1: hypothesis H1 of reduction oeis-a230366.R1
+-- Credit: @markgoho
 
-`a(2m) = m²` for odd squarefree `m` whose prime factors are all `≡ 1 (mod 4)`.
+namespace OMA_oeis_a230366_R1_H1
 
-Paper proof. Write `S(m) = Σ_{k=0}^{m-1} k² % m`; for odd `m`, `2·a(m) = S(m)`
-(`sym`, pairing `k ↔ m-k`).
+open OMA.S_oeis_a230366
 
-**Part A** (`a_two_mul`): `a(2m) = 2·a(m) + m(m+1)/2`. For `k < m` write
-`k² = m·q + r`; then `k² % 2m = r + m·(q % 2)` and, since `m` is odd,
-`q ≡ k + r (mod 2)`. Pairing `k ↔ m-k` (same `r`, opposite parity) shows
-exactly `(m-1)/2` indices contribute the extra `m`; the `k = m` term is `m`.
+private lemma sq_sub_mod_eq {N k : ℕ} (hk : k ≤ N) :
+    (N - k) ^ 2 % N = k ^ 2 % N := by
+  have h1 : (N - k) ^ 2 + 2 * N * k = N * N + k ^ 2 := by
+    zify [hk]
+    ring
+  have h2 : ((N - k) ^ 2 + 2 * N * k) % N = (N * N + k ^ 2) % N := congrArg (· % N) h1
+  rw [show 2 * N * k = N * (2 * k) by ring, Nat.add_mul_mod_self_left,
+      Nat.mul_add_mod] at h2
+  exact h2
 
-**Part B** (`four_mul_a`): every prime `p | m` is `≡ 1 (mod 4)`, so `-1` is a
-square mod `p` (`ZMod.exists_sq_eq_neg_one_iff`); by CRT along the squarefree
-factorisation there is `i : ZMod m` with `i² = -1` (`exists_sq_neg_one`).
-Multiplication by the unit `i` reindexes the square-residue sum onto the
-negated squares, whose residues are `m − r` for `r ≠ 0`; since `m` is
-squarefree the only nilpotent is `0`, hence `2·S(m) = m·(m−1)`, i.e.
-`4·a(m) = m·(m−1)`.
+private lemma dvd_of_squarefree_dvd_sq {n : ℕ} (hsq : Squarefree n) :
+    ∀ k : ℕ, n ∣ k ^ 2 → n ∣ k := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    intro k hdk
+    by_cases hn0 : n = 0
+    · subst hn0; simpa using hdk
+    by_cases hn1 : n = 1
+    · subst hn1; exact one_dvd k
+    have hn2 : 2 ≤ n := by omega
+    set p := n.minFac
+    have hp : p.Prime := Nat.minFac_prime (by omega)
+    have hpn : p ∣ n := Nat.minFac_dvd n
+    obtain ⟨q, hnq⟩ := hpn
+    have hq_lt : q < n := by
+      have hp2 : 2 ≤ p := hp.two_le
+      have hq_pos : 0 < q := by
+        by_contra hq0
+        have : q = 0 := by omega
+        rw [this, mul_zero] at hnq
+        exact hn0 hnq
+      nlinarith
+    have hsq_q : Squarefree q := by
+      rw [hnq] at hsq
+      exact hsq.of_mul_right
+    have hnot_pq : ¬ p ∣ q := by
+      intro hpq
+      obtain ⟨r, rfl⟩ := hpq
+      rw [hnq] at hsq
+      have hpp : p * p ∣ p * (p * r) := ⟨r, by ring⟩
+      have hu : IsUnit p := hsq p hpp
+      exact hp.not_isUnit hu
+    have hcop : Nat.Coprime p q := (hp.coprime_iff_not_dvd).mpr hnot_pq
+    have hpk : p ∣ k := hp.dvd_of_dvd_pow (dvd_trans ⟨q, hnq⟩ hdk)
+    have hqk : q ∣ k := ih q hq_lt hsq_q k (dvd_trans ⟨p, by rw [hnq, mul_comm]⟩ hdk)
+    rw [hnq]
+    exact hcop.mul_dvd_of_dvd_of_dvd hpk hqk
 
-Combining: `a(2m) = m(m−1)/2 + m(m+1)/2 = m²`.
--/
-
-namespace OMA.A230366H1
-
-/-- Icc-range bridge (reused from the H2 chain). -/
-theorem sum_Icc_one_eq_range (q : ℕ) (f : ℕ → ℕ) :
-    ∑ k ∈ Finset.Icc 1 q, f k = ∑ i ∈ Finset.range q, f (i + 1) := by
-  induction q with
-  | zero =>
-    rw [Finset.Icc_eq_empty_of_lt Nat.one_pos, Finset.range_zero, Finset.sum_empty,
-      Finset.sum_empty]
-  | succ q ih =>
-    rw [Finset.sum_Icc_succ_top (Nat.succ_le_succ (Nat.zero_le q)) f, ih, Finset.sum_range_succ]
-
-/-- Squares are symmetric around `n/2` (reused from the H2 chain). -/
-theorem sq_mod_self_sub (n k : ℕ) (hk : k ≤ n) : (n - k) ^ 2 % n = k ^ 2 % n := by
-  have h2 : ((n : ℤ) - (k : ℤ)) ^ 2 ≡ ((k : ℤ)) ^ 2 [ZMOD ((n : ℤ))] := by
-    have hm : ((n : ℤ) - (k : ℤ)) ≡ -((k : ℤ)) [ZMOD ((n : ℤ))] :=
-      Int.modEq_iff_dvd.mpr ⟨-1, by ring⟩
-    simpa [neg_sq] using hm.pow 2
-  have h4 : (((n - k) ^ 2 : ℕ) : ℤ) ≡ ((k ^ 2 : ℕ) : ℤ) [ZMOD ((n : ℤ))] := by
-    rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_sub hk]
-    exact h2
-  rwa [Int.natCast_modEq_iff] at h4
-
-/-- SYM: for odd `n` the full residue sum is twice the half sum
-(reused from the H2 chain). -/
-theorem sym {n : ℕ} (hn : Odd n) :
-    2 * OMA.S_oeis_a230366.a n = ∑ x ∈ Finset.range n, x ^ 2 % n := by
-  obtain ⟨q, rfl⟩ := hn
-  set f : ℕ → ℕ := fun x => x ^ 2 % (2 * q + 1) with hf
-  have hq2 : (2 * q + 1) / 2 = q := by omega
-  have haIcc : OMA.S_oeis_a230366.a (2 * q + 1) = ∑ k ∈ Finset.Icc 1 q, f k := by
-    show ∑ k ∈ Finset.Icc 1 ((2 * q + 1) / 2), k ^ 2 % (2 * q + 1) = _
-    rw [hq2]
-  have hf0 : f 0 = 0 := by simp [hf]
-  have hsplit : ∑ x ∈ Finset.range (2 * q + 1), f x
-      = (∑ i ∈ Finset.range q, f (i + 1) + ∑ i ∈ Finset.range q, f (q + i + 1)) + f 0 := by
-    have h3 : 2 * q = q + q := by ring
-    rw [Finset.sum_range_succ', h3, Finset.sum_range_add]
-  have hsecond : ∑ i ∈ Finset.range q, f (q + i + 1) = ∑ i ∈ Finset.range q, f (i + 1) := by
-    have hstep : ∑ i ∈ Finset.range q, f (q + i + 1) = ∑ i ∈ Finset.range q, f (q - i) := by
-      apply Finset.sum_congr rfl
-      intro i hi
-      simp only [Finset.mem_range] at hi
-      have hsymm : ((2 * q + 1) - (q + i + 1)) = q - i := by omega
-      have hle : q + i + 1 ≤ 2 * q + 1 := by omega
-      have := sq_mod_self_sub (2 * q + 1) (q + i + 1) hle
-      rw [hsymm] at this
-      exact this.symm
-    rw [hstep]
-    have hform : ∀ i ∈ Finset.range q, q - i = (q - 1 - i) + 1 := by
-      intro i hi
-      simp only [Finset.mem_range] at hi
-      omega
-    rw [Finset.sum_congr rfl (fun i hi => by rw [hform i hi])]
-    exact Finset.sum_range_reflect (fun j => f (j + 1)) q
-  have hfirst : ∑ i ∈ Finset.range q, f (i + 1) = OMA.S_oeis_a230366.a (2 * q + 1) := by
-    rw [haIcc, sum_Icc_one_eq_range]
-  rw [hsplit, hf0, hsecond, hfirst]
-  ring
-
-/-- Key div-mod identity: reduction mod `2m` splits into reduction mod `m`
-plus an extra `m` when the quotient by `m` is odd. -/
-theorem mod_two_mul {m x : ℕ} (hm : 0 < m) :
-    x % (2 * m) = x % m + m * ((x / m) % 2) := by
-  have h1 : m * (x / m) + x % m = x := Nat.div_add_mod x m
-  have hlt : x % m < m := Nat.mod_lt _ hm
-  have h2 : 2 * (x / m / 2) + (x / m) % 2 = x / m := Nat.div_add_mod (x / m) 2
-  rcases Nat.mod_two_eq_zero_or_one (x / m) with hb | hb
-  · -- even quotient: `x = (2m)·(x/m/2) + x % m`
-    have hq : x / m = 2 * (x / m / 2) := by omega
-    have hx : x = x % m + (x / m / 2) * (2 * m) := by
-      calc x = m * (x / m) + x % m := h1.symm
-        _ = m * (2 * (x / m / 2)) + x % m := by conv_lhs => rw [hq]
-        _ = x % m + (x / m / 2) * (2 * m) := by ring
-    conv_lhs => rw [hx]
-    rw [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega : x % m < 2 * m),
-      hb, Nat.mul_zero, Nat.add_zero]
-  · -- odd quotient: `x = (2m)·(x/m/2) + (x % m + m)`
-    have hq : x / m = 2 * (x / m / 2) + 1 := by omega
-    have hx : x = (x % m + m) + (x / m / 2) * (2 * m) := by
-      calc x = m * (x / m) + x % m := h1.symm
-        _ = m * (2 * (x / m / 2) + 1) + x % m := by conv_lhs => rw [hq]
-        _ = (x % m + m) + (x / m / 2) * (2 * m) := by ring
-    conv_lhs => rw [hx]
-    rw [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega : x % m + m < 2 * m),
-      hb, Nat.mul_one]
-
-/-- For odd `m`, the parity of `k² / m` equals the parity of `k + (k² % m)`. -/
-theorem quot_parity {m k : ℕ} (hm : Odd m) :
-    (k ^ 2 / m) % 2 = (k + k ^ 2 % m) % 2 := by
-  obtain ⟨t, rfl⟩ := hm
-  show k ^ 2 / (2 * t + 1) ≡ k + k ^ 2 % (2 * t + 1) [MOD 2]
-  set q := k ^ 2 / (2 * t + 1) with hq_def
-  set r := k ^ 2 % (2 * t + 1) with hr_def
-  have h1 : (2 * t + 1) * q + r = k ^ 2 := Nat.div_add_mod _ _
-  have hm1 : (2 * t + 1 : ℕ) ≡ 1 [MOD 2] := by
-    show (2 * t + 1) % 2 = 1 % 2
-    omega
-  have hq1 : (2 * t + 1) * q ≡ q [MOD 2] := by
-    simpa using hm1.mul_right q
-  have hk2 : k ^ 2 ≡ k [MOD 2] := by
-    show k ^ 2 % 2 = k % 2
-    rw [Nat.pow_mod]
-    rcases Nat.mod_two_eq_zero_or_one k with h | h <;> simp [h]
-  have hsum : q + r ≡ k [MOD 2] := by
-    have hmod : (2 * t + 1) * q + r ≡ k ^ 2 [MOD 2] := h1 ▸ Nat.ModEq.refl _
-    exact ((hq1.add_right r).symm.trans hmod).trans hk2
-  have hcancel : q + r + r ≡ k + r [MOD 2] := hsum.add_right r
-  have hqq : q + r + r ≡ q [MOD 2] := by
-    have h2r : (2 * r : ℕ) ≡ 0 [MOD 2] := by
-      show (2 * r) % 2 = 0 % 2
-      omega
-    have := Nat.ModEq.add_left q h2r
-    simpa [two_mul, add_assoc] using this
-  exact hqq.symm.trans hcancel
-
-/-- Exactly half of the paired indices contribute the extra `m`:
-`∑_{k=1}^{m-1} (k + k² % m) % 2 = (m-1)/2`. -/
-theorem count_parity (m : ℕ) (hm : Odd m) :
-    ∑ k ∈ Finset.Icc 1 (m - 1), (k + k ^ 2 % m) % 2 = (m - 1) / 2 := by
-  obtain ⟨t, rfl⟩ := hm
-  have hm1 : 2 * t + 1 - 1 = 2 * t := by omega
-  rw [hm1]
-  set f : ℕ → ℕ := fun k => (k + k ^ 2 % (2 * t + 1)) % 2 with hf
-  have hpair : ∀ k ∈ Finset.Icc 1 (2 * t), f k + f (2 * t + 1 - k) = 1 := by
-    intro k hk
-    simp only [Finset.mem_Icc] at hk
-    have hkm : k ≤ 2 * t + 1 := by omega
-    have hsq := sq_mod_self_sub (2 * t + 1) k hkm
-    have hrew : f (2 * t + 1 - k) = (2 * t + 1 - k + k ^ 2 % (2 * t + 1)) % 2 := by
-      simp only [hf]
-      rw [hsq]
-    rw [hrew]
-    simp only [hf]
-    omega
-  have hrefl : ∑ k ∈ Finset.Icc 1 (2 * t), f (2 * t + 1 - k)
-      = ∑ k ∈ Finset.Icc 1 (2 * t), f k := by
-    rw [sum_Icc_one_eq_range]
-    have h1 : ∀ i ∈ Finset.range (2 * t), f (2 * t + 1 - (i + 1)) = f ((2 * t - 1 - i) + 1) := by
-      intro i hi
-      simp only [Finset.mem_range] at hi
-      have : 2 * t + 1 - (i + 1) = (2 * t - 1 - i) + 1 := by omega
-      rw [this]
-    rw [Finset.sum_congr rfl h1]
-    rw [Finset.sum_range_reflect (fun j => f (j + 1)) (2 * t)]
-    rw [← sum_Icc_one_eq_range]
-  have h2S : 2 * ∑ k ∈ Finset.Icc 1 (2 * t), f k = 2 * t := by
-    calc 2 * ∑ k ∈ Finset.Icc 1 (2 * t), f k
-        = ∑ k ∈ Finset.Icc 1 (2 * t), f k + ∑ k ∈ Finset.Icc 1 (2 * t),
-            f (2 * t + 1 - k) := by rw [hrefl]; ring
-      _ = ∑ k ∈ Finset.Icc 1 (2 * t), (f k + f (2 * t + 1 - k)) :=
-          Finset.sum_add_distrib.symm
-      _ = ∑ k ∈ Finset.Icc 1 (2 * t), 1 := Finset.sum_congr rfl hpair
-      _ = 2 * t := by simp [Nat.card_Icc]
-  have ht2 : (2 * t) / 2 = t := by omega
-  rw [ht2]
-  exact Nat.mul_left_cancel (by norm_num : 0 < 2) h2S
-
-/-- PART A: the doubling identity for odd `m`. -/
-theorem a_two_mul {m : ℕ} (hm : Odd m) :
-    OMA.S_oeis_a230366.a (2 * m) = 2 * OMA.S_oeis_a230366.a m + m * (m + 1) / 2 := by
-  obtain ⟨t, rfl⟩ := hm
-  have hm2 : (2 * (2 * t + 1)) / 2 = 2 * t + 1 := by omega
-  have ha2 : OMA.S_oeis_a230366.a (2 * (2 * t + 1))
-      = ∑ k ∈ Finset.Icc 1 (2 * t + 1), k ^ 2 % (2 * (2 * t + 1)) := by
-    simp only [OMA.S_oeis_a230366.a]
-    rw [hm2]
-  rw [ha2]
-  rw [Finset.sum_Icc_succ_top (show (1 : ℕ) ≤ 2 * t + 1 by omega)
-    (fun k => k ^ 2 % (2 * (2 * t + 1)))]
-  have htop : (2 * t + 1) ^ 2 % (2 * (2 * t + 1)) = 2 * t + 1 := by
-    have h1 : (2 * t + 1) ^ 2 = (2 * t + 1) + t * (2 * (2 * t + 1)) := by ring
-    rw [h1, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega : 2 * t + 1 < 2 * (2 * t + 1))]
-  have hpt : ∀ k ∈ Finset.Icc 1 (2 * t),
-      k ^ 2 % (2 * (2 * t + 1))
-        = k ^ 2 % (2 * t + 1) + (2 * t + 1) * ((k + k ^ 2 % (2 * t + 1)) % 2) := by
-    intro k hk
-    rw [mod_two_mul (m := 2 * t + 1) (by omega)]
-    rw [quot_parity (m := 2 * t + 1) ⟨t, rfl⟩]
-  rw [Finset.sum_congr rfl hpt, Finset.sum_add_distrib]
-  have hfirst : ∑ k ∈ Finset.Icc 1 (2 * t), k ^ 2 % (2 * t + 1)
-      = 2 * OMA.S_oeis_a230366.a (2 * t + 1) := by
-    rw [sym (n := 2 * t + 1) ⟨t, rfl⟩]
-    rw [sum_Icc_one_eq_range]
-    rw [Finset.sum_range_succ']
-    simp
-  have hsecond : ∑ x ∈ Finset.Icc 1 (2 * t), (2 * t + 1) * ((x + x ^ 2 % (2 * t + 1)) % 2)
-      = (2 * t + 1) * t := by
-    rw [← Finset.mul_sum]
-    have hc := count_parity (2 * t + 1) ⟨t, rfl⟩
-    rw [show 2 * t + 1 - 1 = 2 * t by omega, show (2 * t) / 2 = t by omega] at hc
-    rw [hc]
-  rw [hfirst, hsecond, htop]
-  have hfin : (2 * t + 1) * (2 * t + 1 + 1) / 2 = (2 * t + 1) * t + (2 * t + 1) := by
-    have h1 : (2 * t + 1) * (2 * t + 1 + 1) = 2 * ((2 * t + 1) * (t + 1)) := by ring
-    have hX : (2 * t + 1) * (t + 1) = (2 * t + 1) * t + (2 * t + 1) := by ring
-    omega
-  rw [hfin]
-  ring
-
-/-- Prime case: `-1` is a square mod `p` when `p % 4 = 1`. -/
-theorem exists_sq_neg_one_prime {p : ℕ} (hp : p.Prime) (h4 : p % 4 = 1) :
-    ∃ i : ZMod p, i ^ 2 = -1 := by
+private lemma exists_sq_add_one_dvd_prime {p : ℕ} (hp : p.Prime) (hp4 : p % 4 = 1) :
+    ∃ c : ℕ, p ∣ c ^ 2 + 1 := by
   haveI : Fact p.Prime := ⟨hp⟩
-  obtain ⟨i, hi⟩ := ZMod.exists_sq_eq_neg_one_iff.mpr (by omega : p % 4 ≠ 3)
-  exact ⟨i, by rw [pow_two]; exact hi.symm⟩
+  have hne3 : p % 4 ≠ 3 := by omega
+  obtain ⟨x, hx⟩ := (ZMod.exists_sq_eq_neg_one_iff (p := p)).mpr hne3
+  refine ⟨x.val, ?_⟩
+  rw [← ZMod.natCast_eq_zero_iff]
+  push_cast
+  rw [ZMod.natCast_zmod_val, sq, ← hx]
+  ring
 
-/-- CRT step: square roots of `-1` mod coprime factors glue. -/
-theorem crt_step {m₁ m₂ : ℕ} (h : m₁.Coprime m₂)
-    (h1 : ∃ i : ZMod m₁, i ^ 2 = -1) (h2 : ∃ j : ZMod m₂, j ^ 2 = -1) :
-    ∃ t : ZMod (m₁ * m₂), t ^ 2 = -1 := by
-  obtain ⟨i, hi⟩ := h1
-  obtain ⟨j, hj⟩ := h2
-  refine ⟨(ZMod.chineseRemainder h).symm (i, j), ?_⟩
-  apply (ZMod.chineseRemainder h).injective
-  rw [map_pow, RingEquiv.apply_symm_apply]
-  have hneg : ZMod.chineseRemainder h (-1 : ZMod (m₁ * m₂)) = (-1, -1) := by
-    have h1' := map_neg (ZMod.chineseRemainder h) (1 : ZMod (m₁ * m₂))
-    rw [map_one] at h1'
-    rw [h1']
-    rfl
-  have hpow : (i, j) ^ 2 = (i ^ 2, j ^ 2) := Prod.ext (Prod.pow_fst _ _) (Prod.pow_snd _ _)
-  rw [hpow, hi, hj, hneg]
-
-/-- Existence of a square root of `-1` mod `m` for odd squarefree `m`
-with all prime factors `≡ 1 (mod 4)`. -/
-theorem exists_sq_neg_one : ∀ m : ℕ, Odd m → Squarefree m →
-    (∀ p : ℕ, p.Prime → p ∣ m → p % 4 = 1) → ∃ i : ZMod m, i ^ 2 = -1 := by
+private lemma exists_sq_add_one_dvd_two_mul :
+    ∀ m : ℕ, Odd m → Squarefree m → (∀ p : ℕ, p.Prime → p ∣ m → p % 4 = 1) →
+      ∃ c : ℕ, 2 * m ∣ c ^ 2 + 1 := by
   intro m
   induction m using Nat.strong_induction_on with
-  | _ m IH =>
-    intro hodd hsf h14
-    rcases Nat.eq_zero_or_pos m with hm0 | hmpos
-    · subst hm0
-      obtain ⟨k, hk⟩ := hodd
+  | h m ih =>
+    intro hodd hsq hmod4
+    by_cases hm1 : m = 1
+    · subst hm1
+      exact ⟨1, by decide⟩
+    have hm_pos : 0 < m := by
+      obtain ⟨t, rfl⟩ := hodd; omega
+    have hm2 : 2 ≤ m := by omega
+    set p := m.minFac
+    have hp : p.Prime := Nat.minFac_prime (by omega)
+    have hpm : p ∣ m := Nat.minFac_dvd m
+    obtain ⟨q, hmq⟩ := hpm
+    have hq_pos : 0 < q := by
+      by_contra hq0
+      have : q = 0 := by omega
+      rw [this, mul_zero] at hmq
       omega
-    rcases eq_or_ne m 1 with rfl | hm1
-    · exact ⟨0, Subsingleton.elim _ _⟩
-    obtain ⟨p, hp, hpm⟩ := Nat.exists_prime_and_dvd hm1
-    have hpm' : p * (m / p) = m := Nat.mul_div_cancel' hpm
-    have hpp : ¬ p * p ∣ m := fun h => hp.ne_one (Nat.isUnit_iff.mp (hsf p h))
-    have hndvd : ¬ p ∣ m / p := by
-      intro hd
-      obtain ⟨c, hc⟩ := hd
-      exact hpp ⟨c, by
-        calc m = p * (m / p) := hpm'.symm
-          _ = p * (p * c) := by rw [hc]
-          _ = p * p * c := by ring⟩
-    have hcop : Nat.Coprime p (m / p) := (hp.coprime_iff_not_dvd).mpr hndvd
-    have hlt : m / p < m := Nat.div_lt_self hmpos hp.two_le
-    have hdvd : m / p ∣ m := ⟨p, by rw [Nat.mul_comm]; exact hpm'.symm⟩
-    have hsf2 : Squarefree (m / p) := hsf.squarefree_of_dvd hdvd
-    have hodd2 : Odd (m / p) := by
-      by_contra h
-      rw [Nat.not_odd_iff_even] at h
-      obtain ⟨a, ha⟩ := hodd
-      obtain ⟨b, hb⟩ := h
-      obtain ⟨c, hc⟩ : 2 ∣ m := ⟨p * b, by rw [hpm'.symm, hb]; ring⟩
+    have hq_lt : q < m := by
+      have hp2 : 2 ≤ p := hp.two_le
+      nlinarith
+    have hq_odd : Odd q := by
+      rw [hmq] at hodd
+      exact (Nat.odd_mul.mp hodd).2
+    have hq_sq : Squarefree q := by
+      rw [hmq] at hsq
+      exact hsq.of_mul_right
+    have hq_mod4 : ∀ r : ℕ, r.Prime → r ∣ q → r % 4 = 1 := fun r hr hrq =>
+      hmod4 r hr (dvd_trans hrq ⟨p, by rw [hmq, mul_comm]⟩)
+    obtain ⟨c1, hc1⟩ := ih q hq_lt hq_odd hq_sq hq_mod4
+    have hp4 : p % 4 = 1 := hmod4 p hp ⟨q, hmq⟩
+    obtain ⟨c2, hc2⟩ := exists_sq_add_one_dvd_prime hp hp4
+    have hnot_pq : ¬ p ∣ q := by
+      intro hpq
+      obtain ⟨r, rfl⟩ := hpq
+      rw [hmq] at hsq
+      exact hp.not_isUnit (hsq p ⟨r, by ring⟩)
+    have hp_ne2 : p ≠ 2 := by omega
+    have hnot_p2 : ¬ p ∣ 2 := by
+      intro h
+      have hle := Nat.le_of_dvd (by decide) h
+      have hp2 := hp.two_le
       omega
-    have h142 : ∀ q : ℕ, q.Prime → q ∣ m / p → q % 4 = 1 :=
-      fun q hq hqd => h14 q hq (dvd_trans hqd hdvd)
-    obtain ⟨j, hj⟩ := IH (m / p) hlt hodd2 hsf2 h142
-    obtain ⟨i, hi⟩ := exists_sq_neg_one_prime hp (h14 p hp hpm)
-    obtain ⟨t, ht⟩ := crt_step hcop ⟨i, hi⟩ ⟨j, hj⟩
-    exact hpm' ▸ ⟨t, ht⟩
+    have hcop_pq : Nat.Coprime p q := (hp.coprime_iff_not_dvd).mpr hnot_pq
+    have hcop_p2 : Nat.Coprime p 2 := (hp.coprime_iff_not_dvd).mpr hnot_p2
+    have hcop : Nat.Coprime (2 * q) p := (hcop_p2.mul_right hcop_pq).symm
+    obtain ⟨c, hc_mod1, hc_mod2⟩ := Nat.chineseRemainder hcop c1 c2
+    refine ⟨c, ?_⟩
+    have h1 : 2 * q ∣ c ^ 2 + 1 := by
+      have hsq_mod : c ^ 2 + 1 ≡ c1 ^ 2 + 1 [MOD 2 * q] := (hc_mod1.pow 2).add_right 1
+      have h0 : (c ^ 2 + 1) % (2 * q) = (c1 ^ 2 + 1) % (2 * q) := hsq_mod
+      rw [Nat.dvd_iff_mod_eq_zero, h0, ← Nat.dvd_iff_mod_eq_zero]
+      exact hc1
+    have h2 : p ∣ c ^ 2 + 1 := by
+      have hsq_mod : c ^ 2 + 1 ≡ c2 ^ 2 + 1 [MOD p] := (hc_mod2.pow 2).add_right 1
+      have h0 : (c ^ 2 + 1) % p = (c2 ^ 2 + 1) % p := hsq_mod
+      rw [Nat.dvd_iff_mod_eq_zero, h0, ← Nat.dvd_iff_mod_eq_zero]
+      exact hc2
+    rw [hmq, show 2 * (p * q) = (2 * q) * p by ring]
+    exact hcop.mul_dvd_of_dvd_of_dvd h1 h2
 
-/-- For `a ≠ 0` in `ZMod m`, the residues of `a` and `-a` sum to `m`. -/
-theorem val_add_val_neg {m : ℕ} [NeZero m] (a : ZMod m) :
-    (-a).val + a.val = if a = 0 then 0 else m := by
-  by_cases ha : a = 0
-  · subst ha
-    simp
-  · rw [if_neg ha]
-    haveI : NeZero a := ⟨ha⟩
-    rw [ZMod.val_neg_of_ne_zero]
-    have h1 : 0 < a.val := ZMod.val_pos.mpr ha
-    have h2 : a.val < m := ZMod.val_lt a
+private lemma squarefree_two_mul {m : ℕ} (hodd : Odd m) (hsq : Squarefree m) :
+    Squarefree (2 * m) := by
+  have hcop : Nat.Coprime 2 m := by
+    rw [Nat.prime_two.coprime_iff_not_dvd]
+    intro h2
+    obtain ⟨t, rfl⟩ := hodd
     omega
+  exact (Nat.squarefree_mul hcop).mpr ⟨Nat.prime_two.squarefree, hsq⟩
 
-/-- A squarefree modulus has no nonzero square-zero elements. -/
-theorem sq_eq_zero_iff {m : ℕ} [NeZero m] (hsf : Squarefree m) (x : ZMod m) :
-    x ^ 2 = 0 ↔ x = 0 := by
-  constructor
-  · intro hx
-    have h0 : ((x.val ^ 2 : ℕ) : ZMod m) = 0 := by
-      rw [Nat.cast_pow, ZMod.natCast_rightInverse x]
-      exact hx
-    have hdvd2 : m ∣ x.val ^ 2 := (CharP.cast_eq_zero_iff (ZMod m) m _).mp h0
-    have hdvd1 : m ∣ x.val := by
-      by_cases hv0 : x.val = 0
-      · rw [hv0]; exact dvd_zero m
-      · have hm0 : m ≠ 0 := NeZero.ne m
-        rw [← Nat.factorization_le_iff_dvd hm0 hv0]
-        intro p
-        have hle : m.factorization p ≤ (x.val ^ 2).factorization p :=
-          (Nat.factorization_le_iff_dvd hm0 (pow_ne_zero 2 hv0)).mpr hdvd2 p
-        rw [Nat.factorization_pow] at hle
-        have hsf1 : m.factorization p ≤ 1 :=
-          (Nat.squarefree_iff_factorization_le_one hm0).mp hsf p
-        have hsmul : (2 • x.val.factorization) p = 2 * x.val.factorization p := by simp
-        rw [hsmul] at hle
-        omega
-    have hvx : x.val = 0 := Nat.eq_zero_of_dvd_of_lt hdvd1 (ZMod.val_lt x)
-    apply ZMod.val_injective m
-    rw [hvx, ZMod.val_zero]
-  · intro h
-    rw [h]
-    simp
-
-/-- Sums over `ZMod m` as sums over `Finset.range m` via the Nat cast. -/
-theorem sum_zmod_eq_sum_range {m : ℕ} [NeZero m] (g : ZMod m → ℕ) :
-    ∑ x : ZMod m, g x = ∑ k ∈ Finset.range m, g (k : ZMod m) := by
-  have himg : (Finset.univ : Finset (ZMod m))
-      = (Finset.range m).image (Nat.cast : ℕ → ZMod m) := by
-    ext x
-    constructor
-    · intro _
-      rw [Finset.mem_image]
-      exact ⟨x.val, Finset.mem_range.mpr (ZMod.val_lt x), ZMod.natCast_rightInverse x⟩
-    · intro _
-      exact Finset.mem_univ x
-  rw [himg, Finset.sum_image]
-  intro a ha b hb hab
-  have ha' : a < m := Finset.mem_range.mp (Finset.mem_coe.mp ha)
-  have hb' : b < m := Finset.mem_range.mp (Finset.mem_coe.mp hb)
-  have h := (ZMod.natCast_eq_natCast_iff a b m).mp hab
-  have h2 : a % m = b % m := h
-  rwa [Nat.mod_eq_of_lt ha', Nat.mod_eq_of_lt hb'] at h2
-
-/-- The Nat residue sum equals the ZMod val sum. -/
-theorem sum_range_sq_mod (m : ℕ) [NeZero m] :
-    ∑ k ∈ Finset.range m, k ^ 2 % m = ∑ x : ZMod m, (x ^ 2).val := by
-  rw [sum_zmod_eq_sum_range (fun x => (x ^ 2).val)]
-  apply Finset.sum_congr rfl
-  intro k _
-  rw [← Nat.cast_pow, ZMod.val_natCast]
-
-/-- The unit-reindexing relation: twice the square-val sum is `m * (m - 1)`. -/
-theorem sum_zmod_sq_val {m : ℕ} [NeZero m] (hsf : Squarefree m)
-    (i : ZMod m) (hi : i ^ 2 = -1) :
-    2 * ∑ x : ZMod m, (x ^ 2).val = m * (m - 1) := by
-  have hui : i * -i = 1 := by rw [mul_neg, ← pow_two, hi, neg_neg]
-  have hvi : -i * i = 1 := by rw [neg_mul, ← pow_two, hi, neg_neg]
-  let u : (ZMod m)ˣ := ⟨i, -i, hui, hvi⟩
-  have hu2 : (u : ZMod m) ^ 2 = -1 := hi
-  have hT : ∀ x : ZMod m, (((u : ZMod m) * x) ^ 2).val = (-(x ^ 2)).val := by
-    intro x
-    rw [mul_pow, hu2, neg_one_mul]
-  have h1 : ∑ x : ZMod m, (((u : ZMod m) * x) ^ 2).val = ∑ x : ZMod m, (x ^ 2).val :=
-    Fintype.sum_equiv (Units.mulLeft u) _ _ (fun x => rfl)
-  have hTsum : ∑ x : ZMod m, (((u : ZMod m) * x) ^ 2).val
-      = ∑ x : ZMod m, (-(x ^ 2)).val :=
-    Finset.sum_congr rfl (fun x _ => hT x)
-  have hSneg : ∑ x : ZMod m, (-(x ^ 2)).val = ∑ x : ZMod m, (x ^ 2).val := hTsum ▸ h1
-  have hsum : ∑ x : ZMod m, ((x ^ 2).val + (-(x ^ 2)).val) = m * (m - 1) := by
-    have hpt : ∀ x : ZMod m, (x ^ 2).val + (-(x ^ 2)).val = if x ^ 2 = 0 then 0 else m := by
-      intro x
-      rw [add_comm, val_add_val_neg]
-    rw [Finset.sum_congr rfl (fun x _ => hpt x), Finset.sum_ite, Finset.sum_const_zero,
-      zero_add, Finset.sum_const, smul_eq_mul]
-    have hz1 : (Finset.univ.filter (fun x : ZMod m => x ^ 2 = 0)).card = 1 := by
-      rw [Finset.card_eq_one]
-      refine ⟨0, ?_⟩
-      ext x
-      simp only [Finset.mem_filter, Finset.mem_univ, Finset.mem_singleton, true_and]
-      exact sq_eq_zero_iff hsf x
-    have hcard : (Finset.univ.filter (fun x : ZMod m => ¬ x ^ 2 = 0)).card = m - 1 := by
-      have htot := Finset.card_filter_add_card_filter_not
-        (p := fun x : ZMod m => x ^ 2 = 0) (s := (Finset.univ : Finset (ZMod m)))
-      rw [Finset.card_univ, ZMod.card, hz1] at htot
+private lemma sum_Ico_eq_of_involution {N c : ℕ} (hN : 0 < N) (hsqN : Squarefree N)
+    (hc : N ∣ c ^ 2 + 1) :
+    2 * ∑ k ∈ Finset.Ico 1 N, k ^ 2 % N = (N - 1) * N := by
+  let f : ℕ → ℕ := fun k => c * k % N
+  have hf_mem : ∀ k ∈ Finset.Ico 1 N, f k ∈ Finset.Ico 1 N := by
+    intro k hk
+    simp only [Finset.mem_Ico] at hk ⊢
+    refine ⟨?_, Nat.mod_lt _ hN⟩
+    by_contra h0
+    have hdiv : N ∣ c * k := Nat.dvd_of_mod_eq_zero (by dsimp [f] at h0; omega)
+    have hdiv_sq : N ∣ (c * k) ^ 2 := dvd_trans hdiv (dvd_pow_self _ (by decide))
+    have h1 : N ∣ (c ^ 2 + 1) * k ^ 2 := dvd_mul_of_dvd_left hc (k ^ 2)
+    have h2 : (c ^ 2 + 1) * k ^ 2 = (c * k) ^ 2 + k ^ 2 := by ring
+    rw [h2] at h1
+    have hdk2 : N ∣ k ^ 2 := (Nat.dvd_add_right hdiv_sq).mp h1
+    have hdk : N ∣ k := dvd_of_squarefree_dvd_sq hsqN k hdk2
+    have hle := Nat.le_of_dvd (by omega) hdk
+    omega
+  have hf_inj : ∀ k1 ∈ Finset.Ico 1 N, ∀ k2 ∈ Finset.Ico 1 N, f k1 = f k2 → k1 = k2 := by
+    intro k1 hk1 k2 hk2 hfeq
+    simp only [Finset.mem_Ico] at hk1 hk2
+    have hmod : c * k1 ≡ c * k2 [MOD N] := hfeq
+    have hmod2 : c ^ 2 * k1 ≡ c ^ 2 * k2 [MOD N] := by
+      simpa [sq, mul_assoc] using hmod.mul_left c
+    have hadd : (c ^ 2 + 1) * k1 + k2 ≡ (c ^ 2 + 1) * k2 + k1 [MOD N] := by
+      have : (c ^ 2 + 1) * k1 + k2 = c ^ 2 * k1 + (k1 + k2) := by ring
+      have : (c ^ 2 + 1) * k2 + k1 = c ^ 2 * k2 + (k1 + k2) := by ring
+      simpa [add_mul, one_mul, add_assoc, add_comm, add_left_comm] using hmod2.add_right (k1 + k2)
+    have h01 : (c ^ 2 + 1) * k1 ≡ 0 [MOD N] := Nat.modEq_zero_iff_dvd.mpr (dvd_mul_of_dvd_left hc k1)
+    have h02 : (c ^ 2 + 1) * k2 ≡ 0 [MOD N] := Nat.modEq_zero_iff_dvd.mpr (dvd_mul_of_dvd_left hc k2)
+    have hk_mod : k2 ≡ k1 [MOD N] := by
+      have ha : k2 ≡ (c ^ 2 + 1) * k1 + k2 [MOD N] := by simpa using h01.symm.add_right k2
+      have hb : (c ^ 2 + 1) * k2 + k1 ≡ k1 [MOD N] := by simpa using h02.add_right k1
+      exact ha.trans (hadd.trans hb)
+    have : k2 % N = k1 % N := hk_mod
+    rw [Nat.mod_eq_of_lt hk1.2, Nat.mod_eq_of_lt hk2.2] at this
+    exact this.symm
+  have hf_surj : ∀ y ∈ Finset.Ico 1 N, ∃ x ∈ Finset.Ico 1 N, f x = y := by
+    intro y hy
+    have hfy : f y ∈ Finset.Ico 1 N := hf_mem y hy
+    have hffy : f (f y) ∈ Finset.Ico 1 N := hf_mem (f y) hfy
+    have hff : f (f y) = N - y := by
+      simp only [Finset.mem_Ico] at hy
+      have h1 : f (f y) ≡ c ^ 2 * y [MOD N] := by
+        change c * (c * y % N) % N ≡ c ^ 2 * y [MOD N]
+        have hm : c * (c * y % N) ≡ c * (c * y) [MOD N] :=
+          (Nat.mod_modEq (c * y) N).mul_left c
+        have hm2 : c * (c * y % N) % N ≡ c * (c * y % N) [MOD N] := Nat.mod_modEq _ N
+        simpa [sq, mul_assoc] using hm2.trans hm
+      have h2 : c ^ 2 * y + y = (c ^ 2 + 1) * y := by ring
+      have h3 : f (f y) + y ≡ 0 [MOD N] := by
+        have := h1.add_right y
+        rw [h2] at this
+        exact this.trans (Nat.modEq_zero_iff_dvd.mpr (dvd_mul_of_dvd_left hc y))
+      have hdvd : N ∣ f (f y) + y := Nat.modEq_zero_iff_dvd.mp h3
+      have hlt1 : f (f y) < N := (Finset.mem_Ico.mp hffy).2
+      have hpos1 : 1 ≤ f (f y) := (Finset.mem_Ico.mp hffy).1
+      obtain ⟨t, ht⟩ := hdvd
+      have ht1 : t = 1 := by nlinarith
+      subst ht1; simp at ht; omega
+    have hny_mem : N - y ∈ Finset.Ico 1 N := by
+      simp only [Finset.mem_Ico] at hy ⊢; omega
+    have hfx : f (N - y) ∈ Finset.Ico 1 N := hf_mem (N - y) hny_mem
+    refine ⟨f (N - y), hfx, ?_⟩
+    have hffny : f (f (N - y)) = N - (N - y) := by
+      have hy' : N - y ∈ Finset.Ico 1 N := hny_mem
+      have h1 : f (f (N - y)) ≡ c ^ 2 * (N - y) [MOD N] := by
+        have hm : c * (c * (N - y) % N) ≡ c * (c * (N - y)) [MOD N] :=
+          (Nat.mod_modEq (c * (N - y)) N).mul_left c
+        have hm2 : c * (c * (N - y) % N) % N ≡ c * (c * (N - y) % N) [MOD N] := Nat.mod_modEq _ N
+        simpa [f, sq, mul_assoc] using hm2.trans hm
+      have h2 : c ^ 2 * (N - y) + (N - y) = (c ^ 2 + 1) * (N - y) := by ring
+      have h3 : f (f (N - y)) + (N - y) ≡ 0 [MOD N] := by
+        have := h1.add_right (N - y)
+        rw [h2] at this
+        exact this.trans (Nat.modEq_zero_iff_dvd.mpr (dvd_mul_of_dvd_left hc (N - y)))
+      have hdvd : N ∣ f (f (N - y)) + (N - y) := Nat.modEq_zero_iff_dvd.mp h3
+      have hlt2 : f (f (N - y)) < N := (Finset.mem_Ico.mp (hf_mem _ hfx)).2
+      have hpos2 : 1 ≤ f (f (N - y)) := (Finset.mem_Ico.mp (hf_mem _ hfx)).1
+      have hlt_ny : N - y < N := (Finset.mem_Ico.mp hy').2
+      have hpos_ny : 1 ≤ N - y := (Finset.mem_Ico.mp hy').1
+      obtain ⟨t, ht⟩ := hdvd
+      have ht1 : t = 1 := by nlinarith
+      subst ht1; simp at ht; omega
+    have hy_lt : y < N := (Finset.mem_Ico.mp hy).2
+    rw [hffny]
+    omega
+  have hsum_eq : ∑ k ∈ Finset.Ico 1 N, (f k) ^ 2 % N = ∑ k ∈ Finset.Ico 1 N, k ^ 2 % N := by
+    exact Finset.sum_bij (fun k _ => f k) hf_mem hf_inj
+      (fun y hy => by obtain ⟨x, hx, hfx⟩ := hf_surj y hy; exact ⟨x, hx, hfx⟩) (fun _ _ => rfl)
+  have hpair : ∀ k ∈ Finset.Ico 1 N, k ^ 2 % N + (f k) ^ 2 % N = N := by
+    intro k hk
+    simp only [Finset.mem_Ico] at hk
+    have hfk_sq : (f k) ^ 2 ≡ c ^ 2 * k ^ 2 [MOD N] := by
+      have hm : f k ≡ c * k [MOD N] := Nat.mod_modEq _ N
+      simpa [mul_pow] using hm.pow 2
+    have hsum_mod : k ^ 2 % N + (f k) ^ 2 % N ≡ 0 [MOD N] := by
+      have h1 : k ^ 2 % N ≡ k ^ 2 [MOD N] := Nat.mod_modEq _ N
+      have h2 : (f k) ^ 2 % N ≡ c ^ 2 * k ^ 2 [MOD N] := (Nat.mod_modEq _ N).trans hfk_sq
+      have h3 := h1.add h2
+      have h4 : k ^ 2 + c ^ 2 * k ^ 2 = (c ^ 2 + 1) * k ^ 2 := by ring
+      rw [h4] at h3
+      exact h3.trans (Nat.modEq_zero_iff_dvd.mpr (dvd_mul_of_dvd_left hc (k ^ 2)))
+    have hdvd : N ∣ k ^ 2 % N + (f k) ^ 2 % N := Nat.modEq_zero_iff_dvd.mp hsum_mod
+    have hnz : k ^ 2 % N ≠ 0 := by
+      intro h0
+      have hdk2 : N ∣ k ^ 2 := Nat.dvd_of_mod_eq_zero h0
+      have hdk : N ∣ k := dvd_of_squarefree_dvd_sq hsqN k hdk2
+      have hle := Nat.le_of_dvd (by omega) hdk
       omega
-    rw [hcard, Nat.mul_comm (m - 1) m]
-  have h2S : 2 * ∑ x : ZMod m, (x ^ 2).val
-      = ∑ x : ZMod m, ((x ^ 2).val + (-(x ^ 2)).val) := by
-    calc 2 * ∑ x : ZMod m, (x ^ 2).val
-        = ∑ x : ZMod m, (x ^ 2).val + ∑ x : ZMod m, (-(x ^ 2)).val := by
-          rw [two_mul, hSneg]
-      _ = ∑ x : ZMod m, ((x ^ 2).val + (-(x ^ 2)).val) := Finset.sum_add_distrib.symm
-  rw [h2S, hsum]
+    have hpos : 0 < k ^ 2 % N := Nat.pos_of_ne_zero hnz
+    have hlt1 : k ^ 2 % N < N := Nat.mod_lt _ hN
+    have hlt2 : (f k) ^ 2 % N < N := Nat.mod_lt _ hN
+    obtain ⟨t, ht⟩ := hdvd
+    have ht1 : t = 1 := by
+      rcases t with _ | _ | t
+      · simp at ht; omega
+      · rfl
+      · nlinarith
+    subst ht1; simp at ht; exact ht
+  calc 2 * ∑ k ∈ Finset.Ico 1 N, k ^ 2 % N
+    _ = (∑ k ∈ Finset.Ico 1 N, k ^ 2 % N) + ∑ k ∈ Finset.Ico 1 N, (f k) ^ 2 % N := by
+        rw [hsum_eq, two_mul]
+    _ = ∑ k ∈ Finset.Ico 1 N, (k ^ 2 % N + (f k) ^ 2 % N) := (Finset.sum_add_distrib).symm
+    _ = ∑ _k ∈ Finset.Ico 1 N, N := Finset.sum_congr rfl hpair
+    _ = (N - 1) * N := by simp [Nat.card_Ico]
 
-/-- PART B2 conclusion: `4 * a(m) = m * (m - 1)`. -/
-theorem four_mul_a (m : ℕ) (hm : Odd m) (hsf : Squarefree m)
-    (i : ZMod m) (hi : i ^ 2 = -1) :
-    4 * OMA.S_oeis_a230366.a m = m * (m - 1) := by
-  have hmpos : 0 < m := hm.pos
-  haveI : NeZero m := ⟨hmpos.ne'⟩
-  have hs : 2 * OMA.S_oeis_a230366.a m = ∑ k ∈ Finset.range m, k ^ 2 % m := sym hm
-  have hb := sum_zmod_sq_val hsf i hi
-  rw [sum_range_sq_mod m] at hs
+private lemma sum_Ico_eq_two_mul_a_sub {m : ℕ} (hodd : Odd m) :
+    (∑ k ∈ Finset.Ico 1 (2 * m), k ^ 2 % (2 * m)) + m = 2 * a (2 * m) := by
+  obtain ⟨t, rfl⟩ := hodd
+  set m := 2 * t + 1
+  have hdiv : (2 * m) / 2 = m := by omega
+  unfold a
+  rw [hdiv]
+  have hIcc : Finset.Icc 1 m = insert m (Finset.Ico 1 m) := by
+    ext x
+    simp only [Finset.mem_Icc, Finset.mem_insert, Finset.mem_Ico]
+    omega
+  have hsplit : Finset.Ico 1 (2 * m) =
+      insert m (Finset.Ico 1 m ∪ Finset.Icc (m + 1) (2 * m - 1)) := by
+    ext x
+    simp only [Finset.mem_Ico, Finset.mem_insert, Finset.mem_union, Finset.mem_Icc]
+    omega
+  have hdisj : Disjoint (Finset.Ico 1 m) (Finset.Icc (m + 1) (2 * m - 1)) := by
+    rw [Finset.disjoint_left]
+    intro x hx1 hx2
+    simp only [Finset.mem_Ico, Finset.mem_Icc] at hx1 hx2
+    omega
+  have hnotmem_u : m ∉ Finset.Ico 1 m ∪ Finset.Icc (m + 1) (2 * m - 1) := by
+    simp only [Finset.mem_union, Finset.mem_Ico, Finset.mem_Icc]; omega
+  have hnotmem_lo : m ∉ Finset.Ico 1 m := by
+    simp only [Finset.mem_Ico]; omega
+  have hhi : ∑ k ∈ Finset.Icc (m + 1) (2 * m - 1), k ^ 2 % (2 * m) =
+      ∑ k ∈ Finset.Ico 1 m, k ^ 2 % (2 * m) := by
+    refine Finset.sum_bij (fun k _ => 2 * m - k) ?_ ?_ ?_ ?_
+    · intro k hk; simp only [Finset.mem_Icc, Finset.mem_Ico] at hk ⊢; omega
+    · intro k1 hk1 k2 hk2 h; simp only [Finset.mem_Icc] at hk1 hk2; omega
+    · intro k hk
+      simp only [Finset.mem_Ico] at hk
+      exact ⟨2 * m - k, by simp only [Finset.mem_Icc]; omega, by omega⟩
+    · intro k hk
+      simp only [Finset.mem_Icc] at hk
+      exact (sq_sub_mod_eq (by omega)).symm
+  have hmid : m ^ 2 % (2 * m) = m := by
+    have hsq : m ^ 2 = (2 * m) * t + m := by
+      dsimp [m]; ring
+    rw [hsq, Nat.mul_add_mod, Nat.mod_eq_of_lt (by omega)]
+  rw [hsplit, Finset.sum_insert hnotmem_u, Finset.sum_union hdisj, hhi, hmid,
+      hIcc, Finset.sum_insert hnotmem_lo, hmid]
+  ring
+
+end OMA_oeis_a230366_R1_H1
+
+theorem OMA.solution : OMA.R_oeis_a230366_R1.H1 := by
+  intro m hodd hsq hmod4
+  obtain ⟨c, hc⟩ := OMA_oeis_a230366_R1_H1.exists_sq_add_one_dvd_two_mul m hodd hsq hmod4
+  have hsq2m := OMA_oeis_a230366_R1_H1.squarefree_two_mul hodd hsq
+  have hm_pos : 0 < m := by obtain ⟨t, rfl⟩ := hodd; omega
+  have h1 := OMA_oeis_a230366_R1_H1.sum_Ico_eq_of_involution (by omega) hsq2m hc
+  have h2 := OMA_oeis_a230366_R1_H1.sum_Ico_eq_two_mul_a_sub hodd
+  have h3 : 2 * (2 * OMA.S_oeis_a230366.a (2 * m)) = 2 * (2 * m ^ 2) := by
+    have : (2 * m - 1) * (2 * m) + 2 * m = 4 * m ^ 2 := by
+      zify [show 1 ≤ 2 * m by omega]
+      ring
+    linarith
   omega
-
-/-- PART B2 in divided form: `a(m) = m * (m - 1) / 4`. -/
-theorem a_eq_quarter (m : ℕ) (hm : Odd m) (hsf : Squarefree m)
-    (i : ZMod m) (hi : i ^ 2 = -1) :
-    OMA.S_oeis_a230366.a m = m * (m - 1) / 4 := by
-  have h4 := four_mul_a m hm hsf i hi
-  omega
-
-/-- H1 assembly: `a(2m) = m²`. -/
-theorem h1_final : OMA.R_oeis_a230366_R1.H1 := by
-  intro m hodd hsf h14
-  obtain ⟨i, hi⟩ := exists_sq_neg_one m hodd hsf h14
-  have hA := a_two_mul hodd
-  have h4 := four_mul_a m hodd hsf i hi
-  have h3 : m ≤ m * m := Nat.le_mul_of_pos_left m hodd.pos
-  have hP : m * (m - 1) = m * m - m := by rw [Nat.mul_sub_left_distrib, Nat.mul_one]
-  have hQ : m * (m + 1) = m * m + m := by ring
-  rw [hA, pow_two]
-  omega
-
-end OMA.A230366H1
-
-/-- H1 (doubling lemma), proved in the `OMA.A230366H1` namespace above. -/
-theorem OMA.solution : OMA.R_oeis_a230366_R1.H1 :=
-  OMA.A230366H1.h1_final

@@ -27,29 +27,25 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R6_H2_R2_H2_R1.H3 := by
           (affineSpan_pair_eq_of_mem_of_mem_of_ne hyL hL hne)
       exact (Finset.mem_filter.mp hx).2 (e ▸ right_mem_affineSpan_pair ℝ r x)
     have eq : fiber ((f x).ofLp i) = ((points x).erase r).image f := by
-      ext y
+      unfold fiber S
+      rw [Finset.filter_image]
+      congr 1
+      ext z
+      rw [Finset.mem_filter]
       constructor
-      · intro hy
-        obtain ⟨hyS, he⟩ := Finset.mem_filter.mp hy
-        obtain ⟨z, hz, rfl⟩ := Finset.mem_image.mp hyS
+      · rintro ⟨hz, he⟩
         obtain ⟨hzT, hzL⟩ := Finset.mem_filter.mp hz
-        exact Finset.mem_image.mpr ⟨z, Finset.mem_erase.mpr
-          ⟨fun h => hzL (h.symm ▸ hL), Finset.mem_filter.mpr
-            ⟨hzT, (coord x hx z hz).mp he⟩⟩, rfl⟩
-      · intro hy
-        obtain ⟨z, hz, rfl⟩ := Finset.mem_image.mp hy
-        have hu := retained hz
-        exact Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem f hu,
-          (coord x hx z hu).mpr (Finset.mem_filter.mp (Finset.mem_of_mem_erase hz)).2⟩
-    have pole : r ∈ points x := Finset.mem_filter.mpr ⟨hr, left_mem_affineSpan_pair ..⟩
+        exact Finset.mem_erase.mpr ⟨fun h => hzL (h.symm ▸ hL),
+          Finset.mem_filter.mpr ⟨hzT, (coord x hx z hz).mp he⟩⟩
+      · exact fun hz => ⟨retained hz, (coord x hx z (retained hz)).mpr
+          (Finset.mem_filter.mp (Finset.mem_of_mem_erase hz)).2⟩
     rw [eq, Finset.card_image_of_injOn (inj.mono (Finset.coe_subset.mpr retained))]
-    exact Finset.card_erase_add_one pole
+    exact Finset.card_erase_add_one (Finset.mem_filter.mpr ⟨hr, left_mem_affineSpan_pair ..⟩)
   constructor
   · intro t
     change (fiber t).card ≤ 3
-    by_cases empty : fiber t = ∅
-    · simp [empty]
-    obtain ⟨y, hy⟩ := Finset.nonempty_iff_ne_empty.mpr empty
+    rcases (fiber t).eq_empty_or_nonempty with h | ⟨y, hy⟩
+    · simp [h]
     obtain ⟨hyS, hyt⟩ := Finset.mem_filter.mp hy
     obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hyS
     have col : Collinear ℝ (line[ℝ,r,x] : Set ℝ²) := by
@@ -62,12 +58,11 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R6_H2_R2_H2_R1.H3 := by
     exact cap D (fun _ hz => (Finset.mem_filter.mp (hD hz)).1) D.finite_toSet
       (by rw [Set.ncard_coe_finset, hd]) (col.subset fun _ hz => (Finset.mem_filter.mp (hD hz)).2)
   · intro x hx rich
-    have eq : (↑(points x) : Set ℝ²) = (line[ℝ,r,x] : Set ℝ²) ∩ T := by
+    have four : (points x).card = 4 := by
+      rw [← Set.ncard_coe_finset]
+      convert rich.2 using 2
       ext y
       simp [points, and_comm]
-    have four : (points x).card = 4 := by
-      rw [← Set.ncard_coe_finset, eq]
-      exact rich.2
     change (fiber ((f x).ofLp i)).card = 3
     have := count x hx
     omega

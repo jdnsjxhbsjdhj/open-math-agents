@@ -9,12 +9,14 @@ theorem OMA.solution : OMA.R_Green72_green_72_variants_eventually_R1.H2 := by
   have hb : BddAbove {r | ∃ t : Finset (ℕ × ℕ), r = t.card ∧ AllowedSet 3 N t} := by
     refine ⟨N * N, ?_⟩
     rintro r ⟨t, rfl, ht⟩
-    calc t.card ≤ (Finset.range N ×ˢ Finset.range N).card :=
-          Finset.card_le_card (fun i hi => Finset.mem_product.2
-            ⟨Finset.mem_range.2 (ht.is_bounded i hi).1, Finset.mem_range.2 (ht.is_bounded i hi).2⟩)
+    calc
+      t.card ≤ (Finset.range N ×ˢ Finset.range N).card :=
+        Finset.card_le_card fun i hi => by
+          simpa only [Finset.mem_product, Finset.mem_range] using ht.is_bounded i hi
       _ = N * N := by simp
   have h : s.card ≤ sSup {r | ∃ t : Finset (ℕ × ℕ), r = t.card ∧ AllowedSet 3 N t} :=
     le_csSup hb ⟨s, rfl, hs⟩
   unfold AllowedSetSize
-  calc (3 - 1) * N = s.card := by omega
+  calc
+    (3 - 1) * N = s.card := by omega
     _ ≤ _ := h

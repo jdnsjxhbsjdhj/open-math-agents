@@ -12,7 +12,6 @@ theorem OMA.solution : OMA.R_Green36_green_36_R1_H2_R1.H1 := by
   intro H d N hd
   obtain ⟨n, hNn, hn, G, _, _, A, B, h1, h2, hP⟩ := H d N hd
   have hd0 : d ≠ 0 := by omega
-  have hdR : (d : ℝ) ≠ 0 := by exact_mod_cast hd0
   refine ⟨n, hNn, hn, G, inferInstance, inferInstance, A, B, ?_, ?_, hP⟩
   · rw [← pow_le_pow_iff_left₀ (Nat.cast_nonneg _) (by positivity) hd0,
       OMA_green36_rpow_pow n d (2 * d + 1) _ (by push_cast; field_simp)]

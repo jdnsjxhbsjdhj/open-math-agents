@@ -70,56 +70,49 @@ private lemma rpow_diff_div_bound {δ y a : ℝ} (hδ0 : 0 < δ) (hδ1 : δ < 1)
         _ ≤ y * (|Real.log y| * Real.exp ((δ / 2) * |Real.log y|)) := by
             gcongr
         _ = y * |Real.log y| * Real.exp ((δ / 2) * |Real.log y|) := by ring
-    by_cases hy1 : 1 ≤ y
-    · have hlog_nn : 0 ≤ Real.log y := Real.log_nonneg hy1
-      rw [abs_of_nonneg hlog_nn] at hstep1
-      have hpow_pos : 0 < y ^ (δ / 2) := Real.rpow_pos_of_pos hy_pos _
-      have hlog_le : Real.log y ≤ (2 / δ) * y ^ (δ / 2) := by
-        have h1 : Real.log (y ^ (δ / 2)) ≤ y ^ (δ / 2) - 1 := Real.log_le_sub_one_of_pos hpow_pos
-        rw [Real.log_rpow hy_pos] at h1
-        have h2 : (δ / 2) * Real.log y ≤ y ^ (δ / 2) := by linarith
-        calc Real.log y = (2 / δ) * ((δ / 2) * Real.log y) := by field_simp [hδ0.ne']
-          _ ≤ (2 / δ) * y ^ (δ / 2) := by gcongr
-      have hexp_eq : Real.exp ((δ / 2) * Real.log y) = y ^ (δ / 2) := by
-        rw [Real.rpow_def_of_pos hy_pos, mul_comm]
-      have hprod : y * y ^ (δ / 2) * y ^ (δ / 2) = y ^ (1 + δ) := by
-        calc y * y ^ (δ / 2) * y ^ (δ / 2)
-            = y ^ (1 : ℝ) * y ^ (δ / 2) * y ^ (δ / 2) := by rw [Real.rpow_one]
-          _ = y ^ (1 + δ / 2) * y ^ (δ / 2) := by rw [← Real.rpow_add hy_pos]
-          _ = y ^ (1 + δ / 2 + δ / 2) := by rw [← Real.rpow_add hy_pos]
-          _ = y ^ (1 + δ) := by congr 1; ring
-      have hnn : 0 ≤ y ^ (1 - δ) := Real.rpow_nonneg hy_pos.le _
-      calc |(y ^ a - y) / (a - 1)|
-          ≤ y * Real.log y * Real.exp ((δ / 2) * Real.log y) := hstep1
-        _ ≤ y * ((2 / δ) * y ^ (δ / 2)) * y ^ (δ / 2) := by rw [hexp_eq]; gcongr
-        _ = (2 / δ) * (y * y ^ (δ / 2) * y ^ (δ / 2)) := by ring
-        _ = (2 / δ) * y ^ (1 + δ) := by rw [hprod]
-        _ ≤ (2 / δ) * (y ^ (1 - δ) + y ^ (1 + δ)) := by gcongr; linarith
-    · push_neg at hy1
-      have hlog_neg : Real.log y < 0 := Real.log_neg hy_pos hy1
-      rw [abs_of_neg hlog_neg] at hstep1
-      have hpow_pos : 0 < y ^ (-(δ / 2)) := Real.rpow_pos_of_pos hy_pos _
-      have hlog_le : -Real.log y ≤ (2 / δ) * y ^ (-(δ / 2)) := by
-        have h1 : Real.log (y ^ (-(δ / 2))) ≤ y ^ (-(δ / 2)) - 1 := Real.log_le_sub_one_of_pos hpow_pos
-        rw [Real.log_rpow hy_pos] at h1
-        have h2 : (δ / 2) * (-Real.log y) ≤ y ^ (-(δ / 2)) := by linarith
-        calc -Real.log y = (2 / δ) * ((δ / 2) * (-Real.log y)) := by field_simp [hδ0.ne']
-          _ ≤ (2 / δ) * y ^ (-(δ / 2)) := by gcongr
-      have hexp_eq : Real.exp ((δ / 2) * -Real.log y) = y ^ (-(δ / 2)) := by
+    set M : ℝ := max (y ^ (δ / 2)) (y ^ (-(δ / 2))) with hM
+    have hexp : Real.exp ((δ / 2) * |Real.log y|) = M := by
+      rcases le_or_gt 1 y with h1 | h1
+      · rw [abs_of_nonneg (Real.log_nonneg h1), hM,
+          max_eq_left (Real.rpow_le_rpow_of_exponent_le h1 (by linarith))]
         rw [Real.rpow_def_of_pos hy_pos]; congr 1; ring
-      have hprod : y * y ^ (-(δ / 2)) * y ^ (-(δ / 2)) = y ^ (1 - δ) := by
-        calc y * y ^ (-(δ / 2)) * y ^ (-(δ / 2))
-            = y ^ (1 : ℝ) * y ^ (-(δ / 2)) * y ^ (-(δ / 2)) := by rw [Real.rpow_one]
-          _ = y ^ (1 + -(δ / 2)) * y ^ (-(δ / 2)) := by rw [← Real.rpow_add hy_pos]
-          _ = y ^ (1 + -(δ / 2) + -(δ / 2)) := by rw [← Real.rpow_add hy_pos]
-          _ = y ^ (1 - δ) := by congr 1; ring
-      have hnn : 0 ≤ y ^ (1 + δ) := Real.rpow_nonneg hy_pos.le _
-      calc |(y ^ a - y) / (a - 1)|
-          ≤ y * (-Real.log y) * Real.exp ((δ / 2) * -Real.log y) := hstep1
-        _ ≤ y * ((2 / δ) * y ^ (-(δ / 2))) * y ^ (-(δ / 2)) := by rw [hexp_eq]; gcongr
-        _ = (2 / δ) * (y * y ^ (-(δ / 2)) * y ^ (-(δ / 2))) := by ring
-        _ = (2 / δ) * y ^ (1 - δ) := by rw [hprod]
-        _ ≤ (2 / δ) * (y ^ (1 - δ) + y ^ (1 + δ)) := by gcongr; linarith
+      · rw [abs_of_neg (Real.log_neg hy_pos h1), hM,
+          max_eq_right (Real.rpow_le_rpow_of_exponent_ge hy_pos h1.le (by linarith))]
+        rw [Real.rpow_def_of_pos hy_pos]; congr 1; ring
+    have hM1 : 1 ≤ M := by rw [← hexp]; exact Real.one_le_exp (by positivity)
+    have hL : |Real.log y| ≤ 2 * M / δ := by
+      rw [le_div_iff₀ hδ0]
+      have h := Real.log_le_sub_one_of_pos (by linarith)
+      rw [hM.symm, ← hexp, Real.log_exp] at h
+      nlinarith [abs_nonneg (Real.log y)]
+    have hq : y * M * M ≤ y ^ (1 - δ) + y ^ (1 + δ) := by
+      rcases le_or_gt 1 y with h1 | h1
+      · have hMv : M = y ^ (δ / 2) :=
+          max_eq_left (Real.rpow_le_rpow_of_exponent_le h1 (by linarith))
+        have hp : y * y ^ (δ / 2) * y ^ (δ / 2) = y ^ (1 + δ) := by
+          nth_rw 1 [← Real.rpow_one y]
+          rw [← Real.rpow_add hy_pos, ← Real.rpow_add hy_pos]
+          congr 1; ring
+        rw [hMv, hp]
+        linarith [Real.rpow_nonneg hy_pos.le (1 - δ)]
+      · have hMv : M = y ^ (-(δ / 2)) :=
+          max_eq_right (Real.rpow_le_rpow_of_exponent_ge hy_pos h1.le (by linarith))
+        have hp : y * y ^ (-(δ / 2)) * y ^ (-(δ / 2)) = y ^ (1 - δ) := by
+          nth_rw 1 [← Real.rpow_one y]
+          rw [← Real.rpow_add hy_pos, ← Real.rpow_add hy_pos]
+          congr 1; ring
+        rw [hMv, hp]
+        linarith [Real.rpow_nonneg hy_pos.le (1 + δ)]
+    calc |(y ^ a - y) / (a - 1)|
+        ≤ y * |Real.log y| * Real.exp ((δ / 2) * |Real.log y|) := hstep1
+      _ = y * |Real.log y| * M := by rw [hexp]
+      _ ≤ y * ((2 * M / δ) * M) := by
+          have hM0 : 0 ≤ M := le_trans zero_le_one hM1
+          simpa [mul_assoc] using
+            mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hL hy_pos.le) hM0
+      _ = (2 / δ) * (y * M * M) := by ring
+      _ ≤ (2 / δ) * (y ^ (1 - δ) + y ^ (1 + δ)) := by
+          exact mul_le_mul_of_nonneg_left hq (div_nonneg (by norm_num) hδ0.le)
 
 private lemma tendsto_rpow_diff_div {y : ℝ} (hy : 0 < y) {yn an : ℕ → ℝ}
     (hyn : Tendsto yn atTop (𝓝 y)) (han : Tendsto an atTop (𝓝 1)) (han_ne : ∀ n, an n ≠ 1) :
@@ -159,15 +152,11 @@ private lemma tendsto_rpow_diff_div {y : ℝ} (hy : 0 < y) {yn an : ℕ → ℝ}
       field_simp [hne]
       simp [u]; ring
     rw [heq, abs_mul, abs_of_pos hpos, abs_div]
-    have hbd := Real.exp_bound hu1 (n := 2) (by norm_num)
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, pow_zero, Nat.factorial_zero,
-      Nat.cast_one, div_one, pow_one, Nat.factorial_one, Nat.factorial_two, Nat.cast_ofNat] at hbd
     have hbd' : |Real.exp u - (1 + u)| ≤ |u| ^ 2 * 2 := by
-      have h3 : ((2 : ℕ).succ : ℝ) / ((2 : ℕ).factorial * (2 : ℕ) : ℝ) ≤ 2 := by norm_num
-      have hsq : 0 ≤ |u| ^ 2 := sq_nonneg _
-      have : |Real.exp u - (1 + u)| ≤ |u| ^ 2 * ((2 : ℕ).succ / ((2 : ℕ).factorial * (2 : ℕ))) := by
-        simpa [add_assoc] using hbd
-      nlinarith
+      have h := Real.norm_exp_sub_one_sub_id_le hu1
+      rw [Real.norm_eq_abs, show Real.exp u - 1 - u = Real.exp u - (1 + u) by ring,
+        Real.norm_eq_abs] at h
+      nlinarith [h, abs_nonneg u]
     have habs_u : |u| ^ 2 = |an n - 1| ^ 2 * (Real.log (yn n)) ^ 2 := by
       simp only [u, abs_mul, mul_pow, sq_abs]
     have hne : |an n - 1| ≠ 0 := abs_ne_zero.mpr (sub_ne_zero.mpr (han_ne n))
@@ -362,16 +351,18 @@ private lemma firstArgumentStability_proof : FirstArgumentStability.{u} := by
     by_cases hgx : g x = 0
     · rw [hgx, zero_mul, hx hgx]
     · exact mul_div_cancel₀ (f x) hgx
-  have hdens_f : IsDensity ν (fun x => f x / g x) := by
-    refine ⟨hf.measurable.div hg.measurable, fun x => div_nonneg (hf.nonneg x) (hg.nonneg x), ?_, ?_⟩
+  have mk : ∀ h, IsDensity μ h → (∀ᵐ x ∂μ, g x * (h x / g x) = h x) →
+      IsDensity ν (fun x => h x / g x) := by
+    intro h hh hmul
+    refine ⟨hh.measurable.div hg.measurable, fun x => div_nonneg (hh.nonneg x) (hg.nonneg x), ?_, ?_⟩
     · dsimp only [ν, referenceMeasure]
       rw [integrable_withDensity_iff_integrable_smul' hofReal_meas hofReal_lt]
       simp only [htoReal, smul_eq_mul]
-      exact hf.integrable.congr (hfg_mul.mono fun _ hx => hx.symm)
+      exact hh.integrable.congr (hmul.mono fun _ hx => hx.symm)
     · dsimp only [ν, referenceMeasure]
       rw [integral_withDensity_eq_integral_toReal_smul hofReal_meas hofReal_lt]
       simp only [htoReal, smul_eq_mul]
-      rw [integral_congr_ae hfg_mul, hf.integral_eq_one]
+      rw [integral_congr_ae hmul, hh.integral_eq_one]
   rcases hdom with ⟨c, hc_tendsto, hc_le⟩
   have hFg_zero : ∀ n, ∀ᵐ x ∂μ, g x = 0 → F n x = 0 := by
     intro n
@@ -386,15 +377,7 @@ private lemma firstArgumentStability_proof : FirstArgumentStability.{u} := by
       by_cases hgx : g x = 0
       · rw [hgx, zero_mul, hx hgx]
       · exact mul_div_cancel₀ (F n x) hgx
-    refine ⟨(hF n).measurable.div hg.measurable, fun x => div_nonneg ((hF n).nonneg x) (hg.nonneg x), ?_, ?_⟩
-    · dsimp only [ν, referenceMeasure]
-      rw [integrable_withDensity_iff_integrable_smul' hofReal_meas hofReal_lt]
-      simp only [htoReal, smul_eq_mul]
-      exact (hF n).integrable.congr (hmul.mono fun _ hx => hx.symm)
-    · dsimp only [ν, referenceMeasure]
-      rw [integral_withDensity_eq_integral_toReal_smul hofReal_meas hofReal_lt]
-      simp only [htoReal, smul_eq_mul]
-      rw [integral_congr_ae hmul, (hF n).integral_eq_one]
+    exact mk (F n) (hF n) hmul
   have hdom_ν : UpperDomination ν (fun x => f x / g x) (fun n x => F n x / g x) := by
     refine ⟨c, hc_tendsto, fun n => ?_⟩
     have hle_μ : ∀ᵐ x ∂μ, F n x / g x ≤ c n * (f x / g x) := by
@@ -403,7 +386,7 @@ private lemma firstArgumentStability_proof : FirstArgumentStability.{u} := by
       exact div_le_div_of_nonneg_right hle (hg.nonneg x)
     exact (withDensity_absolutelyContinuous μ _) hle_μ
   have hmain' := entropyStability_proof Ω ν (fun x => f x / g x)
-    (fun n x => F n x / g x) a hdens_f hdens_F ha hdom_ν hmom
+    (fun n x => F n x / g x) a (mk f hf hfg_mul) hdens_F ha hdom_ν hmom
   have hdiv_eq : ∀ n, renyiEntropy ν (a n) (fun x => F n x / g x) = renyiDivergence μ (a n) (F n) g := by
     intro n
     unfold renyiEntropy renyiDivergence

@@ -30,9 +30,6 @@ theorem OMA.solution : OMA.R_Exponentials_four_exponentials_conjecture_R1.H1 := 
   rcases h (x 0 * y 0) (x 1 / x 0) (y 1 / y 0) (mul_ne_zero hx0 hy0) hxq hyq with
     h1 | h1 | h1 | h1
   · exact ⟨0, 0, h1⟩
-  · refine ⟨1, 0, ?_⟩
-    rwa [show x 1 / x 0 * (x 0 * y 0) = x 1 * y 0 by field_simp <;> ring] at h1
-  · refine ⟨0, 1, ?_⟩
-    rwa [show y 1 / y 0 * (x 0 * y 0) = x 0 * y 1 by field_simp <;> ring] at h1
-  · refine ⟨1, 1, ?_⟩
-    rwa [show x 1 / x 0 * (y 1 / y 0) * (x 0 * y 0) = x 1 * y 1 by field_simp <;> ring] at h1
+  · exact ⟨1, 0, by convert h1 using 1 <;> field_simp <;> ring⟩
+  · exact ⟨0, 1, by convert h1 using 1 <;> field_simp <;> ring⟩
+  · exact ⟨1, 1, by convert h1 using 1 <;> field_simp <;> ring⟩

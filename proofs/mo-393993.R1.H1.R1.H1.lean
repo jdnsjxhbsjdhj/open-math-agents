@@ -49,10 +49,7 @@ end MO393993Suffix
 open MO393993Suffix in
 theorem OMA.solution : OMA.R_mo_393993_R1_H1_R1.H1 := by
   intro r h0 hstep n hn
-  have h0' : r 0 = ((5 ^ 256 + 1) / 2) ^ 256 % 5 ^ 256 := h0
-  have hs : ∀ i : ℕ, r (i + 1) = r i * ((i + 1) / 5 ^ padicValNat 5 (i + 1)) *
-      (((5 ^ 256 + 1) / 2) ^ padicValNat 5 (i + 1) % 5 ^ 256) % 5 ^ 256 := hstep
-  have hr := r_cast r h0' hs n
+  have hr := r_cast r h0 hstep n
   have hX5 : ((n.factorial / 10 ^ padicValNat 10 n.factorial : ℕ) : ZMod (5 ^ 256)) =
       ((2 ^ 256 * r n : ℕ) : ZMod (5 ^ 256)) := by
     rw [← corrected_factorial_eq, Nat.cast_mul, hr, Nat.cast_pow, Nat.cast_ofNat, ← mul_assoc, ← mul_pow,
@@ -69,7 +66,7 @@ theorem OMA.solution : OMA.R_mo_393993_R1_H1_R1.H1 := by
     (Nat.modEq_and_modEq_iff_modEq_mul hcop).mp ⟨h2, h5⟩
   have hlt : r n < 5 ^ 256 := by
     obtain ⟨i, rfl⟩ : ∃ i, n = i + 1 := ⟨n - 1, by omega⟩
-    rw [hs i]
+    rw [hstep i]
     exact Nat.mod_lt _ (by positivity)
   have hten : (10 : ℕ) ^ 256 = 2 ^ 256 * 5 ^ 256 := by
     rw [← mul_pow]

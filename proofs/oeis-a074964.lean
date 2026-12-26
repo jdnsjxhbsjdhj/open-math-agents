@@ -784,9 +784,8 @@ private lemma case_p13 {k : ℕ} (hk : 0 < k) (h13 : ¬ 13 ∣ k)
   · have hd : 2233 ∣ k := by
       have h77 : 77 ∣ k := (by decide : Nat.Coprime 7 11).mul_dvd_of_dvd_of_dvd h7 h11
       exact (by decide : Nat.Coprime 77 29).mul_dvd_of_dvd_of_dvd h77 h29
-    exact not_inA074964_of_dvd_list (t := 2223) [(7, 2), (11, 2), (29, 2)] [(7, 1), (11, 1), (29, 1)]
-      hk (by decide) h13 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide)
+    refine not_inA074964_of_dvd_list (t := 2223) [(7, 2), (11, 2), (29, 2)] [(7, 1), (11, 1), (29, 1)]
+      hk (by decide) h13 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_  <;> decide
   · have hd : 385 ∣ k := by
       have h35 : 35 ∣ k := (by decide : Nat.Coprime 5 7).mul_dvd_of_dvd_of_dvd h5 h7
       exact (by decide : Nat.Coprime 35 11).mul_dvd_of_dvd_of_dvd h35 h11
@@ -862,22 +861,22 @@ private lemma case_p11 {k : ℕ} (hA : InA074964 k) (h11 : ¬ 11 ∣ k)
       have hne11 : q ≠ 11 := fun he => h11 (he ▸ hqk)
       interval_cases q <;> first | omega | exact absurd hqp (by decide)
     exact hno_ge13 q hqp hq13 hqk
-  have hnot112 : ¬ 112 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 110) [(2, 8), (7, 2)] [(2, 4), (7, 1)]
-      hk (by decide) h11 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot135 : ¬ 135 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 132) [(3, 6), (5, 2)] [(3, 3), (5, 1)]
-      hk (by decide) h11 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot175 : ¬ 175 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 165) [(5, 4), (7, 2)] [(5, 2), (7, 1)]
-      hk (by decide) h11 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot245 : ¬ 245 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 242) [(5, 2), (7, 4)] [(5, 1), (7, 2)]
-      hk (by decide) h11 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
+  have hnot112 : ¬ 112 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 110) [(2, 8), (7, 2)] [(2, 4), (7, 1)]
+      hk (by decide) h11 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot135 : ¬ 135 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 132) [(3, 6), (5, 2)] [(3, 3), (5, 1)]
+      hk (by decide) h11 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot175 : ¬ 175 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 165) [(5, 4), (7, 2)] [(5, 2), (7, 1)]
+      hk (by decide) h11 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot245 : ¬ 245 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 242) [(5, 2), (7, 4)] [(5, 1), (7, 2)]
+      hk (by decide) h11 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   have ha1 : 1 ≤ k.factorization 2 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h2
   have hb1 : 1 ≤ k.factorization 3 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h3
   have hc1 : 1 ≤ k.factorization 5 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h5
@@ -907,34 +906,34 @@ private lemma case_p11 {k : ℕ} (hA : InA074964 k) (h11 : ¬ 11 ∣ k)
   interval_cases a <;> interval_cases b <;> interval_cases c <;> interval_cases d
   · have hk' : k = 210 := by omega
     subst hk'
-    exact not_inA074964_of_witness 210 208 [(2, 2), (3, 2), (5, 2), (7, 2)]
+    refine not_inA074964_of_witness 210 208 [(2, 2), (3, 2), (5, 2), (7, 2)]
       [(2, 5), (3, 1), (5, 1), (7, 1), (13, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hA
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   · have hk' : k = 630 := by omega
     subst hk'
-    exact not_inA074964_of_witness 630 624 [(2, 2), (3, 4), (5, 2), (7, 2)]
+    refine not_inA074964_of_witness 630 624 [(2, 2), (3, 4), (5, 2), (7, 2)]
       [(2, 5), (3, 3), (5, 1), (7, 1), (13, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hA
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   · have hk' : k = 420 := by omega
     subst hk'
-    exact not_inA074964_of_witness 420 396 [(2, 4), (3, 2), (5, 2), (7, 2)]
+    refine not_inA074964_of_witness 420 396 [(2, 4), (3, 2), (5, 2), (7, 2)]
       [(2, 4), (3, 3), (5, 1), (7, 1), (11, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hA
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   · have hk' : k = 1260 := by omega
     subst hk'
-    exact not_inA074964_of_witness 1260 1254 [(2, 4), (3, 4), (5, 2), (7, 2)]
+    refine not_inA074964_of_witness 1260 1254 [(2, 4), (3, 4), (5, 2), (7, 2)]
       [(2, 3), (3, 3), (5, 1), (7, 1), (11, 1), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hA
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   · have hk' : k = 840 := by omega
     subst hk'
-    exact not_inA074964_of_witness 840 825 [(2, 6), (3, 2), (5, 2), (7, 2)]
+    refine not_inA074964_of_witness 840 825 [(2, 6), (3, 2), (5, 2), (7, 2)]
       [(2, 3), (3, 2), (5, 3), (7, 1), (11, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hA
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   · have hk' : k = 2520 := by omega
     subst hk'
-    exact not_inA074964_of_witness 2520 2508 [(2, 6), (3, 4), (5, 2), (7, 2)]
+    refine not_inA074964_of_witness 2520 2508 [(2, 6), (3, 4), (5, 2), (7, 2)]
       [(2, 5), (3, 3), (5, 1), (7, 1), (11, 1), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hA
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
 
 private lemma case_p7 {k : ℕ} (hA : InA074964 k) (h7 : ¬ 7 ∣ k)
     (hmin : ∀ q : ℕ, q.Prime → q < 7 → q ∣ k) : InA066522 k := by
@@ -942,11 +941,11 @@ private lemma case_p7 {k : ℕ} (hA : InA074964 k) (h7 : ¬ 7 ∣ k)
   have h2 : 2 ∣ k := hmin 2 (by decide) (by decide)
   have h3 : 3 ∣ k := hmin 3 (by decide) (by decide)
   have h5 : 5 ∣ k := hmin 5 (by decide) (by decide)
-  have hno_13 : ¬ 13 ∣ k := fun h13 =>
-    not_inA074964_of_dvd_list (t := 63) [(5, 2), (13, 2)] [(5, 1), (13, 1)]
+  have hno_13 : ¬ 13 ∣ k := by
+    intro h13
+    refine not_inA074964_of_dvd_list (t := 63) [(5, 2), (13, 2)] [(5, 1), (13, 1)]
       hk (by decide) h7 ((by decide : Nat.Coprime 5 13).mul_dvd_of_dvd_of_dvd h5 h13)
-      (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   have hno_ge17 : ∀ q : ℕ, q.Prime → 17 ≤ q → ¬ q ∣ k := by
     intro q hq hq17 hqk
     have hcop5q : Nat.Coprime 5 q := ((by decide : Nat.Prime 5).coprime_iff_not_dvd).mpr fun h => by
@@ -989,46 +988,46 @@ private lemma case_p7 {k : ℕ} (hA : InA074964 k) (h7 : ¬ 7 ∣ k)
       have hne13 : q ≠ 13 := fun he => hno_13 (he ▸ hqk)
       interval_cases q <;> first | omega | exact absurd hqp (by decide)
     exact hno_ge17 q hqp hq17 hqk
-  have hnot80 : ¬ 80 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 77) [(2, 8), (5, 2)] [(2, 4), (5, 1)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot135 : ¬ 135 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 133) [(3, 6), (5, 2)] [(3, 3), (5, 1)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot125 : ¬ 125 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 119) [(5, 6)] [(5, 3)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot121 : ¬ 121 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 119) [(11, 4)] [(11, 2)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot72 : ¬ 72 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 70) [(2, 6), (3, 4)] [(2, 3), (3, 2)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot88 : ¬ 88 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 84) [(2, 6), (11, 2)] [(2, 3), (11, 1)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot99 : ¬ 99 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 98) [(3, 4), (11, 2)] [(3, 2), (11, 1)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot100 : ¬ 100 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 98) [(2, 4), (5, 4)] [(2, 2), (5, 2)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot225 : ¬ 225 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 224) [(3, 4), (5, 4)] [(3, 2), (5, 2)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot275 : ¬ 275 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 273) [(5, 4), (11, 2)] [(5, 2), (11, 1)]
-      hk (by decide) h7 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
+  have hnot80 : ¬ 80 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 77) [(2, 8), (5, 2)] [(2, 4), (5, 1)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot135 : ¬ 135 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 133) [(3, 6), (5, 2)] [(3, 3), (5, 1)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot125 : ¬ 125 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 119) [(5, 6)] [(5, 3)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot121 : ¬ 121 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 119) [(11, 4)] [(11, 2)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot72 : ¬ 72 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 70) [(2, 6), (3, 4)] [(2, 3), (3, 2)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot88 : ¬ 88 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 84) [(2, 6), (11, 2)] [(2, 3), (11, 1)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot99 : ¬ 99 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 98) [(3, 4), (11, 2)] [(3, 2), (11, 1)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot100 : ¬ 100 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 98) [(2, 4), (5, 4)] [(2, 2), (5, 2)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot225 : ¬ 225 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 224) [(3, 4), (5, 4)] [(3, 2), (5, 2)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot275 : ¬ 275 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 273) [(5, 4), (11, 2)] [(5, 2), (11, 1)]
+      hk (by decide) h7 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   have ha1 : 1 ≤ k.factorization 2 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h2
   have hb1 : 1 ≤ k.factorization 3 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h3
   have hc1 : 1 ≤ k.factorization 5 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h5
@@ -1055,25 +1054,25 @@ private lemma case_p7 {k : ℕ} (hA : InA074964 k) (h7 : ¬ 7 ∣ k)
   interval_cases a <;> interval_cases b <;> interval_cases c <;> interval_cases e
   · have hk' : k = 30 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 30 28 [(2, 2), (3, 2), (5, 2)]
+    refine absurd hA (not_inA074964_of_witness 30 28 [(2, 2), (3, 2), (5, 2)]
       [(2, 3), (3, 1), (5, 1), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 330 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 330 324 [(2, 2), (3, 2), (5, 2), (11, 2)]
+    refine absurd hA (not_inA074964_of_witness 330 324 [(2, 2), (3, 2), (5, 2), (11, 2)]
       [(2, 3), (3, 5), (5, 1), (11, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 150 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 150 144 [(2, 2), (3, 2), (5, 4)]
+    refine absurd hA (not_inA074964_of_witness 150 144 [(2, 2), (3, 2), (5, 4)]
       [(2, 5), (3, 3), (5, 2)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · exfalso; exact hnot275 (by rw [hk_eq]; decide)
   · have hk' : k = 90 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 90 88 [(2, 2), (3, 4), (5, 2)]
+    refine absurd hA (not_inA074964_of_witness 90 88 [(2, 2), (3, 4), (5, 2)]
       [(2, 4), (3, 2), (5, 1), (11, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · exfalso; exact hnot99 (by rw [hk_eq]; decide)
   · exfalso; exact hnot225 (by rw [hk_eq]; decide)
   · exfalso; exact hnot225 (by rw [hk_eq]; decide)
@@ -1082,24 +1081,24 @@ private lemma case_p7 {k : ℕ} (hA : InA074964 k) (h7 : ¬ 7 ∣ k)
     exact ⟨by decide, by decide⟩
   · have hk' : k = 660 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 660 651 [(2, 4), (3, 2), (5, 2), (11, 2)]
+    refine absurd hA (not_inA074964_of_witness 660 651 [(2, 4), (3, 2), (5, 2), (11, 2)]
       [(2, 2), (3, 2), (5, 1), (7, 1), (11, 1), (31, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · exfalso; exact hnot100 (by rw [hk_eq]; decide)
   · exfalso; exact hnot100 (by rw [hk_eq]; decide)
   · have hk' : k = 180 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 180 176 [(2, 4), (3, 4), (5, 2)]
+    refine absurd hA (not_inA074964_of_witness 180 176 [(2, 4), (3, 4), (5, 2)]
       [(2, 6), (3, 2), (5, 1), (11, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · exfalso; exact hnot99 (by rw [hk_eq]; decide)
   · exfalso; exact hnot100 (by rw [hk_eq]; decide)
   · exfalso; exact hnot100 (by rw [hk_eq]; decide)
   · have hk' : k = 120 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 120 119 [(2, 6), (3, 2), (5, 2)]
+    refine absurd hA (not_inA074964_of_witness 120 119 [(2, 6), (3, 2), (5, 2)]
       [(2, 3), (3, 1), (5, 1), (7, 1), (17, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · exfalso; exact hnot88 (by rw [hk_eq]; decide)
   · exfalso; exact hnot100 (by rw [hk_eq]; decide)
   · exfalso; exact hnot100 (by rw [hk_eq]; decide)
@@ -1141,38 +1140,38 @@ private lemma case_p5 {k : ℕ} (hA : InA074964 k) (h5 : ¬ 5 ∣ k)
       have hne23 : q ≠ 23 := fun he => hno_23 (he ▸ hqk)
       interval_cases q <;> first | omega | exact absurd hqp (by decide)
     exact hno_ge29 q hqp hq29 hqk
-  have hnot16 : ¬ 16 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 15) [(2, 8)] [(2, 4)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot27 : ¬ 27 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 25) [(3, 6)] [(3, 3)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot49 : ¬ 49 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 45) [(7, 4)] [(7, 2)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot169 : ¬ 169 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 165) [(13, 4)] [(13, 2)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot361 : ¬ 361 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 360) [(19, 4)] [(19, 2)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot91 : ¬ 91 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 90) [(7, 2), (13, 2)] [(7, 1), (13, 1)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot133 : ¬ 133 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 130) [(7, 2), (19, 2)] [(7, 1), (19, 1)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot247 : ¬ 247 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 245) [(13, 2), (19, 2)] [(13, 1), (19, 1)]
-      hk (by decide) h5 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
+  have hnot16 : ¬ 16 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 15) [(2, 8)] [(2, 4)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot27 : ¬ 27 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 25) [(3, 6)] [(3, 3)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot49 : ¬ 49 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 45) [(7, 4)] [(7, 2)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot169 : ¬ 169 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 165) [(13, 4)] [(13, 2)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot361 : ¬ 361 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 360) [(19, 4)] [(19, 2)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot91 : ¬ 91 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 90) [(7, 2), (13, 2)] [(7, 1), (13, 1)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot133 : ¬ 133 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 130) [(7, 2), (19, 2)] [(7, 1), (19, 1)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot247 : ¬ 247 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 245) [(13, 2), (19, 2)] [(13, 1), (19, 1)]
+      hk (by decide) h5 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   have ha1 : 1 ≤ k.factorization 2 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h2
   have hb1 : 1 ≤ k.factorization 3 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h3
   have ha3 : k.factorization 2 ≤ 3 := by
@@ -1211,113 +1210,113 @@ private lemma case_p5 {k : ℕ} (hA : InA074964 k) (h5 : ¬ 5 ∣ k)
     exact ⟨by decide, by decide⟩
   · have hk' : k = 114 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 114 112 [(2, 2), (3, 2), (19, 2)]
+    refine absurd hA (not_inA074964_of_witness 114 112 [(2, 2), (3, 2), (19, 2)]
       [(2, 5), (3, 1), (7, 1), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 78 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 78 76 [(2, 2), (3, 2), (13, 2)]
+    refine absurd hA (not_inA074964_of_witness 78 76 [(2, 2), (3, 2), (13, 2)]
       [(2, 3), (3, 1), (13, 1), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 42 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 42 40 [(2, 2), (3, 2), (7, 2)]
+    refine absurd hA (not_inA074964_of_witness 42 40 [(2, 2), (3, 2), (7, 2)]
       [(2, 4), (3, 1), (5, 1), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 18 := by omega
     subst hk'
     exact ⟨by decide, by decide⟩
   · have hk' : k = 342 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 342 340 [(2, 2), (3, 4), (19, 2)]
+    refine absurd hA (not_inA074964_of_witness 342 340 [(2, 2), (3, 4), (19, 2)]
       [(2, 3), (3, 2), (5, 1), (17, 1), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 234 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 234 232 [(2, 2), (3, 4), (13, 2)]
+    refine absurd hA (not_inA074964_of_witness 234 232 [(2, 2), (3, 4), (13, 2)]
       [(2, 4), (3, 2), (13, 1), (29, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 126 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 126 125 [(2, 2), (3, 4), (7, 2)]
+    refine absurd hA (not_inA074964_of_witness 126 125 [(2, 2), (3, 4), (7, 2)]
       [(2, 1), (3, 2), (5, 3), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 12 := by omega
     subst hk'
     exact ⟨by decide, by decide⟩
   · have hk' : k = 228 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 228 225 [(2, 4), (3, 2), (19, 2)]
+    refine absurd hA (not_inA074964_of_witness 228 225 [(2, 4), (3, 2), (19, 2)]
       [(2, 2), (3, 3), (5, 2), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 156 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 156 155 [(2, 4), (3, 2), (13, 2)]
+    refine absurd hA (not_inA074964_of_witness 156 155 [(2, 4), (3, 2), (13, 2)]
       [(2, 2), (3, 1), (5, 1), (13, 1), (31, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 84 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 84 80 [(2, 4), (3, 2), (7, 2)]
+    refine absurd hA (not_inA074964_of_witness 84 80 [(2, 4), (3, 2), (7, 2)]
       [(2, 6), (3, 1), (5, 1), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 36 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 36 35 [(2, 4), (3, 4)]
+    refine absurd hA (not_inA074964_of_witness 36 35 [(2, 4), (3, 4)]
       [(2, 2), (3, 2), (5, 1), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 684 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 684 682 [(2, 4), (3, 4), (19, 2)]
+    refine absurd hA (not_inA074964_of_witness 684 682 [(2, 4), (3, 4), (19, 2)]
       [(2, 3), (3, 2), (11, 1), (19, 1), (31, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 468 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 468 465 [(2, 4), (3, 4), (13, 2)]
+    refine absurd hA (not_inA074964_of_witness 468 465 [(2, 4), (3, 4), (13, 2)]
       [(2, 2), (3, 3), (5, 1), (13, 1), (31, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 252 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 252 250 [(2, 4), (3, 4), (7, 2)]
+    refine absurd hA (not_inA074964_of_witness 252 250 [(2, 4), (3, 4), (7, 2)]
       [(2, 3), (3, 2), (5, 3), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 24 := by omega
     subst hk'
     exact ⟨by decide, by decide⟩
   · have hk' : k = 456 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 456 455 [(2, 6), (3, 2), (19, 2)]
+    refine absurd hA (not_inA074964_of_witness 456 455 [(2, 6), (3, 2), (19, 2)]
       [(2, 3), (3, 1), (5, 1), (7, 1), (13, 1), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 312 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 312 310 [(2, 6), (3, 2), (13, 2)]
+    refine absurd hA (not_inA074964_of_witness 312 310 [(2, 6), (3, 2), (13, 2)]
       [(2, 4), (3, 1), (5, 1), (13, 1), (31, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 168 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 168 165 [(2, 6), (3, 2), (7, 2)]
+    refine absurd hA (not_inA074964_of_witness 168 165 [(2, 6), (3, 2), (7, 2)]
       [(2, 3), (3, 2), (5, 1), (7, 1), (11, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 72 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 72 70 [(2, 6), (3, 4)]
+    refine absurd hA (not_inA074964_of_witness 72 70 [(2, 6), (3, 4)]
       [(2, 4), (3, 2), (5, 1), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 1368 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 1368 1365 [(2, 6), (3, 4), (19, 2)]
+    refine absurd hA (not_inA074964_of_witness 1368 1365 [(2, 6), (3, 4), (19, 2)]
       [(2, 3), (3, 3), (5, 1), (7, 1), (13, 1), (19, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 936 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 936 935 [(2, 6), (3, 4), (13, 2)]
+    refine absurd hA (not_inA074964_of_witness 936 935 [(2, 6), (3, 4), (13, 2)]
       [(2, 3), (3, 2), (5, 1), (11, 1), (13, 1), (17, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 504 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 504 500 [(2, 6), (3, 4), (7, 2)]
+    refine absurd hA (not_inA074964_of_witness 504 500 [(2, 6), (3, 4), (7, 2)]
       [(2, 5), (3, 2), (5, 3), (7, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
 
 private lemma case_p3 {k : ℕ} (hA : InA074964 k) (h3 : ¬ 3 ∣ k) (h2 : 2 ∣ k) : InA066522 k := by
   have hk := hA.1
@@ -1343,14 +1342,14 @@ private lemma case_p3 {k : ℕ} (hA : InA074964 k) (h3 : ¬ 3 ∣ k) (h2 : 2 ∣
       have hne7 : q ≠ 7 := fun he => hno_7 (he ▸ hqk)
       interval_cases q <;> first | omega | exact absurd hqp (by decide)
     exact hno_ge11 q hqp hq11 hqk
-  have hnot16 : ¬ 16 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 15) [(2, 8)] [(2, 4)]
-      hk (by decide) h3 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
-  have hnot25 : ¬ 25 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 24) [(5, 4)] [(5, 2)]
-      hk (by decide) h3 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
+  have hnot16 : ¬ 16 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 15) [(2, 8)] [(2, 4)]
+      hk (by decide) h3 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
+  have hnot25 : ¬ 25 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 24) [(5, 4)] [(5, 2)]
+      hk (by decide) h3 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   have ha1 : 1 ≤ k.factorization 2 := Nat.Prime.factorization_pos_of_dvd (by decide) hk.ne' h2
   have ha3 : k.factorization 2 ≤ 3 := by
     by_contra h; push Not at h
@@ -1373,17 +1372,17 @@ private lemma case_p3 {k : ℕ} (hA : InA074964 k) (h3 : ¬ 3 ∣ k) (h2 : 2 ∣
     exact ⟨by decide, by decide⟩
   · have hk' : k = 20 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 20 18 [(2, 4), (5, 2)]
+    refine absurd hA (not_inA074964_of_witness 20 18 [(2, 4), (5, 2)]
       [(2, 3), (3, 2), (5, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
   · have hk' : k = 8 := by omega
     subst hk'
     exact ⟨by decide, by decide⟩
   · have hk' : k = 40 := by omega
     subst hk'
-    exact absurd hA (not_inA074964_of_witness 40 39 [(2, 6), (5, 2)]
+    refine absurd hA (not_inA074964_of_witness 40 39 [(2, 6), (5, 2)]
       [(2, 3), (3, 1), (5, 1), (13, 1)]
-      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ) <;> decide
 
 private lemma case_p2 {k : ℕ} (hA : InA074964 k) (h2 : ¬ 2 ∣ k) : InA066522 k := by
   have hk := hA.1
@@ -1406,10 +1405,10 @@ private lemma case_p2 {k : ℕ} (hA : InA074964 k) (h2 : ¬ 2 ∣ k) : InA066522
       have hne2 : q ≠ 2 := fun he => h2 (he ▸ hqk)
       interval_cases q <;> omega
     exact hno_ge5 q hqp hq5 hqk
-  have hnot9 : ¬ 9 ∣ k := fun hd =>
-    not_inA074964_of_dvd_list (t := 8) [(3, 4)] [(3, 2)]
-      hk (by decide) h2 hd (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hA
+  have hnot9 : ¬ 9 ∣ k := by
+    intro hd
+    refine not_inA074964_of_dvd_list (t := 8) [(3, 4)] [(3, 2)]
+      hk (by decide) h2 hd ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hA <;> decide
   have ha1 : k.factorization 3 ≤ 1 := by
     by_contra h; push Not at h
     exact hnot9 (((by decide : Nat.Prime 3).pow_dvd_iff_le_factorization hk.ne').mpr h)

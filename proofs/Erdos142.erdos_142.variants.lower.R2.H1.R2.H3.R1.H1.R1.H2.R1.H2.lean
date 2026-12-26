@@ -29,33 +29,41 @@ end GowersPop3
 
 theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R2_H1_R2_H3_R1_H1_R1_H2_R1.H2 := by
   intro q _ f ξ η hf hη hsum
-  have hM : (0 : ℝ) < (q : ℝ) ^ 2 := sq_pos_of_pos (Nat.cast_pos.mpr (NeZero.pos q))
+  have hq : (0 : ℝ) < (q : ℝ) ^ 2 :=
+    sq_pos_of_pos (Nat.cast_pos.mpr (NeZero.pos q))
   let F : ZMod q → ℝ := fun h =>
-    ‖∑ x : ZMod q, ((f x * f (x + h) : ℝ) : ℂ) * GowersPop3.eChar q (x * ξ h)‖ ^ 2
-  have hFM : ∀ h : ZMod q, F h ≤ (q : ℝ) ^ 2 := fun h => by
-    refine GowersPop3.fourier_sq_le_sq_card q (fun x => f x * f (x + h)) (fun x => ?_) (ξ h)
-    simpa [abs_mul] using mul_le_mul (hf x) (hf (x + h)) (abs_nonneg _) zero_le_one
-  have hsum' : (q : ℝ) * (q : ℝ) ^ 2 * η ≤ ∑ h : ZMod q, F h := by
-    rw [show (q : ℝ) * (q : ℝ) ^ 2 * η = (q : ℝ) ^ 3 * η by ring]
-    exact hsum
+    ‖∑ x : ZMod q, ((f x * f (x + h) : ℝ) : ℂ) *
+      Complex.exp (2 * Real.pi * Complex.I * (((x * ξ h).val : ℕ) : ℂ) / (q : ℂ))‖ ^ 2
+  have hF : ∀ h, F h ≤ (q : ℝ) ^ 2 := fun h => by
+    simpa [F, GowersPop3.eChar] using
+      GowersPop3.fourier_sq_le_sq_card q (fun x => f x * f (x + h))
+        (fun x => by
+          simpa [abs_mul] using
+            mul_le_mul (hf x) (hf (x + h)) (abs_nonneg _) zero_le_one)
+        (ξ h)
+  have hs : (q : ℝ) ^ 3 * η ≤ ∑ h : ZMod q, F h := by
+    simpa [F] using hsum
   classical
   let H : Finset (ZMod q) := Finset.univ.filter (fun h => (q : ℝ) ^ 2 * η / 2 ≤ F h)
   refine ⟨H, ?_, fun h hh => (Finset.mem_filter.mp hh).2⟩
-  have hH_le : ∑ h ∈ H, F h ≤ (H.card : ℝ) * (q : ℝ) ^ 2 := by
-    calc ∑ h ∈ H, F h ≤ ∑ _h ∈ H, (q : ℝ) ^ 2 := Finset.sum_le_sum fun h _ => hFM h
-      _ = (H.card : ℝ) * (q : ℝ) ^ 2 := by simp
-  have hHc_le : ∑ h ∈ Finset.univ \ H, F h ≤ (q : ℝ) * ((q : ℝ) ^ 2 * η / 2) := by
-    calc ∑ h ∈ Finset.univ \ H, F h
-        ≤ ∑ _h ∈ Finset.univ \ H, ((q : ℝ) ^ 2 * η / 2) := by
-          refine Finset.sum_le_sum fun h hh => ?_
-          have : ¬ ((q : ℝ) ^ 2 * η / 2 ≤ F h) := fun hge =>
-            (Finset.mem_sdiff.mp hh).2 (Finset.mem_filter.mpr ⟨Finset.mem_univ h, hge⟩)
-          linarith
+  have hH : ∑ h ∈ H, F h ≤ (H.card : ℝ) * (q : ℝ) ^ 2 :=
+    calc
+      _ ≤ ∑ _h ∈ H, (q : ℝ) ^ 2 := Finset.sum_le_sum fun h _ => hF h
+      _ = _ := by simp
+  have hC : ∑ h ∈ Finset.univ \ H, F h ≤
+      (q : ℝ) * ((q : ℝ) ^ 2 * η / 2) := by
+    calc
+      _ ≤ ∑ _h ∈ Finset.univ \ H, ((q : ℝ) ^ 2 * η / 2) := by
+        apply Finset.sum_le_sum
+        intro h hh
+        have hn : ¬ ((q : ℝ) ^ 2 * η / 2 ≤ F h) := fun ht =>
+          (Finset.mem_sdiff.mp hh).2 (Finset.mem_filter.mpr ⟨Finset.mem_univ _, ht⟩)
+        linarith
       _ = ((Finset.univ \ H).card : ℝ) * ((q : ℝ) ^ 2 * η / 2) := by simp
       _ ≤ (q : ℝ) * ((q : ℝ) ^ 2 * η / 2) := by
-          refine mul_le_mul_of_nonneg_right ?_ (by positivity)
-          exact_mod_cast (Finset.card_le_card (Finset.subset_univ (Finset.univ \ H))).trans_eq
-            ((Finset.card_univ (α := ZMod q)).trans (ZMod.card q))
-  have htot : (q : ℝ) * (q : ℝ) ^ 2 * η ≤ (H.card : ℝ) * (q : ℝ) ^ 2 + (q : ℝ) * ((q : ℝ) ^ 2 * η / 2) := by
-    linarith [hsum', Finset.sum_sdiff (f := F) (Finset.subset_univ H), hH_le, hHc_le]
-  exact le_of_mul_le_mul_right (by linarith) hM
+        apply mul_le_mul_of_nonneg_right _ (by positivity)
+        exact_mod_cast (Finset.card_le_card (Finset.subset_univ _)).trans_eq
+          ((Finset.card_univ (α := ZMod q)).trans (ZMod.card q))
+  apply le_of_mul_le_mul_right ?_ hq
+  have hsplit := Finset.sum_sdiff (f := F) (Finset.subset_univ H)
+  nlinarith [hs, hsplit]

@@ -1,47 +1,19 @@
 import OMAStatements.S_mo_353782
 
-open OMA.S_mo_353782
 open Set Filter Topology
-open scoped BigOperators
 
+-- One helper: a function locally constant on K near x has zero relative derivative there.
 theorem OMA.solution : type_of% @OMA.S_mo_353782.main := by
-  classical
   intro ι K φ ψ V hacc hfin hsum hd hV
-  have huniq (x : ℝ) (hx : x ∈ K) : UniqueDiffWithinAt ℝ K x :=
-    (hacc x hx).uniqueDiffWithinAt
-  have hzero (i : ι) (x : ℝ) (hx : x ∈ K) (U : Set ℝ)
-      (ho : IsOpen U) (hu : x ∈ U)
-      (hz : ∀ y ∈ U ∩ K, φ i y = 0) : ψ i x = 0 := by
-    have he : φ i =ᶠ[𝓝[K] x] (fun _ : ℝ => (0 : ℝ)) := by
-      filter_upwards [nhdsWithin_le_nhds (ho.mem_nhds hu), self_mem_nhdsWithin] with y hy hyK
-      exact hz y ⟨hy, hyK⟩
-    have h0 : HasDerivWithinAt (φ i) 0 K x :=
-      (hasDerivWithinAt_const x K (0 : ℝ)).congr_of_eventuallyEq_of_mem he hx
-    exact (huniq x hx).eq_deriv K (hd i x hx) h0
-  constructor
-  · intro x hx
-    obtain ⟨s, U, ho, hu, hz⟩ := hfin x hx
-    have he : (fun y : ℝ => ∑ i ∈ s, φ i y) =ᶠ[𝓝[K] x] (fun _ : ℝ => (1 : ℝ)) := by
-      filter_upwards [nhdsWithin_le_nhds (ho.mem_nhds hu), self_mem_nhdsWithin] with y hy hyK
-      calc
-        (∑ i ∈ s, φ i y) = ∑' i, φ i y :=
-          (tsum_eq_sum (s := s) (fun i hi => hz i hi y ⟨hy, hyK⟩)).symm
-        _ = 1 := hsum y hyK
-    have hs : HasDerivWithinAt (fun y : ℝ => ∑ i ∈ s, φ i y)
-        (∑ i ∈ s, ψ i x) K x :=
-      HasDerivWithinAt.fun_sum (fun i _ => hd i x hx)
-    have h0 : HasDerivWithinAt (fun y : ℝ => ∑ i ∈ s, φ i y) 0 K x :=
-      (hasDerivWithinAt_const x K (1 : ℝ)).congr_of_eventuallyEq_of_mem he hx
-    rw [tsum_eq_sum (s := s) (fun i hi => hzero i x hx U ho hu (hz i hi))]
-    exact (huniq x hx).eq_deriv K hs h0
-  · intro i
-    have hsub : K ∩ Function.support (ψ i) ⊆ closure (K ∩ Function.support (φ i)) := by
-      intro x hx
-      by_contra hn
-      have hz : ∀ y ∈ (closure (K ∩ Function.support (φ i)))ᶜ ∩ K, φ i y = 0 := by
-        intro y hy
-        by_contra hny
-        exact hy.1 (subset_closure ⟨hy.2, hny⟩)
-      exact hx.2 (hzero i x hx.1 _ isClosed_closure.isOpen_compl hn hz)
-    intro x hx
-    exact hV i ⟨closure_minimal hsub isClosed_closure hx.1, hx.2⟩
+  have L {f : ℝ → ℝ} {x c f' U} (hx : x ∈ K) (h : HasDerivWithinAt f f' K x) (ho : IsOpen U) (hu : x ∈ U)
+      (he : ∀ y ∈ U ∩ K, f y = c) : f' = 0 :=
+    (hacc x hx).uniqueDiffWithinAt.eq_deriv K h
+      ((hasDerivWithinAt_const x K c).congr_of_eventuallyEq_of_mem (mem_nhdsWithin.2 ⟨U, ho, hu, he⟩) hx)
+  refine ⟨fun x hx => ?_, fun i x hx => hV i ⟨closure_minimal (fun x hx => ?_) isClosed_closure hx.1, hx.2⟩⟩
+  · obtain ⟨s, U, ho, hu, hz⟩ := hfin x hx
+    rw [tsum_eq_sum fun i hi => L hx (hd i x hx) ho hu (hz i hi)]
+    exact L hx (HasDerivWithinAt.fun_sum fun i _ => hd i x hx) ho hu fun y hy =>
+      (tsum_eq_sum (s := s) fun i hi => hz i hi y hy).symm.trans (hsum y hy.2)
+  · by_contra hn
+    exact hx.2 (L hx.1 (hd i x hx.1) isClosed_closure.isOpen_compl hn fun y hy =>
+      not_not.1 fun h => hy.1 (subset_closure ⟨hy.2, h⟩))

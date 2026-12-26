@@ -1,0 +1,4 @@
+{
+ "about": "Numbers of notes that the page of a problem does not quote under \"What does not work\" (lib/failedcore.ts). The number of a quoted note is in the page: id=\"note-<number>\".",
+ "ids": []
+}

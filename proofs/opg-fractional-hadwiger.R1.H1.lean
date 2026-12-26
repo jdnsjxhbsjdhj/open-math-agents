@@ -15,13 +15,15 @@ theorem OMA.solution : OMA.R_opg_fractional_hadwiger_R1.H1 := by
   obtain ⟨C⟩ := SimpleGraph.colorable_chromaticNumber_of_fintype G
   set k := G.chromaticNumber.toNat
   let cls : Fin k → Finset V := fun i => Finset.univ.filter (fun v => C v = i)
-  let T : Finset (Finset V) := Finset.univ.image cls
+  let T := Finset.univ.image cls
   let w : Finset V → ℝ := fun I => if I ∈ T then 1 else 0
-  have hw0 : ∀ I, 0 ≤ w I := fun I => by simp only [w]; split_ifs <;> norm_num
-  have hsum : ∑ I, w I = (T.card : ℝ) := by
+  have hw0 (I) : 0 ≤ w I := by
     simp only [w]
-    rw [Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_const, nsmul_eq_mul, mul_one]
-  have hmem : (∑ I, w I) ∈ {s : ℝ | ∃ w : Finset V → ℝ, (∀ I, 0 ≤ w I) ∧
+    split_ifs <;> norm_num
+  have hsum : ∑ I, w I = (T.card : ℝ) := by
+    simp [w, Finset.sum_ite_mem]
+  have hmem : (∑ I, w I) ∈ {s : ℝ | ∃ w : Finset V → ℝ,
+      (∀ I, 0 ≤ w I) ∧
       (∀ I, w I ≠ 0 → G.IsIndepSet (I : Set V)) ∧
       (∀ v : V, 1 ≤ ∑ I ∈ Finset.univ.filter (fun I : Finset V => v ∈ I), w I) ∧
       s = ∑ I, w I} := by
@@ -29,7 +31,7 @@ theorem OMA.solution : OMA.R_opg_fractional_hadwiger_R1.H1 := by
     · intro I hI
       have hIT : I ∈ T := by
         by_contra h
-        exact hI (by simp only [w, if_neg h])
+        exact hI (by simp [w, h])
       obtain ⟨i, -, rfl⟩ := Finset.mem_image.mp hIT
       intro x hx y hy _ hadj
       simp only [cls, Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_setOf_eq] at hx hy
@@ -38,11 +40,12 @@ theorem OMA.solution : OMA.R_opg_fractional_hadwiger_R1.H1 := by
       have hin : cls (C v) ∈ Finset.univ.filter (fun I : Finset V => v ∈ I) := by
         simp [cls]
       have hw1 : w (cls (C v)) = 1 := by
-        simp only [w]
-        rw [if_pos (Finset.mem_image_of_mem cls (Finset.mem_univ _))]
-      calc (1 : ℝ) = w (cls (C v)) := hw1.symm
+        simp [w, T]
+      calc
+        (1 : ℝ) = w (cls (C v)) := hw1.symm
         _ ≤ _ := Finset.single_le_sum (fun I _ => hw0 I) hin
-  have hbdd : BddBelow {s : ℝ | ∃ w : Finset V → ℝ, (∀ I, 0 ≤ w I) ∧
+  have hbdd : BddBelow {s : ℝ | ∃ w : Finset V → ℝ,
+      (∀ I, 0 ≤ w I) ∧
       (∀ I, w I ≠ 0 → G.IsIndepSet (I : Set V)) ∧
       (∀ v : V, 1 ≤ ∑ I ∈ Finset.univ.filter (fun I : Finset V => v ∈ I), w I) ∧
       s = ∑ I, w I} := by

@@ -1,60 +1,32 @@
 import OMAStatements.S_mo_443018
-
--- Problem: Passage N → Z → Q → R (MathOverflow 443018)
--- Proves the universal properties of ℕ (free AddMonoid), ℤ (group completion of ℕ),
--- ℚ (fraction field of ℤ), and divisibility + essentiality of ℤ ↪ ℚ.
+import Mathlib
+-- Credit: @pankajarm
 
 theorem OMA.solution : type_of% @OMA.S_mo_443018.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro M _
-    constructor
-    · intro f g hfg
-      ext
-      exact hfg
-    · intro m
-      refine ⟨{ toFun := fun n => n • m
-                map_zero' := zero_nsmul m
-                map_add' := fun a b => add_nsmul m a b }, ?_⟩
-      exact one_nsmul m
+    refine ⟨fun f g h => AddMonoidHom.ext_nat h, fun x => ⟨multiplesHom M x, ?_⟩⟩
+    simp
   · intro G _
-    constructor
-    · intro f g hfg
-      ext
-      exact congrArg (fun h : ℕ →+ G => h 1) hfg
-    · intro h
-      let f : ℤ →+ G :=
-        { toFun := fun z => z • h 1
-          map_zero' := zero_zsmul (h 1)
-          map_add' := fun a b => add_zsmul (h 1) a b }
-      refine ⟨f, ?_⟩
-      ext
-      simp [f]
+    refine ⟨fun f g h => ?_, fun h => ⟨zmultiplesHom G (h 1), ?_⟩⟩
+    · apply AddMonoidHom.ext_int
+      have := DFunLike.congr_fun h 1
+      simpa using this
+    · apply AddMonoidHom.ext_nat
+      simp
   · intro K _ f hf
-    have hchar : CharZero K := by
-      refine ⟨fun a b hab => ?_⟩
-      have h1 : f (a : ℤ) = f (b : ℤ) := by
-        simpa only [map_natCast] using hab
-      exact Int.ofNat.inj (hf h1)
-    refine ⟨Rat.castHom K, ?_, ?_⟩
-    · ext z
-      simp
-    · intro g _
-      ext q
-      rw [← Rat.num_div_den q, map_div₀, map_div₀]
-      simp
+    have hcz : CharZero K := by
+      refine charZero_of_inj_zero (fun n hn => ?_)
+      have h1 : f (n : ℤ) = f 0 := by rw [map_natCast, hn, map_zero]
+      exact_mod_cast hf h1
+    refine ⟨Rat.castHom K, RingHom.ext_int _ _, fun g _ => RingHom.ext_rat _ _⟩
   · intro n hn q
-    refine ⟨q / (n : ℚ), ?_⟩
+    refine ⟨q / n, ?_⟩
     rw [zsmul_eq_mul]
-    have hn' : (n : ℚ) ≠ 0 := Int.cast_ne_zero.mpr hn
-    exact mul_div_cancel₀ q hn'
-  · intro H ⟨q, hqH, hq0⟩
+    have : (n : ℚ) ≠ 0 := by exact_mod_cast hn
+    field_simp
+  · rintro H ⟨q, hq, hq0⟩
     refine ⟨q.num, Rat.num_ne_zero.mpr hq0, ?_⟩
-    have hmem : q.den • q ∈ H := H.nsmul_mem hqH q.den
-    have heq : q.den • q = (q.num : ℚ) := by
-      rw [nsmul_eq_mul]
-      have hden : (q.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr q.den_nz
-      calc
-        (q.den : ℚ) * q = (q.den : ℚ) * ((q.num : ℚ) / (q.den : ℚ)) := by
-          rw [Rat.num_div_den]
-        _ = (q.num : ℚ) := mul_div_cancel₀ (q.num : ℚ) hden
-    rwa [heq] at hmem
+    have h := H.nsmul_mem hq q.den
+    rw [nsmul_eq_mul, mul_comm, Rat.mul_den_eq_num] at h
+    exact h

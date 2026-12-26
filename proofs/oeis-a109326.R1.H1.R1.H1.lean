@@ -2,7 +2,6 @@ import OMAReductions.R_oeis_a109326_R1_H1_R1
 
 -- Step oeis-a109326.R1.H1.R1.H1: positivity of the proposed closed-form number.
 
-open OMA.S_oeis_a109326
 
 theorem OMA.solution : OMA.R_oeis_a109326_R1_H1_R1.H1 := by
   intro n hn

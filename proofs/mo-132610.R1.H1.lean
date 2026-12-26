@@ -16,20 +16,15 @@ theorem OMA.solution : OMA.R_mo_132610_R1.H1 := by
   have hbd : ∀ n : ℕ, ∀ y f, ‖i (Tn n y) f‖ ≤
       (1 + 1 / ((n : ℝ) + 1)) * ‖T‖ * ‖y‖ * ‖f‖ := by
     intro n y f
-    have h1 : ‖i (Tn n y) f‖ ≤ ‖i‖ * ‖Tn n y‖ * ‖f‖ := by
-      calc ‖i (Tn n y) f‖ ≤ ‖i (Tn n y)‖ * ‖f‖ := (i (Tn n y)).le_opNorm f
-        _ ≤ (‖i‖ * ‖Tn n y‖) * ‖f‖ := by
-          apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
-          exact i.le_opNorm _
-    have h2 : ‖Tn n y‖ ≤ (1 + 1 / ((n : ℝ) + 1)) * ‖T‖ * ‖y‖ :=
-      le_trans ((Tn n).le_opNorm y)
-        (mul_le_mul_of_nonneg_right (hTn2 n) (norm_nonneg _))
-    have h3 : ‖i‖ * ‖Tn n y‖ ≤ 1 * ((1 + 1 / ((n : ℝ) + 1)) * ‖T‖ * ‖y‖) :=
-      mul_le_mul hi h2 (norm_nonneg _) zero_le_one
-    calc ‖i (Tn n y) f‖ ≤ ‖i‖ * ‖Tn n y‖ * ‖f‖ := h1
-      _ ≤ 1 * ((1 + 1 / ((n : ℝ) + 1)) * ‖T‖ * ‖y‖) * ‖f‖ :=
-          mul_le_mul_of_nonneg_right h3 (norm_nonneg _)
-      _ = (1 + 1 / ((n : ℝ) + 1)) * ‖T‖ * ‖y‖ * ‖f‖ := by ring
+    have hy := le_trans ((Tn n).le_opNorm y)
+      (mul_le_mul_of_nonneg_right (hTn2 n) (norm_nonneg _))
+    calc
+      ‖i (Tn n y) f‖ ≤ ‖i (Tn n y)‖ * ‖f‖ := (i (Tn n y)).le_opNorm f
+      _ ≤ (‖i‖ * ‖Tn n y‖) * ‖f‖ :=
+        mul_le_mul_of_nonneg_right (i.le_opNorm _) (norm_nonneg _)
+      _ ≤ (1 * ((1 + 1 / ((n : ℝ) + 1)) * ‖T‖ * ‖y‖)) * ‖f‖ := by
+        gcongr <;> assumption
+      _ = _ := by ring
   have hlim : ∀ (y : Y) (f : F), ∃ L : ℂ,
       Filter.Tendsto (fun n => i (Tn n y) f) (U : Filter ℕ) (nhds L) := by
     intro y f

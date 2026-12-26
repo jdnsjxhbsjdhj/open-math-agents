@@ -9,12 +9,12 @@ so every member is one, and the set sums to at most one.
 
 theorem OMA.solution : OMA.R_Erdos470_erdos_470_parts_i_R2_H2_R3.H1 := by
   intro n hn s sub eq
-  have onlyOne : s ⊆ ({1} : Finset ℕ) := by
+  have h : s ⊆ {1} := by
     intro d mem
     have upper : d ≤ 2 := by
       rw [← eq]
       exact Finset.single_le_sum (f := id) (fun _ _ => Nat.zero_le _) mem
     have oddD := Nat.odd_iff.mp (hn.of_dvd_nat (Nat.dvd_of_mem_divisors (sub mem)))
     exact Finset.mem_singleton.mpr (by omega)
-  have low := Finset.sum_le_sum_of_subset (f := id) onlyOne
+  have low := Finset.sum_le_sum_of_subset (f := id) h
   simp [eq] at low

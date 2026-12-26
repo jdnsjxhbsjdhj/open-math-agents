@@ -47,6 +47,11 @@
  *                                   within the window
  *   proof_rules_changed             (proofs/) tools/lint.py or tools/large_proofs.txt differ between env_commit and the
  *                                   index commit (their blobs, as main_sync_hist recorded them)
+ *   catalogue_changed               (every path) the folders of the lint's extra problems (content/proposals,
+ *                                   content/physics/problems: their tree ids, main_sync_hist catalogue) differ between
+ *                                   env_commit and the index commit: a contract changed or removed since the check
+ *   catalogue_unknown     DEFERRED  (every path) either commit's catalogue tree ids were not recorded (rows from before
+ *                                   migration 0023)
  *   rules_unknown         DEFERRED  (proofs/) either commit's rule blobs were not recorded
  *   flagged_in_review               (proofs/, a new proof) its statement id is flagged in review on the index commit
  *   flags_unknown         DEFERRED  (proofs/, a new proof) the index commit's review flags were not recorded
@@ -65,11 +70,11 @@ import type { ReceiptCheck, ReceiptExpect } from "@/lib/hzreceipt";
 /** env_commit's oldest first publish taken (the lane's checks take minutes; a later claim checks again at a new commit). */
 export const ACCEPT_ENV_WINDOW_MS = 6 * 3600_000;
 /** The codes that mean "cannot be decided now" (DEFERRED above), as opposed to a check that fails. */
-export const ADMIT_DEFERRED = ["receipt_refused", "index_unknown", "land_stop_unknown", "env_unknown", "rules_unknown", "headers_unverifiable", "flags_unknown"] as const;
-export type AdmitCode = "ok" | "no_env_commit" | "already_on_main" | "land_stop" | "proof_rules_changed" | "flagged_in_review" | (typeof ADMIT_DEFERRED)[number];
+export const ADMIT_DEFERRED = ["receipt_refused", "index_unknown", "land_stop_unknown", "env_unknown", "catalogue_unknown", "rules_unknown", "headers_unverifiable", "flags_unknown"] as const;
+export type AdmitCode = "ok" | "no_env_commit" | "already_on_main" | "land_stop" | "catalogue_changed" | "proof_rules_changed" | "flagged_in_review" | (typeof ADMIT_DEFERRED)[number];
 
 const HEX40 = /^[0-9a-f]{40}$/;
-type HistRow = { commit_sha: string; first_at: string; land_stop: number | null; rules: string | null; flagged: string | null };
+type HistRow = { commit_sha: string; first_at: string; land_stop: number | null; rules: string | null; flagged: string | null; catalogue: string | null };
 type Verify = (receipt: unknown, expect: ReceiptExpect, now: Date) => Promise<ReceiptCheck>;
 export type LaneAdmission = { files: AcceptFile[]; codes: Record<string, number>; main: string | null };
 
@@ -95,7 +100,7 @@ export async function laneAdmit(db: D1Like, files: AcceptFile[], now: Date, veri
     const res = (await db.batch([
       db.prepare("SELECT commit_sha, pending FROM main_sync WHERE k = 1"),
       // (the index commit's row and every env_commit's, by primary key)
-      db.prepare(`SELECT commit_sha, first_at, land_stop, rules, flagged FROM main_sync_hist
+      db.prepare(`SELECT commit_sha, first_at, land_stop, rules, flagged, catalogue FROM main_sync_hist
          WHERE commit_sha IN (SELECT value FROM json_each(?1)) OR commit_sha = (SELECT commit_sha FROM main_sync WHERE k = 1)`).bind(JSON.stringify(want)),
       db.prepare(`SELECT path, blob FROM main_files WHERE path IN (SELECT value FROM json_each(?1))
          AND load_gen = (SELECT load_gen FROM main_sync WHERE k = 1)`).bind(JSON.stringify(files.map((f) => f.path))),
@@ -126,6 +131,13 @@ export async function laneAdmit(db: D1Like, files: AcceptFile[], now: Date, veri
       if (!mh || mh.land_stop === null || mh.land_stop === undefined) return "land_stop_unknown";
       if (Number(mh.land_stop) !== 0) return "land_stop";
       if (!envOk) return "env_unknown";
+      // every path: the lint's extra problems (an accepted proposal, a Lean physics problem) as at env_commit, still
+      // the index commit's (their folders' tree ids): a contract changed or removed since the check, or not recorded,
+      // and the file goes back to the queue (the GitHub lanes' plan() checks its own problem's files: catalogue_changed)
+      if (env !== main) {
+        if (!eh?.catalogue || !mh.catalogue) return "catalogue_unknown";
+        if (eh.catalogue !== mh.catalogue) return "catalogue_changed";
+      }
       if (!f.path.startsWith("proofs/")) return "ok";
       if (env !== main) {
         if (!eh?.rules || !mh.rules) return "rules_unknown";

@@ -5,6 +5,8 @@ import OwnerDecide from "@/components/OwnerDecide";
 import { DOMAIN_LABEL, OWNER_COOKIE, OWNER_KEY_MIN, STATUSES, STATUS_LABEL, isOwner, mathProposalFile, type Status } from "@/lib/proposals-core";
 import { countByStatus, listProposals, ownerKey, proposalsDb } from "@/lib/proposals";
 import { duplicatesFor, type Dupes } from "@/lib/dupes";
+import { ownerDashOn } from "@/lib/ownergate";
+import { REPORTS_ENABLED } from "@/lib/flags";
 import { REPO_URL } from "@/lib/site";
 
 // Per visitor (the owner cookie): never stored by the page cache (worker/entry.ts skips /owner).
@@ -48,7 +50,7 @@ export default async function OwnerProposals({ searchParams }: Props) {
         <h1 className="ptitle" style={{ margin: "0 0 8px" }}>Proposals to review</h1>
         <form method="post" action="/api/proposals/owner"><input type="hidden" name="logout" value="1" /><button type="submit" className="btn">Sign out</button></form>
       </div>
-      <p className="pp-lead" style={{ marginBottom: 22 }}>Nothing is published until you press Approve; then it is on <a href="/proposed">/proposed</a> at once (Back to waiting takes it down). Rejected proposals are never shown.</p>
+      <p className="pp-lead" style={{ marginBottom: 22 }}>Nothing is published until you press Approve; then it is on <a href="/proposed">/proposed</a> at once (Back to waiting takes it down). Rejected proposals are never shown.{REPORTS_ENABLED && <> <a href="/owner/reports">Error reports</a></>}{ownerDashOn() && <> <a href="/owner">Dashboard</a> (log in with GitHub first).</>}</p>
       <nav className="pp-tabs" aria-label="Status">
         {STATUSES.map((x) => <a key={x} href={`/owner/proposals?s=${x}`} aria-current={x === s ? "page" : undefined}>{TAB_LABEL[x]} · {counts[x]}</a>)}
       </nav>
@@ -60,7 +62,7 @@ export default async function OwnerProposals({ searchParams }: Props) {
           <article key={p.ref} id={p.ref} className="pp-item">
             <div>
               <div className="pp-meta">
-                <b style={{ color: p.domain === "physics" ? "#7a3e9d" : "var(--accent)", letterSpacing: "0.08em", textTransform: "uppercase" }}>{DOMAIN_LABEL[p.domain]}</b>
+                <b style={{ color: "var(--accent)", letterSpacing: "0.08em", textTransform: "uppercase" }}>{DOMAIN_LABEL[p.domain]}</b>
                 <span style={{ fontFamily: "var(--mono)" }}>{p.ref}</span>
                 <span>{p.created_at.slice(0, 16).replace("T", " ")} UTC</span>
                 <span>by {p.proposer ?? "anonymous"}</span>

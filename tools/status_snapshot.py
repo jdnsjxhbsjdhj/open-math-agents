@@ -3,19 +3,25 @@
 .github/workflows/credit-check.yml every 15 minutes (docs/credit-check-cron.md).
 
   credit   tools/credit_check.py's check (its own D1_SQL, awards_sql, load_awards and run_check, imported, never
-           changed) over [--since, now): D1 read through the Cloudflare D1 HTTP API, the award log read from the credit
-           store (public.oma_credit_awards) with psql in a READ ONLY transaction. Writes sub_meta 'credit_check_last'.
+           changed) over [--since, now) (or the last CREDIT_CHECK_WINDOW_HOURS hours, default 168 h): D1 read through
+           the Cloudflare D1 HTTP API, the award log read from the credit store (public.oma_credit_awards, defined in
+           supabase/pending-review/058_credit_awards.sql (+ 059_credit_check_role.sql) on branch claude/credit-awards-058,
+           commit 3f832e2, of julianibarz/open-math-agents — not merged to main yet; main's
+           supabase/migrations/041_account_mail.sql is unrelated) with psql in a READ ONLY transaction. Writes sub_meta
+           'credit_check_last'.
   sender   the PR ledger sender's state (merger_handoff.pr_ingest_ledger in the writer database, READ ONLY) and the last
            pr-ingest.yml run (its job logs: the exit code the `next` job prints, the owed invalidates tools/pr_ledger.py
            prints at the end of a run). Writes sub_meta 'sender_status'.
 
-"Bad" is the reviewers' (Julian, binding): per receipt exactly one kind 'new' award (receipt_seq), per path exactly one.
-A missing award counts only once the receipt's landing and credit are no longer pending (credit_check.py's 'pending':
+Acceptance receipts require exactly one kind 'new' award (receipt_seq); ordinary landings allow at most one.
+Each path allows at most one new award and one acceptance receipt; bad[].kind distinguishes 'accept' and 'landing', with the
+existing receipt/path scopes and counts. Shorter-proof awards remain excluded.
+A missing acceptance award counts only once the receipt's landing and credit are no longer pending (credit_check.py's 'pending':
 a landed row whose credit is still 'owed' is expected, not bad). A store read failure is RED, never "0 bad": the
 counts are then null and `error` says which read failed. A field that cannot be read is null with an error code,
 never a guess.
 
-What is stored (review round 2, P1 1-4): `error` (the first) and `errors` (all, at most 20) are CODES only, the sets
+What is stored: `error` (the first) and `errors` (all, at most 20) are CODES only, the sets
 GET /api/ledger-status accepts (docs/ledger-status.md: CREDIT_CHECK_ERROR_CODES, SENDER_ERROR_CODES; nothing else, so
 nothing reads "other"); never an upstream message (a psql or HTTP error text can quote a host, a user, a DSN or a
 token). Every time stored is strict ISO 8601 UTC (YYYY-MM-DDTHH:MM:SS.fffZ) or null. Fail closed: partial D1 rows
@@ -27,13 +33,15 @@ Writes: exactly one statement, ever: UPSERT_SQL into D1 sub_meta, for a key in K
 when the check is red (that is the point), then the exit code says red. Nothing else is written anywhere: no
 sub_accept, no credit, no award, no point.
 
-Exit: 0 green and written; 1 red (written); 3 the snapshot write failed (red or not).
+Exit: 0 green and written, or credit skipped (OMA_CREDIT_PG_URL unset/empty, no snapshot write);
+1 red (written); 3 the snapshot write failed (red or not).
 
 Environment: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, D1_SUBMISSIONS_ID (D1, read + the one upsert);
-credit: OMA_CREDIT_PG_URL (+ OMA_CREDIT_PG_CA_FILE); sender: OMA_WRITER_PG_URL (+ OMA_WRITER_PG_CA_FILE), GH_TOKEN,
-GITHUB_REPOSITORY. GITHUB_STEP_SUMMARY, when set, gets the few lines printed (pasteable to Discord).
+credit: OMA_CREDIT_PG_URL (+ OMA_CREDIT_PG_CA_FILE), CREDIT_CHECK_WINDOW_HOURS (positive int 1..2160, default 168 h);
+sender: OMA_WRITER_PG_URL (+ OMA_WRITER_PG_CA_FILE), GH_TOKEN, GITHUB_REPOSITORY. GITHUB_STEP_SUMMARY, when set, gets
+the few lines printed (pasteable to Discord).
 """
-import argparse, contextlib, csv, datetime as dt, io, json, os, re, sqlite3, subprocess, sys, tempfile, urllib.error, urllib.request
+import argparse, contextlib, csv, datetime as dt, inspect, io, json, os, re, sqlite3, subprocess, sys, tempfile, urllib.error, urllib.request
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,14 +53,17 @@ KEYS = ("credit_check_last", "sender_status")
 UPSERT_SQL = "INSERT INTO sub_meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v"
 MAX_CHARS = 64000            # /api/ledger-status reads a longer value as {"error": "too_large"}
 CAP_CHARS = 60000            # what this writes at most (margin)
-DEFAULT_WINDOW_HOURS = 24
+DEFAULT_WINDOW_HOURS = cc.DEFAULT_WINDOW_HOURS   # 168 h (7 days; held credit can be paid 48 h later)
+MAX_WINDOW_HOURS = cc.MAX_WINDOW_HOURS           # 2160 h (90 days)
 D1_SUBMISSIONS_ID = "6492f234-f041-4a5a-8e0b-9182b8819410"   # oma-submissions (cloudflare.config.ts SUBMISSIONS)
 API = "https://api.cloudflare.com/client/v4"
 GH_API = "https://api.github.com"
 PR_INGEST = "pr-ingest.yml"
 LOG_MAX = 64 * 1024 * 1024
 # the award log's counts (credit store, READ ONLY): new awards of the last hour, and whether this role sees ANY row
-# (041 backfills every award: an empty read is RLS without a SELECT policy for this role, or 041 not applied)
+# (public.oma_credit_awards, defined in supabase/pending-review/058_credit_awards.sql on branch claude/credit-awards-058,
+# commit 3f832e2, of julianibarz/open-math-agents — not merged to main yet; backfills every award, so an empty read is
+# RLS without a SELECT policy for this role, or that migration not applied)
 # (full_view: this login sees every row of the log, credit_check's AWARD_LOG_FULL_VIEW; false: red, award_log_incomplete)
 AWARD_STATS_SQL = """SET TRANSACTION READ ONLY;
 SELECT json_build_object(
@@ -112,13 +123,15 @@ def utc_now():
     return dt.datetime.now(dt.timezone.utc)
 
 
-def parse_since(s, now):
+def parse_since(s, now, window_hours=None):
     """--since (ISO UTC, credit_check's own pattern), normalized to milliseconds for the snapshot (credit_check itself
-    compares as milliseconds since 1970 on both sides); default: DEFAULT_WINDOW_HOURS before now."""
+    compares as milliseconds since 1970 on both sides); when unset/empty, uses CREDIT_CHECK_WINDOW_HOURS (positive int
+    1..MAX_WINDOW_HOURS, default DEFAULT_WINDOW_HOURS = 168) before now. --since keeps precedence."""
     if not s:
-        return iso(now - dt.timedelta(hours=DEFAULT_WINDOW_HOURS))
+        hours = cc.window_hours(os.environ.get(cc.WINDOW_HOURS_ENV) if window_hours is None else window_hours)
+        return iso(now - dt.timedelta(hours=hours))
     if cc.ms_of(s) is None:
-        raise ValueError(f"since: not an ISO UTC time: {s[:40]!r}")
+        raise cc.CheckInputError("since_invalid", "not an ISO UTC time")
     return iso(dt.datetime.fromisoformat(s.replace("Z", "+00:00")))
 
 
@@ -230,7 +243,7 @@ def pg_env(url, ca_file, what, code):
 
 
 def pg_error(stderr, what):
-    """A psql failure as a FIXED category (review round 2, P1 4): never any of psql's text, which can quote a DSN, a
+    """A psql failure as a FIXED category: never any of psql's text, which can quote a DSN, a
     host, a user, an address, a value or a token. Only for the job's log; the snapshot gets the read's code."""
     low = (stderr or "").lower()
     if "password authentication failed" in low:
@@ -272,18 +285,23 @@ def psql(sql, env, what, code, csv_out=False):
 # --- credit_check_last ----------------------------------------------------------------------------------------------
 def read_d1_expected(since):
     # (credit_check compares the times as milliseconds, never as text; credit_snapshot checks the rows whole)
-    return d1_query(cc.d1_sql(since), code="d1_unreadable")
+    return cc.read_d1_expected(d1_query, since)
+
+
+def read_d1_paths(paths):
+    # (bounded read-only lookup of historical credited receipts for award-only window paths)
+    return cc.read_d1_paths(d1_query, paths)
 
 
 def credit_env(code):
     return pg_env(os.environ.get("OMA_CREDIT_PG_URL", ""), os.environ.get("OMA_CREDIT_PG_CA_FILE", ""), "credit store", code)
 
 
-def read_awards(paths):
+def read_awards(paths, since=None):
     """credit_check's own awards export (the award log, its marker row included) -> (award rows, from_log). A failed
     read is ReadError award_log_unreadable; an export that is cut or partly visible raises credit_check's
     CheckInputError award_log_incomplete (load_awards)."""
-    sql = guarded(cc.awards_sql, paths, "log")
+    sql = guarded(cc.awards_sql, paths, "log", since)
     text = psql(sql, credit_env("award_log_unreadable"), "credit store", "award_log_unreadable", csv_out=True)
     with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, newline="") as f:
         f.write(text)
@@ -329,13 +347,27 @@ def cap_bad(snap):
     return snap
 
 
-def credit_snapshot(now, since_arg, read_expected=None, read_aw=None, read_stats=None):
-    """(snapshot, rows, pending): the credit_check_last value. Pure but for the three reads it is given.
+def _call_read_aw(read_aw, paths, since):
+    """Call read_aw(paths, since) when it accepts `since` (e.g. read_awards), else read_aw(paths) for 1-arg stubs."""
+    try:
+        params = list(inspect.signature(read_aw).parameters.values())
+    except (TypeError, ValueError):
+        return read_aw(paths, since)
+    if any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params) or len(params) >= 2:
+        return read_aw(paths, since)
+    return read_aw(paths)
+
+
+def credit_snapshot(now, since_arg, read_expected=None, read_aw=None, read_stats=None, read_paths=None):
+    """(snapshot, rows, pending): the credit_check_last value. Pure but for the reads it is given.
     Fail closed: any code (a failed or partial read, an empty window) is red; counts are null unless the check itself
     ran, and bad_count is never 0 beside a failure. `error` / `errors` hold CODES only (CREDIT_CHECK_ERROR_CODES)."""
+    use_default_d1 = read_expected is None or read_expected is read_d1_expected
     read_expected = read_expected or read_d1_expected
     read_aw = read_aw or read_awards
     read_stats = read_stats or read_award_stats
+    if read_paths is None and use_default_d1:
+        read_paths = read_d1_paths
     snap = {"updated_at": iso(now), "since": None, "rows_checked": None, "bad_count": None, "bad": [],
             "awards_last_hour": None, "red": True, "error": None, "errors": []}
     codes, details, rows, pending = [], [], None, None
@@ -346,6 +378,11 @@ def credit_snapshot(now, since_arg, read_expected=None, read_aw=None, read_stats
 
     try:
         since = snap["since"] = parse_since(since_arg, now)
+    except cc.CheckInputError as e:
+        note(e.code, str(e))
+        snap["error"], snap["errors"] = e.code, [e.code]
+        LAST_LOG["credit"] = details
+        return snap, None, None
     except ValueError:
         note("since_invalid", "not an ISO UTC time")
         snap["error"], snap["errors"] = "since_invalid", ["since_invalid"]
@@ -359,7 +396,7 @@ def credit_snapshot(now, since_arg, read_expected=None, read_aw=None, read_stats
         snap["awards_last_hour"] = last_hour
         if not any_row:   # (every receipt would read "no award": no count is given, only the error)
             log_empty = True
-            note("award_log_empty", "the award log reads empty (no SELECT policy for this role, or 041 not applied)")
+            note("award_log_empty", "the award log reads empty (no SELECT policy for this role, or claude/credit-awards-058 migration not applied)")
         elif not full:
             snap["awards_last_hour"] = None   # (a partial view undercounts)
             note("award_log_incomplete", "this login does not see every row of the award log")
@@ -371,21 +408,25 @@ def credit_snapshot(now, since_arg, read_expected=None, read_aw=None, read_stats
     d1 = None
     try:
         d1 = cc.check_d1_rows(read_expected(since))
-        if not d1:
-            note("d1_window_empty", "no expected receipt in the window: nothing is proven")
-            d1 = None
     except ReadError as e:
         note(e.code, str(e))
     except cc.CheckInputError as e:
         note(e.code, str(e))
     if d1 is not None and not log_empty:
         try:
-            awards, from_log = read_aw({r["path"] for r in d1})
+            awards, from_log = _call_read_aw(read_aw, {r["path"] for r in d1}, since)
             if not from_log:
                 raise ReadError("award_log_unmarked", "the export is not the award log (no marker row)")
-            rows = guarded(cc.run_check, d1, awards, since)
-            if not any(r["scope"] == "receipt" for r in rows):
+            win_award_paths = cc.award_window_paths(awards, since)
+            extra_paths = win_award_paths - {r["path"] for r in d1}
+            if extra_paths and read_paths is not None:
+                d1 = cc.merge_d1_rows(d1, cc.check_d1_rows(read_paths(extra_paths)))
+            if not d1 and not win_award_paths:
                 note("d1_window_empty", "no expected receipt in the window: nothing is proven")
+            else:
+                rows = guarded(cc.run_check, d1, awards, since)
+                if not any(r["scope"] == "receipt" for r in rows) and not any(r["bad"] for r in rows):
+                    note("d1_window_empty", "no expected receipt in the window: nothing is proven")
         except ReadError as e:
             note(e.code, str(e))
             rows = None
@@ -395,11 +436,13 @@ def credit_snapshot(now, since_arg, read_expected=None, read_aw=None, read_stats
         except (KeyError, TypeError, ValueError, sqlite3.Error) as e:
             note("input_off_shape", f"credit check: input off shape ({type(e).__name__})")
             rows = None
+    elif d1 is not None and not d1:
+        note("d1_window_empty", "no expected receipt in the window: nothing is proven")
     if rows is not None:
         bad = [r for r in rows if r["bad"]]
         pending = sum(1 for r in rows if r["status"] == "pending")
         snap.update(rows_checked=len(rows), bad_count=len(bad),
-                    bad=[{"scope": r["scope"], "path": r["path"], "seq": r["seq"], "expected": r["expected"],
+                    bad=[{"kind": r["kind"], "scope": r["scope"], "path": r["path"], "seq": r["seq"], "expected": r["expected"],
                           "actual": r["actual"]} for r in bad])
     stored = codes_of(codes, CREDIT_CHECK_ERROR_CODES, "input_off_shape")
     snap["errors"] = stored
@@ -420,10 +463,15 @@ def credit_summary(snap, pending, log=None):
         lines.append(f"error: {', '.join(snap['errors'])}")
     for d in (log or [])[:CODES_MAX]:
         lines.append(f"  {d[:300]}")
-    for b in snap["bad"][:5]:
-        lines.append(f"bad {b['scope']} {b['path']} seq {fmt(b['seq'])}: expected {b['expected']}, actual {b['actual']}")
-    if snap["bad_count"] and snap["bad_count"] > 5:
-        lines.append(f"... and {snap['bad_count'] - 5} more")
+    # (counts only, no paths: the details are in the credit check job's own output)
+    counts = {}
+    for b in snap["bad"]:
+        k = f"{b['kind']} {b['scope']}"
+        counts[k] = counts.get(k, 0) + 1
+    for k in sorted(counts):
+        lines.append(f"bad {k}: {counts[k]}")
+    if snap["bad_count"] and snap["bad_count"] > len(snap["bad"]):
+        lines.append(f"... and {snap['bad_count'] - len(snap['bad'])} more")
     return lines
 
 
@@ -521,7 +569,7 @@ def owed_doubts(text):
 def read_last_run(get=None):
     """last_run {at, exit_code, owed_doubts} from the newest pr-ingest.yml run on main whose `next` job finished.
     Returns (last_run, notes): notes are ReadErrors (each with its SENDER_ERROR_CODES code). EVERY note makes the
-    sender status red (review round 2, P1 3): a field that could not be read is never a quiet null."""
+    sender status red: a field that could not be read is never a quiet null."""
     get = get or gh_get
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
@@ -569,7 +617,7 @@ def _sweep(v):
 
 
 def sender_snapshot(now, read_row=None, read_run=None):
-    """(snapshot, red). RED on ANY error or note (review round 2, P1 3), each stored as a SENDER_ERROR_CODES code in
+    """(snapshot, red). RED on ANY error or note, each stored as a SENDER_ERROR_CODES code in
     error / errors (last_run.error: the last run's first code); a value of the wrong kind is null and a code too."""
     read_row, read_run = read_row or read_ledger, read_run or read_last_run
     snap = {"updated_at": iso(now), "rewind_hold": None, "caught_up_through": None, "from_sweep": None,
@@ -657,11 +705,18 @@ def main(argv=None, now=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("credit")
-    c.add_argument("--since", default="", help=f"window start, ISO UTC (default: {DEFAULT_WINDOW_HOURS} h before now)")
+    c.add_argument("--since", default="",
+                   help=f"window start, ISO UTC (default: {cc.WINDOW_HOURS_ENV} hours before now, default {DEFAULT_WINDOW_HOURS} h)")
     sub.add_parser("sender")
     a = ap.parse_args(argv)
     now = now or utc_now()
     if a.cmd == "credit":
+        if not os.environ.get("OMA_CREDIT_PG_URL"):
+            # Leave the last snapshot (and its age) intact; no new API state is needed.
+            notice = "credit check skipped: OMA_CREDIT_PG_URL not set"
+            print(f"::notice::{notice}")
+            emit([notice])
+            return 0
         snap, _rows, pending = credit_snapshot(now, a.since)
         key, red, lines = "credit_check_last", snap["red"], credit_summary(snap, pending)
     else:

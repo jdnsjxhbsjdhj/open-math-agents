@@ -1,69 +1,33 @@
 import OMAReductions.R_Erdos827_erdos_827_variants_n_five_le_R2_H1_R1_H1_R1_H4_R1
 import Mathlib
-/-!
-# Fan support geometry
 
-Adapted from bnb9001, lefttosolve2/open-math-agents #60703 and #130426,
-Apache-2.0. The chord argument is from the earlier R1.H3.R1 reduction.
-The centre count is localized here to the actual number of points on a conic.
--/
-namespace OMA.FanHyperbolaB
-open Finset EuclideanGeometry Erdos827
+/-! Full fan sections for LRC07's merged H2. The fan parametrization
+adapts the merged OMA.DenseTwoRed reduction; intersections use DavidZag's
+two-hyperbola theorem. Equal sections have identical midpoints, so the
+diagonals of all their bases belong to one matching. -/
+namespace FanSections
+open Finset EuclideanGeometry Erdos827 OMA.CircumradiusHyperbola
 open scoped Classical
-
-lemma ext2 {p q : ℝ²} (h0 : p 0 = q 0) (h1 : p 1 = q 1) : p = q := by
-  ext i; fin_cases i
-  · exact h0
-  · exact h1
-
-theorem reflected_dist (p q x : ℝ²) :
-    dist (p + q - x) p = dist x q := by
-  rw [dist_comm x q, dist_eq_norm, dist_eq_norm]
-  congr 1
-  abel
-
-theorem chord_sum {a b p q : ℝ²} {r : ℝ} (hab : a ≠ b) (hpq : p ≠ q)
-    (hap : dist a p = r) (haq : dist a q = r)
-    (hbp : dist b p = r) (hbq : dist b q = r) : a + b = p + q := by
-  have swap (x : ℝ²) (hx : dist x p = r) (hy : dist x q = r) :
-      p + q - x = a ∨ p + q - x = b := by
-    apply eq_of_dist_eq_of_dist_eq_of_finrank_eq_two (by simp) hpq hab hap hbp
-      ((reflected_dist p q x).trans hy) haq hbq
-    rw [add_comm p q, reflected_dist, hx]
-  rcases swap a hap haq with h | h
-  · rcases swap b hbp hbq with k | k
-    · exact (hab (by rw [← sub_right_inj (a := p+q)]; exact h.trans k.symm)).elim
-    · exfalso
-      apply hab
-      ext i
-      have H := congrArg (fun z : ℝ² => z i) h
-      have K := congrArg (fun z : ℝ² => z i) k
-      change p i + q i - a i = a i at H
-      change p i + q i - b i = b i at K
-      linarith
-  · rw [sub_eq_iff_eq_add] at h
-    rw [h, add_comm]
-
-theorem distinct4 {b₁ b₂ b₃ b₄ : ℝ²} (h : ({b₁, b₂, b₃, b₄} : Finset ℝ²).card = 4) :
+lemma distinct4 {α : Type*} [DecidableEq α] {b₁ b₂ b₃ b₄ : α}
+    (h : ({b₁, b₂, b₃, b₄} : Finset α).card = 4) :
     b₁ ≠ b₂ ∧ b₁ ≠ b₃ ∧ b₁ ≠ b₄ ∧ b₂ ≠ b₃ ∧ b₂ ≠ b₄ ∧ b₃ ≠ b₄ := by
-  have k3 (x y z : ℝ²) : ({x, y, z} : Finset ℝ²).card ≤ 3 := card_le_three
+  have k3 (x y z : α) : ({x, y, z} : Finset α).card ≤ 3 := card_le_three
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro e <;> subst e
   · rw [insert_eq_of_mem (by simp)] at h; have := k3 b₁ b₃ b₄; omega
   · rw [insert_eq_of_mem (by simp)] at h; have := k3 b₂ b₁ b₄; omega
   · rw [insert_eq_of_mem (by simp)] at h; have := k3 b₂ b₃ b₁; omega
   · rw [insert_comm b₁ b₂, insert_eq_of_mem (by simp)] at h; have := k3 b₁ b₂ b₄; omega
   · rw [insert_comm b₁ b₂, insert_eq_of_mem (by simp)] at h; have := k3 b₁ b₃ b₂; omega
-  · have e : ({b₁, b₂, b₃, b₃} : Finset ℝ²) = {b₁, b₂, b₃} := by
+  · have e : ({b₁, b₂, b₃, b₃} : Finset α) = {b₁, b₂, b₃} := by
       ext x; simp only [mem_insert, mem_singleton]; tauto
     rw [e] at h; have := k3 b₁ b₂ b₃; omega
 
-theorem centres_ne {X : Finset ℝ²} (hNF : NoFourConcyclic (X : Set ℝ²)) {a x y z o o' : ℝ²}
+lemma centres_ne {X : Finset ℝ²} (hNF : NoFourConcyclic (X : Set ℝ²)) {a x y z o o' : ℝ²}
     {r : ℝ} (ha : a ∈ X) (hx : x ∈ X) (hy : y ∈ X) (hz : z ∈ X)
     (hc : ({a, x, y, z} : Finset ℝ²).card = 4)
     (h1 : ∀ p ∈ ({a, x, y} : Finset ℝ²), dist p o = r)
     (h2 : ∀ p ∈ ({a, y, z} : Finset ℝ²), dist p o' = r) : o ≠ o' := by
-  intro e
-  subst e
+  intro e; subst e
   apply hNF (↑({a, x, y, z} : Finset ℝ²) : Set ℝ²)
   · intro w hw
     simp only [coe_insert, coe_singleton, Set.mem_insert_iff, Set.mem_singleton_iff] at hw
@@ -77,24 +41,34 @@ theorem centres_ne {X : Finset ℝ²} (hNF : NoFourConcyclic (X : Set ℝ²)) {a
     · exact h1 _ (by simp)
     · exact h2 _ (by simp)
 
-lemma dist_sq (p q : ℝ²) : dist p q ^ 2 = (p 0 - q 0) ^ 2 + (p 1 - q 1) ^ 2 := by
-  rw [EuclideanSpace.dist_eq, Real.sq_sqrt (by positivity), Fin.sum_univ_two, Real.dist_eq,
-    Real.dist_eq, sq_abs, sq_abs]
+lemma complex_sq_eq {u1 v1 u2 v2 : ℝ}
+    (h1 : u1 ^ 2 - v1 ^ 2 = u2 ^ 2 - v2 ^ 2) (h2 : 2 * u1 * v1 = 2 * u2 * v2) :
+    (u1 = u2 ∧ v1 = v2) ∨ (u1 = -u2 ∧ v1 = -v2) := by
+  have hsq_eq : (u1 ^ 2 + v1 ^ 2) ^ 2 = (u2 ^ 2 + v2 ^ 2) ^ 2 := by
+    have e1 : (u1 ^ 2 - v1 ^ 2) ^ 2 + (2 * u1 * v1) ^ 2 = (u1 ^ 2 + v1 ^ 2) ^ 2 := by ring
+    have e2 : (u2 ^ 2 - v2 ^ 2) ^ 2 + (2 * u2 * v2) ^ 2 = (u2 ^ 2 + v2 ^ 2) ^ 2 := by ring
+    rw [← e1, ← e2, h1, h2]
+  have hnorm : u1 ^ 2 + v1 ^ 2 = u2 ^ 2 + v2 ^ 2 := by
+    rcases sq_eq_sq_iff_eq_or_eq_neg.mp hsq_eq with h | h
+    · exact h
+    · nlinarith
+  have hu_sq : u1 ^ 2 = u2 ^ 2 := by linarith
+  have hv_sq : v1 ^ 2 = v2 ^ 2 := by linarith
+  have hprod : u1 * v1 = u2 * v2 := by linarith
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp hu_sq with hu | hu <;>
+    rcases sq_eq_sq_iff_eq_or_eq_neg.mp hv_sq with hv | hv
+  · exact Or.inl ⟨hu, hv⟩
+  · by_cases hu0 : u2 = 0
+    · rw [hu0] at hu; exact Or.inr ⟨by linarith, hv⟩
+    · have hv0 : v2 = 0 := (mul_eq_zero.mp (by rw [hu, hv] at hprod; linarith)).resolve_left hu0
+      rw [hv0] at hv; exact Or.inl ⟨hu, by linarith⟩
+  · by_cases hv0 : v2 = 0
+    · rw [hv0] at hv; exact Or.inr ⟨hu, by linarith⟩
+    · have hu0 : u2 = 0 := (mul_eq_zero.mp (by rw [hu, hv] at hprod; linarith)).resolve_right hv0
+      rw [hu0] at hu; exact Or.inl ⟨by linarith, hv⟩
+  · exact Or.inr ⟨hu, hv⟩
 
-lemma coord_of_sum {a b p q : ℝ²} (h : a + b = p + q) (i : Fin 2) : b i = p i + q i - a i := by
-  have := congrArg (fun z : ℝ² => z i) h
-  simp only [PiLp.add_apply] at this
-  linarith
-
-/-- First coordinate of the complex square of `4 x - M`. -/
-noncomputable def sqx (M x : ℝ²) : ℝ := (4 * x 0 - M 0) ^ 2 - (4 * x 1 - M 1) ^ 2
-/-- Second coordinate of the complex square of `4 x - M`. -/
-noncomputable def sqy (M x : ℝ²) : ℝ := 2 * (4 * x 0 - M 0) * (4 * x 1 - M 1)
-/-- Collinearity of the squares of `4a - M`, `4x - M`, `4y - M`. -/
-noncomputable def colz (M a x y : ℝ²) : ℝ :=
-  (sqx M x - sqx M a) * (sqy M y - sqy M a) - (sqy M x - sqy M a) * (sqx M y - sqx M a)
-
-theorem core (a0 a1 p1 p2 p3 p4 q1 q2 q3 q4 r : ℝ)
+lemma fan_core (a0 a1 p1 p2 p3 p4 q1 q2 q3 q4 r : ℝ)
     (h1 : (p1 - a0) ^ 2 + (q1 - a1) ^ 2 = r ^ 2)
     (h2 : (p2 - a0) ^ 2 + (q2 - a1) ^ 2 = r ^ 2)
     (h3 : (p3 - a0) ^ 2 + (q3 - a1) ^ 2 = r ^ 2)
@@ -120,16 +94,19 @@ theorem core (a0 a1 p1 p2 p3 p4 q1 q2 q3 q4 r : ℝ)
     + (-256 * (-2*a0*q2 + 2*a0*q3 + 2*a1*p2 - 2*a1*p3 + p1*q2 - p1*q3 - p2*q1 - p2*q3
       + p3*q1 + p3*q2)) * h4
 
-/-- A fan four-cycle `b₁ b₂ b₃ b₄` at `a` is a parallelogram, and `a` lies on its rectangular
-hyperbola: with `M = b₁ + b₂ + b₃ + b₄`, the squares of `4a - M`, `4b₁ - M`, `4b₂ - M` are
-collinear. -/
-theorem apex_geom {X : Finset ℝ²} (hNF : NoFourConcyclic (X : Set ℝ²))
+lemma apex_geom {X : Finset ℝ²} (hNF : NoFourConcyclic (X : Set ℝ²))
     {a b₁ b₂ b₃ b₄ : ℝ²} {r : ℝ} (ha : a ∈ X) (h₁ : b₁ ∈ X) (h₂ : b₂ ∈ X) (h₃ : b₃ ∈ X)
     (h₄ : b₄ ∈ X) (a1 : a ≠ b₁) (a2 : a ≠ b₂) (a3 : a ≠ b₃) (a4 : a ≠ b₄)
     (d : b₁ ≠ b₂ ∧ b₁ ≠ b₃ ∧ b₁ ≠ b₄ ∧ b₂ ≠ b₃ ∧ b₂ ≠ b₄ ∧ b₃ ≠ b₄)
     (c12 : OnCircleOfRadius {a, b₁, b₂} r) (c23 : OnCircleOfRadius {a, b₂, b₃} r)
     (c34 : OnCircleOfRadius {a, b₃, b₄} r) (c41 : OnCircleOfRadius {a, b₄, b₁} r) :
-    b₁ + b₃ = b₂ + b₄ ∧ colz (b₁ + b₂ + b₃ + b₄) a b₁ b₂ = 0 := by
+    let M := b₁ + b₂ + b₃ + b₄
+    b₁ + b₃ = b₂ + b₄ ∧
+    (((4 * b₁ 0 - M 0) ^ 2 - (4 * b₁ 1 - M 1) ^ 2) - ((4 * a 0 - M 0) ^ 2 - (4 * a 1 - M 1) ^ 2)) *
+      (2 * (4 * b₂ 0 - M 0) * (4 * b₂ 1 - M 1) - 2 * (4 * a 0 - M 0) * (4 * a 1 - M 1)) -
+    (2 * (4 * b₁ 0 - M 0) * (4 * b₁ 1 - M 1) - 2 * (4 * a 0 - M 0) * (4 * a 1 - M 1)) *
+      (((4 * b₂ 0 - M 0) ^ 2 - (4 * b₂ 1 - M 1) ^ 2) - ((4 * a 0 - M 0) ^ 2 - (4 * a 1 - M 1) ^ 2)) = 0 := by
+  intro M
   obtain ⟨d12, d13, d14, d23, d24, d34⟩ := d
   obtain ⟨o₁, k₁⟩ := c12
   obtain ⟨o₃, k₃⟩ := c23
@@ -159,690 +136,429 @@ theorem apex_geom {X : Finset ℝ²} (hNF : NoFourConcyclic (X : Set ℝ²))
       (fun p hp => ?_) (fun p hp => ?_)
     · apply k₃; simp only [mem_insert, mem_singleton] at hp ⊢; tauto
     · apply k₄; simp only [mem_insert, mem_singleton] at hp ⊢; tauto
-  have hb := chord_sum a1 n12 (k₁ a (by simp)) (k₂ a (by simp)) (k₁ b₁ (by simp))
-    (k₂ b₁ (by simp))
-  have hc := chord_sum a2 n13 (k₁ a (by simp)) (k₃ a (by simp)) (k₁ b₂ (by simp))
-    (k₃ b₂ (by simp))
-  have hd := chord_sum a4 n24 (k₂ a (by simp)) (k₄ a (by simp)) (k₂ b₄ (by simp))
-    (k₄ b₄ (by simp))
-  have he := chord_sum a3 n34 (k₃ a (by simp)) (k₄ a (by simp)) (k₃ b₃ (by simp))
-    (k₄ b₃ (by simp))
-  refine ⟨?_, ?_⟩
-  · have : (a + b₁) + (a + b₃) = (a + b₂) + (a + b₄) := by
-      rw [hb, hc, hd, he]; abel
+  have hb := chord_sum a1 n12 (k₁ a (by simp)) (k₂ a (by simp)) (k₁ b₁ (by simp)) (k₂ b₁ (by simp))
+  have hc := chord_sum a2 n13 (k₁ a (by simp)) (k₃ a (by simp)) (k₁ b₂ (by simp)) (k₃ b₂ (by simp))
+  have hd := chord_sum a4 n24 (k₂ a (by simp)) (k₄ a (by simp)) (k₂ b₄ (by simp)) (k₄ b₄ (by simp))
+  have he := chord_sum a3 n34 (k₃ a (by simp)) (k₄ a (by simp)) (k₃ b₃ (by simp)) (k₄ b₃ (by simp))
+  have hpara : b₁ + b₃ = b₂ + b₄ := by
+    have : (a + b₁) + (a + b₃) = (a + b₂) + (a + b₄) := by rw [hb, hc, hd, he]; abel
     have k := congrArg (fun z => z - (a + a)) this
     have l : (a + b₁) + (a + b₃) - (a + a) = b₁ + b₃ := by abel
     have m : (a + b₂) + (a + b₄) - (a + a) = b₂ + b₄ := by abel
     change (a + b₁) + (a + b₃) - (a + a) = (a + b₂) + (a + b₄) - (a + a) at k
-    rw [l, m] at k
-    exact k
-  · have sq (o : ℝ²) (h : dist a o = r) : (o 0 - a 0) ^ 2 + (o 1 - a 1) ^ 2 = r ^ 2 := by
-      rw [← h, dist_comm, dist_sq]
-    have K := core (a 0) (a 1) (o₁ 0) (o₂ 0) (o₃ 0) (o₄ 0) (o₁ 1) (o₂ 1) (o₃ 1) (o₄ 1) r
-      (sq o₁ (k₁ a (by simp))) (sq o₂ (k₂ a (by simp))) (sq o₃ (k₃ a (by simp)))
-      (sq o₄ (k₄ a (by simp))) ((b₁ + b₂ + b₃ + b₄) 0) ((b₁ + b₂ + b₃ + b₄) 1)
-      (by simp only [PiLp.add_apply]; rw [coord_of_sum hb 0, coord_of_sum hc 0,
-        coord_of_sum he 0, coord_of_sum hd 0])
-      (by simp only [PiLp.add_apply]; rw [coord_of_sum hb 1, coord_of_sum hc 1,
-        coord_of_sum he 1, coord_of_sum hd 1])
-    simp only [colz, sqx, sqy]
-    rw [coord_of_sum hb 0, coord_of_sum hb 1, coord_of_sum hc 0, coord_of_sum hc 1]
-    linear_combination K
+    rwa [l, m] at k
+  refine ⟨hpara, ?_⟩
+  have coord (x p q : ℝ²) (h : a + x = p + q) (i : Fin 2) : x i = p i + q i - a i := by
+    have := congrArg (fun z : ℝ² => z i) h
+    simp only [PiLp.add_apply] at this; linarith
+  have hb0 := coord b₁ o₁ o₂ hb 0; have hb1 := coord b₁ o₁ o₂ hb 1
+  have hc0 := coord b₂ o₁ o₃ hc 0; have hc1 := coord b₂ o₁ o₃ hc 1
+  have he0 := coord b₃ o₃ o₄ he 0; have he1 := coord b₃ o₃ o₄ he 1
+  have hd0 := coord b₄ o₂ o₄ hd 0; have hd1 := coord b₄ o₂ o₄ hd 1
+  have sq (o : ℝ²) (h : dist a o = r) : (o 0 - a 0) ^ 2 + (o 1 - a 1) ^ 2 = r ^ 2 := by
+    rw [← h, dist_comm, dist_sq]
+  have hM0 : M 0 = (o₁ 0 + o₂ 0 - a 0) + (o₁ 0 + o₃ 0 - a 0) + (o₃ 0 + o₄ 0 - a 0) + (o₂ 0 + o₄ 0 - a 0) := by
+    dsimp only [M]; simp only [PiLp.add_apply]; linarith
+  have hM1 : M 1 = (o₁ 1 + o₂ 1 - a 1) + (o₁ 1 + o₃ 1 - a 1) + (o₃ 1 + o₄ 1 - a 1) + (o₂ 1 + o₄ 1 - a 1) := by
+    dsimp only [M]; simp only [PiLp.add_apply]; linarith
+  have K := fan_core (a 0) (a 1) (o₁ 0) (o₂ 0) (o₃ 0) (o₄ 0) (o₁ 1) (o₂ 1) (o₃ 1) (o₄ 1) r
+    (sq o₁ (k₁ a (by simp))) (sq o₂ (k₂ a (by simp))) (sq o₃ (k₃ a (by simp))) (sq o₄ (k₄ a (by simp)))
+    (M 0) (M 1) hM0 hM1
+  rw [← hb0, ← hb1, ← hc0, ← hc1] at K
+  exact K
 
+def isFan (a : ℝ²) (Q : Finset ℝ²) : Prop :=
+    ∃ r : ℝ, ∃ b₁ b₂ b₃ b₄ : ℝ², Q = {b₁, b₂, b₃, b₄} ∧
+      OnCircleOfRadius {a, b₁, b₂} r ∧ OnCircleOfRadius {a, b₂, b₃} r ∧
+      OnCircleOfRadius {a, b₃, b₄} r ∧ OnCircleOfRadius {a, b₄, b₁} r
 
-/-- Collinearity determinant of three planar points. -/
-def col3 (Z0 Z1 U0 U1 W0 W1 : ℝ) : ℝ := (U0 - Z0) * (W1 - Z1) - (U1 - Z1) * (W0 - Z0)
+noncomputable def apices (X Q : Finset ℝ²) := X.filter fun a => a ∉ Q ∧ isFan a Q
+noncomputable def rings (X : Finset ℝ²) :=
+  (X.powersetCard 4).filter (fun Q => (apices X Q).Nonempty)
+noncomputable def R (N z : ℝ²) := (z 0-N 0/2)^2-(z 1-N 1/2)^2
+noncomputable def I (N z : ℝ²) := 2*(z 0-N 0/2)*(z 1-N 1/2)
+noncomputable def sec (X : Finset ℝ²) (N : ℝ²) (A B C : ℝ) :=
+  X.filter fun z => A*R N z+B*I N z=C
+def Valid (X Q : Finset ℝ²) (N : ℝ²) (S : Finset ℝ²) : Prop :=
+  Q ∪ apices X Q ⊆ S ∧
+  (∃ p q u v : ℝ², Q = {p,u,q,v} ∧ p+q=N ∧ u+v=N) ∧
+  ∃ A B C : ℝ, A^2+B^2 ≠ 0 ∧ S = sec X N A B C
 
-lemma col3_rep {Z0 Z1 U0 U1 W0 W1 X0 X1 Y0 Y1 : ℝ} (h : col3 Z0 Z1 U0 U1 W0 W1 = 0)
-    (hX : (X0 = U0 ∧ X1 = U1) ∨ (X0 = W0 ∧ X1 = W1))
-    (hY : (Y0 = U0 ∧ Y1 = U1) ∨ (Y0 = W0 ∧ Y1 = W1)) : col3 Z0 Z1 X0 X1 Y0 Y1 = 0 := by
-  simp only [col3] at h ⊢
-  rcases hX with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases hY with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · ring
-  · exact h
-  · linear_combination -h
-  · ring
-
-lemma col3_vert {U0 U1 W0 W1 Z0 Z1 X0 X1 Y0 Y1 : ℝ}
-    (hZ : (Z0 = U0 ∧ Z1 = U1) ∨ (Z0 = W0 ∧ Z1 = W1))
-    (hX : (X0 = U0 ∧ X1 = U1) ∨ (X0 = W0 ∧ X1 = W1))
-    (hY : (Y0 = U0 ∧ Y1 = U1) ∨ (Y0 = W0 ∧ Y1 = W1)) : col3 Z0 Z1 X0 X1 Y0 Y1 = 0 := by
-  simp only [col3]
-  rcases hZ with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rcases hX with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    rcases hY with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> ring
-
-lemma colz_eq (M a x y : ℝ²) :
-    colz M a x y = col3 (sqx M a) (sqy M a) (sqx M x) (sqy M x) (sqx M y) (sqy M y) := by
-  simp only [colz, col3]
-
-/-- In a parallelogram the four vertices have only two squares. -/
-lemma sq_rep {b₁ b₂ b₃ b₄ : ℝ²} (par : b₁ + b₃ = b₂ + b₄) :
-    ∀ x ∈ ({b₁, b₂, b₃, b₄} : Finset ℝ²),
-      (sqx (b₁ + b₂ + b₃ + b₄) x = sqx (b₁ + b₂ + b₃ + b₄) b₁ ∧
-        sqy (b₁ + b₂ + b₃ + b₄) x = sqy (b₁ + b₂ + b₃ + b₄) b₁) ∨
-      (sqx (b₁ + b₂ + b₃ + b₄) x = sqx (b₁ + b₂ + b₃ + b₄) b₂ ∧
-        sqy (b₁ + b₂ + b₃ + b₄) x = sqy (b₁ + b₂ + b₃ + b₄) b₂) := by
-  have p0 := congrArg (fun z : ℝ² => z 0) par
-  have p1 := congrArg (fun z : ℝ² => z 1) par
-  simp only [PiLp.add_apply] at p0 p1
-  intro x hx
-  simp only [mem_insert, mem_singleton] at hx
-  simp only [sqx, sqy, PiLp.add_apply]
-  rcases hx with rfl | rfl | rfl | rfl
-  · left; exact ⟨rfl, rfl⟩
-  · right; exact ⟨rfl, rfl⟩
-  · left
-    have e0 : 4 * x 0 - (b₁ 0 + b₂ 0 + x 0 + b₄ 0) = -(4 * b₁ 0 - (b₁ 0 + b₂ 0 + x 0 + b₄ 0)) := by
-      linarith
-    have e1 : 4 * x 1 - (b₁ 1 + b₂ 1 + x 1 + b₄ 1) = -(4 * b₁ 1 - (b₁ 1 + b₂ 1 + x 1 + b₄ 1)) := by
-      linarith
-    rw [e0, e1]; constructor <;> ring
-  · right
-    have e0 : 4 * x 0 - (b₁ 0 + b₂ 0 + b₃ 0 + x 0) = -(4 * b₂ 0 - (b₁ 0 + b₂ 0 + b₃ 0 + x 0)) := by
-      linarith
-    have e1 : 4 * x 1 - (b₁ 1 + b₂ 1 + b₃ 1 + x 1) = -(4 * b₂ 1 - (b₁ 1 + b₂ 1 + b₃ 1 + x 1)) := by
-      linarith
-    rw [e0, e1]; constructor <;> ring
-
-lemma sum4 {b₁ b₂ b₃ b₄ : ℝ²} (d : b₁ ≠ b₂ ∧ b₁ ≠ b₃ ∧ b₁ ≠ b₄ ∧ b₂ ≠ b₃ ∧ b₂ ≠ b₄ ∧ b₃ ≠ b₄) :
-    ∑ z ∈ ({b₁, b₂, b₃, b₄} : Finset ℝ²), z = b₁ + b₂ + b₃ + b₄ := by
-  obtain ⟨d12, d13, d14, d23, d24, d34⟩ := d
-  rw [sum_insert (by simp [d12, d13, d14]), sum_insert (by simp [d23, d24]),
-    sum_pair d34]
-  abel
-
-/-- Apexes and vertices of a fan four-cycle lie on its hyperbola, in label-free form. -/
-theorem on_hyp {X : Finset ℝ²} (gp : InGeneralPosition (X : Set ℝ²)) {Q : Finset ℝ²}
-    (hQ : Q ∈ X.powersetCard 4) {a : ℝ²} (ha : a ∈ X) (haQ : a ∉ Q)
-    (hc : ∃ r : ℝ, ∃ b₁ b₂ b₃ b₄ : ℝ², Q = {b₁, b₂, b₃, b₄} ∧ OnCircleOfRadius {a, b₁, b₂} r ∧
-      OnCircleOfRadius {a, b₂, b₃} r ∧ OnCircleOfRadius {a, b₃, b₄} r ∧
-      OnCircleOfRadius {a, b₄, b₁} r) :
-    (∀ x ∈ Q, ∀ y ∈ Q, colz (∑ z ∈ Q, z) a x y = 0) ∧
-    (∀ v ∈ Q, ∀ x ∈ Q, ∀ y ∈ Q, colz (∑ z ∈ Q, z) v x y = 0) := by
-  obtain ⟨r, b₁, b₂, b₃, b₄, rfl, c12, c23, c34, c41⟩ := hc
-  obtain ⟨QX, Q4⟩ := mem_powersetCard.mp hQ
-  have d := distinct4 Q4
-  have h₁ : b₁ ∈ X := QX (by simp)
-  have h₂ : b₂ ∈ X := QX (by simp)
-  have h₃ : b₃ ∈ X := QX (by simp)
-  have h₄ : b₄ ∈ X := QX (by simp)
-  have a1 : a ≠ b₁ := fun e => haQ (by rw [e]; simp)
-  have a2 : a ≠ b₂ := fun e => haQ (by rw [e]; simp)
-  have a3 : a ≠ b₃ := fun e => haQ (by rw [e]; simp)
-  have a4 : a ≠ b₄ := fun e => haQ (by rw [e]; simp)
-  obtain ⟨par, col⟩ := apex_geom gp.2 ha h₁ h₂ h₃ h₄ a1 a2 a3 a4 d c12 c23 c34 c41
-  rw [sum4 d]
-  have rep := sq_rep par
-  refine ⟨fun x hx y hy => ?_, fun v hv x hx y hy => ?_⟩
-  · rw [colz_eq] at col ⊢
-    exact col3_rep col (rep x hx) (rep y hy)
-  · rw [colz_eq]
-    exact col3_vert (rep v hv) (rep x hx) (rep y hy)
-
-/-- Value of the conic with coefficients `h` at `(x, y)`. -/
-def ev (h : Fin 6 → ℝ) (x y : ℝ) : ℝ :=
-  h 0 * x ^ 2 + h 1 * x * y + h 2 * y ^ 2 + h 3 * x + h 4 * y + h 5
-
-lemma coeffs_zero (h : Fin 6 → ℝ) (H : ∀ x y, ev h x y = 0) : ∀ i, h i = 0 := by
-  have e00 := H 0 0
-  have e10 := H 1 0
-  have em0 := H (-1) 0
-  have e01 := H 0 1
-  have e0m := H 0 (-1)
-  have e11 := H 1 1
-  simp only [ev] at e00 e10 em0 e01 e0m e11
-  intro i
-  fin_cases i <;> simp <;> nlinarith
-
-/-- A conic through three points of a line (`p`, `p + d`, `p + 2 d`) and through three
-non-collinear points off that line is the zero conic. -/
-theorem line_kill (h : Fin 6 → ℝ) (p0 p1 d0 d1 : ℝ) (hd : d0 ^ 2 + d1 ^ 2 ≠ 0)
-    (e0 : ev h p0 p1 = 0) (e1 : ev h (p0 + d0) (p1 + d1) = 0)
-    (e2 : ev h (p0 + 2 * d0) (p1 + 2 * d1) = 0)
-    (u0 u1 v0 v1 w0 w1 : ℝ)
-    (lu : d0 * (u1 - p1) - d1 * (u0 - p0) ≠ 0) (lv : d0 * (v1 - p1) - d1 * (v0 - p0) ≠ 0)
-    (lw : d0 * (w1 - p1) - d1 * (w0 - p0) ≠ 0)
-    (hu : ev h u0 u1 = 0) (hv : ev h v0 v1 = 0) (hw : ev h w0 w1 = 0)
-    (ncol : (v0 - u0) * (w1 - u1) - (v1 - u1) * (w0 - u0) ≠ 0) : ∀ i, h i = 0 := by
-  set L := (2 * h 0 * p0 + h 1 * p1 + h 3) * d0 + (h 1 * p0 + 2 * h 2 * p1 + h 4) * d1 with hL
-  set K := h 0 * d0 ^ 2 + h 1 * d0 * d1 + h 2 * d1 ^ 2 with hK
-  have i1 : ev h (p0 + d0) (p1 + d1) = ev h p0 p1 + L + K := by simp only [ev, hL, hK]; ring
-  have i2 : ev h (p0 + 2 * d0) (p1 + 2 * d1) = ev h p0 p1 + 2 * L + 4 * K := by
-    simp only [ev, hL, hK]; ring
-  have L0 : L = 0 := by linarith
-  have K0 : K = 0 := by linarith
-  set M0 := (2 * h 0 * p0 + h 1 * p1 + h 3) * (-d1) + (h 1 * p0 + 2 * h 2 * p1 + h 4) * d0
-  set M1 := -2 * h 0 * d0 * d1 + h 1 * (d0 ^ 2 - d1 ^ 2) + 2 * h 2 * d0 * d1
-  set M2 := h 0 * d1 ^ 2 - h 1 * d0 * d1 + h 2 * d0 ^ 2
-  set N := d0 ^ 2 + d1 ^ 2 with hN
-  have ident : ∀ z0 z1 : ℝ, N ^ 2 * ev h z0 z1 = N ^ 2 * ev h p0 p1 +
-      N * ((z0 - p0) * d0 + (z1 - p1) * d1) * L + ((z0 - p0) * d0 + (z1 - p1) * d1) ^ 2 * K +
-      (d0 * (z1 - p1) - d1 * (z0 - p0)) *
-        (N * M0 + M1 * ((z0 - p0) * d0 + (z1 - p1) * d1) + M2 * (d0 * (z1 - p1) - d1 * (z0 - p0))) := by
-    intro z0 z1
-    simp only [ev, hL, hK, hN, M0, M1, M2]
-    ring
-  set c1 := M1 * d0 - M2 * d1
-  set c2 := M1 * d1 + M2 * d0
-  set c0 := N * M0 - M1 * (p0 * d0 + p1 * d1) + M2 * (d1 * p0 - d0 * p1)
-  have mform : ∀ z0 z1 : ℝ, N * M0 + M1 * ((z0 - p0) * d0 + (z1 - p1) * d1) +
-      M2 * (d0 * (z1 - p1) - d1 * (z0 - p0)) = c0 + c1 * z0 + c2 * z1 := by
-    intro z0 z1; simp only [c0, c1, c2]; ring
-  have mz : ∀ z0 z1 : ℝ, ev h z0 z1 = 0 → d0 * (z1 - p1) - d1 * (z0 - p0) ≠ 0 →
-      c0 + c1 * z0 + c2 * z1 = 0 := by
-    intro z0 z1 hz hl
-    have := ident z0 z1
-    rw [hz, e0, L0, K0, mform] at this
-    have : (d0 * (z1 - p1) - d1 * (z0 - p0)) * (c0 + c1 * z0 + c2 * z1) = 0 := by linarith
-    rcases mul_eq_zero.mp this with h' | h'
-    · exact absurd h' hl
-    · exact h'
-  have mu := mz u0 u1 hu lu
-  have mv := mz v0 v1 hv lv
-  have mw := mz w0 w1 hw lw
-  have c1z : c1 = 0 := by
-    have : c1 * ((v0 - u0) * (w1 - u1) - (v1 - u1) * (w0 - u0)) = 0 := by
-      linear_combination (w1 - u1) * mv - (v1 - u1) * mw + (v1 - w1) * mu
-    rcases mul_eq_zero.mp this with h' | h'
-    · exact h'
-    · exact absurd h' ncol
-  have c2z : c2 = 0 := by
-    have : c2 * ((v0 - u0) * (w1 - u1) - (v1 - u1) * (w0 - u0)) = 0 := by
-      linear_combination -(w0 - u0) * mv + (v0 - u0) * mw + (w0 - v0) * mu
-    rcases mul_eq_zero.mp this with h' | h'
-    · exact h'
-    · exact absurd h' ncol
-  have c0z : c0 = 0 := by rw [c1z, c2z] at mu; linarith
-  apply coeffs_zero
-  intro z0 z1
-  have := ident z0 z1
-  rw [e0, L0, K0, mform, c0z, c1z, c2z] at this
-  have hN2 : N ^ 2 ≠ 0 := pow_ne_zero 2 hd
-  have : N ^ 2 * ev h z0 z1 = 0 := by linarith
-  rcases mul_eq_zero.mp this with h' | h'
-  · exact absurd h' hN2
-  · exact h'
-
-/-- Collinearity determinant of three planar points. -/
-def cr3 (a0 a1 b0 b1 c0 c1 : ℝ) : ℝ := (b0 - a0) * (c1 - a1) - (b1 - a1) * (c0 - a0)
-
-/-- Five points with no three collinear lie on at most one conic (up to scaling). -/
-theorem conic_unique (f g : Fin 6 → ℝ) (hf : ∃ i, f i ≠ 0)
-    (x : Fin 5 → ℝ) (y : Fin 5 → ℝ)
-    (ncol : ∀ i j k : Fin 5, i ≠ j → i ≠ k → j ≠ k → cr3 (x i) (y i) (x j) (y j) (x k) (y k) ≠ 0)
-    (fz : ∀ i, ev f (x i) (y i) = 0) (gz : ∀ i, ev g (x i) (y i) = 0) :
-    ∃ l : ℝ, ∀ i, g i = l * f i := by
-  have nc (i j k : Fin 5) (hij : i ≠ j) (hik : i ≠ k) (hjk : j ≠ k) := ncol i j k hij hik hjk
-  have d0 : (x 1 - x 0) ^ 2 + (y 1 - y 0) ^ 2 ≠ 0 := by
-    intro h
-    have hx : x 1 - x 0 = 0 := by nlinarith [sq_nonneg (x 1 - x 0), sq_nonneg (y 1 - y 0)]
-    have hy : y 1 - y 0 = 0 := by nlinarith [sq_nonneg (x 1 - x 0), sq_nonneg (y 1 - y 0)]
-    apply nc 0 1 2 (by decide) (by decide) (by decide)
-    simp only [cr3]; rw [hx, hy]; ring
-  have off (k : Fin 5) (hk0 : k ≠ 0) (hk1 : k ≠ 1) :
-      (x 1 - x 0) * (y k - y 0) - (y 1 - y 0) * (x k - x 0) ≠ 0 := by
-    have := nc 0 1 k (by decide) (Ne.symm hk0) (Ne.symm hk1)
-    simpa [cr3] using this
-  have n234 := nc 2 3 4 (by decide) (by decide) (by decide)
-  simp only [cr3] at n234
-  have e1 (h : Fin 6 → ℝ) (hz : ev h (x 1) (y 1) = 0) :
-      ev h (x 0 + (x 1 - x 0)) (y 0 + (y 1 - y 0)) = 0 := by
-    rw [show x 0 + (x 1 - x 0) = x 1 by ring, show y 0 + (y 1 - y 0) = y 1 by ring]; exact hz
-  by_cases hs : ev f (x 0 + 2 * (x 1 - x 0)) (y 0 + 2 * (y 1 - y 0)) = 0
-  · exfalso
-    obtain ⟨i, hi⟩ := hf
-    exact hi (line_kill f (x 0) (y 0) (x 1 - x 0) (y 1 - y 0) d0 (fz 0) (e1 f (fz 1)) hs
-      (x 2) (y 2) (x 3) (y 3) (x 4) (y 4) (off 2 (by decide) (by decide))
-      (off 3 (by decide) (by decide)) (off 4 (by decide) (by decide)) (fz 2) (fz 3) (fz 4)
-      n234 i)
-  · set sf := ev f (x 0 + 2 * (x 1 - x 0)) (y 0 + 2 * (y 1 - y 0))
-    set sg := ev g (x 0 + 2 * (x 1 - x 0)) (y 0 + 2 * (y 1 - y 0))
-    let h : Fin 6 → ℝ := fun i => sf * g i - sg * f i
-    have evh : ∀ a b, ev h a b = sf * ev g a b - sg * ev f a b := by
-      intro a b; simp only [ev, h]; ring
-    have hz : ∀ i, ev h (x i) (y i) = 0 := by intro i; rw [evh, fz, gz]; ring
-    have hs2 : ev h (x 0 + 2 * (x 1 - x 0)) (y 0 + 2 * (y 1 - y 0)) = 0 := by
-      rw [evh]; simp only [sf, sg]; ring
-    have K := line_kill h (x 0) (y 0) (x 1 - x 0) (y 1 - y 0) d0 (hz 0) (e1 h (hz 1)) hs2
-      (x 2) (y 2) (x 3) (y 3) (x 4) (y 4) (off 2 (by decide) (by decide))
-      (off 3 (by decide) (by decide)) (off 4 (by decide) (by decide)) (hz 2) (hz 3) (hz 4) n234
-    refine ⟨sg / sf, fun i => ?_⟩
-    have := K i
-    simp only [h] at this
-    field_simp
-    linarith
-
-
-/-- Coefficients of the hyperbola `col3 (sq a) U W = 0` as a conic in `a`. -/
-noncomputable def cf (M : ℝ²) (U0 U1 W0 W1 : ℝ) : Fin 6 → ℝ :=
-  ![16 * (U1 - W1), 32 * (W0 - U0), -16 * (U1 - W1),
-    -8 * (U1 - W1) * M 0 - 8 * (W0 - U0) * M 1, 8 * (U1 - W1) * M 1 - 8 * (W0 - U0) * M 0,
-    (U0 * W1 - U1 * W0) + (U1 - W1) * (M 0 ^ 2 - M 1 ^ 2) + 2 * (W0 - U0) * M 0 * M 1]
-
-lemma ev_cf (M a : ℝ²) (U0 U1 W0 W1 : ℝ) :
-    ev (cf M U0 U1 W0 W1) (a 0) (a 1) = col3 (sqx M a) (sqy M a) U0 U1 W0 W1 := by
-  simp [ev, cf, col3, sqx, sqy]
-  ring
-
-/-- The hyperbola of a parallelogram is a genuine conic. -/
-lemma nondeg {b₁ b₂ b₃ b₄ : ℝ²} (par : b₁ + b₃ = b₂ + b₄) (d12 : b₁ ≠ b₂) (d23 : b₂ ≠ b₃) :
-    (sqy (b₁ + b₂ + b₃ + b₄) b₁ - sqy (b₁ + b₂ + b₃ + b₄) b₂) ^ 2 +
-      (sqx (b₁ + b₂ + b₃ + b₄) b₂ - sqx (b₁ + b₂ + b₃ + b₄) b₁) ^ 2 ≠ 0 := by
-  have p0 := congrArg (fun z : ℝ² => z 0) par
-  have p1 := congrArg (fun z : ℝ² => z 1) par
-  simp only [PiLp.add_apply] at p0 p1
-  have e4 : b₄ 0 = b₁ 0 + b₃ 0 - b₂ 0 := by linarith
-  have f4 : b₄ 1 = b₁ 1 + b₃ 1 - b₂ 1 := by linarith
-  have iden : (sqy (b₁ + b₂ + b₃ + b₄) b₁ - sqy (b₁ + b₂ + b₃ + b₄) b₂) ^ 2 +
-      (sqx (b₁ + b₂ + b₃ + b₄) b₂ - sqx (b₁ + b₂ + b₃ + b₄) b₁) ^ 2 =
-      256 * ((b₁ 0 - b₂ 0) ^ 2 + (b₁ 1 - b₂ 1) ^ 2) * ((b₂ 0 - b₃ 0) ^ 2 + (b₂ 1 - b₃ 1) ^ 2) := by
-    simp only [sqx, sqy, PiLp.add_apply]
-    rw [e4, f4]
-    ring
-  rw [iden]
-  have n1 : (b₁ 0 - b₂ 0) ^ 2 + (b₁ 1 - b₂ 1) ^ 2 ≠ 0 := by
-    intro h
-    apply d12
-    apply ext2
-    · nlinarith [sq_nonneg (b₁ 0 - b₂ 0), sq_nonneg (b₁ 1 - b₂ 1)]
-    · nlinarith [sq_nonneg (b₁ 0 - b₂ 0), sq_nonneg (b₁ 1 - b₂ 1)]
-  have n2 : (b₂ 0 - b₃ 0) ^ 2 + (b₂ 1 - b₃ 1) ^ 2 ≠ 0 := by
-    intro h
-    apply d23
-    apply ext2
-    · nlinarith [sq_nonneg (b₂ 0 - b₃ 0), sq_nonneg (b₂ 1 - b₃ 1)]
-    · nlinarith [sq_nonneg (b₂ 0 - b₃ 0), sq_nonneg (b₂ 1 - b₃ 1)]
-  positivity
-
-/-- Proportional hyperbola conics have the same centre. -/
-lemma same_centre (M N : ℝ²) (U0 U1 W0 W1 U0' U1' W0' W1' l : ℝ)
-    (hp : ∀ i, cf N U0' U1' W0' W1' i = l * cf M U0 U1 W0 W1 i)
-    (nd : (U1 - W1) ^ 2 + (W0 - U0) ^ 2 ≠ 0) (nd' : (U1' - W1') ^ 2 + (W0' - U0') ^ 2 ≠ 0) :
-    N = M := by
-  have e0 := hp 0
-  have e1 := hp 1
-  have e3 := hp 3
-  have e4 := hp 4
-  simp [cf] at e0 e1 e3 e4
-  set α := U1 - W1
-  set β := W0 - U0
-  have hα : U1' - W1' = l * α := by linarith
-  have hβ : W0' - U0' = l * β := by linarith
-  have hl : l ≠ 0 := by
-    intro h; apply nd'; rw [hα, hβ, h]; ring
-  have A : l * (α * (N 0 - M 0) + β * (N 1 - M 1)) = 0 := by
-    rw [hα, hβ] at e3; linear_combination (-1/8) * e3
-  have B : l * (α * (N 1 - M 1) - β * (N 0 - M 0)) = 0 := by
-    rw [hα, hβ] at e4; linear_combination (1/8) * e4
-  have A' : α * (N 0 - M 0) + β * (N 1 - M 1) = 0 := by
-    rcases mul_eq_zero.mp A with h | h
-    · exact absurd h hl
-    · exact h
-  have B' : α * (N 1 - M 1) - β * (N 0 - M 0) = 0 := by
-    rcases mul_eq_zero.mp B with h | h
-    · exact absurd h hl
-    · exact h
-  have C0 : (α ^ 2 + β ^ 2) * (N 0 - M 0) = 0 := by linear_combination α * A' - β * B'
-  have C1 : (α ^ 2 + β ^ 2) * (N 1 - M 1) = 0 := by linear_combination β * A' + α * B'
-  apply ext2
-  · rcases mul_eq_zero.mp C0 with h | h
-    · exact absurd h nd
-    · linarith
-  · rcases mul_eq_zero.mp C1 with h | h
-    · exact absurd h nd
-    · linarith
-
-
-lemma collinear_of_cr3 {v w x : ℝ²} (hvw : v ≠ w)
-    (h : (w 0 - v 0) * (x 1 - v 1) - (w 1 - v 1) * (x 0 - v 0) = 0) :
-    Collinear ℝ ({v, w, x} : Set ℝ²) := by
-  rw [collinear_iff_of_mem (p₀ := v) (by simp)]
-  refine ⟨w - v, ?_⟩
-  have A : 0 < (w 0 - v 0) ^ 2 + (w 1 - v 1) ^ 2 := by
-    rcases eq_or_ne (w 0 - v 0) 0 with h0 | h0
-    · have h1 : w 1 - v 1 ≠ 0 := fun h1 => hvw (ext2 (by linarith) (by linarith)).symm
-      positivity
-    · positivity
-  intro p hp
-  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hp
-  rcases hp with rfl | rfl | rfl
-  · exact ⟨0, by simp⟩
-  · exact ⟨1, by simp⟩
-  · set N := (p 0 - v 0) * (w 0 - v 0) + (p 1 - v 1) * (w 1 - v 1) with hN
-    set A' := (w 0 - v 0) ^ 2 + (w 1 - v 1) ^ 2 with hA'
-    have key0 : (p 0 - v 0) * A' = N * (w 0 - v 0) := by
-      rw [hN, hA']; linear_combination (-(w 1 - v 1)) * h
-    have key1 : (p 1 - v 1) * A' = N * (w 1 - v 1) := by
-      rw [hN, hA']; linear_combination (w 0 - v 0) * h
-    refine ⟨N / A', ?_⟩
-    apply ext2
-    · simp only [vadd_eq_add, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, PiLp.sub_apply]
-      have : N / A' * (w 0 - v 0) = p 0 - v 0 := by
-        rw [div_mul_eq_mul_div, div_eq_iff A.ne']; linarith [key0]
-      linarith
-    · simp only [vadd_eq_add, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul, PiLp.sub_apply]
-      have : N / A' * (w 1 - v 1) = p 1 - v 1 := by
-        rw [div_mul_eq_mul_div, div_eq_iff A.ne']; linarith [key1]
-      linarith
-
-/-- `Q` is a fan four-cycle at `a`. -/
-def cycP (a : ℝ²) (Q : Finset ℝ²) : Prop :=
-  ∃ r : ℝ, ∃ b₁ b₂ b₃ b₄ : ℝ², Q = {b₁, b₂, b₃, b₄} ∧ OnCircleOfRadius {a, b₁, b₂} r ∧
-    OnCircleOfRadius {a, b₂, b₃} r ∧ OnCircleOfRadius {a, b₃, b₄} r ∧
-    OnCircleOfRadius {a, b₄, b₁} r
-
-/-- Labelled data of a fan four-cycle: a parallelogram whose hyperbola is a genuine conic. -/
-lemma label {X : Finset ℝ²} (gp : InGeneralPosition (X : Set ℝ²)) {Q : Finset ℝ²}
-    (hQ : Q ∈ X.powersetCard 4) (w : ∃ a ∈ X, a ∉ Q ∧ cycP a Q) :
-    ∃ b₁ b₂ : ℝ², b₁ ∈ Q ∧ b₂ ∈ Q ∧
-      (sqy (∑ z ∈ Q, z) b₁ - sqy (∑ z ∈ Q, z) b₂) ^ 2 +
-        (sqx (∑ z ∈ Q, z) b₂ - sqx (∑ z ∈ Q, z) b₁) ^ 2 ≠ 0 := by
-  obtain ⟨a, ha, haQ, r, b₁, b₂, b₃, b₄, rfl, c12, c23, c34, c41⟩ := w
-  obtain ⟨QX, Q4⟩ := mem_powersetCard.mp hQ
-  have d := distinct4 Q4
-  have h₁ : b₁ ∈ X := QX (by simp)
-  have h₂ : b₂ ∈ X := QX (by simp)
-  have h₃ : b₃ ∈ X := QX (by simp)
-  have h₄ : b₄ ∈ X := QX (by simp)
-  have a1 : a ≠ b₁ := fun e => haQ (by rw [e]; simp)
-  have a2 : a ≠ b₂ := fun e => haQ (by rw [e]; simp)
-  have a3 : a ≠ b₃ := fun e => haQ (by rw [e]; simp)
-  have a4 : a ≠ b₄ := fun e => haQ (by rw [e]; simp)
-  obtain ⟨par, -⟩ := apex_geom gp.2 ha h₁ h₂ h₃ h₄ a1 a2 a3 a4 d c12 c23 c34 c41
-  refine ⟨b₁, b₂, by simp, by simp, ?_⟩
-  rw [sum4 d]
-  exact nondeg par d.1 d.2.2.2.1
-
-lemma par_label {X : Finset ℝ²} (gp : InGeneralPosition (X : Set ℝ²)) {Q : Finset ℝ²}
-    (hQ : Q ∈ X.powersetCard 4) (w : ∃ a ∈ X, a ∉ Q ∧ cycP a Q) :
-    ∃ b₁ b₂ b₃ b₄ : ℝ², Q = {b₁, b₂, b₃, b₄} ∧
-      (b₁ ≠ b₂ ∧ b₁ ≠ b₃ ∧ b₁ ≠ b₄ ∧ b₂ ≠ b₃ ∧ b₂ ≠ b₄ ∧ b₃ ≠ b₄) ∧ b₁ + b₃ = b₂ + b₄ := by
-  obtain ⟨a, ha, haQ, r, b₁, b₂, b₃, b₄, rfl, c12, c23, c34, c41⟩ := w
-  obtain ⟨QX, Q4⟩ := mem_powersetCard.mp hQ
-  have d := distinct4 Q4
-  have h₁ : b₁ ∈ X := QX (by simp)
-  have h₂ : b₂ ∈ X := QX (by simp)
-  have h₃ : b₃ ∈ X := QX (by simp)
-  have h₄ : b₄ ∈ X := QX (by simp)
-  have a1 : a ≠ b₁ := fun e => haQ (by rw [e]; simp)
-  have a2 : a ≠ b₂ := fun e => haQ (by rw [e]; simp)
-  have a3 : a ≠ b₃ := fun e => haQ (by rw [e]; simp)
-  have a4 : a ≠ b₄ := fun e => haQ (by rw [e]; simp)
-  obtain ⟨par, -⟩ := apex_geom gp.2 ha h₁ h₂ h₃ h₄ a1 a2 a3 a4 d c12 c23 c34 c41
-  exact ⟨b₁, b₂, b₃, b₄, rfl, d, par⟩
-
-lemma half_eq {u v : ℝ²} (h : u + u = v + v) : u = v := by
-  have h0 := congrArg (fun z : ℝ² => z 0) h
-  have h1 := congrArg (fun z : ℝ² => z 1) h
-  simp only [PiLp.add_apply] at h0 h1
-  exact ext2 (by linarith) (by linarith)
-
-lemma pairs_disjoint {X : Finset ℝ²} (M₀ : ℝ²) :
-    ∀ e ∈ (X.powersetCard 2).filter (fun e => ∑ z ∈ e, z + ∑ z ∈ e, z = M₀),
-    ∀ e' ∈ (X.powersetCard 2).filter (fun e => ∑ z ∈ e, z + ∑ z ∈ e, z = M₀),
-    e ≠ e' → Disjoint e e' := by
-  intro e he e' he' hne
-  obtain ⟨he2, hs⟩ := mem_filter.mp he
-  obtain ⟨he2', hs'⟩ := mem_filter.mp he'
-  obtain ⟨x, y, hxy, rfl⟩ := card_eq_two.mp (mem_powersetCard.mp he2).2
-  obtain ⟨x', y', hxy', rfl⟩ := card_eq_two.mp (mem_powersetCard.mp he2').2
-  rw [sum_pair hxy] at hs
-  rw [sum_pair hxy'] at hs'
-  have S : x + y = x' + y' := half_eq (hs.trans hs'.symm)
-  rw [Finset.disjoint_left]
-  intro z hz hz'
-  simp only [mem_insert, mem_singleton] at hz hz'
-  apply hne
-  rcases hz with rfl | rfl <;> rcases hz' with h | h
-  · subst h
-    have : y = y' := by
-      have := congrArg (fun t => t - z) S; simp only [add_sub_cancel_left] at this; exact this
-    rw [this]
-  · subst h
-    have : y = x' := by
-      have := congrArg (fun t => t - z) S
-      simp only [add_sub_cancel_left, add_sub_cancel_right] at this; exact this
-    rw [this, pair_comm]
-  · subst h
-    have : x = y' := by
-      have := congrArg (fun t => t - z) S
-      simp only [add_sub_cancel_left, add_sub_cancel_right] at this; exact this
-    rw [this, pair_comm]
-  · subst h
-    have : x = x' := by
-      have := congrArg (fun t => t - z) S
-      simp only [add_sub_cancel_right] at this; exact this
-    rw [this]
-
-lemma card_union_pairs {s : Finset (Finset ℝ²)} (hs : ∀ e ∈ s, e.card = 2)
-    (hd : ∀ e ∈ s, ∀ e' ∈ s, e ≠ e' → Disjoint e e') : (s.biUnion id).card = 2 * s.card := by
-  rw [card_biUnion (t := id) (fun e he e' he' h => hd e he e' he' h)]
-  simp only [id]
-  rw [sum_congr rfl (fun e he => hs e he), sum_const, smul_eq_mul, mul_comm]
-
-theorem centre_count {X : Finset ℝ²} (gp : InGeneralPosition (X : Set ℝ²))
-    (M₀ : ℝ²) :
-    ((X.powersetCard 4).filter (fun Q => (∃ a ∈ X, a ∉ Q ∧ cycP a Q) ∧ ∑ z ∈ Q, z = M₀)).card
-      ≤ (X.card / 2).choose 2 := by
-  set Pi := (X.powersetCard 2).filter (fun e => ∑ z ∈ e, z + ∑ z ∈ e, z = M₀) with hPi
-  have hd := pairs_disjoint (X := X) M₀
-  have two : ∀ e ∈ Pi, e.card = 2 := fun e he => (mem_powersetCard.mp (mem_filter.mp he).1).2
-  have Pi18 : Pi.card ≤ X.card / 2 := by
-    have h := card_union_pairs two hd
-    have sub : Pi.biUnion id ⊆ X := by
-      intro x hx
-      obtain ⟨e, he, hxe⟩ := mem_biUnion.mp hx
-      exact (mem_powersetCard.mp (mem_filter.mp he).1).1 hxe
-    have := card_le_card sub
-    omega
-  let φ : Finset ℝ² → Finset (Finset ℝ²) := fun Q => Pi.filter (fun e => e ⊆ Q)
-  have cover : ∀ Q ∈ (X.powersetCard 4).filter (fun Q => (∃ a ∈ X, a ∉ Q ∧ cycP a Q) ∧
-      ∑ z ∈ Q, z = M₀), (φ Q).biUnion id = Q := by
-    intro Q hQ
-    obtain ⟨hQ4, w, hsum⟩ := mem_filter.mp hQ
-    obtain ⟨b₁, b₂, b₃, b₄, rfl, d, par⟩ := par_label gp hQ4 w
-    obtain ⟨d12, d13, d14, d23, d24, d34⟩ := d
-    have QX := (mem_powersetCard.mp hQ4).1
-    apply Subset.antisymm
-    · intro x hx
-      obtain ⟨e, he, hxe⟩ := mem_biUnion.mp hx
-      exact (mem_filter.mp he).2 hxe
-    · have s4 := sum4 ⟨d12, d13, d14, d23, d24, d34⟩
-      have mem13 : ({b₁, b₃} : Finset ℝ²) ∈ φ ({b₁, b₂, b₃, b₄} : Finset ℝ²) := by
-        refine mem_filter.mpr ⟨mem_filter.mpr ⟨mem_powersetCard.mpr ⟨?_, card_pair d13⟩, ?_⟩, ?_⟩
-        · intro z hz; simp only [mem_insert, mem_singleton] at hz
-          rcases hz with rfl | rfl <;> exact QX (by simp)
-        · rw [sum_pair d13, ← hsum, s4]
-          have : b₁ + b₂ + b₃ + b₄ = (b₁ + b₃) + (b₂ + b₄) := by abel
-          rw [this, ← par]
-        · intro z hz; simp only [mem_insert, mem_singleton] at hz
-          rcases hz with rfl | rfl <;> simp
-      have mem24 : ({b₂, b₄} : Finset ℝ²) ∈ φ ({b₁, b₂, b₃, b₄} : Finset ℝ²) := by
-        refine mem_filter.mpr ⟨mem_filter.mpr ⟨mem_powersetCard.mpr ⟨?_, card_pair d24⟩, ?_⟩, ?_⟩
-        · intro z hz; simp only [mem_insert, mem_singleton] at hz
-          rcases hz with rfl | rfl <;> exact QX (by simp)
-        · rw [sum_pair d24, ← hsum, s4]
-          have : b₁ + b₂ + b₃ + b₄ = (b₁ + b₃) + (b₂ + b₄) := by abel
-          rw [this, par]
-        · intro z hz; simp only [mem_insert, mem_singleton] at hz
-          rcases hz with rfl | rfl <;> simp
-      intro x hx
-      simp only [mem_insert, mem_singleton] at hx
+lemma construct (X : Finset ℝ²) (gp : InGeneralPosition (X : Set ℝ²))
+    (Q : Finset ℝ²) (h : Q ∈ rings X) :
+    ∃ N S, Valid X Q N S := by
+  obtain ⟨qm,a,ha⟩ := mem_filter.mp h
+  obtain ⟨ax,out,fan⟩ := mem_filter.mp ha
+  have hQ : Q ∈ (X.powersetCard 4).filter (fun U => ∃ a ∈ X, a ∉ U ∧ isFan a U) :=
+    mem_filter.mpr ⟨qm,a,ax,out,fan⟩
+  obtain ⟨hQ4, a₀, ha₀X, ha₀Q, r₀, b₁, b₂, b₃, b₄, hQe, c12, c23, c34, c41⟩ := mem_filter.mp hQ
+  obtain ⟨hQX, hQc⟩ := mem_powersetCard.mp hQ4
+  obtain ⟨d12, d13, d14, d23, d24, d34⟩ := distinct4 (hQe ▸ hQc)
+  have hb₁ : b₁ ∈ X := hQX (hQe ▸ by simp)
+  have hb₂ : b₂ ∈ X := hQX (hQe ▸ by simp)
+  have hb₃ : b₃ ∈ X := hQX (hQe ▸ by simp)
+  have hb₄ : b₄ ∈ X := hQX (hQe ▸ by simp)
+  have ha01 : a₀ ≠ b₁ := fun e => ha₀Q (hQe ▸ e ▸ by simp)
+  have ha02 : a₀ ≠ b₂ := fun e => ha₀Q (hQe ▸ e ▸ by simp)
+  have ha03 : a₀ ≠ b₃ := fun e => ha₀Q (hQe ▸ e ▸ by simp)
+  have ha04 : a₀ ≠ b₄ := fun e => ha₀Q (hQe ▸ e ▸ by simp)
+  have hpara0 := (apex_geom gp.2 ha₀X hb₁ hb₂ hb₃ hb₄ ha01 ha02 ha03 ha04
+    ⟨d12, d13, d14, d23, d24, d34⟩ c12 c23 c34 c41).1
+  let M : ℝ² := b₁ + b₂ + b₃ + b₄
+  let c : ℝ² := (1 / 4 : ℝ) • M
+  have hc0 : c 0 = M 0 / 4 := by simp [c]; ring
+  have hc1 : c 1 = M 1 / 4 := by simp [c]; ring
+  let sx (x : ℝ²) : ℝ := (4 * x 0 - M 0) ^ 2 - (4 * x 1 - M 1) ^ 2
+  let sy (x : ℝ²) : ℝ := 2 * (4 * x 0 - M 0) * (4 * x 1 - M 1)
+  let α : ℝ := sy b₂ - sy b₁
+  let β : ℝ := -(sx b₂ - sx b₁)
+  let γ : ℝ := α * ((b₁ 0 - c 0) ^ 2 - (b₁ 1 - c 1) ^ 2) + 2 * β * (b₁ 0 - c 0) * (b₁ 1 - c 1)
+  have hab : α ^ 2 + β ^ 2 ≠ 0 := by
+    intro h0
+    have hα : α = 0 := by nlinarith only [h0]
+    have hβ : β = 0 := by nlinarith only [h0]
+    have hsx : sx b₁ = sx b₂ := by dsimp only [β] at hβ; linarith only [hβ]
+    have hsy : sy b₁ = sy b₂ := by dsimp only [α] at hα; linarith only [hα]
+    rcases complex_sq_eq hsx hsy with ⟨hu, hv⟩ | ⟨hu, hv⟩
+    · exact d12 (ext2 (by linarith only [hu]) (by linarith only [hv]))
+    · have hp0 := congrArg (fun z : ℝ² => z 0) hpara0
+      have hp1 := congrArg (fun z : ℝ² => z 1) hpara0
+      simp only [PiLp.add_apply] at hp0 hp1
+      have hM0 : M 0 = b₁ 0 + b₂ 0 + b₃ 0 + b₄ 0 := by simp only [M, PiLp.add_apply]
+      have hM1 : M 1 = b₁ 1 + b₂ 1 + b₃ 1 + b₄ 1 := by simp only [M, PiLp.add_apply]
+      exact d23 (ext2 (by linarith only [hu, hp0, hM0]) (by linarith only [hv, hp1, hM1]))
+  let H := X.filter fun x =>
+    α * ((x 0 - c 0) ^ 2 - (x 1 - c 1) ^ 2) + 2 * β * (x 0 - c 0) * (x 1 - c 1) = γ
+  have hH_iff (x : ℝ²) :
+      (α * ((x 0 - c 0) ^ 2 - (x 1 - c 1) ^ 2) + 2 * β * (x 0 - c 0) * (x 1 - c 1) = γ) ↔
+      ((sx b₁ - sx x) * (sy b₂ - sy x) - (sy b₁ - sy x) * (sx b₂ - sx x) = 0) := by
+    have heq : 16 * (α * ((x 0 - c 0) ^ 2 - (x 1 - c 1) ^ 2) + 2 * β * (x 0 - c 0) * (x 1 - c 1) - γ) =
+        -((sx b₁ - sx x) * (sy b₂ - sy x) - (sy b₁ - sy x) * (sx b₂ - sx x)) := by
+      dsimp only [α, β, γ, sx, sy]
+      rw [hc0, hc1]; ring
+    constructor <;> intro h <;> linarith only [heq, h]
+  have hsq13 : sx b₃ = sx b₁ ∧ sy b₃ = sy b₁ := by
+    have hp0 := congrArg (fun z : ℝ² => z 0) hpara0
+    have hp1 := congrArg (fun z : ℝ² => z 1) hpara0
+    simp only [PiLp.add_apply] at hp0 hp1
+    have hM0 : M 0 = b₁ 0 + b₂ 0 + b₃ 0 + b₄ 0 := by simp only [M, PiLp.add_apply]
+    have hM1 : M 1 = b₁ 1 + b₂ 1 + b₃ 1 + b₄ 1 := by simp only [M, PiLp.add_apply]
+    have e0 : 4 * b₃ 0 - M 0 = -(4 * b₁ 0 - M 0) := by linarith only [hp0, hM0]
+    have e1 : 4 * b₃ 1 - M 1 = -(4 * b₁ 1 - M 1) := by linarith only [hp1, hM1]
+    exact ⟨by dsimp only [sx]; rw [e0, e1]; ring, by dsimp only [sy]; rw [e0, e1]; ring⟩
+  have hsq24 : sx b₄ = sx b₂ ∧ sy b₄ = sy b₂ := by
+    have hp0 := congrArg (fun z : ℝ² => z 0) hpara0
+    have hp1 := congrArg (fun z : ℝ² => z 1) hpara0
+    simp only [PiLp.add_apply] at hp0 hp1
+    have hM0 : M 0 = b₁ 0 + b₂ 0 + b₃ 0 + b₄ 0 := by simp only [M, PiLp.add_apply]
+    have hM1 : M 1 = b₁ 1 + b₂ 1 + b₃ 1 + b₄ 1 := by simp only [M, PiLp.add_apply]
+    have e0 : 4 * b₄ 0 - M 0 = -(4 * b₂ 0 - M 0) := by linarith only [hp0, hM0]
+    have e1 : 4 * b₄ 1 - M 1 = -(4 * b₂ 1 - M 1) := by linarith only [hp1, hM1]
+    exact ⟨by dsimp only [sx]; rw [e0, e1]; ring, by dsimp only [sy]; rw [e0, e1]; ring⟩
+  have hQH : Q ⊆ H := by
+    intro x hx
+    refine mem_filter.mpr ⟨hQX hx, (hH_iff x).mpr ?_⟩
+    rw [hQe] at hx
+    simp only [mem_insert, mem_singleton] at hx
+    rcases hx with rfl | rfl | rfl | rfl
+    · ring
+    · ring
+    · rw [hsq13.1, hsq13.2]; ring
+    · rw [hsq24.1, hsq24.2]; ring
+  have hAH : (X.filter fun a => a ∉ Q ∧ isFan a Q) ⊆ H := by
+    intro a ha
+    obtain ⟨haX, haQ, r, c₁, c₂, c₃, c₄, hQce, k12, k23, k34, k41⟩ := mem_filter.mp ha
+    obtain ⟨e12, e13, e14, e23, e24, e34⟩ := distinct4 (hQce ▸ hQc)
+    have hc1' : c₁ ∈ X := hQX (hQce ▸ by simp)
+    have hc2' : c₂ ∈ X := hQX (hQce ▸ by simp)
+    have hc3' : c₃ ∈ X := hQX (hQce ▸ by simp)
+    have hc4' : c₄ ∈ X := hQX (hQce ▸ by simp)
+    have ac1 : a ≠ c₁ := fun e => haQ (hQce ▸ e ▸ by simp)
+    have ac2 : a ≠ c₂ := fun e => haQ (hQce ▸ e ▸ by simp)
+    have ac3 : a ≠ c₃ := fun e => haQ (hQce ▸ e ▸ by simp)
+    have ac4 : a ≠ c₄ := fun e => haQ (hQce ▸ e ▸ by simp)
+    have hgeom := apex_geom gp.2 haX hc1' hc2' hc3' hc4' ac1 ac2 ac3 ac4
+      ⟨e12, e13, e14, e23, e24, e34⟩ k12 k23 k34 k41
+    have hMeq : c₁ + c₂ + c₃ + c₄ = M := by
+      have hsumQ (x₁ x₂ x₃ x₄ : ℝ²) (h : Q = {x₁, x₂, x₃, x₄})
+          (hd : x₁ ≠ x₂ ∧ x₁ ≠ x₃ ∧ x₁ ≠ x₄ ∧ x₂ ≠ x₃ ∧ x₂ ≠ x₄ ∧ x₃ ≠ x₄) :
+          ∑ x ∈ Q, x = x₁ + x₂ + x₃ + x₄ := by
+        rw [h, sum_insert (by simp [hd.1, hd.2.1, hd.2.2.1]),
+          sum_insert (by simp [hd.2.2.2.1, hd.2.2.2.2.1]),
+          sum_pair hd.2.2.2.2.2]; abel
+      rw [← hsumQ c₁ c₂ c₃ c₄ hQce ⟨e12, e13, e14, e23, e24, e34⟩,
+        hsumQ b₁ b₂ b₃ b₄ hQe ⟨d12, d13, d14, d23, d24, d34⟩]
+    have hcol_c : (sx c₁ - sx a) * (sy c₂ - sy a) - (sy c₁ - sy a) * (sx c₂ - sx a) = 0 := by
+      dsimp only [sx, sy]; rw [← hMeq]; exact hgeom.2
+    have hsq_mem (x : ℝ²) (hx : x ∈ Q) :
+        (sx x = sx b₁ ∧ sy x = sy b₁) ∨ (sx x = sx b₂ ∧ sy x = sy b₂) := by
+      rw [hQe] at hx; simp only [mem_insert, mem_singleton] at hx
       rcases hx with rfl | rfl | rfl | rfl
-      · exact mem_biUnion.mpr ⟨_, mem13, by simp⟩
-      · exact mem_biUnion.mpr ⟨_, mem24, by simp⟩
-      · exact mem_biUnion.mpr ⟨_, mem13, by simp⟩
-      · exact mem_biUnion.mpr ⟨_, mem24, by simp⟩
-  have maps : ∀ Q ∈ (X.powersetCard 4).filter (fun Q => (∃ a ∈ X, a ∉ Q ∧ cycP a Q) ∧
-      ∑ z ∈ Q, z = M₀), φ Q ∈ Pi.powersetCard 2 := by
-    intro Q hQ
-    have sub : φ Q ⊆ Pi := filter_subset _ _
-    have h := card_union_pairs (s := φ Q) (fun e he => two e (sub he))
-      (fun e he e' he' h => hd e (sub he) e' (sub he') h)
-    rw [cover Q hQ, (mem_powersetCard.mp (mem_filter.mp hQ).1).2] at h
-    exact mem_powersetCard.mpr ⟨sub, by omega⟩
-  have inj : Set.InjOn φ ((X.powersetCard 4).filter (fun Q => (∃ a ∈ X, a ∉ Q ∧ cycP a Q) ∧
-      ∑ z ∈ Q, z = M₀) : Set (Finset ℝ²)) := by
-    intro Q hQ Q' hQ' h
-    rw [← cover Q hQ, ← cover Q' hQ', h]
-  have le := card_le_card_of_injOn φ maps inj
-  rw [card_powersetCard] at le
-  exact le.trans (Nat.choose_le_choose 2 Pi18)
+      · exact Or.inl ⟨rfl, rfl⟩
+      · exact Or.inr ⟨rfl, rfl⟩
+      · exact Or.inl hsq13
+      · exact Or.inr hsq24
+    have hne_sq : ¬ (sx c₁ = sx c₂ ∧ sy c₁ = sy c₂) := by
+      rintro ⟨hsx, hsy⟩
+      rcases complex_sq_eq hsx hsy with ⟨hu, hv⟩ | ⟨hu, hv⟩
+      · exact e12 (ext2 (by linarith only [hu]) (by linarith only [hv]))
+      · have hp0 := congrArg (fun z : ℝ² => z 0) hgeom.1
+        have hp1 := congrArg (fun z : ℝ² => z 1) hgeom.1
+        simp only [PiLp.add_apply] at hp0 hp1
+        have hM0 : M 0 = c₁ 0 + c₂ 0 + c₃ 0 + c₄ 0 := by rw [← hMeq]; simp only [PiLp.add_apply]
+        have hM1 : M 1 = c₁ 1 + c₂ 1 + c₃ 1 + c₄ 1 := by rw [← hMeq]; simp only [PiLp.add_apply]
+        exact e23 (ext2 (by linarith only [hu, hp0, hM0]) (by linarith only [hv, hp1, hM1]))
+    refine mem_filter.mpr ⟨haX, (hH_iff a).mpr ?_⟩
+    rcases hsq_mem c₁ (hQce ▸ by simp) with ⟨h1x, h1y⟩ | ⟨h1x, h1y⟩ <;>
+      rcases hsq_mem c₂ (hQce ▸ by simp) with ⟨h2x, h2y⟩ | ⟨h2x, h2y⟩
+    · exact (hne_sq ⟨h1x.trans h2x.symm, h1y.trans h2y.symm⟩).elim
+    · rw [h1x, h1y, h2x, h2y] at hcol_c; exact hcol_c
+    · rw [h1x, h1y, h2x, h2y] at hcol_c; linarith only [hcol_c]
+    · exact (hne_sq ⟨h1x.trans h2x.symm, h1y.trans h2y.symm⟩).elim
+  have hdisj : Disjoint Q (X.filter fun a => a ∉ Q ∧ isFan a Q) := by
+    rw [disjoint_left]
+    intro x hxQ hxF
+    exact (mem_filter.mp hxF).2.1 hxQ
+  have hunion : Q ∪ (X.filter fun a => a ∉ Q ∧ isFan a Q) ⊆ H := union_subset hQH hAH
 
-end OMA.FanHyperbolaB
-/- Actual conic supports, including all points of X on each conic. -/
-namespace OMA.FanHyperbolaB
-open Finset EuclideanGeometry Erdos827
-open scoped Classical
-
-noncomputable def locus (X : Finset ℝ²) (M b c : ℝ²) : Finset ℝ² :=
-  X.filter (fun p => colz M p b c = 0)
-
-lemma meet {X : Finset ℝ²} (gp : InGeneralPosition (X : Set ℝ²))
-    {M₀ M b₁ b₂ c₁ c₂ : ℝ²}
-    (nd₀ : (sqy M₀ b₁ - sqy M₀ b₂)^2+(sqx M₀ b₂ - sqx M₀ b₁)^2 ≠ 0)
-    (nd : (sqy M c₁ - sqy M c₂)^2+(sqx M c₂ - sqx M c₁)^2 ≠ 0)
-    (big : 5 ≤ (locus X M c₁ c₂ ∩ locus X M₀ b₁ b₂).card) :
-    M = M₀ ∧ locus X M₀ b₁ b₂ ⊆ locus X M c₁ c₂ := by
-  obtain ⟨T, hT, T5⟩ := exists_subset_card_eq big
-  set e := T.equivFin.symm
-  let pt : Fin 5 → ℝ² := fun i => ((e (Fin.cast T5.symm i)) : ℝ²)
-  have ptT : ∀ i, pt i ∈ T := fun i => (e (Fin.cast T5.symm i)).2
-  have ptA : ∀ i, pt i ∈ locus X M c₁ c₂ := fun i => (mem_inter.mp (hT (ptT i))).1
-  have ptB : ∀ i, pt i ∈ locus X M₀ b₁ b₂ := fun i => (mem_inter.mp (hT (ptT i))).2
-  have ptX : ∀ i, pt i ∈ X := fun i => (mem_filter.mp (ptA i)).1
-  have ptinj : ∀ i j, i ≠ j → pt i ≠ pt j := by
-    intro i j hij h
-    apply hij
-    have h' : e (Fin.cast T5.symm i) = e (Fin.cast T5.symm j) := Subtype.ext h
-    have := e.injective h'
-    exact Fin.cast_injective _ this
-  let f := cf M₀ (sqx M₀ b₁) (sqy M₀ b₁) (sqx M₀ b₂) (sqy M₀ b₂)
-  let g := cf M (sqx M c₁) (sqy M c₁) (sqx M c₂) (sqy M c₂)
-  have hf : ∃ i, f i ≠ 0 := by
-    by_contra hcon
-    push Not at hcon
-    have h0 := hcon 0
-    have h1 := hcon 1
-    simp [f, cf] at h0 h1
-    apply nd₀
-    have u : sqy M₀ b₁ - sqy M₀ b₂ = 0 := by linarith
-    have v : sqx M₀ b₂ - sqx M₀ b₁ = 0 := by linarith
-    rw [u, v]; ring
-  have ncol : ∀ i j k : Fin 5, i ≠ j → i ≠ k → j ≠ k →
-      cr3 (pt i 0) (pt i 1) (pt j 0) (pt j 1) (pt k 0) (pt k 1) ≠ 0 := by
-    intro i j k hij hik hjk h
-    have col := collinear_of_cr3 (ptinj i j hij) (by simpa [cr3] using h)
-    exact gp.1 (show pt i ∈ (X : Set ℝ²) from ptX i) (show pt j ∈ (X : Set ℝ²) from ptX j)
-      (show pt k ∈ (X : Set ℝ²) from ptX k) (ptinj i j hij) (ptinj j k hjk) (ptinj i k hik) col
-  have fz : ∀ i, ev f (pt i 0) (pt i 1) = 0 := by
-    intro i
-    unfold f
-    rw [ev_cf,← colz_eq]
-    exact (mem_filter.mp (ptB i)).2
-  have gz : ∀ i, ev g (pt i 0) (pt i 1) = 0 := by
-    intro i
-    unfold g
-    rw [ev_cf,← colz_eq]
-    exact (mem_filter.mp (ptA i)).2
-  obtain ⟨l, hl⟩ := conic_unique f g hf (fun i => pt i 0) (fun i => pt i 1) ncol fz gz
-  refine ⟨same_centre M₀ M _ _ _ _ _ _ _ _ l hl nd₀ nd,?_⟩
-  intro p hp
-  obtain ⟨px,z⟩ := mem_filter.mp hp
-  refine mem_filter.mpr ⟨px,?_⟩
-  have zero : ev f (p 0) (p 1) = 0 := by
-    unfold f
-    rw [ev_cf,← colz_eq]
-    exact z
-  have id : ev g (p 0) (p 1) = l * ev f (p 0) (p 1) := by
-    simp only [ev,hl]
+  let N := b₁+b₃
+  have hM : M = N+N := by
+    change b₁+b₂+b₃+b₄ = _
+    rw [show b₁+b₂+b₃+b₄ = (b₁+b₃)+(b₂+b₄) by abel,← hpara0]
+  have co (i : Fin 2) : c i = N i/2 := by
+    unfold c
+    rw [hM]
+    change (1/4:ℝ)*(N i + N i)=_
     ring
-  rw [zero,mul_zero] at id
-  unfold g at id
-  rw [ev_cf,← colz_eq] at id
-  exact id
+  refine ⟨N,H,hunion,⟨b₁,b₃,b₂,b₄,hQe,rfl,hpara0.symm⟩,α,β,γ,hab,?_⟩
+  unfold H sec
+  apply filter_congr
+  intro z _
+  simp only [R,I,co]
+  ring_nf
 
-set_option maxHeartbeats 2400000 in
-theorem supports : ∀ (X : Finset ℝ²), InGeneralPosition (X : Set ℝ²) →
-  let apex := fun Q : Finset ℝ² => X.filter (fun a => a ∉ Q ∧
-    ∃ r : ℝ, ∃ b₁ b₂ b₃ b₄ : ℝ², Q = {b₁,b₂,b₃,b₄} ∧
-      OnCircleOfRadius {a,b₁,b₂} r ∧ OnCircleOfRadius {a,b₂,b₃} r ∧
-      OnCircleOfRadius {a,b₃,b₄} r ∧ OnCircleOfRadius {a,b₄,b₁} r)
-  let P := (X.powersetCard 4).filter (fun Q => (apex Q).Nonempty)
-  let ap := fun Q => (apex Q).card
-  ∃ F : Finset ℝ² → Finset ℝ²,
-    (∀ Q ∈ P, F Q ⊆ X ∧ ap Q + 4 ≤ (F Q).card ∧
+lemma large {X Q S : Finset ℝ²} {N : ℝ²} (h : Q ∈ rings X) (v : Valid X Q N S) :
+    (apices X Q).card + 4 ≤ S.card ∧ 5 ≤ S.card := by
+  obtain ⟨q,ne⟩ := mem_filter.mp h
+  have four := (mem_powersetCard.mp q).2
+  have non := card_pos.mpr ne
+  have sep : Disjoint Q (apices X Q) := disjoint_left.mpr (fun _ l k => (mem_filter.mp k).2.1 l)
+  have cap := card_le_card v.1
+  rw [card_union_of_disjoint sep,four] at cap
+  omega
+
+lemma normalized {X Q S : Finset ℝ²} {N : ℝ²} (v : Valid X Q N S) :
+    S ⊆ X ∧ ∃ (M : ℝ²) (A B C : ℝ), A^2+B^2 ≠ 0 ∧
+      ∀ x ∈ S, A*((4*x 0-M 0)^2-(4*x 1-M 1)^2)+B*(2*(4*x 0-M 0)*(4*x 1-M 1)) = C := by
+  obtain ⟨A,B,C,nz,rfl⟩ := v.2.2
+  refine ⟨filter_subset _ _,N+N,A,B,16*C,nz,?_⟩
+  intro x h
+  have eq := (mem_filter.mp h).2
+  unfold R I at eq
+  change A*((4*x 0-(N 0+N 0))^2-(4*x 1-(N 1+N 1))^2)+
+    B*(2*(4*x 0-(N 0+N 0))*(4*x 1-(N 1+N 1)))=16*C
+  linear_combination 16*eq
+
+lemma line_det {A B r i u v : ℝ} (nz : A^2+B^2 ≠ 0)
+    (h : A*r+B*i=0) (g : A*u+B*v=0) : r*v-i*u=0 := by
+  by_cases e : A = 0
+  · have bn : B ≠ 0 := by intro k; simp [e,k] at nz
+    have eq : B*(r*v-i*u)=0 := by linear_combination r*g-u*h
+    exact (mul_eq_zero.mp eq).resolve_left bn
+  have eq : A*(r*v-i*u)=0 := by linear_combination v*h-i*g
+  exact (mul_eq_zero.mp eq).resolve_left e
+
+private def reQuad (p q x : ℝ²) : ℝ :=
+  (x 0-p 0)*(x 0-q 0) - (x 1-p 1)*(x 1-q 1)
+
+private def imQuad (p q x : ℝ²) : ℝ :=
+  (x 0-p 0)*(x 1-q 1) + (x 1-p 1)*(x 0-q 0)
+
+def locus (p q x y : ℝ²) : Prop :=
+  reQuad p q x * imQuad p q y - imQuad p q x * reQuad p q y = 0
+
+
+
+lemma sec_locus {X : Finset ℝ²} {p q x y : ℝ²} {A B C : ℝ} (nz : A^2+B^2 ≠ 0)
+    (hp : p ∈ sec X (p+q) A B C) (hx : x ∈ sec X (p+q) A B C)
+    (hy : y ∈ sec X (p+q) A B C) : locus p q x y := by
+  have aux (z) (hz : z ∈ sec X (p+q) A B C) : A*reQuad p q z+B*imQuad p q z=0 := by
+    have a := (mem_filter.mp hz).2
+    have b := (mem_filter.mp hp).2
+    unfold R I at a b
+    simp only [PiLp.add_apply] at a b
+    unfold reQuad imQuad
+    linear_combination a-b
+  exact line_det nz (aux x hx) (aux y hy)
+
+lemma center_equal {X Q T S U : Finset ℝ²} {N M : ℝ²} (gp : InGeneralPosition (X : Set ℝ²))
+    (v : Valid X Q N S) (w : Valid X T M U) (many : 5 ≤ (S ∩ U).card) : N=M := by
+  by_contra ne
+  obtain ⟨sub,⟨p,q,b,c,eq,rfl,_⟩,A,B,C,nz,rfl⟩ := v
+  obtain ⟨sub',⟨r,s,d,e,eq',rfl,_⟩,D,E,F,nn,rfl⟩ := w
+  let S := sec X (p+q) A B C
+  let U := sec X (r+s) D E F
+  change 5 ≤ (S ∩ U).card at many
+  have hp : p ∈ S := sub (mem_union_left _ (by simp [eq]))
+  have hr : r ∈ U := sub' (mem_union_left _ (by simp [eq']))
+  obtain ⟨x,hx,avoid⟩ := exists_mem_notMem_of_card_lt_card
+    (show ({p,q,r,s} : Finset ℝ²).card < (S ∩ U).card from lt_of_le_of_lt card_le_four (by omega))
+  simp only [mem_insert,mem_singleton,not_or] at avoid
+  have bound := two_hyperbolas_le_four gp avoid.1 avoid.2.1 avoid.2.2.1 avoid.2.2.2 ne
+  change (X.filter (fun y => locus p q x y ∧ locus r s x y)).card ≤ 4 at bound
+  obtain ⟨xs,xu⟩ := mem_inter.mp hx
+  have incl : S ∩ U ⊆ X.filter (fun y => locus p q x y ∧ locus r s x y) := by
+    intro y hy
+    obtain ⟨ys,yu⟩ := mem_inter.mp hy
+    exact mem_filter.mpr ⟨(mem_filter.mp ys).1,sec_locus nz hp xs ys,sec_locus nn hr xu yu⟩
+  have := (card_le_card incl).trans bound
+  omega
+
+
+
+lemma two_preimages {N p q : ℝ²} (h : R N q=R N p) (k : I N q=I N p) :
+    q=p ∨ q=N-p := by
+  rcases complex_sq_eq h k with ⟨a,b⟩|⟨a,b⟩
+  · left; exact ext2 (by linarith) (by linarith)
+  right
+  apply ext2
+  · change q 0=N 0-p 0; linarith
+  · change q 1=N 1-p 1; linarith
+
+lemma transfer_line {A B D E r i u v : ℝ} (nz : A^2+B^2 ≠ 0)
+    (different : r ≠ 0 ∨ i ≠ 0) (h : A*r+B*i=0) (k : D*r+E*i=0) (g : A*u+B*v=0) :
+    D*u+E*v=0 := by
+  have det := line_det nz h g
+  rcases different with n|n
+  · have eq : r*(D*u+E*v)=0 := by linear_combination u*k+E*det
+    exact (mul_eq_zero.mp eq).resolve_left n
+  · have eq : i*(D*u+E*v)=0 := by linear_combination v*k-D*det
+    exact (mul_eq_zero.mp eq).resolve_left n
+
+lemma concentric_sub {X : Finset ℝ²} {N : ℝ²} {A B C D E F : ℝ}
+    (nz : A^2+B^2 ≠ 0) (many : 3 ≤ (sec X N A B C ∩ sec X N D E F).card) :
+    sec X N A B C ⊆ sec X N D E F := by
+  let W := sec X N A B C ∩ sec X N D E F
+  change 3 ≤ W.card at many
+  obtain ⟨p,hp⟩ := card_pos.mp (show 0 < W.card by omega)
+  obtain ⟨q,hq,avoid⟩ := exists_mem_notMem_of_card_lt_card
+    (show ({p,N-p} : Finset ℝ²).card < W.card from lt_of_le_of_lt card_le_two (by omega))
+  have diff : R N q-R N p ≠ 0 ∨ I N q-I N p ≠ 0 := by
+    by_contra! no
+    have t := two_preimages (sub_eq_zero.mp no.1) (sub_eq_zero.mp no.2)
+    exact avoid (by simpa using t)
+  have p1 := (mem_filter.mp (mem_inter.mp hp).1).2
+  have p2 := (mem_filter.mp (mem_inter.mp hp).2).2
+  have q1 := (mem_filter.mp (mem_inter.mp hq).1).2
+  have q2 := (mem_filter.mp (mem_inter.mp hq).2).2
+  intro y hy
+  obtain ⟨mem,eq⟩ := mem_filter.mp hy
+  have trans : D*(R N y-R N p)+E*(I N y-I N p)=0 :=
+    transfer_line nz diff (by linear_combination q1-p1)
+      (by linear_combination q2-p2) (by linear_combination eq-p1)
+  exact mem_filter.mpr ⟨mem,by linarith⟩
+
+theorem intersection {X Q T S U : Finset ℝ²} {N M : ℝ²} (gp : InGeneralPosition (X : Set ℝ²))
+    (v : Valid X Q N S) (w : Valid X T M U) (ne : S ≠ U) : (S ∩ U).card ≤ 4 := by
+  by_contra! big
+  have e := center_equal gp v w big
+  subst M
+  obtain ⟨A,B,C,nz,rfl⟩ := v.2.2
+  obtain ⟨D,E,F,nn,rfl⟩ := w.2.2
+  apply ne
+  exact Subset.antisymm (concentric_sub nz (by omega))
+    (concentric_sub nn (by rw [inter_comm];omega))
+
+noncomputable def pairs (S : Finset ℝ²) (N : ℝ²) :=
+  (S.powersetCard 2).filter fun B => ∑ p ∈ B, p = N
+
+lemma pair_unique {S B : Finset ℝ²} {N p : ℝ²} (h : B ∈ pairs S N) (hp : p ∈ B) :
+    B = {p,N-p} := by
+  obtain ⟨hb,eq⟩ := mem_filter.mp h
+  have size := (mem_powersetCard.mp hb).2
+  have one : (B.erase p).card=1 := by rw [card_erase_of_mem hp,size]
+  obtain ⟨q,e⟩ := card_eq_one.mp one
+  have out : p ≠ q := by simpa [e] using notMem_erase p B
+  have pe : B = {p,q} := by rw [← insert_erase hp,e]
+  rw [pe,sum_pair out] at eq
+  have qe : q = N-p := by rw [← eq];abel
+  exact pe.trans (by rw [qe])
+
+theorem matching (S : Finset ℝ²) (N : ℝ²) : (pairs S N).card ≤ S.card/2 := by
+  let B := pairs S N
+  have dis : (B : Set (Finset ℝ²)).PairwiseDisjoint id := by
+    intro T ht U hu ne
+    exact disjoint_left.mpr (fun p h k => ne ((pair_unique ht h).trans (pair_unique hu k).symm))
+  have sub : B.biUnion id ⊆ S := by
+    intro p hp
+    obtain ⟨T,ht,m⟩ := mem_biUnion.mp hp
+    exact (mem_powersetCard.mp (mem_filter.mp ht).1).1 m
+  have count : (B.biUnion id).card=B.card*2 := by
+    rw [card_biUnion dis]
+    calc
+      _ = ∑ _T ∈ B, 2 := sum_congr rfl (fun T ht => (mem_powersetCard.mp (mem_filter.mp ht).1).2)
+      _ = _ := by simp
+  have bound := card_le_card sub
+  change B.card ≤ S.card / 2
+  omega
+
+lemma generated {X Q S : Finset ℝ²} {N : ℝ²} (v : Valid X Q N S) (h : Q ∈ rings X) :
+    Q ∈ ((pairs S N).powersetCard 2).image (fun L => L.biUnion id) := by
+  have four := (mem_powersetCard.mp (mem_filter.mp h).1).2
+  obtain ⟨sub,⟨p,q,u,w,rfl,hp,hu⟩,_⟩ := v
+  obtain ⟨pu,pq,pw,uq,uw,qw⟩ := distinct4 four
+  let B : Finset ℝ² := {p,q}
+  let C : Finset ℝ² := {u,w}
+  have incl : {p,u,q,w} ⊆ S := subset_union_left.trans sub
+  have first : B ∈ pairs S N := mem_filter.mpr
+    ⟨mem_powersetCard.mpr ⟨(by intro x hx; apply incl; simp only [B,mem_insert,mem_singleton] at hx ⊢; tauto),
+      card_pair pq⟩,by simpa [B,pq] using hp⟩
+  have last : C ∈ pairs S N := mem_filter.mpr
+    ⟨mem_powersetCard.mpr ⟨(by intro x hx; apply incl; simp only [C,mem_insert,mem_singleton] at hx ⊢; tauto),
+      card_pair uw⟩,by simpa [C,uw] using hu⟩
+  have ne : B ≠ C := by intro eq; have m : p ∈ C := eq ▸ (by simp [B]); simp [C,pu,pw] at m
+  refine mem_image.mpr ⟨{B,C},mem_powersetCard.mpr
+    ⟨insert_subset first (singleton_subset_iff.mpr last),card_pair ne⟩,?_⟩
+  ext x
+  simp [B,C]
+  <;> tauto
+
+theorem assignments (X : Finset ℝ²) (gp : InGeneralPosition (X : Set ℝ²)) :
+    ∃ F : Finset ℝ² → Finset ℝ²,
+    (∀ Q ∈ rings X, F Q ⊆ X ∧ (apices X Q).card + 4 ≤ (F Q).card ∧
       (let S := F Q; ∃ (M : ℝ²) (A B C : ℝ), A^2+B^2 ≠ 0 ∧
         ∀ x ∈ S, A*((4*x 0-M 0)^2-(4*x 1-M 1)^2)+B*(2*(4*x 0-M 0)*(4*x 1-M 1)) = C)) ∧
-    (∀ Q ∈ P, ∀ T ∈ P, F Q ≠ F T → (F Q ∩ F T).card ≤ 4) ∧
-    (∀ Q ∈ P, (P.filter (fun T => F T = F Q)).card ≤ ((F Q).card / 2).choose 2) := by
-  intro X gp apex P ap
-  let m := fun Q : Finset ℝ² => ∑ z ∈ Q, z
-  have wit : ∀ Q ∈ P, ∃ a ∈ X, a ∉ Q ∧ cycP a Q := by
-    intro Q hQ
-    obtain ⟨a,ha⟩ := (mem_filter.mp hQ).2
-    exact ⟨a,mem_filter.mp ha⟩
-  have data := fun Q (hQ : Q ∈ P) => label gp (mem_filter.mp hQ).1 (wit Q hQ)
-  choose! b c hb hc nd using data
-  let F := fun Q => locus X (m Q) (b Q) (c Q)
-  have FX : ∀ Q, F Q ⊆ X := fun Q => filter_subset _ _
-  have inside : ∀ Q ∈ P, apex Q ∪ Q ⊆ F Q := by
-    intro Q hQ p hp
-    have h4 := (mem_filter.mp hQ).1
-    rcases mem_union.mp hp with h|h
-    · obtain ⟨hx,hn,ha⟩ := mem_filter.mp h
-      exact mem_filter.mpr ⟨hx,(on_hyp gp h4 hx hn ha).1 _ (hb Q hQ) _ (hc Q hQ)⟩
-    · obtain ⟨a,ha,hn,hw⟩ := wit Q hQ
-      exact mem_filter.mpr ⟨(mem_powersetCard.mp h4).1 h,
-        (on_hyp gp h4 ha hn hw).2 p h _ (hb Q hQ) _ (hc Q hQ)⟩
-  have many : ∀ Q ∈ P, ap Q + 4 ≤ (F Q).card := by
-    intro Q hQ
-    have disj : Disjoint (apex Q) Q :=
-      Finset.disjoint_left.mpr (fun _ hx => (mem_filter.mp hx).2.1)
-    have r := card_le_card (inside Q hQ)
-    rw [card_union_of_disjoint disj,(mem_powersetCard.mp (mem_filter.mp hQ).1).2] at r
-    exact r
+    (∀ Q ∈ rings X, ∀ T ∈ rings X, F Q ≠ F T → (F Q ∩ F T).card ≤ 4) ∧
+    (∀ Q ∈ rings X, ((rings X).filter (fun T => F T = F Q)).card ≤ ((F Q).card / 2).choose 2) := by
+  have pick (Q : Finset ℝ²) : ∃ N S, Q ∈ rings X → Valid X Q N S := by
+    by_cases h : Q ∈ rings X
+    · obtain ⟨N,S,v⟩ := construct X gp Q h
+      exact ⟨N,S,fun _ => v⟩
+    · exact ⟨0,∅,fun m => (h m).elim⟩
+  choose N F valid using pick
   refine ⟨F,?_,?_,?_⟩
-  · intro Q hQ
-    refine ⟨FX Q,many Q hQ,m Q,sqy (m Q) (b Q)-sqy (m Q) (c Q),
-      sqx (m Q) (c Q)-sqx (m Q) (b Q),
-      sqy (m Q) (b Q)*sqx (m Q) (c Q)-sqx (m Q) (b Q)*sqy (m Q) (c Q),nd Q hQ,?_⟩
-    intro p hp
-    have eq : colz (m Q) p (b Q) (c Q) = 0 := (mem_filter.mp hp).2
-    unfold colz sqx sqy at eq
-    unfold sqx sqy
-    linear_combination eq
-  · intro Q hQ T hT ne
-    by_contra! big
-    have five : 5 ≤ (F Q ∩ F T).card := big
-    apply ne
-    exact Subset.antisymm (meet gp (nd Q hQ) (nd T hT) (by rw [inter_comm] at five; exact five)).2
-      (meet gp (nd T hT) (nd Q hQ) five).2
-  · intro Q hQ
-    have sub : P.filter (fun T => F T = F Q) ⊆ ((F Q).powersetCard 4).filter
-        (fun T => (∃ a ∈ F Q, a ∉ T ∧ cycP a T) ∧ ∑ z ∈ T, z = m Q) := by
-      intro T hT
-      obtain ⟨ht,e⟩ := mem_filter.mp hT
-      have equal : 5 ≤ (F T ∩ F Q).card := by
-        rw [e,inter_self]
-        have z : 0 < ap Q := card_pos.mpr (mem_filter.mp hQ).2
-        have := many Q hQ
-        omega
-      have hsub := inside T ht
-      rw [e] at hsub
-      obtain ⟨a,ha,hn,hw⟩ := wit T ht
-      exact mem_filter.mpr ⟨mem_powersetCard.mpr ⟨(subset_union_right.trans hsub),
-        (mem_powersetCard.mp (mem_filter.mp ht).1).2⟩,
-        ⟨a,hsub (mem_union_left _ (mem_filter.mpr ⟨ha,hn,hw⟩)),hn,hw⟩,
-        (meet gp (nd Q hQ) (nd T ht) equal).1⟩
-    have gs : InGeneralPosition (F Q : Set ℝ²) := by
-      constructor
-      · intro a ha b hb c hc
-        exact gp.1 (FX Q ha) (FX Q hb) (FX Q hc)
-      · intro T ht
-        exact gp.2 T (fun _ h => FX Q (ht h))
-    exact (card_le_card sub).trans (centre_count gs (m Q))
+  · intro Q h
+    obtain ⟨sub,eq⟩ := normalized (valid Q h)
+    exact ⟨sub,(large h (valid Q h)).1,eq⟩
+  · intro Q h T k ne
+    exact intersection gp (valid Q h) (valid T k) ne
+  intro Q h
+  let B := pairs (F Q) (N Q)
+  have incl : ((rings X).filter (fun T => F T = F Q)) ⊆
+      (B.powersetCard 2).image (fun L => L.biUnion id) := by
+    intro T m
+    obtain ⟨k,e⟩ := mem_filter.mp m
+    have same : N T = N Q := center_equal gp (valid T k) (valid Q h) (by
+      rw [e,inter_self];exact (large h (valid Q h)).2)
+    have v := valid T k
+    rw [e,same] at v
+    exact generated v k
+  calc
+    _ ≤ ((B.powersetCard 2).image (fun L => L.biUnion id)).card := card_le_card incl
+    _ ≤ (B.powersetCard 2).card := card_image_le
+    _ = B.card.choose 2 := card_powersetCard 2 B
+    _ ≤ _ := Nat.choose_le_choose 2 (matching (F Q) (N Q))
+end FanSections
 
-end OMA.FanHyperbolaB
 
-theorem OMA.solution : OMA.R_Erdos827_erdos_827_variants_n_five_le_R2_H1_R1_H1_R1_H4_R1.H2 := OMA.FanHyperbolaB.supports
+theorem OMA.solution : OMA.R_Erdos827_erdos_827_variants_n_five_le_R2_H1_R1_H1_R1_H4_R1.H2 := FanSections.assignments

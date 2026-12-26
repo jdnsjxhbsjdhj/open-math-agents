@@ -87,27 +87,24 @@ theorem OMA.solution : OMA.R_BatemanHornConjecture_bateman_horn_conjecture_R1_H3
   refine ⟨⟨?_, ?_⟩, ?_⟩
   · unfold DegreesProduct
     exact Finset.prod_pos fun f hf => natDegree_pos_of_bunyakovsky (hb f hf)
-  · rcases lt_or_ge polys.card 2 with hcard | hcard
+  · rcases lt_or_ge polys.card 2 with hc | hc
     · right
-      have h1 : polys.card = 1 := by
-        have hpos : 0 < polys.card := Finset.card_pos.mpr hne
+      have hcard : polys.card = 1 := by
+        have := Finset.card_pos.mpr hne
         omega
-      obtain ⟨f, rfl⟩ := Finset.card_eq_one.mp h1
-      have hbf := hb f (Finset.mem_singleton_self f)
-      have hdeg_pos := natDegree_pos_of_bunyakovsky hbf
-      have hdeg_ne1 : f.natDegree ≠ 1 := fun hd => hnotlin ⟨f, rfl, hd⟩
-      have hdeg2 : 2 ≤ f.natDegree := by omega
-      exact ⟨f, rfl, hdeg2, coeff_zero_ne_zero_of_irreducible_deg_ge_two hbf.2.1 hdeg2⟩
-    · exact Or.inl hcard
+      obtain ⟨f, rfl⟩ := Finset.card_eq_one.mp hcard
+      have hf := hb f (Finset.mem_singleton_self f)
+      have hne1 : f.natDegree ≠ 1 := fun h => hnotlin ⟨f, rfl, h⟩
+      have hdeg : 2 ≤ f.natDegree := by
+        have := natDegree_pos_of_bunyakovsky hf
+        omega
+      exact ⟨f, rfl, hdeg, coeff_zero_ne_zero_of_irreducible_deg_ge_two hf.2.1 hdeg⟩
+    · exact Or.inl hc
   · intro C _ hdisc
     have hcomp := hdisc.comp_tendsto (tendsto_nat_floor_atTop (α := ℝ))
-    have hnum : (fun x : ℝ => C / (DegreesProduct polys : ℝ) * (⌊x⌋₊ : ℝ)) ~[atTop]
-        (fun x : ℝ => C / (DegreesProduct polys : ℝ) * x) :=
-      (IsEquivalent.refl (u := fun _ : ℝ => C / (DegreesProduct polys : ℝ))).mul floor_isEquivalent_id
-    have hden : (fun x : ℝ => (log (⌊x⌋₊ : ℝ)) ^ polys.card) ~[atTop]
-        (fun x : ℝ => (log x) ^ polys.card) :=
-      log_floor_isEquivalent_log.pow polys.card
-    have hrhs := hnum.div hden
+    have hnum :=
+      (IsEquivalent.refl (u := fun _ : ℝ => C / (DegreesProduct polys : ℝ))).mul
+        floor_isEquivalent_id
+    have hden := log_floor_isEquivalent_log.pow polys.card
     unfold CountSimultaneousPrimes
-    exact hcomp.trans hrhs
-
+    exact hcomp.trans (hnum.div hden)

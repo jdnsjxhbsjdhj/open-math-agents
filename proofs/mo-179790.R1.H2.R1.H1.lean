@@ -22,24 +22,16 @@ open OMA.S_mo_179790
 theorem OMA.solution : OMA.R_mo_179790_R1_H2_R1.H1 := by
   intro P Q _ _ p₀ q₀ hP hQ f
   let W := {z : P × Q // z.1 = p₀ ∨ z.2 = q₀}
-  let iP : P →o W :=
-    ⟨fun p => ⟨(p, q₀), Or.inr rfl⟩, fun _ _ h => ⟨h, le_rfl⟩⟩
-  let iQ : Q →o W :=
-    ⟨fun q => ⟨(p₀, q), Or.inl rfl⟩, fun _ _ h => ⟨le_rfl, h⟩⟩
-  let gP : P →o P :=
-    ⟨fun p => (f (iP p)).1.1, fun _ _ h => (f.monotone (iP.monotone h)).1⟩
-  let gQ : Q →o Q :=
-    ⟨fun q => (f (iQ q)).1.2, fun _ _ h => (f.monotone (iQ.monotone h)).2⟩
-  obtain ⟨p, hp⟩ := hP gP
-  obtain ⟨q, hq⟩ := hQ gQ
+  let iP : P →o W := ⟨fun p => ⟨(p, q₀), Or.inr rfl⟩, fun _ _ h => ⟨h, le_rfl⟩⟩
+  let iQ : Q →o W := ⟨fun q => ⟨(p₀, q), Or.inl rfl⟩, fun _ _ h => ⟨le_rfl, h⟩⟩
+  obtain ⟨p, hp⟩ := hP ⟨fun p => (f (iP p)).1.1, fun _ _ h => (f.monotone (iP.monotone h)).1⟩
+  obtain ⟨q, hq⟩ := hQ ⟨fun q => (f (iQ q)).1.2, fun _ _ h => (f.monotone (iQ.monotone h)).2⟩
   rcases (f (iP p)).2 with hp1 | hp2
   · rcases (f (iQ q)).2 with hq1 | hq2
-    · refine ⟨iQ q, Subtype.ext (Prod.ext hq1 hq)⟩
-    · have hp_eq : p = p₀ := hp.symm.trans hp1
-      have hq_eq : q = q₀ := hq.symm.trans hq2
-      have h0_eq : iP p = iQ q := Subtype.ext (Prod.ext hp_eq hq_eq.symm)
-      refine ⟨iP p, Subtype.ext (Prod.ext ?_ ?_)⟩
-      · exact hp
-      · rw [h0_eq]
-        exact hq
+    · exact ⟨iQ q, Subtype.ext (Prod.ext hq1 hq)⟩
+    · have heq : iP p = iQ q :=
+        Subtype.ext (Prod.ext (hp.symm.trans hp1) (hq.symm.trans hq2).symm)
+      refine ⟨iP p, Subtype.ext (Prod.ext hp ?_)⟩
+      rw [heq]
+      exact hq
   · exact ⟨iP p, Subtype.ext (Prod.ext hp hp2)⟩

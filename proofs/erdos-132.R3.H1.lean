@@ -9,9 +9,8 @@ theorem OMA.solution : OMA.R_erdos_132_R3.H1 := by
   unfold OMA.S_erdos_132.minRareCount
   apply le_csInf
   · haveI : Infinite (EuclideanSpace ℝ (Fin 2)) :=
-      Infinite.of_injective (fun t : ℝ => EuclideanSpace.single (0 : Fin 2) t) (fun a b h => by
-        have := congrArg (fun v : EuclideanSpace ℝ (Fin 2) => v 0) h
-        simpa using this)
+      Infinite.of_injective (fun t : ℝ => EuclideanSpace.single (0 : Fin 2) t)
+        (fun a b h => by simpa using congrArg (fun v => v 0) h)
     obtain ⟨A, hA⟩ := Infinite.exists_subset_card_eq (EuclideanSpace ℝ (Fin 2)) n
     exact ⟨_, A, hA, rfl⟩
   · rintro k ⟨A, hA, rfl⟩

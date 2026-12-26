@@ -16,35 +16,23 @@ theorem OMA.solution : OMA.R_Green3_green_3_R1_H2_R1_H2_R1_H2_R1.H1 := by
       ((T.filter (fun x => x < u + a)).image (fun x => x + e)) := by
     rw [disjoint_left]
     intro z hz hz2
-    obtain ⟨x, hx, hxz⟩ := mem_image.1 hz2
-    obtain ⟨hxT, hxlt⟩ := mem_filter.1 hx
-    have hzT : z ∈ T := (mem_filter.1 hz).1
-    have hxz2 : x + e = z := hxz
-    rw [← hxz2] at hzT
-    exact h2 x hxT hxlt hzT
+    obtain ⟨x, hx, rfl⟩ := mem_image.1 hz2
+    exact h2 x (mem_filter.1 hx).1 (mem_filter.1 hx).2 (mem_filter.1 hz).1
   have hAC : Disjoint (T.filter (fun x => x < u + 2 * a))
       ((T.filter (fun x => x ≤ u)).image (fun x => x + (d + e))) := by
     rw [disjoint_left]
     intro z hz hz2
-    obtain ⟨x, hx, hxz⟩ := mem_image.1 hz2
-    obtain ⟨hxT, hxle⟩ := mem_filter.1 hx
-    have hzT : z ∈ T := (mem_filter.1 hz).1
-    have hxz2 : x + (d + e) = z := hxz
-    rw [← hxz2] at hzT
-    exact h3 x hxT hxle hzT
+    obtain ⟨x, hx, rfl⟩ := mem_image.1 hz2
+    exact h3 x (mem_filter.1 hx).1 (mem_filter.1 hx).2 (mem_filter.1 hz).1
   have hBC : Disjoint ((T.filter (fun x => x < u + a)).image (fun x => x + e))
       ((T.filter (fun x => x ≤ u)).image (fun x => x + (d + e))) := by
     rw [disjoint_left]
     intro z hz hz2
     obtain ⟨x, hx, hxz⟩ := mem_image.1 hz
     obtain ⟨y, hy, hyz⟩ := mem_image.1 hz2
-    obtain ⟨hxT, _⟩ := mem_filter.1 hx
-    obtain ⟨hyT, hyle⟩ := mem_filter.1 hy
-    have hxz2 : x + e = z := hxz
-    have hyz2 : y + (d + e) = z := hyz
     have hxy : x = y + d := by omega
-    rw [hxy] at hxT
-    exact h1 y hyT hyle hxT
+    rw [hxy] at hx
+    exact h1 y (mem_filter.1 hy).1 (mem_filter.1 hy).2 (mem_filter.1 hx).1
   have hsub : (T.filter (fun x => x < u + 2 * a) ∪
       (T.filter (fun x => x < u + a)).image (fun x => x + e)) ∪
       (T.filter (fun x => x ≤ u)).image (fun x => x + (d + e)) ⊆ Ico a (u + 2 * a) := by
@@ -56,12 +44,10 @@ theorem OMA.solution : OMA.R_Green3_green_3_R1_H2_R1_H2_R1_H2_R1.H1 := by
         exact ⟨hT z hzT, hzlt⟩
       · obtain ⟨x, hx, hxz⟩ := mem_image.1 hzB
         obtain ⟨hxT, hxlt⟩ := mem_filter.1 hx
-        have hxz2 : x + e = z := hxz
         have := hT x hxT
         omega
     · obtain ⟨x, hx, hxz⟩ := mem_image.1 hz3
       obtain ⟨hxT, hxle⟩ := mem_filter.1 hx
-      have hxz2 : x + (d + e) = z := hxz
       have := hT x hxT
       omega
   have hcard := card_le_card hsub

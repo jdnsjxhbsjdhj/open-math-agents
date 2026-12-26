@@ -1,626 +1,632 @@
 import OMAStatements.S_mo_430767
-import Mathlib
-
-namespace MO430767
-
+open OMA.S_mo_430767
 open Set
 
-noncomputable def pu (u x : ℝ) : ℝ :=
-  min (3*(1/2+u)*x) (max ((1/2+u) - 6*u*(x - 1/3)) ((1/2-u) + 3*(1/2+u)*(x - 2/3)))
+namespace Counter430767
 
-lemma pu_cont (u : ℝ) : Continuous (pu u) := by unfold pu; fun_prop
+noncomputable def profile (a x : ℝ) : ℝ :=
+  3 * a * x - (9 * a - 3) * max 0 (x - 1 / 3) +
+    (9 * a - 3) * max 0 (x - 2 / 3)
 
-lemma pu_zero (u : ℝ) (hu : 0 < u) : pu u 0 = 0 := by
-  unfold pu
-  simp only [mul_zero]
-  exact min_eq_left (le_max_of_le_left (by nlinarith))
+lemma continuous_profile (a : ℝ) : Continuous (profile a) := by
+  unfold profile
+  fun_prop
 
-lemma pu_one (u : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) : pu u 1 = 1 := by
-  unfold pu
-  have h1 : max ((1/2+u) - 6*u*(1 - 1/3)) ((1/2-u) + 3*(1/2+u)*(1 - 2/3)) = 1 := by
-    rw [max_eq_right (by nlinarith)]; ring
-  rw [h1]; apply min_eq_right; nlinarith
+lemma profile_first (a x : ℝ) (hx : x ≤ 1 / 3) :
+    profile a x = 3 * a * x := by
+  unfold profile
+  rw [max_eq_left (by linarith : x - 1 / 3 ≤ 0),
+    max_eq_left (by linarith : x - 2 / 3 ≤ 0)]
+  ring
 
-lemma pu_lt_one (u x : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hx : 0 ≤ x) (hx1 : x < 1) :
-    pu u x < 1 := by
-  unfold pu
-  rcases le_or_gt x (1/3) with h | h
-  · exact lt_of_le_of_lt (min_le_left _ _) (by nlinarith)
-  · refine lt_of_le_of_lt (min_le_right _ _) (max_lt (by nlinarith) (by nlinarith))
+lemma profile_middle (a x : ℝ) (hl : 1 / 3 ≤ x) (hr : x ≤ 2 / 3) :
+    profile a x = a - (2 * a - 1) * (3 * x - 1) := by
+  unfold profile
+  rw [max_eq_right (by linarith : 0 ≤ x - 1 / 3),
+    max_eq_left (by linarith : x - 2 / 3 ≤ 0)]
+  ring
 
-lemma pu_ge (u x : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hx : 1/3 ≤ x) (hx1 : x ≤ 1) :
-    1/2 - u ≤ pu u x := by
-  unfold pu
-  apply le_min (by nlinarith)
-  rcases le_or_gt x (2/3) with h | h
-  · exact le_max_of_le_left (by nlinarith)
-  · exact le_max_of_le_right (by nlinarith)
+lemma profile_last (a x : ℝ) (hx : 2 / 3 ≤ x) :
+    profile a x = 1 - 3 * a * (1 - x) := by
+  unfold profile
+  rw [max_eq_right (by linarith : 0 ≤ x - 1 / 3),
+    max_eq_right (by linarith : 0 ≤ x - 2 / 3)]
+  ring
 
-lemma pu_le (u x : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hx : 0 ≤ x) (hx1 : x ≤ 2/3) :
-    pu u x ≤ 1/2 + u := by
-  unfold pu
-  rcases le_or_gt x (1/3) with h | h
-  · exact le_trans (min_le_left _ _) (by nlinarith)
-  · exact le_trans (min_le_right _ _) (max_le (by nlinarith) (by nlinarith))
+lemma profile_zero (a : ℝ) : profile a 0 = 0 := by
+  rw [profile_first _ _ (by norm_num)]
+  ring
 
-lemma pu_pos (u x : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hx : 0 < x) (hx1 : x ≤ 1) :
-    0 < pu u x := by
-  unfold pu
-  apply lt_min (by nlinarith)
-  rcases le_or_gt x (2/3) with h | h
-  · exact lt_max_of_lt_left (by nlinarith)
-  · exact lt_max_of_lt_right (by nlinarith)
+lemma profile_one (a : ℝ) : profile a 1 = 1 := by
+  rw [profile_last _ _ (by norm_num)]
+  ring
 
-lemma pu_nonneg (u x : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hx : 0 ≤ x) (hx1 : x ≤ 1) :
-    0 ≤ pu u x := by
-  rcases hx.lt_or_eq with h | h
-  · exact (pu_pos u x hu hu' h hx1).le
-  · subst h; rw [pu_zero u hu]
+lemma profile_peak (a : ℝ) : profile a (1 / 3) = a := by
+  rw [profile_first _ _ le_rfl]
+  ring
 
-lemma pu_le_one (u x : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hx : 0 ≤ x) (hx1 : x ≤ 1) :
-    pu u x ≤ 1 := by
-  rcases hx1.lt_or_eq with h | h
-  · exact (pu_lt_one u x hu hu' hx h).le
-  · subst h; rw [pu_one u hu hu']
+lemma profile_dip (a : ℝ) : profile a (2 / 3) = 1 - a := by
+  rw [profile_last _ _ le_rfl]
+  ring
 
-lemma pu_third (u : ℝ) (hu : 0 < u) : pu u (1/3) = 1/2 + u := by
-  unfold pu
-  rw [max_eq_left (by nlinarith)]
-  rw [min_eq_left (by nlinarith)]; ring
+lemma profile_middle_bounds {a x : ℝ} (ha : 1 / 2 < a)
+    (hl : 1 / 3 ≤ x) (hr : x ≤ 2 / 3) :
+    1 - a ≤ profile a x ∧ profile a x ≤ a := by
+  rw [profile_middle _ _ hl hr]
+  have h : 0 ≤ 2 * a - 1 := by linarith
+  exact ⟨by nlinarith [mul_nonneg h (show 0 ≤ 2 - 3 * x by linarith)],
+    by nlinarith [mul_nonneg h (show 0 ≤ 3 * x - 1 by linarith)]⟩
 
-lemma pu_twothird (u : ℝ) (hu : 0 < u) : pu u (2/3) = 1/2 - u := by
-  unfold pu
-  rw [max_eq_left (by nlinarith), min_eq_right (by nlinarith)]; ring
+lemma profile_before {a x : ℝ} (ha : 1 / 2 < a) (hx : x ≤ 2 / 3) :
+    profile a x ≤ a := by
+  by_cases h : x ≤ 1 / 3
+  · rw [profile_first _ _ h]
+    nlinarith [mul_nonneg (show 0 ≤ a by linarith) (show 0 ≤ 1 - 3 * x by linarith)]
+  · exact (profile_middle_bounds ha (by linarith) hx).2
 
-lemma pu_mid (u x : ℝ) (hu : 0 < u) (hx : 1/3 ≤ x) (hx1 : x ≤ 2/3) :
-    pu u x = (1/2+u) - 6*u*(x - 1/3) := by
-  unfold pu
-  rw [max_eq_left (by nlinarith), min_eq_right (by nlinarith)]
+lemma profile_bounds {a x : ℝ} (ha : 1 / 2 < a) (hb : a < 1)
+    (hx : x ∈ Icc (0 : ℝ) 1) :
+    profile a x ∈ Icc (0 : ℝ) 1 ∧
+      (profile a x = 0 ↔ x = 0) ∧ (profile a x = 1 ↔ x = 1) := by
+  rcases hx with ⟨hx0, hx1⟩
+  have ha0 : 0 < 3 * a := by linarith
+  by_cases h : x ≤ 1 / 3
+  · have hu := profile_before ha (show x ≤ 2 / 3 by linarith)
+    rw [profile_first _ _ h] at hu ⊢
+    refine ⟨⟨mul_nonneg ha0.le hx0, by linarith⟩, ?_, ?_⟩
+    · simp [mul_eq_zero, ne_of_gt ha0]
+    · constructor <;> intro he <;> linarith
+  · by_cases h' : x ≤ 2 / 3
+    · obtain ⟨hl, hu⟩ := profile_middle_bounds ha (le_of_not_ge h) h'
+      exact ⟨⟨by linarith, by linarith⟩,
+        ⟨fun he => by linarith, fun he => by linarith⟩,
+        ⟨fun he => by linarith, fun he => by linarith⟩⟩
+    · have h'' : 2 / 3 ≤ x := le_of_not_ge h'
+      have hl : 1 - a ≤ profile a x := by
+        rw [profile_last _ _ h'']
+        nlinarith [mul_nonneg ha0.le (show 0 ≤ x - 2 / 3 by linarith)]
+      have hu : profile a x ≤ 1 := by
+        rw [profile_last _ _ h'']
+        nlinarith [mul_nonneg ha0.le (show 0 ≤ 1 - x by linarith)]
+      refine ⟨⟨by linarith, hu⟩, ⟨fun he => by linarith, fun he => by linarith⟩, ?_⟩
+      rw [profile_last _ _ h'']
+      constructor
+      · intro he
+        have hm : 3 * a * (1 - x) = 0 := by linarith
+        rcases mul_eq_zero.mp hm with hm | hm <;> linarith
+      · rintro rfl
+        ring
 
-lemma pu_small (u x : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hx : 0 ≤ x) (hx1 : x ≤ 1/12) :
-    pu u x ≤ 3/16 := by
-  unfold pu
-  exact le_trans (min_le_left _ _) (by nlinarith)
+lemma ordered_values {g : ℝ → ℝ} (hg : Continuous g) {d : ℝ} (hd : 0 ≤ d)
+    (h0 : g 0 = 0) (h1 : 2 / 3 ≤ g d) :
+    ∃ s ∈ Icc (0 : ℝ) d, ∃ t ∈ Icc (0 : ℝ) d,
+      s ≤ t ∧ g s = 1 / 3 ∧ g t = 2 / 3 := by
+  obtain ⟨t, ht, hgt⟩ := intermediate_value_Icc hd hg.continuousOn
+    (show (2 / 3 : ℝ) ∈ Icc (g 0) (g d) by rw [h0]; exact ⟨by norm_num, h1⟩)
+  obtain ⟨s, hs, hgs⟩ := intermediate_value_Icc ht.1 hg.continuousOn
+    (show (1 / 3 : ℝ) ∈ Icc (g 0) (g t) by rw [h0, hgt]; norm_num)
+  exact ⟨s, ⟨hs.1, hs.2.trans ht.2⟩, t, ht, hs.2, hgs, hgt⟩
 
-lemma uniq_u (u v : ℝ) (hu : 0 < u) (hu' : u ≤ 1/4) (hv : 0 < v) (hv' : v ≤ 1/4)
-    (s : ℝ → ℝ) (hs : ContinuousOn s (Icc (1/12) 1))
-    (hs01 : ∀ t ∈ Icc (1/12:ℝ) 1, s t ∈ Icc (0:ℝ) 1)
-    (heq : ∀ t ∈ Icc (1/12:ℝ) 1, pu u (s t) = pu v t) : u = v := by
-  have m1 : (1:ℝ) ∈ Icc (1/12:ℝ) 1 := ⟨by norm_num, le_refl _⟩
-  have m0 : (1/12:ℝ) ∈ Icc (1/12:ℝ) 1 := ⟨le_refl _, by norm_num⟩
-  have m3 : (1/3:ℝ) ∈ Icc (1/12:ℝ) 1 := ⟨by norm_num, by norm_num⟩
-  have m23 : (2/3:ℝ) ∈ Icc (1/12:ℝ) 1 := ⟨by norm_num, by norm_num⟩
-  rcases lt_trichotomy u v with h | h | h
-  · exfalso
-    -- s(1/3) > 2/3 and s(2/3) < 1/3
-    have a1 : 2/3 < s (1/3) := by
-      by_contra hc; push Not at hc
-      have := pu_le u (s (1/3)) hu hu' (hs01 _ m3).1 hc
-      rw [heq _ m3, pu_third v hv] at this; linarith
-    have a2 : s (2/3) < 1/3 := by
-      by_contra hc; push Not at hc
-      have := pu_ge u (s (2/3)) hu hu' hc (hs01 _ m23).2
-      rw [heq _ m23, pu_twothird v hv] at this; linarith
-    have hs' : ContinuousOn s (Icc (1/3) (2/3)) := hs.mono (Icc_subset_Icc (by norm_num) (by norm_num))
-    obtain ⟨τ1, hτ1, hsτ1⟩ := intermediate_value_Icc' (by norm_num : (1/3:ℝ) ≤ 2/3) hs'
-      ⟨a2.le.trans (by norm_num), a1.le⟩
-    have hs'' : ContinuousOn s (Icc τ1 (2/3)) := hs'.mono (Icc_subset_Icc hτ1.1 le_rfl)
-    obtain ⟨τ2, hτ2, hsτ2⟩ := intermediate_value_Icc' hτ1.2 hs''
-      ⟨a2.le, by rw [hsτ1]; norm_num⟩
-    have mτ1 : τ1 ∈ Icc (1/12:ℝ) 1 := ⟨by linarith [hτ1.1], by linarith [hτ1.2]⟩
-    have mτ2 : τ2 ∈ Icc (1/12:ℝ) 1 := ⟨by linarith [hτ1.1, hτ2.1], by linarith [hτ2.2]⟩
-    have e1 := heq τ1 mτ1
-    have e2 := heq τ2 mτ2
-    rw [hsτ1, pu_twothird u hu, pu_mid v τ1 hv hτ1.1 hτ1.2] at e1
-    rw [hsτ2, pu_third u hu, pu_mid v τ2 hv (by linarith [hτ1.1, hτ2.1]) hτ2.2] at e2
-    nlinarith [hτ2.1]
-  · exact h
-  · exfalso
-    have b1 : s 1 = 1 := by
-      by_contra hc
-      have hlt : s 1 < 1 := lt_of_le_of_ne (hs01 _ m1).2 hc
-      have := pu_lt_one u (s 1) hu hu' (hs01 _ m1).1 hlt
-      rw [heq _ m1, pu_one v hv hv'] at this; linarith
-    have b0 : s (1/12) < 1/3 := by
-      by_contra hc; push Not at hc
-      have := pu_ge u (s (1/12)) hu hu' hc (hs01 _ m0).2
-      rw [heq _ m0] at this
-      have := pu_small v (1/12) hv hv' (by norm_num) le_rfl
+lemma profile_rigid {a b : ℝ} (ha : 1 / 2 < a) (hb : 1 / 2 < b)
+    {g : ℝ → ℝ} (hg : Continuous g) (h0 : g 0 = 0) (h1 : g 1 = 1)
+    (he : ∀ x ∈ Icc (0 : ℝ) 1, profile b (g x) = profile a x) : a = b := by
+  apply le_antisymm
+  · by_contra! h
+    have hc : (1 / 3 : ℝ) ∈ Icc (0 : ℝ) 1 := by norm_num
+    have hgc : 2 / 3 < g (1 / 3) := by
+      by_contra! hl
+      have hh := profile_before hb hl
+      rw [he _ hc, profile_peak] at hh
       linarith
-    obtain ⟨τa, hτa, hsτa⟩ := intermediate_value_Icc (by norm_num : (1/12:ℝ) ≤ 1) hs
-      ⟨b0.le, by rw [b1]; norm_num⟩
-    have hs'' : ContinuousOn s (Icc τa 1) := hs.mono (Icc_subset_Icc hτa.1 le_rfl)
-    obtain ⟨τb, hτb, hsτb⟩ := intermediate_value_Icc hτa.2 hs''
-      (show (2/3:ℝ) ∈ Icc (s τa) (s 1) from ⟨by rw [hsτa]; norm_num, by rw [b1]; norm_num⟩)
-    have mτb : τb ∈ Icc (1/12:ℝ) 1 := ⟨by linarith [hτa.1, hτb.1], hτb.2⟩
-    have ea := heq τa hτa
-    have eb := heq τb mτb
-    rw [hsτa, pu_third u hu] at ea
-    rw [hsτb, pu_twothird u hu] at eb
-    have c1 : 2/3 < τa := by
-      by_contra hc; push Not at hc
-      have := pu_le v τa hv hv' (by linarith [hτa.1]) hc
-      linarith
-    have c2 : τb < 1/3 := by
-      by_contra hc; push Not at hc
-      have := pu_ge v τb hv hv' hc hτb.2
-      linarith
-    linarith [hτb.1]
+    obtain ⟨s, hs, t, ht, hst, hgs, hgt⟩ :=
+      ordered_values hg (show (0 : ℝ) ≤ 1 / 3 by norm_num) h0 hgc.le
+    have hes := he s ⟨hs.1, by linarith [hs.2]⟩
+    have het := he t ⟨ht.1, by linarith [ht.2]⟩
+    rw [hgs, profile_peak, profile_first _ _ hs.2] at hes
+    rw [hgt, profile_dip, profile_first _ _ ht.2] at het
+    nlinarith [mul_nonneg (show 0 ≤ a by linarith) (sub_nonneg.mpr hst)]
+  · obtain ⟨s, hs, t, ht, hst, hgs, hgt⟩ :=
+      ordered_values hg (show (0 : ℝ) ≤ 1 by norm_num) h0 (by rw [h1]; norm_num)
+    have hes := he s hs
+    have het := he t ht
+    rw [hgs, profile_peak] at hes
+    rw [hgt, profile_dip] at het
+    by_cases h : s ≤ 2 / 3
+    · rw [hes]
+      exact profile_before ha h
+    · have hh : 2 / 3 ≤ s := le_of_not_ge h
+      rw [profile_last _ _ hh] at hes
+      rw [profile_last _ _ (hh.trans hst)] at het
+      nlinarith [mul_nonneg (show 0 ≤ a by linarith) (sub_nonneg.mpr hst)]
 
-end MO430767
+abbrev Tor := AddCircle (3 : ℝ)
+abbrev Cyl := Tor × unitInterval
 
-namespace MO430767
+def proj (x : ℝ) : Tor := x
 
-open Set Real
+lemma continuous_proj : Continuous proj := QuotientAddGroup.continuous_mk
 
-lemma cos_sum (y : ℝ) : Real.cos y + Real.cos (y - 2*π/3) = Real.cos (y - π/3) := by
-  have c23 : Real.cos (2*π/3) = -(1/2) := by
-    rw [show 2*π/3 = π - π/3 by ring, Real.cos_pi_sub, Real.cos_pi_div_three]
-  have s23 : Real.sin (2*π/3) = Real.sin (π/3) := by
-    rw [show 2*π/3 = π - π/3 by ring, Real.sin_pi_sub]
-  rw [Real.cos_sub, Real.cos_sub, c23, s23, Real.cos_pi_div_three]; ring
+lemma surjective_proj : Function.Surjective proj := QuotientAddGroup.mk_surjective
 
-lemma disj1 (y : ℝ) (h : 1/2 < Real.cos y) : Real.cos (y - 2*π/3) < 1/2 := by
-  have := cos_sum y; have := Real.cos_le_one (y - π/3); linarith
+lemma cover_proj : IsCoveringMap proj := AddCircle.isCoveringMap_coe (3 : ℝ)
 
-lemma disj2 (y : ℝ) (h : 1/2 < Real.cos y) : Real.cos (y + 2*π/3) < 1/2 := by
-  have e := cos_sum (y + 2*π/3)
-  rw [show y + 2*π/3 - 2*π/3 = y by ring] at e
-  have := Real.cos_le_one (y + 2*π/3 - π/3); linarith
+lemma proj_sub (x y : ℝ) : proj (x - y) = proj x - proj y :=
+  AddCircle.coe_sub (3 : ℝ) x y
 
-lemma junction (y : ℝ) (h1 : 1/2 ≤ Real.cos y) (h2 : 1/2 ≤ Real.cos (y - 2*π/3)) :
-    ∃ n : ℤ, y = π/3 + n * (2*π) := by
-  have e := cos_sum y
-  have h3 : Real.cos (y - π/3) = 1 := le_antisymm (Real.cos_le_one _) (by linarith)
-  obtain ⟨n, hn⟩ := (Real.cos_eq_one_iff _).1 h3
-  exact ⟨n, by linarith⟩
+lemma proj_add (x y : ℝ) : proj (x + y) = proj x + proj y :=
+  AddCircle.coe_add (3 : ℝ) x y
 
-lemma stay (g : ℝ → ℝ) (α β : ℝ) (hab : α ≤ β) (hg : ContinuousOn g (Icc α β))
-    (hc : ∀ x ∈ Icc α β, 1/2 ≤ Real.cos (g x)) (n m : ℤ)
-    (hα : g α = -(π/3) + n*(2*π)) (hβ : g β = π/3 + m*(2*π)) : m = n := by
-  by_contra hne
-  rcases lt_or_gt_of_ne hne with h | h
-  · have hm : (m:ℝ) + 1 ≤ n := by exact_mod_cast h
-    obtain ⟨x, hx, hgx⟩ := intermediate_value_Icc' hab hg
-      (show -π + n*(2*π) ∈ Icc (g β) (g α) from
-        ⟨by rw [hβ]; nlinarith [Real.pi_pos], by rw [hα]; nlinarith [Real.pi_pos]⟩)
-    have := hc x hx
-    rw [hgx, show -π + (n:ℝ)*(2*π) = -π + (n:ℤ)*(2*π) by rfl, Real.cos_add_int_mul_two_pi,
-      Real.cos_neg, Real.cos_pi] at this
-    linarith
-  · have hm : (n:ℝ) + 1 ≤ m := by exact_mod_cast h
-    obtain ⟨x, hx, hgx⟩ := intermediate_value_Icc hab hg
-      (show π + n*(2*π) ∈ Icc (g α) (g β) from
-        ⟨by rw [hα]; nlinarith [Real.pi_pos], by rw [hβ]; nlinarith [Real.pi_pos]⟩)
-    have := hc x hx
-    rw [hgx, Real.cos_add_int_mul_two_pi, Real.cos_pi] at this
-    linarith
+lemma proj_mul (n : ℤ) : proj ((n : ℝ) * 3) = 0 := by
+  change (((n : ℝ) * 3 : ℝ) : Tor) = 0
+  apply (AddCircle.coe_eq_zero_iff (3 : ℝ)).2
+  exact ⟨n, by rw [zsmul_eq_mul]⟩
 
-noncomputable def φ : Fin 3 → ℝ := ![π/3, π, 5*π/3]
-
-noncomputable def uu : Fin 3 → ℝ := ![1/12, 1/6, 1/4]
-
-lemma uu_pos (k : Fin 3) : 0 < uu k := by fin_cases k <;> simp [uu] <;> norm_num
-
-lemma uu_le (k : Fin 3) : uu k ≤ 1/4 := by fin_cases k <;> simp [uu] <;> norm_num
-
-lemma uu_inj (j k : Fin 3) (h : uu j = uu k) : j = k := by
-  fin_cases j <;> fin_cases k <;> simp [uu] at h ⊢ <;> norm_num at h
-
-noncomputable def w (k : Fin 3) : Circle := Circle.exp (φ k)
-
-noncomputable def A (k : Fin 3) (z : Circle) : ℝ :=
-  2 * ((z:ℂ) * (starRingEnd ℂ) (w k : ℂ)).re - 1
-
-lemma A_cont (k : Fin 3) : Continuous (A k) := by
-  unfold A
-  have : Continuous (fun z : Circle => (z:ℂ)) := continuous_subtype_val
-  exact (continuous_const.mul (Complex.continuous_re.comp (this.mul continuous_const))).sub
-    continuous_const
-
-lemma A_exp (k : Fin 3) (θ : ℝ) : A k (Circle.exp θ) = 2 * Real.cos (θ - φ k) - 1 := by
-  unfold A w
-  rw [Circle.coe_exp, Circle.coe_exp, ← Complex.exp_conj, ← Complex.exp_add]
-  have : (θ:ℂ) * Complex.I + (starRingEnd ℂ) ((φ k : ℂ) * Complex.I) =
-      ((θ - φ k : ℝ) : ℂ) * Complex.I := by
-    simp only [map_mul, Complex.conj_ofReal, Complex.conj_I]; push_cast; ring
-  rw [this, Complex.exp_ofReal_mul_I_re]
-
-lemma A_w (k : Fin 3) : A k (w k) = 1 := by
-  unfold w; rw [A_exp, sub_self, Real.cos_zero]; norm_num
-
-lemma L4 (y c : ℝ) (hc : 1/2 < Real.cos y)
-    (hcase : c = 2*π/3 ∨ c = -(2*π/3) ∨ c = 4*π/3 ∨ c = -(4*π/3)) :
-    Real.cos (y - c) < 1/2 := by
-  rcases hcase with rfl | rfl | rfl | rfl
-  · exact disj1 y hc
-  · rw [sub_neg_eq_add]; exact disj2 y hc
-  · rw [show y - 4*π/3 = (y + 2*π/3) - 2*π by ring, Real.cos_sub_two_pi]; exact disj2 y hc
-  · rw [show y - -(4*π/3) = (y - 2*π/3) + 2*π by ring, Real.cos_add_two_pi]; exact disj1 y hc
-
-lemma A_disj (j k : Fin 3) (hjk : j ≠ k) (z : Circle) (h : 0 < A j z) : A k z < 0 := by
-  obtain ⟨θ, rfl⟩ := Circle.exp_surjective z
-  rw [A_exp] at h ⊢
-  have hc : 1/2 < Real.cos (θ - φ j) := by linarith
-  suffices Real.cos (θ - φ k) < 1/2 by linarith
-  rw [show θ - φ k = (θ - φ j) - (φ k - φ j) by ring]
-  apply L4 _ _ hc
-  fin_cases j <;> fin_cases k <;> simp [φ] at hjk ⊢ <;>
-    first
-    | (left; ring1)
-    | (right; left; ring1)
-    | (right; right; left; ring1)
-    | (right; right; right; ring1)
-
-noncomputable def b (t : ℝ) : ℝ := max 0 (min (4*t) (2 - 4*t))
-
-lemma b_cont : Continuous b := by unfold b; fun_prop
-
-lemma b_le_one (t : ℝ) : b t ≤ 1 := by
-  unfold b
-  apply max_le (by norm_num)
-  rcases le_or_gt t (1/4) with h | h
-  · exact (min_le_left _ _).trans (by linarith)
-  · exact (min_le_right _ _).trans (by linarith)
-
-lemma b_quarter_mul (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1) : b (t/4) = t := by
-  unfold b
-  rw [min_eq_left (by linarith), max_eq_right (by linarith)]; ring
-
-lemma b_of_ge (t : ℝ) (h : 1/2 ≤ t) : b t = 0 := by
-  unfold b
-  exact max_eq_left ((min_le_right _ _).trans (by linarith))
-
-abbrev Cyl := Circle × unitInterval
-
-noncomputable def h (k : Fin 3) (q : Cyl) : ℝ := min (max 0 (A k q.1)) (b q.2)
-
-lemma h_cont (k : Fin 3) : Continuous (h k) := by
-  unfold h
-  exact (continuous_const.max ((A_cont k).comp continuous_fst)).min
-    (b_cont.comp (continuous_subtype_val.comp continuous_snd))
-
-lemma h_nonneg (k : Fin 3) (q : Cyl) : 0 ≤ h k q := by
-  unfold h
-  apply le_min (le_max_left _ _)
-  unfold b; exact le_max_left _ _
-
-lemma h_le_one (k : Fin 3) (q : Cyl) : h k q ≤ 1 := (min_le_right _ _).trans (b_le_one _)
-
-lemma h_zero_of (k : Fin 3) (q : Cyl) (hA : A k q.1 ≤ 0) : h k q = 0 := by
-  unfold h
-  rw [max_eq_left hA]
-  exact le_antisymm (min_le_left _ _) (le_min le_rfl (by unfold b; exact le_max_left _ _))
-
-lemma h_pos_A (k : Fin 3) (q : Cyl) (hq : 0 < h k q) : 0 < A k q.1 := by
-  by_contra hc; push Not at hc; rw [h_zero_of k q hc] at hq; exact lt_irrefl _ hq
-
-lemma h_disj (j k : Fin 3) (hjk : j ≠ k) (q : Cyl) (hq : 0 < h j q) : h k q = 0 :=
-  h_zero_of k q (A_disj j k hjk q.1 (h_pos_A j q hq)).le
-
-noncomputable def fR (q : Cyl) : ℝ :=
-  pu (uu 0) (h 0 q) + pu (uu 1) (h 1 q) + pu (uu 2) (h 2 q)
-
-lemma fR_cont : Continuous fR := by
-  unfold fR
-  exact (((pu_cont _).comp (h_cont 0)).add ((pu_cont _).comp (h_cont 1))).add
-    ((pu_cont _).comp (h_cont 2))
-
-lemma fR_eq (j : Fin 3) (q : Cyl) (hj : ∀ k, k ≠ j → h k q = 0) :
-    fR q = pu (uu j) (h j q) := by
-  unfold fR
-  have z : ∀ k, pu (uu k) 0 = 0 := fun k => pu_zero _ (uu_pos k)
-  fin_cases j
-  · rw [hj 1 (by decide), hj 2 (by decide), z, z]; simp
-  · rw [hj 0 (by decide), hj 2 (by decide), z, z]; simp
-  · rw [hj 0 (by decide), hj 1 (by decide), z, z]; simp
-
-lemma exists_j (q : Cyl) : ∃ j, ∀ k, k ≠ j → h k q = 0 := by
-  by_cases hq : ∃ j, 0 < h j q
-  · obtain ⟨j, hj⟩ := hq
-    exact ⟨j, fun k hk => h_disj j k (Ne.symm hk) q hj⟩
-  · push Not at hq
-    exact ⟨0, fun k _ => le_antisymm (hq k) (h_nonneg k q)⟩
-
-lemma fR_mem (q : Cyl) : fR q ∈ Icc (0:ℝ) 1 := by
-  obtain ⟨j, hj⟩ := exists_j q
-  rw [fR_eq j q hj]
-  exact ⟨pu_nonneg _ _ (uu_pos j) (uu_le j) (h_nonneg j q) (h_le_one j q),
-    pu_le_one _ _ (uu_pos j) (uu_le j) (h_nonneg j q) (h_le_one j q)⟩
-
-lemma fR_pos (q : Cyl) (hq : 0 < fR q) : ∃ j, 0 < h j q := by
-  by_contra hc; push Not at hc
-  obtain ⟨j, hj⟩ := exists_j q
-  rw [fR_eq j q hj, le_antisymm (hc j) (h_nonneg j q), pu_zero _ (uu_pos j)] at hq
-  exact lt_irrefl _ hq
-
-lemma fR_on (j : Fin 3) (q : Cyl) (hq : 0 < h j q) : fR q = pu (uu j) (h j q) :=
-  fR_eq j q (fun k hk => h_disj j k (Ne.symm hk) q hq)
-
-noncomputable def fI (q : Cyl) : unitInterval := ⟨fR q, fR_mem q⟩
-
-lemma fI_cont : Continuous fI := fR_cont.subtype_mk _
-
-end MO430767
-
-namespace MO430767
-
-open Set Real
-
-lemma h_zero_of_b (k : Fin 3) (q : Cyl) (hb : b q.2 = 0) : h k q = 0 := by
-  unfold h; rw [hb]; exact min_eq_right (le_max_left _ _)
-
-lemma h_w (k : Fin 3) (q : Cyl) (hq : q.1 = w k) : h k q = min 1 (b q.2) := by
-  unfold h; rw [hq, A_w, max_eq_right zero_le_one]
-
-lemma others_zero (k : Fin 3) (q : Cyl) (hq : q.1 = w k) : ∀ j, j ≠ k → h j q = 0 :=
-  fun j hj => h_zero_of j q (A_disj k j (Ne.symm hj) q.1 (by rw [hq, A_w]; norm_num)).le
-
-noncomputable def seg (k : Fin 3) (t : ℝ) : Cyl :=
-  (w k, Set.projIcc (0:ℝ) 1 zero_le_one (t/4))
-
-lemma seg_cont (k : Fin 3) : Continuous (seg k) :=
-  continuous_const.prodMk (continuous_projIcc.comp (continuous_id.div_const 4))
-
-lemma seg_snd (k : Fin 3) (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1) : ((seg k t).2 : ℝ) = t/4 := by
-  unfold seg; rw [Set.projIcc_of_mem]; constructor <;> linarith
-
-lemma h_seg (k : Fin 3) (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1) : h k (seg k t) = t := by
-  rw [h_w k _ rfl, seg_snd k t h0 h1, b_quarter_mul t h0 h1, min_eq_right h1]
-
-lemma fR_seg (k : Fin 3) (t : ℝ) (h0 : 0 ≤ t) (h1 : t ≤ 1) : fR (seg k t) = pu (uu k) t := by
-  rw [fR_eq k _ (others_zero k _ rfl), h_seg k t h0 h1]
-
-lemma one_comp (S : Set Cyl) (hS : IsPreconnected S) (hcov : ∀ x ∈ S, ∃ j, 0 < h j x) :
-    ∃ j, ∀ x ∈ S, 0 < h j x := by
-  let V : Fin 3 → Set Cyl := fun j => {x | 0 < h j x}
-  have hV : ∀ j, IsOpen (V j) := fun j => isOpen_lt continuous_const (h_cont j)
-  have hd : ∀ a c : Fin 3, a ≠ c → Disjoint (V a) (V c) := fun a c hac =>
-    Set.disjoint_left.2 (fun x ha hc => by
-      have := h_disj a c hac x ha
-      simp only [V, mem_setOf_eq] at hc; rw [this] at hc; exact lt_irrefl _ hc)
-  have hcov' : S ⊆ V 0 ∪ (V 1 ∪ V 2) := by
-    intro x hx
-    obtain ⟨j, hj⟩ := hcov x hx
-    fin_cases j
-    · exact Or.inl hj
-    · exact Or.inr (Or.inl hj)
-    · exact Or.inr (Or.inr hj)
-  rcases hS.subset_or_subset (hV 0) ((hV 1).union (hV 2))
-      (Disjoint.union_right (hd 0 1 (by decide)) (hd 0 2 (by decide))) hcov' with h0 | h12
-  · exact ⟨0, h0⟩
-  · rcases hS.subset_or_subset (hV 1) (hV 2) (hd 1 2 (by decide)) h12 with h1 | h2
-    · exact ⟨1, h1⟩
-    · exact ⟨2, h2⟩
-
-lemma claimJ (r : Cyl → Cyl) (hr : Continuous r) (hfR : ∀ x, fR (r x) = fR x) (k : Fin 3) :
-    ∀ t ∈ Icc (1/12:ℝ) 1, 0 < h k (r (seg k t)) := by
-  have hpre : IsPreconnected ((r ∘ seg k) '' Icc (1/12:ℝ) 1) :=
-    isPreconnected_Icc.image _ (hr.comp (seg_cont k)).continuousOn
-  obtain ⟨j, hj⟩ := one_comp _ hpre (by
-    rintro x ⟨t, ht, rfl⟩
-    apply fR_pos
-    simp only [Function.comp, hfR]
-    rw [fR_seg k t (by linarith [ht.1]) ht.2]
-    exact pu_pos _ _ (uu_pos k) (uu_le k) (by linarith [ht.1]) ht.2)
-  have hj' : ∀ t ∈ Icc (1/12:ℝ) 1, 0 < h j (r (seg k t)) := fun t ht => hj _ ⟨t, ht, rfl⟩
-  have hjk : j = k := by
-    apply uu_inj
-    apply uniq_u (uu j) (uu k) (uu_pos j) (uu_le j) (uu_pos k) (uu_le k)
-      (fun t => h j (r (seg k t))) ((h_cont j).comp (hr.comp (seg_cont k))).continuousOn
-    · intro t _; exact ⟨h_nonneg _ _, h_le_one _ _⟩
-    · intro t ht
-      rw [← fR_on j _ (hj' t ht), hfR, fR_seg k t (by linarith [ht.1]) ht.2]
-  intro t ht; have := hj' t ht; rwa [hjk] at this
-
-noncomputable def quarter : unitInterval := ⟨1/4, by constructor <;> norm_num⟩
-
-noncomputable def arcp (θ : ℝ) : Cyl := (Circle.exp θ, quarter)
-
-lemma arcp_cont : Continuous arcp := Circle.exp.continuous.prodMk continuous_const
-
-lemma b_quarter : b (quarter : ℝ) = 1 := by
-  unfold b quarter; norm_num
-
-lemma arc_pos (k : Fin 3) (θ : ℝ) (hθ : θ ∈ Ioo (φ k - π/3) (φ k + π/3)) :
-    0 < A k (Circle.exp θ) := by
-  rw [A_exp]
-  have h1 : |θ - φ k| < π/3 := abs_sub_lt_iff.2 ⟨by linarith [hθ.2], by linarith [hθ.1]⟩
-  have h2 : Real.cos (π/3) < Real.cos |θ - φ k| :=
-    Real.cos_lt_cos_of_nonneg_of_le_pi (abs_nonneg _) (by linarith [Real.pi_pos]) h1
-  rw [Real.cos_abs, Real.cos_pi_div_three] at h2
+lemma proj_inj_of_dist {x y : ℝ} (h : |x - y| < 3) (he : proj x = proj y) :
+    x = y := by
+  have hh : proj (x - y) = 0 := by rw [proj_sub, he, sub_self]
+  obtain ⟨n, hn⟩ := (AddCircle.coe_eq_zero_iff (3 : ℝ)).1 hh
+  rw [zsmul_eq_mul] at hn
+  obtain ⟨hl, hu⟩ := abs_lt.mp h
+  have hn' : (-1 : ℤ) < n ∧ n < 1 := by
+    constructor
+    · exact_mod_cast (show (-1 : ℝ) < (n : ℝ) from by linarith)
+    · exact_mod_cast (show (n : ℝ) < 1 from by linarith)
+  have hz : n = 0 := by omega
+  rw [hz] at hn
+  norm_num at hn
   linarith
 
-lemma claimH (r : Cyl → Cyl) (hr : Continuous r) (hfR : ∀ x, fR (r x) = fR x) (k : Fin 3) :
-    ∀ θ ∈ Ioo (φ k - π/3) (φ k + π/3), 0 < A k (r (arcp θ)).1 := by
-  have hV : ∀ θ ∈ Ioo (φ k - π/3) (φ k + π/3), 0 < h k (arcp θ) := by
-    intro θ hθ
-    unfold h arcp
-    rw [b_quarter]
-    exact lt_min (lt_max_of_lt_right (arc_pos k θ hθ)) one_pos
-  have hpre : IsPreconnected ((r ∘ arcp) '' Ioo (φ k - π/3) (φ k + π/3)) :=
-    isPreconnected_Ioo.image _ (hr.comp arcp_cont).continuousOn
-  obtain ⟨j, hj⟩ := one_comp _ hpre (by
-    rintro x ⟨θ, hθ, rfl⟩
-    apply fR_pos
-    simp only [Function.comp, hfR]
-    rw [fR_on k _ (hV θ hθ)]
-    exact pu_pos _ _ (uu_pos k) (uu_le k) (hV θ hθ) (h_le_one _ _))
-  have hmid : φ k ∈ Ioo (φ k - π/3) (φ k + π/3) :=
-    ⟨by linarith [Real.pi_pos], by linarith [Real.pi_pos]⟩
-  have hseg : arcp (φ k) = seg k 1 := by
-    unfold arcp seg w quarter
-    congr 1
-    rw [Set.projIcc_of_mem _ (by constructor <;> norm_num)]
-  have h1 := claimJ r hr hfR k 1 ⟨by norm_num, le_rfl⟩
-  have h2 := hj _ ⟨φ k, hmid, rfl⟩
-  simp only [Function.comp] at h2
-  rw [hseg] at h2
-  have hjk : j = k := by
-    by_contra hne
-    have := h_disj j k hne _ h2
-    rw [this] at h1; exact lt_irrefl _ h1
-  intro θ hθ
-  have := hj _ ⟨θ, hθ, rfl⟩
-  rw [hjk] at this
-  exact h_pos_A k _ this
+lemma norm_proj_of_small {x : ℝ} (h : |x| < 3 / 2) : ‖proj x‖ = |x| := by
+  change ‖(x : Tor)‖ = _
+  rw [AddCircle.norm_eq]
+  have hr : round ((3 : ℝ)⁻¹ * x) = 0 := by
+    obtain ⟨hl, hu⟩ := abs_lt.mp h
+    apply round_eq_zero_iff.mpr
+    constructor <;> norm_num <;> linarith
+  rw [hr]
+  simp
 
-lemma closure_step (L : ℝ → ℝ) (hL : Continuous L) (c lo hi : ℝ) (hlohi : lo < hi)
-    (hh : ∀ x ∈ Ioo lo hi, 1/2 < Real.cos (L x - c)) :
-    ∀ x ∈ Icc lo hi, 1/2 ≤ Real.cos (L x - c) := by
-  have hcl : IsClosed {x | 1/2 ≤ Real.cos (L x - c)} :=
-    isClosed_le continuous_const (Real.continuous_cos.comp (hL.sub continuous_const))
-  have hsub : Ioo lo hi ⊆ {x | 1/2 ≤ Real.cos (L x - c)} := fun x hx => (hh x hx).le
-  have := hcl.closure_subset_iff.2 hsub
-  rw [closure_Ioo hlohi.ne] at this
-  exact fun x hx => this hx
+lemma dist_proj_of_small {x c : ℝ} (h : |x - c| < 3 / 2) :
+    dist (proj x) (proj c) = |x - c| := by
+  rw [dist_eq_norm, ← proj_sub, norm_proj_of_small h]
 
-lemma final (L : ℝ → ℝ) (hL : Continuous L) (h01 : L 0 = L 1)
-    (c0 : ∀ x ∈ Icc (0:ℝ) (1/3), 1/2 ≤ Real.cos (L x - π/3))
-    (c1 : ∀ x ∈ Icc (1/3:ℝ) (2/3), 1/2 ≤ Real.cos (L x - π))
-    (c2 : ∀ x ∈ Icc (2/3:ℝ) 1, 1/2 ≤ Real.cos (L x - 5*π/3)) : False := by
-  have m0 : (0:ℝ) ∈ Icc (0:ℝ) (1/3) := ⟨le_rfl, by norm_num⟩
-  have m13a : (1/3:ℝ) ∈ Icc (0:ℝ) (1/3) := ⟨by norm_num, le_rfl⟩
-  have m13b : (1/3:ℝ) ∈ Icc (1/3:ℝ) (2/3) := ⟨le_rfl, by norm_num⟩
-  have m23a : (2/3:ℝ) ∈ Icc (1/3:ℝ) (2/3) := ⟨by norm_num, le_rfl⟩
-  have m23b : (2/3:ℝ) ∈ Icc (2/3:ℝ) 1 := ⟨le_rfl, by norm_num⟩
-  have m1 : (1:ℝ) ∈ Icc (2/3:ℝ) 1 := ⟨by norm_num, le_rfl⟩
-  -- junction at 1/3
-  obtain ⟨n1, hn1⟩ := junction (L (1/3) - π/3) (c0 _ m13a)
-    (by rw [show L (1/3) - π/3 - 2*π/3 = L (1/3) - π by ring]; exact c1 _ m13b)
-  obtain ⟨n2, hn2⟩ := junction (L (2/3) - π) (c1 _ m23a)
-    (by rw [show L (2/3) - π - 2*π/3 = L (2/3) - 5*π/3 by ring]; exact c2 _ m23b)
-  obtain ⟨n0, hn0⟩ := junction (L 1 - 5*π/3) (c2 _ m1)
-    (by
-      rw [show L 1 - 5*π/3 - 2*π/3 = (L 0 - π/3) - 2*π by rw [h01]; ring, Real.cos_sub_two_pi]
-      exact c0 _ m0)
-  have s0 := stay (fun x => L x - π/3) 0 (1/3) (by norm_num)
-    ((hL.sub continuous_const).continuousOn) c0 (n0 + 1) n1
-    (by push_cast; rw [h01]; linarith) (by linarith)
-  have s1 := stay (fun x => L x - π) (1/3) (2/3) (by norm_num)
-    ((hL.sub continuous_const).continuousOn) c1 n1 n2
-    (by linarith) (by linarith)
-  have s2 := stay (fun x => L x - 5*π/3) (2/3) 1 (by norm_num)
-    ((hL.sub continuous_const).continuousOn) c2 n2 n0
-    (by linarith) (by linarith)
-  omega
+lemma representative (z : Tor) (c : ℝ) :
+    ∃ x : ℝ, proj x = z ∧ dist z (proj c) = |x - c| := by
+  obtain ⟨y, rfl⟩ := surjective_proj z
+  let n := round ((3 : ℝ)⁻¹ * (y - c))
+  refine ⟨y - (n : ℝ) * 3, by rw [proj_sub, proj_mul, sub_zero], ?_⟩
+  rw [dist_eq_norm, ← proj_sub]
+  change ‖((y - c : ℝ) : Tor)‖ = _
+  rw [AddCircle.norm_eq]
+  change |y - c - (n : ℝ) * 3| = _
+  congr 1
+  ring
 
-end MO430767
+def edge (i : Fin 3) : ℝ := i.val
+noncomputable def center (i : Fin 3) : ℝ := edge i + 1 / 2
 
-namespace MO430767
+lemma center_dist (i : Fin 3) (x : ℝ) (hx : x ∈ Icc (edge i) (edge i + 1)) :
+    dist (proj x) (proj (center i)) = |x - center i| := by
+  apply dist_proj_of_small
+  obtain ⟨hl, hr⟩ := hx
+  unfold center
+  exact abs_lt.mpr ⟨by linarith, by linarith⟩
 
-open Set Real
+lemma open_arc (i : Fin 3) (z : Tor) :
+    dist z (proj (center i)) < 1 / 2 ↔ z ∈ proj '' Ioo (edge i) (edge i + 1) := by
+  constructor
+  · intro h
+    obtain ⟨x, hq, hd⟩ := representative z (center i)
+    rw [hd, abs_lt] at h
+    unfold center at h
+    exact ⟨x, ⟨by linarith [h.1], by linarith [h.2]⟩, hq⟩
+  · rintro ⟨x, hx, rfl⟩
+    rw [center_dist i x ⟨hx.1.le, hx.2.le⟩]
+    unfold center
+    exact abs_lt.mpr ⟨by linarith [hx.1], by linarith [hx.2]⟩
 
-lemma fI_surj : Function.Surjective fI := by
+lemma closed_arc (i : Fin 3) (z : Tor) :
+    dist z (proj (center i)) ≤ 1 / 2 → z ∈ proj '' Icc (edge i) (edge i + 1) := by
+  intro h
+  obtain ⟨x, hq, hd⟩ := representative z (center i)
+  rw [hd, abs_le] at h
+  unfold center at h
+  exact ⟨x, ⟨by linarith [h.1], by linarith [h.2]⟩, hq⟩
+
+lemma arcs_disjoint {i j : Fin 3} (z : Tor)
+    (hi : dist z (proj (center i)) < 1 / 2)
+    (hj : dist z (proj (center j)) < 1 / 2) : i = j := by
+  obtain ⟨x, hx, ex⟩ := (open_arc i z).mp hi
+  obtain ⟨y, hy, ey⟩ := (open_arc j z).mp hj
+  have hb (k : Fin 3) : 0 ≤ edge k ∧ edge k + 1 ≤ 3 := by
+    unfold edge
+    constructor
+    · positivity
+    · have hk : k.val ≤ 2 := by omega
+      exact_mod_cast (show k.val + 1 ≤ 3 by omega)
+  have he : x = y := proj_inj_of_dist (abs_lt.mpr
+    ⟨by linarith [hx.1, hy.2, (hb i).1, (hb j).2],
+      by linarith [hx.2, hy.1, (hb i).2, (hb j).1]⟩) (ex.trans ey.symm)
+  apply Fin.val_injective
+  by_contra hn
+  rcases lt_or_gt_of_ne hn with hl | hl
+  · have hh : edge i + 1 ≤ edge j := by
+      unfold edge
+      exact_mod_cast (show i.val + 1 ≤ j.val by omega)
+    linarith [hx.2, hy.1]
+  · have hh : edge j + 1 ≤ edge i := by
+      unfold edge
+      exact_mod_cast (show j.val + 1 ≤ i.val by omega)
+    linarith [hx.1, hy.2]
+
+noncomputable def clip (t : ℝ) : unitInterval :=
+  ⟨max 0 (min 1 t), le_max_left _ _, max_le (by norm_num) (min_le_left _ _)⟩
+
+lemma continuous_clip : Continuous clip := by
+  unfold clip
+  fun_prop
+
+lemma clip_val {t : ℝ} (ht : t ∈ Icc (0 : ℝ) 1) : (clip t : ℝ) = t := by
+  change max 0 (min 1 t) = t
+  rw [min_eq_right ht.2, max_eq_right ht.1]
+
+noncomputable def bump (i : Fin 3) (p : Cyl) : ℝ :=
+  max 0 (min (1 - 2 * dist p.1 (proj (center i))) (1 - 4 * |(p.2 : ℝ) - 1 / 4|))
+
+lemma continuous_bump (i : Fin 3) : Continuous (bump i) := by
+  unfold bump
+  fun_prop
+
+lemma bump_mem (i : Fin 3) (p : Cyl) : bump i p ∈ Icc (0 : ℝ) 1 :=
+  ⟨le_max_left _ _, max_le (by norm_num)
+    ((min_le_left _ _).trans (by linarith [dist_nonneg (x := p.1) (y := proj (center i))]))⟩
+
+lemma bump_pos (i : Fin 3) (p : Cyl) : 0 < bump i p ↔
+    dist p.1 (proj (center i)) < 1 / 2 ∧ (0 : ℝ) < p.2 ∧ (p.2 : ℝ) < 1 / 2 := by
+  unfold bump
+  rw [lt_max_iff, or_iff_right (lt_irrefl _), lt_min_iff]
+  constructor
+  · rintro ⟨h₁, h₂⟩
+    have hh : |(p.2 : ℝ) - 1 / 4| < 1 / 4 := by linarith
+    exact ⟨by linarith, by linarith [(abs_lt.mp hh).1], by linarith [(abs_lt.mp hh).2]⟩
+  · rintro ⟨h₁, h₂, h₃⟩
+    have hh : |(p.2 : ℝ) - 1 / 4| < 1 / 4 := abs_lt.mpr ⟨by linarith, by linarith⟩
+    exact ⟨by linarith, by linarith⟩
+
+lemma bump_exclusive {i j : Fin 3} {p : Cyl} (hi : 0 < bump i p) (hj : 0 < bump j p) :
+    i = j :=
+  arcs_disjoint p.1 ((bump_pos i p).mp hi).1 ((bump_pos j p).mp hj).1
+
+lemma bump_center (i : Fin 3) {s : ℝ} (hs : s ∈ Icc (0 : ℝ) 1) :
+    bump i (proj (center i), clip (s / 4)) = s := by
+  rw [bump]
+  simp only [dist_self, mul_zero, sub_zero]
+  rw [clip_val (show s / 4 ∈ Icc (0 : ℝ) 1 from
+    ⟨by linarith [hs.1], by linarith [hs.2]⟩)]
+  rw [abs_of_nonpos (by linarith [hs.2])]
+  have h : 1 - 4 * -(s / 4 - 1 / 4) = s := by ring
+  rw [h, min_eq_right hs.2, max_eq_right hs.1]
+
+noncomputable def peak (i : Fin 3) : ℝ := (edge i + 5) / 8
+
+lemma peak_bounds (i : Fin 3) : 1 / 2 < peak i ∧ peak i < 1 := by
+  fin_cases i <;> norm_num [peak, edge]
+
+lemma peak_inj : Function.Injective peak := by
+  intro i j h
+  apply Fin.val_injective
+  unfold peak edge at h
+  exact_mod_cast (show (i.val : ℝ) = j.val from by linarith)
+
+noncomputable def raw (p : Cyl) : ℝ := ∑ i : Fin 3, profile (peak i) (bump i p)
+
+lemma continuous_raw : Continuous raw := by
+  unfold raw
+  exact continuous_finsetSum _ (fun i _ => (continuous_profile _).comp (continuous_bump i))
+
+lemma raw_eq_zero {p : Cyl} (h : ∀ i, ¬ 0 < bump i p) : raw p = 0 := by
+  unfold raw
+  apply Finset.sum_eq_zero
+  intro i _
+  rw [le_antisymm (le_of_not_gt (h i)) (bump_mem i p).1, profile_zero]
+
+lemma raw_eq_profile {i : Fin 3} {p : Cyl} (hi : 0 < bump i p) :
+    raw p = profile (peak i) (bump i p) := by
+  unfold raw
+  apply Finset.sum_eq_single i
+  · intro j _ hj
+    have hh : ¬ 0 < bump j p := fun hp => hj (bump_exclusive hp hi)
+    rw [le_antisymm (le_of_not_gt hh) (bump_mem j p).1, profile_zero]
+  · simp
+
+lemma raw_mem (p : Cyl) : raw p ∈ Icc (0 : ℝ) 1 := by
+  by_cases h : ∃ i, 0 < bump i p
+  · obtain ⟨i, hi⟩ := h
+    rw [raw_eq_profile hi]
+    exact (profile_bounds (peak_bounds i).1 (peak_bounds i).2 (bump_mem i p)).1
+  · rw [raw_eq_zero (fun i hi => h ⟨i, hi⟩)]
+    exact ⟨le_rfl, zero_le_one⟩
+
+noncomputable def counter (p : Cyl) : unitInterval := ⟨raw p, raw_mem p⟩
+
+lemma continuous_counter : Continuous counter := continuous_raw.subtype_mk raw_mem
+
+lemma raw_center (i : Fin 3) {s : ℝ} (hs : s ∈ Icc (0 : ℝ) 1) :
+    raw (proj (center i), clip (s / 4)) = profile (peak i) s := by
+  by_cases hh : 0 < s
+  · have hb := bump_center i hs
+    rw [raw_eq_profile (show 0 < bump i (proj (center i), clip (s / 4)) by rwa [hb]), hb]
+  · have he : s = 0 := le_antisymm (le_of_not_gt hh) hs.1
+    rw [he, profile_zero]
+    apply raw_eq_zero
+    intro j hj
+    have hv := ((bump_pos j _).mp hj).2.1
+    change 0 < (clip ((0 : ℝ) / 4) : ℝ) at hv
+    rw [clip_val (by norm_num)] at hv
+    norm_num at hv
+
+lemma surjective_counter : Function.Surjective counter := by
   intro y
-  have hc : ContinuousOn (pu (uu 0)) (Icc 0 1) := (pu_cont _).continuousOn
-  obtain ⟨x, hx, hxy⟩ := intermediate_value_Icc zero_le_one hc
-    (show (y:ℝ) ∈ Icc (pu (uu 0) 0) (pu (uu 0) 1) by
-      rw [pu_zero _ (uu_pos 0), pu_one _ (uu_pos 0) (uu_le 0)]; exact y.2)
-  refine ⟨seg 0 x, Subtype.ext ?_⟩
-  show fR (seg 0 x) = y
-  rw [fR_seg 0 x hx.1 hx.2, hxy]
+  have hy : (y : ℝ) ∈ Icc (profile (peak 0) 0) (profile (peak 0) 1) := by
+    rw [profile_zero, profile_one]
+    exact y.property
+  obtain ⟨s, hs, he⟩ := intermediate_value_Icc (show (0 : ℝ) ≤ 1 by norm_num)
+    (continuous_profile (peak 0)).continuousOn hy
+  exact ⟨(proj (center 0), clip (s / 4)), Subtype.ext ((raw_center 0 hs).trans he)⟩
 
-lemma fI_top : ∃ U : Set Cyl, IsOpen U ∧
-    (Set.univ ×ˢ ({(1 : unitInterval)} : Set unitInterval)) ⊆ U ∧
-    ∃ c : unitInterval, ∀ p ∈ U, fI p = c := by
-  refine ⟨{q | (1/2:ℝ) < (q.2:ℝ)},
-    isOpen_lt continuous_const (continuous_subtype_val.comp continuous_snd), ?_, ⟨0, ?_⟩⟩
-  · rintro ⟨z, t⟩ ⟨_, ht⟩
-    simp only [mem_singleton_iff] at ht
-    simp only [mem_setOf_eq, ht]; norm_num
-  · intro q hq
+def sector (i : Fin 3) : Set Cyl := {p | 0 < bump i p}
+
+lemma sector_open (i : Fin 3) : IsOpen (sector i) :=
+  isOpen_lt continuous_const (continuous_bump i)
+
+lemma sector_positive {p : Cyl} (hp : 0 < raw p) : p ∈ ⋃ i, sector i := by
+  by_contra hn
+  have hz : raw p = 0 := raw_eq_zero (by
+    intro i hi
+    exact hn (mem_iUnion.mpr ⟨i, hi⟩))
+  linarith
+
+lemma raw_positive {p : Cyl} {i : Fin 3} (hp : 0 < bump i p) : 0 < raw p := by
+  rw [raw_eq_profile hp]
+  obtain ⟨hm, hz, _⟩ := profile_bounds (peak_bounds i).1 (peak_bounds i).2 (bump_mem i p)
+  exact lt_of_le_of_ne hm.1 (Ne.symm (fun h => (ne_of_gt hp) (hz.mp h)))
+
+noncomputable def point (p : ℝ × ℝ) : Cyl := (proj p.1, clip p.2)
+
+lemma continuous_point : Continuous point :=
+  (continuous_proj.comp continuous_fst).prodMk (continuous_clip.comp continuous_snd)
+
+def rectangle (i : Fin 3) : Set (ℝ × ℝ) :=
+  Ioo (edge i) (edge i + 1) ×ˢ Ioo 0 (1 / 2)
+
+lemma rectangle_bump (i : Fin 3) {p : ℝ × ℝ} (hp : p ∈ rectangle i) :
+    0 < bump i (point p) := by
+  rcases hp with ⟨hx, ht⟩
+  apply (bump_pos _ _).mpr
+  change dist (proj p.1) (proj (center i)) < 1 / 2 ∧
+    0 < (clip p.2 : ℝ) ∧ (clip p.2 : ℝ) < 1 / 2
+  rw [clip_val ⟨ht.1.le, by linarith [ht.2]⟩]
+  exact ⟨(open_arc i _).mpr ⟨p.1, hx, rfl⟩, ht⟩
+
+lemma sector_image {r : Cyl → Cyl} (hr : Continuous r)
+    (he : ∀ p, raw (r p) = raw p) (i : Fin 3) :
+    ∃ j : Fin 3, ∀ p ∈ rectangle i, 0 < bump j (r (point p)) := by
+  classical
+  let s := (r ∘ point) '' rectangle i
+  have hs : IsPreconnected s :=
+    (isPreconnected_Ioo.prod isPreconnected_Ioo).image _ (hr.comp continuous_point).continuousOn
+  have hh : (center i, (1 / 4 : ℝ)) ∈ rectangle i := by
+    change (_ ∈ Ioo (edge i) (edge i + 1)) ∧ (_ ∈ Ioo _ _)
+    unfold center
+    constructor <;> constructor <;> linarith
+  have hpos : ∀ p ∈ s, p ∈ ⋃ j, sector j := by
+    rintro p ⟨x, hx, rfl⟩
+    exact sector_positive (by
+      change 0 < raw (r (point x))
+      rw [he]
+      exact raw_positive (rectangle_bump _ hx))
+  obtain ⟨j, hj⟩ := mem_iUnion.mp (hpos _ ⟨_, hh, rfl⟩)
+  let rest := ⋃ k : {k : Fin 3 // k ≠ j}, sector k.val
+  have hrest : IsOpen rest := isOpen_iUnion (fun k => sector_open k.val)
+  have hd : Disjoint (sector j) rest := by
+    rw [disjoint_left]
+    intro x h₁ h₂
+    obtain ⟨k, hk⟩ := mem_iUnion.mp h₂
+    exact k.property (bump_exclusive hk h₁)
+  have hu : s ⊆ sector j ∪ rest := by
+    intro x hx
+    obtain ⟨k, hk⟩ := mem_iUnion.mp (hpos _ hx)
+    by_cases h : k = j
+    · exact Or.inl (h ▸ hk)
+    · exact Or.inr (mem_iUnion.mpr ⟨⟨k, h⟩, hk⟩)
+  have hj' : s ⊆ sector j :=
+    hs.subset_left_of_subset_union (sector_open j) hrest hd hu
+      ⟨_, ⟨_, hh, rfl⟩, hj⟩
+  exact ⟨j, fun p hp => hj' ⟨p, hp, rfl⟩⟩
+
+set_option maxHeartbeats 1500000 in
+lemma preserves_sector {r : Cyl → Cyl} (hr : Continuous r)
+    (he : ∀ p, raw (r p) = raw p) (i : Fin 3) :
+    ∀ p ∈ rectangle i, 0 < bump i (r (point p)) := by
+  obtain ⟨j, hj⟩ := sector_image hr he i
+  let path : ℝ → Cyl := fun s => (proj (center i), clip (s / 4))
+  have hpath : Continuous path := continuous_const.prodMk
+    (continuous_clip.comp (continuous_id.div_const 4))
+  let g : ℝ → ℝ := bump j ∘ r ∘ path
+  have hg : Continuous g := (continuous_bump j).comp (hr.comp hpath)
+  have hop : ∀ s ∈ Ioo (0 : ℝ) 1, profile (peak j) (g s) = profile (peak i) s := by
+    intro s hs
+    have hp : (center i, s / 4) ∈ rectangle i := by
+      change center i ∈ Ioo (edge i) (edge i + 1) ∧ s / 4 ∈ Ioo (0 : ℝ) (1 / 2)
+      unfold center
+      exact ⟨⟨by linarith, by linarith⟩, ⟨by linarith [hs.1], by linarith [hs.2]⟩⟩
+    have hb : 0 < bump j (r (path s)) := hj (center i, s / 4) hp
+    change profile (peak j) (bump j (r (path s))) = _
+    rw [← raw_eq_profile hb, he]
+    exact raw_center i ⟨hs.1.le, hs.2.le⟩
+  have hcl : IsClosed {s | profile (peak j) (g s) = profile (peak i) s} :=
+    isClosed_eq ((continuous_profile _).comp hg) (continuous_profile _)
+  have hall := hcl.closure_subset_iff.mpr hop
+  rw [closure_Ioo (by norm_num : (0 : ℝ) ≠ 1)] at hall
+  have h0 := hall (show (0 : ℝ) ∈ Icc (0 : ℝ) 1 by norm_num)
+  have h1 := hall (show (1 : ℝ) ∈ Icc (0 : ℝ) 1 by norm_num)
+  change profile (peak j) (g 0) = profile (peak i) 0 at h0
+  change profile (peak j) (g 1) = profile (peak i) 1 at h1
+  rw [profile_zero] at h0
+  rw [profile_one] at h1
+  have gb (s : ℝ) : g s ∈ Icc (0 : ℝ) 1 := bump_mem j (r (path s))
+  have g0 := (profile_bounds (peak_bounds j).1 (peak_bounds j).2 (gb 0)).2.1.mp h0
+  have g1 := (profile_bounds (peak_bounds j).1 (peak_bounds j).2 (gb 1)).2.2.mp h1
+  have hij := peak_inj (profile_rigid (peak_bounds i).1 (peak_bounds j).1 hg g0 g1
+    (fun s hs => hall hs))
+  exact hij.symm ▸ hj
+
+lemma midline_arc {r : Cyl → Cyl} (hr : Continuous r)
+    (he : ∀ p, raw (r p) = raw p) (i : Fin 3) {x : ℝ}
+    (hx : x ∈ Icc (edge i) (edge i + 1)) :
+    (r (proj x, clip (1 / 4))).1 ∈ proj '' Icc (edge i) (edge i + 1) := by
+  let d : ℝ → ℝ := fun y => dist (r (proj y, clip (1 / 4))).1 (proj (center i))
+  have hd : Continuous d :=
+    (continuous_fst.comp (hr.comp (continuous_proj.prodMk continuous_const))).dist continuous_const
+  have hc : IsClosed {y | d y ≤ 1 / 2} := isClosed_le hd continuous_const
+  have hsub : Ioo (edge i) (edge i + 1) ⊆ {y | d y ≤ 1 / 2} := by
+    intro y hy
+    have hh : (y, (1 / 4 : ℝ)) ∈ rectangle i := ⟨hy, by norm_num⟩
+    exact ((bump_pos i _).mp (preserves_sector hr he i _ hh)).1.le
+  have hh := hc.closure_subset_iff.mpr hsub
+  rw [closure_Ioo (by linarith : edge i ≠ edge i + 1)] at hh
+  exact closed_arc i _ (hh hx)
+
+lemma edge_cover {x : ℝ} (hx : x ∈ Icc (0 : ℝ) 3) :
+    ∃ i : Fin 3, x ∈ Icc (edge i) (edge i + 1) := by
+  by_cases h₁ : x ≤ 1
+  · exact ⟨0, by simpa [edge] using (show x ∈ Icc (0 : ℝ) 1 from ⟨hx.1, h₁⟩)⟩
+  · by_cases h₂ : x ≤ 2
+    · exact ⟨1, by norm_num [edge]; exact ⟨le_of_not_ge h₁, h₂⟩⟩
+    · exact ⟨2, by norm_num [edge]; exact ⟨le_of_not_ge h₂, hx.2⟩⟩
+
+lemma winding_obstruction {L : ℝ → ℝ} (hL : Continuous L) (hp : L 0 = L 3)
+    (ha : ∀ x ∈ Icc (0 : ℝ) 3, ‖proj (L x - x)‖ ≤ 1) : False := by
+  let g : ℝ → ℝ := fun x => L x - x
+  have hg : Continuous g := hL.sub continuous_id
+  have hg3 : g 3 = g 0 - 3 := by dsimp [g]; linarith
+  let n := round ((3 : ℝ)⁻¹ * g 0)
+  have hn : |g 0 - (n : ℝ) * 3| ≤ 1 := by
+    have h := ha 0 (by norm_num)
+    change ‖((g 0 : ℝ) : Tor)‖ ≤ 1 at h
+    rw [AddCircle.norm_eq] at h
+    exact h
+  obtain ⟨x, hx, he⟩ := intermediate_value_Icc' (show (0 : ℝ) ≤ 3 by norm_num)
+    hg.continuousOn (show (n : ℝ) * 3 - 3 / 2 ∈ Icc (g 3) (g 0) by
+      rw [hg3]
+      exact ⟨by linarith [(abs_le.mp hn).2], by linarith [(abs_le.mp hn).1]⟩)
+  have hb := ha x hx
+  change ‖proj (g x)‖ ≤ 1 at hb
+  rw [he, proj_sub, proj_mul, zero_sub, norm_neg] at hb
+  have hn' : ‖proj (3 / 2)‖ = 3 / 2 := by
+    change ‖(((3 / 2 : ℝ)) : Tor)‖ = _
+    rw [AddCircle.norm_eq]
+    norm_num [round]
+  rw [hn'] at hb
+  norm_num at hb
+
+set_option maxHeartbeats 2000000 in
+lemma no_retraction {r : Cyl → Cyl} (hr : Continuous r)
+    (he : ∀ p, raw (r p) = raw p) (q : Cyl) (ht : ∀ z, r (z, 1) = q) : False := by
+  let height : unitInterval → unitInterval := fun t => clip (1 - 3 * (t : ℝ) / 4)
+  have hh : Continuous height := by
+    apply continuous_clip.comp
+    fun_prop
+  have hh₀ : height 0 = 1 := by
     apply Subtype.ext
-    show fR q = 0
-    have hb : b q.2 = 0 := b_of_ge _ (le_of_lt hq)
-    unfold fR
-    rw [h_zero_of_b 0 q hb, h_zero_of_b 1 q hb, h_zero_of_b 2 q hb, pu_zero _ (uu_pos 0),
-      pu_zero _ (uu_pos 1), pu_zero _ (uu_pos 2)]
+    change (clip (1 - 3 * (0 : ℝ) / 4) : ℝ) = 1
+    norm_num [clip]
+  have hh₁ : height 1 = clip (1 / 4) := by
+    change clip (1 - 3 * (1 : ℝ) / 4) = clip (1 / 4)
+    congr 1
     norm_num
+  let H : C(unitInterval × ℝ, Tor) :=
+    ⟨fun p => (r (proj p.2, height p.1)).1,
+      continuous_fst.comp (hr.comp ((continuous_proj.comp continuous_snd).prodMk
+        (hh.comp continuous_fst)))⟩
+  obtain ⟨e, heq⟩ := surjective_proj q.1
+  let c : C(ℝ, ℝ) := ⟨fun _ => e, continuous_const⟩
+  have H₀ (x : ℝ) : H (0, x) = proj (c x) := by
+    change (r (proj x, height 0)).1 = proj e
+    rw [hh₀, ht, heq]
+  let lift := cover_proj.liftHomotopy H c H₀
+  have hl (t : unitInterval) (x : ℝ) : proj (lift (t, x)) = H (t, x) :=
+    congrFun (cover_proj.liftHomotopy_lifts H c H₀) (t, x)
+  have h0 (x : ℝ) : lift (0, x) = e := cover_proj.liftHomotopy_zero H c H₀ x
+  have h03 : proj 0 = proj 3 := by
+    change (0 : Tor) = ((3 : ℝ) : Tor)
+    exact (AddCircle.coe_period (3 : ℝ)).symm
+  have hpaths : (fun t : unitInterval => lift (t, (0 : ℝ))) =
+      (fun t : unitInterval => lift (t, (3 : ℝ))) := by
+    apply cover_proj.eq_of_comp_eq
+      (lift.continuous.comp (continuous_id.prodMk continuous_const))
+      (lift.continuous.comp (continuous_id.prodMk continuous_const)) _ 0
+    · exact (h0 0).trans (h0 3).symm
+    · funext t
+      change proj (lift (t, 0)) = proj (lift (t, 3))
+      rw [hl, hl]
+      change (r (proj 0, height t)).1 = (r (proj 3, height t)).1
+      rw [h03]
+  let L : ℝ → ℝ := fun x => lift (1, x)
+  apply winding_obstruction (L := L)
+    (lift.continuous.comp (continuous_const.prodMk continuous_id)) (congrFun hpaths 1)
+  intro x hx
+  obtain ⟨i, hi⟩ := edge_cover hx
+  obtain ⟨y, hy, ey⟩ := midline_arc hr he i hi
+  have hp : proj (L x) = proj y := by
+    change proj (lift (1, x)) = proj y
+    rw [hl]
+    change (r (proj x, height 1)).1 = proj y
+    rw [hh₁, ey]
+  have hxy : |y - x| ≤ 1 := abs_le.mpr
+    ⟨by linarith [hi.2, hy.1], by linarith [hy.2, hi.1]⟩
+  rw [proj_sub, hp, ← proj_sub, norm_proj_of_small (by linarith : |y - x| < 3 / 2)]
+  exact hxy
 
-noncomputable def ht (t : unitInterval) : unitInterval :=
-  ⟨1 - 3/4 * (t:ℝ), by constructor <;> nlinarith [t.2.1, t.2.2]⟩
+end Counter430767
 
-lemma ht_cont : Continuous ht :=
-  (continuous_const.sub (continuous_const.mul continuous_subtype_val)).subtype_mk _
+open Counter430767
 
-lemma ht_zero : ht 0 = 1 := by apply Subtype.ext; simp [ht]
-
-lemma ht_one : ht 1 = quarter := by apply Subtype.ext; simp [ht, quarter]; norm_num
-
-lemma main_contra (r : Cyl → Cyl) (hr : Continuous r) (q0 : Cyl)
-    (hq0 : ∀ z : Circle, r (z, 1) = q0) (hfr : fI ∘ r = fI) : False := by
-  have hfR : ∀ x, fR (r x) = fR x := fun x => congrArg Subtype.val (congrFun hfr x)
-  let Hm : C(unitInterval × unitInterval, Circle) :=
-    ⟨fun p => (r (Circle.exp (2*π*(p.2:ℝ)), ht p.1)).1,
-     continuous_fst.comp (hr.comp ((Circle.exp.continuous.comp
-       (continuous_const.mul (continuous_subtype_val.comp continuous_snd))).prodMk
-       (ht_cont.comp continuous_fst)))⟩
-  have cov := Circle.isCoveringMap_exp
-  obtain ⟨θ0, hθ0⟩ := Circle.exp_surjective q0.1
-  let f0 : C(unitInterval, ℝ) := ContinuousMap.const _ θ0
-  have H_0 : ∀ a, Hm (0, a) = Circle.exp (f0 a) := by
-    intro a
-    show (r (Circle.exp (2*π*(a:ℝ)), ht 0)).1 = Circle.exp θ0
-    rw [ht_zero, hq0, hθ0]
-  let Γ := cov.liftHomotopy Hm f0 H_0
-  have hΓ : ∀ p, Circle.exp (Γ p) = Hm p := fun p =>
-    congrFun (cov.liftHomotopy_lifts Hm f0 H_0) p
-  have hΓ0 : ∀ a, Γ (0, a) = θ0 := fun a => cov.liftHomotopy_zero Hm f0 H_0 a
-  have he : (Circle.exp ∘ fun t => Γ (t, 0)) = (Circle.exp ∘ fun t => Γ (t, 1)) := by
-    funext t
-    show Circle.exp (Γ (t, 0)) = Circle.exp (Γ (t, 1))
-    rw [hΓ, hΓ]
-    show (r (Circle.exp (2*π*((0:unitInterval):ℝ)), ht t)).1 =
-      (r (Circle.exp (2*π*((1:unitInterval):ℝ)), ht t)).1
-    simp
-  have hends : (fun t => Γ (t, 0)) = (fun t => Γ (t, 1)) :=
-    cov.eq_of_comp_eq (Γ.continuous.comp (continuous_id.prodMk continuous_const))
-      (Γ.continuous.comp (continuous_id.prodMk continuous_const)) he 0
-      (by simp only [hΓ0])
-  let L : ℝ → ℝ := fun x => Γ (1, Set.projIcc 0 1 zero_le_one x)
-  have hL : Continuous L := Γ.continuous.comp (continuous_const.prodMk continuous_projIcc)
-  have hL01 : L 0 = L 1 := by
-    have := congrFun hends 1
-    show Γ (1, projIcc 0 1 zero_le_one 0) = Γ (1, projIcc 0 1 zero_le_one 1)
-    rw [projIcc_left, projIcc_right]; exact this
-  have hLexp : ∀ x ∈ Icc (0:ℝ) 1, Circle.exp (L x) = (r (arcp (2*π*x))).1 := by
-    intro x hx
-    show Circle.exp (Γ (1, projIcc 0 1 zero_le_one x)) = _
-    rw [hΓ]
-    show (r (Circle.exp (2*π*((projIcc 0 1 zero_le_one x : unitInterval):ℝ)), ht 1)).1 = _
-    rw [projIcc_of_mem _ hx, ht_one]; rfl
-  have arcc : ∀ (k : Fin 3) (lo hi : ℝ), 0 ≤ lo → lo < hi → hi ≤ 1 →
-      (∀ x ∈ Ioo lo hi, 2*π*x ∈ Ioo (φ k - π/3) (φ k + π/3)) →
-      ∀ x ∈ Icc lo hi, 1/2 ≤ Real.cos (L x - φ k) := by
-    intro k lo hi h0 hlh h1 hmap
-    apply closure_step L hL (φ k) lo hi hlh
-    intro x hx
-    have hpos := claimH r hr hfR k (2*π*x) (hmap x hx)
-    rw [← hLexp x ⟨by linarith [hx.1], by linarith [hx.2]⟩, A_exp] at hpos
-    linarith
-  have p0 : φ 0 = π/3 := by simp [φ]
-  have p1 : φ 1 = π := by simp [φ]
-  have p2 : φ 2 = 5*π/3 := by simp [φ]
-  have hpi := Real.pi_pos
-  apply final L hL hL01
-  · intro x hx
-    have := arcc 0 0 (1/3) le_rfl (by norm_num) (by norm_num)
-      (by intro y hy; rw [p0]; constructor <;> nlinarith [hy.1, hy.2]) x hx
-    rwa [p0] at this
-  · intro x hx
-    have := arcc 1 (1/3) (2/3) (by norm_num) (by norm_num) (by norm_num)
-      (by intro y hy; rw [p1]; constructor <;> nlinarith [hy.1, hy.2]) x hx
-    rwa [p1] at this
-  · intro x hx
-    have := arcc 2 (2/3) 1 (by norm_num) (by norm_num) le_rfl
-      (by intro y hy; rw [p2]; constructor <;> nlinarith [hy.1, hy.2]) x hx
-    rwa [p2] at this
-
-end MO430767
-
+set_option maxHeartbeats 1500000 in
 theorem OMA.solution : type_of% @OMA.S_mo_430767.main := by
-  intro H
-  obtain ⟨r, hr, ⟨q0, hq0⟩, hfr⟩ :=
-    H MO430767.fI MO430767.fI_cont MO430767.fI_surj MO430767.fI_top
-  exact MO430767.main_contra r hr q0 hq0 hfr
+  intro h
+  let e : Cyl ≃ₜ Circle × unitInterval :=
+    (AddCircle.homeomorphCircle (T := (3 : ℝ)) (by norm_num)).prodCongr (Homeomorph.refl _)
+  let f : Circle × unitInterval → unitInterval := counter ∘ e.symm
+  have hf : Continuous f := continuous_counter.comp e.symm.continuous
+  have hs : Function.Surjective f := surjective_counter.comp e.symm.surjective
+  let U : Set (Circle × unitInterval) := {p | (1 / 2 : ℝ) < (p.2 : ℝ)}
+  have hU : IsOpen U := isOpen_lt continuous_const (continuous_subtype_val.comp continuous_snd)
+  have ht : (Set.univ ×ˢ ({(1 : unitInterval)} : Set unitInterval)) ⊆ U := by
+    rintro ⟨z, t⟩ ⟨_, ht⟩
+    have ht' : t = 1 := ht
+    subst t
+    change (1 / 2 : ℝ) < 1
+    norm_num
+  have hz : ∀ p ∈ U, f p = 0 := by
+    intro p hp
+    apply Subtype.ext
+    change raw (e.symm p) = (0 : ℝ)
+    apply raw_eq_zero
+    intro i hi
+    have hh := ((bump_pos i (e.symm p)).mp hi).2.2
+    change (p.2 : ℝ) < 1 / 2 at hh
+    exact (not_lt_of_ge (le_of_lt hp)) hh
+  obtain ⟨r, hr, ⟨q, hq⟩, hfr⟩ := h f hf hs ⟨U, hU, ht, 0, hz⟩
+  let R : Cyl → Cyl := e.symm ∘ r ∘ e
+  have hR : Continuous R := e.symm.continuous.comp (hr.comp e.continuous)
+  have hRraw (p : Cyl) : raw (R p) = raw p := by
+    have hfp : f (r (e p)) = f (e p) := congrFun hfr (e p)
+    change counter (R p) = counter (e.symm (e p)) at hfp
+    rw [e.symm_apply_apply] at hfp
+    exact congrArg Subtype.val hfp
+  apply no_retraction hR hRraw (e.symm q)
+  intro z
+  change e.symm (r (e (z, 1))) = e.symm q
+  have htop : r (e (z, 1)) = q := hq (e (z, 1)).1
+  rw [htop]

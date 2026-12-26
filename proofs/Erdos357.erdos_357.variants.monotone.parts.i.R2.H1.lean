@@ -1,10 +1,4 @@
 import OMAReductions.R_Erdos357_erdos_357_variants_monotone_parts_i_R2
-import Mathlib
-
-namespace A9E357M
-
-open Filter Asymptotics
-
 theorem key_bound (n k M : ℕ) (a : Fin k → ℤ) (hr : Set.range a ⊆ Set.Icc 1 (n : ℤ))
     (hm : Monotone a) (hd : Erdos357.HasDistinctSums a)
     (hN : n < M * k → ∀ a : Fin k → ℕ, Monotone a → (∀ i : Fin k, 1 ≤ a i ∧ a i ≤ n) →
@@ -45,7 +39,6 @@ theorem key_bound (n k M : ℕ) (a : Fin k → ℤ) (hr : Set.range a ⊆ Set.Ic
   rcases hne with h | h
   · exact h (le_antisymm m2.1 m1.1)
   · exact h (le_antisymm m3.2 m4.2)
-
 theorem f_bound (n M : ℕ)
     (hN : ∀ k : ℕ, n < M * k → ∀ a : Fin k → ℕ, Monotone a → (∀ i : Fin k, 1 ≤ a i ∧ a i ≤ n) →
       ∃ u₁ v₁ u₂ v₂ : Fin k, u₁ ≤ v₁ ∧ u₂ ≤ v₂ ∧ (u₁ ≠ u₂ ∨ v₁ ≠ v₂) ∧
@@ -59,13 +52,7 @@ theorem f_bound (n M : ℕ)
     exact key_bound n k M a hr hm hd (hN k)
   calc M * Erdos357.h n ≤ M * (n / M) := Nat.mul_le_mul_left _ this
     _ ≤ n := Nat.mul_div_le n M
-
-theorem solution :
-    (∀ M : ℕ, 1 ≤ M → ∃ N₀ : ℕ, ∀ n ≥ N₀, ∀ k : ℕ, n < M * k →
-    ∀ a : Fin k → ℕ, Monotone a → (∀ i : Fin k, 1 ≤ a i ∧ a i ≤ n) →
-      ∃ u₁ v₁ u₂ v₂ : Fin k, u₁ ≤ v₁ ∧ u₂ ≤ v₂ ∧ (u₁ ≠ u₂ ∨ v₁ ≠ v₂) ∧
-        (∑ i ∈ Finset.Icc u₁ v₁, a i) = (∑ i ∈ Finset.Icc u₂ v₂, a i)) →
-  Asymptotics.IsLittleO Filter.atTop (fun n ↦ (Erdos357.h n : ℝ)) (fun n ↦ (n : ℝ)) := by
+theorem OMA.solution : OMA.R_Erdos357_erdos_357_variants_monotone_parts_i_R2.H1 := by
   intro hyp
   rw [Asymptotics.isLittleO_iff]
   intro c hc
@@ -87,7 +74,3 @@ theorem solution :
   have hf0 : (0 : ℝ) ≤ Erdos357.h n := Nat.cast_nonneg _
   have hn0 : (0 : ℝ) ≤ n := Nat.cast_nonneg _
   nlinarith
-
-end A9E357M
-
-theorem OMA.solution : OMA.R_Erdos357_erdos_357_variants_monotone_parts_i_R2.H1 := A9E357M.solution

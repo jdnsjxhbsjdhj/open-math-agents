@@ -12,9 +12,5 @@ private lemma checked_band : ∀ i : Fin 24, ∀ j : Fin 18,
 
 theorem OMA.solution : OMA.R_oeis_a339624_R1_H2_R1_H3_R1.H2 := by
   intro n k hn hnmax hk hkmax
-  let i : Fin 24 := ⟨n - 2, by omega⟩
-  let j : Fin 18 := ⟨k - 23, by omega⟩
-  have hi : i.val + 2 = n := by dsimp [i]; omega
-  have hj : j.val + 23 = k := by dsimp [j]; omega
-  simpa only [hi, hj] using checked_band i j
-
+  interval_cases n <;> interval_cases k <;>
+    unfold OMA.S_oeis_a339624.Pal <;> decide +kernel

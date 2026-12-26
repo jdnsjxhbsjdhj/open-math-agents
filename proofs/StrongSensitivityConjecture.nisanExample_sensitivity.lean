@@ -1,63 +1,31 @@
 import FormalConjectures.Paper.StrongSensitivityConjecture
 
-/-! Work in dimension 4*m, where the two accepting weights are integral.
-The original proof is credited to @niclorusso.
-Acceptance-layer normalization shortened by @science-prince. -/
+/-! For `n = 4 * m`, the sensitivity at `x` is an explicit function of the weight `w` of `x`:
+`w` if `w = 2 * m` or `2 * m + 2`, `4 * m - w` if `w = 2 * m - 1` or `2 * m + 1`, and `0` otherwise.
+Earlier proofs: @niclorusso (original), shortened by @science-prince. -/
 
 open Finset StrongSensitivityConjecture
 
-abbrev ac (m w : ℕ) : Prop := w = 2 * m ∨ w = 2 * m + 1
-
-lemma wf {n : ℕ} (x : Fin n → Bool) (i : Fin n) :
-    #{j | flip x {i} j} = if x i then #{j | x j} - 1 else #{j | x j} + 1 := by
-  have h : ({j | flip x {i} j} : Finset (Fin n)) =
-      if x i then ({j | x j} : Finset (Fin n)).erase i else insert i ({j | x j} : Finset (Fin n)) := by
-    split <;> ext j <;> by_cases hj : j = i <;> simp_all [StrongSensitivityConjecture.flip]
-  rw [h]
-  split <;> simp_all [card_erase_of_mem, card_insert_of_notMem]
-
-lemma ni (m : ℕ) (x : Fin (4 * m) → Bool) :
-    nisanExample (4 * m) x = true ↔ ac m #{j | x j} := by
-  dsimp only [ac]
-  simp [nisanExample, show (4 * m : ℚ) / 2 = 2 * m by ring]
-  norm_cast
-
-lemma sf (m : ℕ) (x : Fin (4 * m) → Bool) :
-    let w := #{j | x j}
-    sensitivityAt (nisanExample (4 * m)) x =
-      (if (ac m (w - 1) ↔ ac m w) then 0 else w) +
-      (if (ac m (w + 1) ↔ ac m w) then 0 else 4 * m - w) := by
-  dsimp only
-  have k (i : Fin (4 * m)) :
-      nisanExample (4 * m) (flip x {i}) ≠ nisanExample (4 * m) x ↔
-      (x i = true ∧ ¬(ac m (#{j | x j} - 1) ↔ ac m #{j | x j})) ∨
-      (x i = false ∧ ¬(ac m (#{j | x j} + 1) ↔ ac m #{j | x j})) := by
-    rw [Ne, Bool.eq_iff_iff, ni, ni, wf]
-    cases x i <;> simp
-  have hs := card_filter_add_card_filter_not (s := univ) fun j => x j = true
-  simp only [card_univ, Fintype.card_fin, Bool.not_eq_true] at hs
-  unfold sensitivityAt
-  simp_rw [k]
-  by_cases hA : (ac m (#{j | x j} - 1) ↔ ac m #{j | x j}) <;>
-    by_cases hC : (ac m (#{j | x j} + 1) ↔ ac m #{j | x j}) <;>
-    simp [hA, hC] <;> omega
-
 theorem OMA.solution : type_of% @StrongSensitivityConjecture.nisanExample_sensitivity := by
-  rintro n ⟨m, rfl⟩ hp
-  rw [show 4 * m / 2 + 2 = 2 * m + 2 by omega]
-  apply le_antisymm
-  · apply Finset.sup_le
-    intro x _
-    rw [sf]
-    have hw : #{j | x j} ≤ 4 * m := by
-      simpa using card_filter_le (univ : Finset (Fin (4 * m))) (fun j => x j = true)
-    generalize #{j | x j} = w at hw ⊢
-    by_cases hA : (ac m (w - 1) ↔ ac m w) <;>
-      by_cases hC : (ac m (w + 1) ↔ ac m w) <;>
-      simp only [hA, hC, if_true, if_false] <;>
-      simp only [ac] at hA hC <;> omega
-  · let x (i : Fin (4 * m)) := decide (i.val < 2 * m + 2)
-    have hx : #{j | x j} = 2 * m + 2 := by
-      simp [x, Fin.card_filter_val_lt, min_eq_right (show 2 * m + 2 ≤ 4 * m by omega)]
-    refine le_trans ?_ (Finset.le_sup (mem_univ x))
-    simp (disch := omega) [sf, hx, ac]
+  rintro _ ⟨m, rfl⟩ _
+  have N (x : Fin (4 * m) → Bool) :
+      nisanExample _ x = decide (#{j | x j} = 2 * m ∨ #{j | x j} = 2 * m + 1) := by
+    simp [nisanExample, show (4 * m : ℚ) / 2 = 2 * m by ring]
+    norm_cast
+  have h (x : Fin (4 * m) → Bool) : let w := #{j | x j}
+      sensitivityAt (nisanExample _) x =
+        if w = 2 * m ∨ w = 2 * m + 2 then w else
+        if w + 1 = 2 * m ∨ w = 2 * m + 1 then 4 * m - w else 0 := by
+    have k i : #{j | flip x {i} j} = if x i then #{j | x j} - 1 else #{j | x j} + 1 := by
+      split <;> [rw [← card_erase_of_mem (a := i) (by simpa)];
+        rw [← card_insert_of_notMem (a := i) (by simp_all)]] <;>
+        congr <;> grind [StrongSensitivityConjecture.flip]
+    have c : #{j | ¬x j} = 4 * m - #{j | x j} := by
+      grind [card_filter_add_card_filter_not, card_univ, Fintype.card_fin]
+    simp only [sensitivityAt, N, k]
+    split_ifs <;> [skip; rw [← c]; rw [← card_empty]] <;> congr <;> grind
+  refine (Finset.sup_le fun x _ => ?_).antisymm
+    (.trans ?_ (le_sup (mem_univ fun i => decide (i.1 < 2 * m + 2))))
+  · grind
+  · simp [h, Fin.card_filter_val_lt]
+    grind

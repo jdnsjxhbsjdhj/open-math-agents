@@ -34,31 +34,22 @@ private lemma floor_diff_eq_one {p n j : ℕ} (hp : p.Prime) (h : p ^ j ≤ 2 * 
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R2_H2_R1_H2_R4_H2_R2.H1 := by
   intro n p hp
-  set L := Nat.log p (2 * n)
-  set S := (range L).filter fun r => p ≤ 2 * ((n / p ^ r) % p)
-  set Carry := (Icc 1 L).filter fun j => (2 * n) / p ^ j - 2 * (n / p ^ j) = 1
-  set T := ∑ j ∈ Icc 1 L, ((2 * n) / p ^ j - 2 * (n / p ^ j))
-  have hinj : S.card ≤ Carry.card := by
-    refine Finset.card_le_card_of_injOn (fun r => r + 1) ?_ ?_
+  let L := Nat.log p (2 * n)
+  let S := (range L).filter fun r => p ≤ 2 * ((n / p ^ r) % p)
+  let C := (Icc 1 L).filter fun j => (2 * n) / p ^ j - 2 * (n / p ^ j) = 1
+  let T := ∑ j ∈ Icc 1 L, ((2 * n) / p ^ j - 2 * (n / p ^ j))
+  have h : S.card ≤ C.card := by
+    refine card_le_card_of_injOn (fun r => r + 1) ?_ ?_
     · intro r hr
       have hr' := mem_filter.mp (mem_coe.mp hr)
-      have hrL : r < L := mem_range.mp hr'.1
-      have hdig : p ≤ 2 * ((n / p ^ r) % p) := hr'.2
-      have hcarry := digit_implies_carry hdig
-      have hterm : (2 * n) / p ^ (r + 1) - 2 * (n / p ^ (r + 1)) = 1 :=
-        floor_diff_eq_one hp hcarry
-      have hlo : 1 ≤ r + 1 := Nat.le_add_left _ _
-      have hhi : r + 1 ≤ L := Nat.succ_le_of_lt hrL
-      exact mem_coe.mpr (mem_filter.mpr ⟨mem_Icc.mpr ⟨hlo, hhi⟩, hterm⟩)
+      have hc := floor_diff_eq_one hp (digit_implies_carry hr'.2)
+      exact mem_coe.mpr (mem_filter.mpr ⟨mem_Icc.mpr ⟨Nat.le_add_left _ _, Nat.succ_le_of_lt (mem_range.mp hr'.1)⟩, hc⟩)
     · intro a _ b _ h
       simpa using h
-  have hsum : Carry.card ≤ T := by
-    have h1 : Carry.card = ∑ j ∈ Carry, (1 : ℕ) := by simp
-    have h2 : ∑ j ∈ Carry, (1 : ℕ) ≤ ∑ j ∈ Carry, ((2 * n) / p ^ j - 2 * (n / p ^ j)) := by
-      refine sum_le_sum ?_
-      intro j hj
-      exact (mem_filter.mp hj).2.symm.le
-    have h3 : ∑ j ∈ Carry, ((2 * n) / p ^ j - 2 * (n / p ^ j)) ≤ T :=
-      sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => Nat.zero_le _
-    exact h1 ▸ h2.trans h3
-  exact hinj.trans hsum
+  have hs : C.card ≤ T := by
+    calc
+      C.card = ∑ j ∈ C, (1 : ℕ) := by simp
+      _ ≤ ∑ j ∈ C, ((2 * n) / p ^ j - 2 * (n / p ^ j)) :=
+        sum_le_sum fun j hj => (mem_filter.mp hj).2.symm.le
+      _ ≤ T := sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ => Nat.zero_le _
+  exact h.trans hs

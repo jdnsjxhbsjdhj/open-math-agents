@@ -1,0 +1,15 @@
+{
+  "id": "superpermutation-eleven-symbol-minimum",
+  "title": "Minimum length of an eleven-symbol superpermutation",
+  "statement": "Let $A=\\{0,1,2,3,4,5,6,7,8,9,10\\}$. Determine the shortest length of a word over $A$ in which each ordering of all eleven symbols occurs as a contiguous block. Repeated occurrences are allowed. Jay Pantone's Superpermutation Almanac tracks this minimum.",
+  "why_open": "The Almanac gives Stefan Djokovic's native-checked Lean lower bound of 43,917,905 and his explicit word W-0183 of length 43,930,387. This leaves 12,483 possible integer lengths. The existing wp-superpermutation theorem gives a uniform upper-bound improvement and leaves the exact minimum at eleven symbols open.",
+  "references": [
+    "https://superpermutations.com/n/11",
+    "https://superpermutations.com/b/56",
+    "https://superpermutations.com/w/W-0183"
+  ],
+  "fields": [
+    "Combinatorics"
+  ],
+  "proposer": "rpinho"
+}

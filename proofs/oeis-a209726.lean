@@ -15,6 +15,9 @@ private def ok2 (a b d c : Fin 3) : Prop := distinctClockwise a b d c
 private lemma ok2_transpose : ∀ a b d c : Fin 3, ok2 a b d c → ok2 a d b c := by
   unfold ok2 distinctClockwise; decide
 
+private lemma ok2_swap_rows : ∀ a b d c : Fin 3, ok2 a b d c → ok2 d c a b := by
+  unfold ok2 distinctClockwise; decide
+
 private lemma ok2_xor_row02 : ∀ a b d c : Fin 3, ok2 a b d c →
     (((a = 0 ∧ b = 2) ∨ (a = 2 ∧ b = 0)) ∧ ¬ ((d = 0 ∧ c = 2) ∨ (d = 2 ∧ c = 0))) ∨
     (¬ ((a = 0 ∧ b = 2) ∨ (a = 2 ∧ b = 0)) ∧ ((d = 0 ∧ c = 2) ∨ (d = 2 ∧ c = 0))) := by
@@ -138,6 +141,20 @@ def alt10 {L : ℕ} (q : Fin 2) (r : Fin L → Fin 3) : Prop :=
 def alt21 {L : ℕ} (q : Fin 2) (r : Fin L → Fin 3) : Prop :=
   ∀ j : Fin L, r j = if (j.1 + q.1) % 2 = 0 then 2 else 1
 
+private lemma ok2_alt {W : ℕ} (q : Fin 2) (j : Fin W) (hj : j.1 + 1 < W)
+    (r1 r2 : Fin W → Fin 3) (h1 : alt02 q r1) (h2 : alt10 q r2 ∨ alt21 q r2) :
+    ok2 (r1 j) (r1 ⟨j.1 + 1, hj⟩) (r2 j) (r2 ⟨j.1 + 1, hj⟩) := by
+  by_cases hp : (j.1 + q.1) % 2 = 0
+  · have hp' : ¬ (j.1 + 1 + q.1) % 2 = 0 := by omega
+    rcases h2 with h2 | h2 <;>
+      rw [h1 j, h1 ⟨j.1 + 1, hj⟩, h2 j, h2 ⟨j.1 + 1, hj⟩] <;>
+      simp only [hp, hp', ↓reduceIte] <;> unfold ok2 distinctClockwise <;> decide
+  · have hp' : (j.1 + 1 + q.1) % 2 = 0 := by omega
+    rcases h2 with h2 | h2 <;>
+      rw [h1 j, h1 ⟨j.1 + 1, hj⟩, h2 j, h2 ⟨j.1 + 1, hj⟩] <;>
+      simp only [hp, hp', ↓reduceIte] <;> unfold ok2 distinctClockwise <;> decide
+
+
 def hPat {M W : ℕ} (p q : Fin 2) (A : Fin M → Fin W → Fin 3) : Prop :=
   (∀ i : Fin M, i.1 % 2 = p.1 → alt02 q (A i)) ∧
   (∀ i : Fin M, i.1 % 2 ≠ p.1 → alt10 q (A i) ∨ alt21 q (A i))
@@ -222,72 +239,9 @@ private lemma row_from_alt02 {W : ℕ} (hW : 2 ≤ W) {q : Fin 2} {r1 r2 : Fin W
 private lemma row_above_alt02 {W : ℕ} (hW : 2 ≤ W) {q : Fin 2} {r1 r2 : Fin W → Fin 3}
     (h2 : alt02 q r2)
     (hstrip : ∀ (j : Fin W) (hj : j.1 + 1 < W), ok2 (r1 j) (r1 ⟨j.1 + 1, hj⟩) (r2 j) (r2 ⟨j.1 + 1, hj⟩)) :
-    alt10 q r1 ∨ alt21 q r1 := by
-  have h01 := hstrip ⟨0, by omega⟩ (by dsimp only; omega)
-  have hr20 := h2 ⟨0, by omega⟩
-  have hr21 := h2 ⟨1, by omega⟩
-  have hbranch : (r1 ⟨0, by omega⟩ = if (0 + q.1) % 2 = 0 then 1 else 0) ∨
-                 (r1 ⟨0, by omega⟩ = if (0 + q.1) % 2 = 0 then 2 else 1) := by
-    have hq := q.2
-    by_cases hq0 : q.1 = 0
-    · simp only [hq0, Nat.add_zero, Nat.zero_mod, ↓reduceIte] at hr20 ⊢
-      simp only [hq0, Nat.add_zero, show (1 : ℕ) % 2 ≠ 0 by omega, ↓reduceIte] at hr21
-      rcases (ok2_bot02 _ _ _ _ h01).1 ⟨hr20, hr21⟩ with ⟨h, _⟩ | ⟨h, _⟩
-      · exact Or.inl h
-      · exact Or.inr h
-    · have hq1 : q.1 = 1 := by omega
-      simp only [hq1, Nat.zero_add, show (1 : ℕ) % 2 ≠ 0 by omega, ↓reduceIte] at hr20 ⊢
-      simp only [hq1, show (1 + 1) % 2 = 0 by omega, ↓reduceIte] at hr21
-      rcases (ok2_bot02 _ _ _ _ h01).2 ⟨hr20, hr21⟩ with ⟨h, _⟩ | ⟨h, _⟩
-      · exact Or.inl h
-      · exact Or.inr h
-  rcases hbranch with hb10 | hb21
-  · left
-    intro j; rcases j with ⟨k, hk⟩
-    induction k with
-    | zero => exact hb10
-    | succ k ih =>
-      have hprev := ih (by omega)
-      have hst := hstrip ⟨k, by omega⟩ (by dsimp only; omega)
-      have hrk := h2 ⟨k, by omega⟩
-      have hrk1 := h2 ⟨k + 1, hk⟩
-      by_cases hp : (k + q.1) % 2 = 0
-      · have hp1 : ¬ (k + 1 + q.1) % 2 = 0 := by omega
-        simp only [hp, ↓reduceIte] at hrk hprev
-        simp only [hp1, ↓reduceIte] at hrk1 ⊢
-        rcases (ok2_bot02 _ _ _ _ hst).1 ⟨hrk, hrk1⟩ with ⟨_, h⟩ | ⟨h, _⟩
-        · exact h
-        · rw [hprev] at h; exact absurd h (by decide)
-      · have hp1 : (k + 1 + q.1) % 2 = 0 := by omega
-        simp only [hp, ↓reduceIte] at hrk hprev
-        simp only [hp1, ↓reduceIte] at hrk1 ⊢
-        rcases (ok2_bot02 _ _ _ _ hst).2 ⟨hrk, hrk1⟩ with ⟨_, h⟩ | ⟨h, _⟩
-        · exact h
-        · rw [hprev] at h; exact absurd h (by decide)
-  · right
-    intro j; rcases j with ⟨k, hk⟩
-    induction k with
-    | zero => exact hb21
-    | succ k ih =>
-      have hprev := ih (by omega)
-      have hst := hstrip ⟨k, by omega⟩ (by dsimp only; omega)
-      have hrk := h2 ⟨k, by omega⟩
-      have hrk1 := h2 ⟨k + 1, hk⟩
-      by_cases hp : (k + q.1) % 2 = 0
-      · have hp1 : ¬ (k + 1 + q.1) % 2 = 0 := by omega
-        simp only [hp, ↓reduceIte] at hrk hprev
-        simp only [hp1, ↓reduceIte] at hrk1 ⊢
-        rcases (ok2_bot02 _ _ _ _ hst).1 ⟨hrk, hrk1⟩ with ⟨h, _⟩ | ⟨_, h⟩
-        · rw [hprev] at h; exact absurd h (by decide)
-        · exact h
-      · have hp1 : (k + 1 + q.1) % 2 = 0 := by omega
-        simp only [hp, ↓reduceIte] at hrk hprev
-        simp only [hp1, ↓reduceIte] at hrk1 ⊢
-        rcases (ok2_bot02 _ _ _ _ hst).2 ⟨hrk, hrk1⟩ with ⟨h, _⟩ | ⟨_, h⟩
-        · rw [hprev] at h; exact absurd h (by decide)
-        · exact h
+    alt10 q r1 ∨ alt21 q r1 :=
+  row_from_alt02 hW h2 fun j hj => ok2_swap_rows _ _ _ _ (hstrip j hj)
 
--- Row below/above an alt10 or alt21 row is forced to be alt02
 private lemma row_from_non02 {W : ℕ} (hW : 2 ≤ W) {q : Fin 2} {r1 r2 : Fin W → Fin 3}
     (h1 : alt10 q r1 ∨ alt21 q r1)
     (hstrip : ∀ (j : Fin W) (hj : j.1 + 1 < W), ok2 (r1 j) (r1 ⟨j.1 + 1, hj⟩) (r2 j) (r2 ⟨j.1 + 1, hj⟩)) :
@@ -597,38 +551,10 @@ theorem validGrid_iff {M W : ℕ} (hM : 2 ≤ M) (hW : 2 ≤ W) (A : Fin M → F
     have hH : ∀ {M' W' : ℕ} {B : Fin M' → Fin W' → Fin 3}, isHStar B → validGrid B := by
       intro M' W' B ⟨p, q, hp0, hp1⟩ i hi j hj
       by_cases hip : i.1 % 2 = p.1
-      · have h0 := hp0 i hip
-        have h1 := hp1 ⟨i.1 + 1, hi⟩ (by dsimp only; omega)
-        have a := h0 j; have b := h0 ⟨j.1 + 1, hj⟩
-        rcases h1 with h10 | h21
-        · have d := h10 j; have c := h10 ⟨j.1 + 1, hj⟩
-          rw [a, b, d, c]; by_cases hp : (j.1 + q.1) % 2 = 0
-          · have hp' : ¬ (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
-          · have hp' : (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
-        · have d := h21 j; have c := h21 ⟨j.1 + 1, hj⟩
-          rw [a, b, d, c]; by_cases hp : (j.1 + q.1) % 2 = 0
-          · have hp' : ¬ (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
-          · have hp' : (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
-      · have h0 := hp1 i hip
-        have h1 := hp0 ⟨i.1 + 1, hi⟩ (by dsimp only; omega)
-        have d := h1 j; have c := h1 ⟨j.1 + 1, hj⟩
-        rcases h0 with h10 | h21
-        · have a := h10 j; have b := h10 ⟨j.1 + 1, hj⟩
-          rw [a, b, d, c]; by_cases hp : (j.1 + q.1) % 2 = 0
-          · have hp' : ¬ (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
-          · have hp' : (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
-        · have a := h21 j; have b := h21 ⟨j.1 + 1, hj⟩
-          rw [a, b, d, c]; by_cases hp : (j.1 + q.1) % 2 = 0
-          · have hp' : ¬ (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
-          · have hp' : (j.1 + 1 + q.1) % 2 = 0 := by omega
-            simp only [hp, hp', ↓reduceIte]; unfold ok2 distinctClockwise; decide
+      · exact ok2_alt q j hj (B i) (B ⟨i.1 + 1, hi⟩) (hp0 i hip)
+          (hp1 ⟨i.1 + 1, hi⟩ (by dsimp only; omega))
+      · exact ok2_swap_rows _ _ _ _ (ok2_alt q j hj (B ⟨i.1 + 1, hi⟩) (B i)
+          (hp0 ⟨i.1 + 1, hi⟩ (by dsimp only; omega)) (hp1 i hip))
     rintro (h | h)
     · exact hH h
     · exact validGrid_transpose (hH h)

@@ -17,8 +17,8 @@ private def wtCol (N m : ℕ) : ℤ := ∑ n ∈ range N, (-1 : ℤ) ^ n * (2 * 
 
 private lemma chooseAcross (n m : ℕ) : ((m : ℤ) + 1) * (n.choose (m + 1) : ℤ) = ((n : ℤ) - m) * (n.choose m : ℤ) := by
   by_cases h : m ≤ n
-  · have e : ((n.choose (m + 1) : ℤ) * ((m : ℤ) + 1)) = (n.choose m : ℤ) * ((n : ℤ) - m) := by
-      have := congrArg (fun t : ℕ => (t : ℤ)) (Nat.choose_succ_right_eq n m); push_cast [h] at this; exact this
+  · have e := congrArg (fun t : ℕ => (t : ℤ)) (Nat.choose_succ_right_eq n m)
+    push_cast [h] at e
     linear_combination e
   · simp [Nat.choose_eq_zero_of_lt (by omega : n < m), Nat.choose_eq_zero_of_lt (by omega : n < m + 1)]
 
@@ -90,15 +90,11 @@ private lemma bracket {n : ℕ} (hn : 0 < n) (j : ℕ) :
     have hb := altTelescope n (2 * j); push_cast at hb; rw [hup] at hb
     dsimp [x, r, s, h, g, e]; rw [show 2 * (j + 1) = 2 * j + 2 by omega]; linear_combination hb
   have hclr : ((n : ℤ) + 1) * n * D ^ 2 * (r * h + n * g) = r ^ 2 * s * (D * L * h + T * L * g) := by
-    calc _ = ((n : ℤ) + 1) * (n * D) * (r * D * h + (n * D) * g) := by ring
-      _ = ((n : ℤ) + 1) * (r * T) * (r * D * h + (r * T) * g) := by rw [hc]
-      _ = (((n : ℤ) + 1) * T) * (r ^ 2 * (D * h + T * g)) := by ring
-      _ = _ := by rw [ht]; ring
+    linear_combination ((n : ℤ) + 1) * (r * D * h + (n * D + r * T) * g) * hc +
+      r ^ 2 * (D * h + T * g) * ht
   have heq : ((n : ℤ) + 1) * x = n * (e * (D * L * h + T * L * g)) :=
     mul_left_cancel₀ (a := r ^ 2 * s) (by dsimp [r, s]; positivity) <| by
-      calc r ^ 2 * s * (((n : ℤ) + 1) * x) = ((n : ℤ) + 1) * (r ^ 2 * s * x) := by ring
-        _ = n * e * (((n : ℤ) + 1) * n * D ^ 2 * (r * h + n * g)) := by rw [hx]; ring
-        _ = _ := by rw [hclr]; ring
+      linear_combination ((n : ℤ) + 1) * hx + n * e * hclr
   exact ⟨e * (D * L * h + T * L * g) - x, by linear_combination heq⟩
 
 private lemma unweighted {n : ℕ} (hn : 0 < n) :
@@ -144,9 +140,11 @@ private lemma unweighted {n : ℕ} (hn : 0 < n) :
           have h := coeff_step j
           simp only [term, rem, Nat.add_sub_cancel, Nat.cast_add, Nat.cast_one, pow_succ] at *
           linear_combination (-16 : ℤ) ^ j * (-16) * altCol n (2 * (j + 1)) * h
-      rw [sum_range_succ, show (∑ j ∈ range m, term j) + term m - rem (m + 1) =
-          ((∑ j ∈ range m, term j) - rem m) + (term m + rem m - rem (m + 1)) by ring, he]
-      exact dvd_add ih hd
+      obtain ⟨w, hw⟩ := dvd_add ih hd
+      refine ⟨w, ?_⟩
+      rw [sum_range_succ]
+      rw [← he] at hw
+      linear_combination hw
   have hrem : (n : ℤ) ∣ rem n := ⟨8 * (-16 : ℤ) ^ n * b (n - 1) * altCol n (2 * n), by simp [rem]; ring⟩
   simpa only [sub_add_cancel, term] using dvd_add (habel n) hrem
 
@@ -176,11 +174,11 @@ private lemma weighted {n : ℕ} (hn : 0 < n) (j : ℕ) :
         have ew := wtTelescope n (2 * j); push_cast at ew; rw [hup] at ew
         dsimp [z, d, s, e, h, g]; linear_combination ew
       let t := ((n : ℤ) + 1) * D * L * h + d * L ^ 2 * g
-      have hw : (2 * d * s ^ 2) * (((n : ℤ) + 1) ^ 2 * z) = (2 * d * s ^ 2) * (n * e * t) := calc
-        _ = ((n : ℤ) + 1) ^ 2 * (d * s ^ 2 * (2 * z)) := by ring
-        _ = e * (((n : ℤ) + 1) * n * D) ^ 2 * (s * (2 * h) + n * (2 * g)) := by rw [ht]; ring
-        _ = e * (d * s * L) ^ 2 * (s * (2 * h) + n * (2 * g)) := by rw [hl]
-        _ = (2 * d * s ^ 2) * (n * e * t) := by dsimp [t]; linear_combination -2 * e * d * s ^ 2 * L * h * hl
+      have hw : (2 * d * s ^ 2) * (((n : ℤ) + 1) ^ 2 * z) = (2 * d * s ^ 2) * (n * e * t) := by
+        dsimp [t]
+        linear_combination ((n : ℤ) + 1) ^ 2 * ht +
+          e * (((n : ℤ) + 1) * n * D + d * s * L) * (s * (2 * h) + n * (2 * g)) * hl -
+          2 * e * d * s ^ 2 * L * h * hl
       have he := mul_left_cancel₀ (by dsimp [d, s]; positivity : 2 * d * s ^ 2 ≠ 0) hw
       exact ⟨e * t - ((n : ℤ) + 2) * z, by linear_combination he⟩
     obtain ⟨v, hv⟩ := hpair
@@ -212,10 +210,8 @@ theorem main : type_of% @OeisA179537.conjecture3 := by
     calc _ = ∑ k ∈ range n, ∑ j ∈ range n, ((42 * (k : ℤ) + 37) * (-1 : ℤ) ^ k) *
               ((-16 : ℤ) ^ j * ((2 * j).choose j : ℤ) ^ 2 * (k.choose (2 * j) : ℤ) ^ 2) :=
           sum_congr rfl fun k hk => by rw [hrow k (mem_range.1 hk), mul_sum]
-      _ = ∑ j ∈ range n, ∑ k ∈ range n, ((42 * (k : ℤ) + 37) * (-1 : ℤ) ^ k) *
-              ((-16 : ℤ) ^ j * ((2 * j).choose j : ℤ) ^ 2 * (k.choose (2 * j) : ℤ) ^ 2) := sum_comm
       _ = _ := by
-          rw [← sum_add_distrib]
+          rw [sum_comm, ← sum_add_distrib]
           refine sum_congr rfl fun j _ => ?_
           simp only [altCol, wtCol, mul_sum, ← sum_add_distrib]
           exact sum_congr rfl fun k _ => by push_cast; ring

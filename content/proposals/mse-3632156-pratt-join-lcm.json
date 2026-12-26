@@ -1,0 +1,19 @@
+{
+  "id": "mse-3632156-pratt-join-lcm",
+  "title": "Joins in the prime-subtraction order divide the usual least common multiple",
+  "statement": "Order the positive integers by the transitive closure of the covers $n-n/p\\lessdot n$ for prime divisors $p$ of $n$. Whenever $j$ is the join of $a$ and $b$ in this order, must $j$ divide the ordinary integer $\\operatorname{lcm}(a,b)$?",
+  "why_open": "This is the least common multiple conjecture in the original question. OEIS A334231 still records it as an empirical observation.",
+  "references": [
+    "https://math.stackexchange.com/questions/3632156/does-a-graded-poset-on-mathbbn-0-generated-from-subtracting-factors-defi",
+    "https://oeis.org/A334231"
+  ],
+  "fields": [
+    "Order & Lattices",
+    "Number Theory"
+  ],
+  "authors": [
+    "Peter Kagey"
+  ],
+  "year": 2020,
+  "proposer": "JJYYY-JJY"
+}

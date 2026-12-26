@@ -52,16 +52,13 @@ end OMA.PoincareLiftCycle
 theorem OMA.solution : OMA.R_PoincareConjecture_poincare_conjecture_R1_H2_R1_H2_R1.H2 := by
   unfold OMA.R_PoincareConjecture_poincare_conjecture_R1_H2_R1_H2_R1.H2
   intro M _ x z c hc
-  have hmono : ∀ n, Mono ((((singularChainComplexFunctor AddCommGrpCat).obj (AddCommGrpCat.of ℤ)).map
-      (TopCat.ofHom ⟨Subtype.val, continuous_subtype_val⟩ :
-        TopCat.of ↥({x}ᶜ : Set M) ⟶ TopCat.of M)).f n) := by
-    intro n
-    have h1 : Mono (TopCat.ofHom ⟨Subtype.val, continuous_subtype_val⟩ :
-        TopCat.of ↥({x}ᶜ : Set M) ⟶ TopCat.of M) :=
-      (TopCat.mono_iff_injective _).mpr Subtype.val_injective
-    have h3 : Mono ((TopCat.toSSet.map (TopCat.ofHom ⟨Subtype.val, continuous_subtype_val⟩ :
-        TopCat.of ↥({x}ᶜ : Set M) ⟶ TopCat.of M)).app (Opposite.op (SimplexCategory.mk n))) :=
+  let j : TopCat.of ↥({x}ᶜ : Set M) ⟶ TopCat.of M :=
+    TopCat.ofHom ⟨Subtype.val, continuous_subtype_val⟩
+  have hj : Mono j := (TopCat.mono_iff_injective _).mpr Subtype.val_injective
+  have hmono : Mono ((((singularChainComplexFunctor AddCommGrpCat).obj
+      (AddCommGrpCat.of ℤ)).map j).f 2) := by
+    have hs : Mono ((TopCat.toSSet.map j).app (Opposite.op (SimplexCategory.mk 2))) :=
       inferInstance
     exact (sigmaConst.obj (AddCommGrpCat.of ℤ)).map_mono _
   exact OMA.PoincareLiftCycle.lift_cycle _ _ _
-    ((AddCommGrpCat.mono_iff_injective _).mp (hmono 2)) z c hc
+    ((AddCommGrpCat.mono_iff_injective _).mp hmono) z c hc

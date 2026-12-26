@@ -5,6 +5,7 @@ import Mathlib.Tactic
 
 open OMA.S_oeis_a113023 Finset
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/9c5522d70682033df4003d666a402ebddf9b933f/proofs/oeis-a113023.lean
 namespace DecimalSuffixes
 
 lemma two_generator (s : ℕ) :
@@ -24,7 +25,7 @@ lemma two_generator (s : ℕ) :
   have hp : orderOf (x ^ 4) = 5 ^ s := by
     have h := ZMod.orderOf_one_add_mul_prime (p := 5) (by decide) (by decide)
       3 (by decide) s
-    convert h using 2 <;> norm_num [x, M]
+    convert h using 2; norm_num [x, M]
   have hpow : 5 ^ s ∣ orderOf x := hp ▸ orderOf_pow_dvd (x := x) 4
   have hf : (4 : ℕ) ∣ orderOf x := by
     have hdvd : 5 ∣ M := dvd_pow_self 5 (by omega : s + 1 ≠ 0)
@@ -36,10 +37,7 @@ lemma two_generator (s : ℕ) :
       · intro k hk hk0
         interval_cases k <;> decide
     have h := orderOf_map_dvd f.toMonoidHom x
-    rw [show f.toMonoidHom x = (2 : ZMod 5) by
-      change f 2 = 2
-      rw [show (2 : ZMod M) = 1 + 1 by ring, map_add, map_one]
-      norm_num] at h
+    rw [show f.toMonoidHom x = (2 : ZMod 5) by change f 2 = 2; exact map_ofNat f 2] at h
     rwa [hfour] at h
   exact Nat.dvd_antisymm hd (((by decide : Nat.Coprime 4 5).pow_right s).mul_dvd_of_dvd_of_dvd hf hpow)
 
@@ -118,9 +116,17 @@ lemma card_good (d b : ℕ) (hc : Nat.Coprime 5 d) :
   simp only [mem_filter] at hm ⊢
   exact ⟨hm.1, hm.2.1, (dvd_mul_left d 5).trans hm.2.2⟩
 
-lemma end_div (z d q : ℕ) (lo : q*d < z) (hi : z ≤ (q+1)*d) :
-    (z-1)/d = q := by
-  exact Nat.div_eq_of_lt_le (by omega) (by omega)
+/-- Cancel a common scale from an exclusive upper endpoint. -/
+lemma scaled (x y z : ℕ) (hz : 0 < z) :
+    (x*z-1)/(y*z) = (x-1)/y := by
+  rw [mul_comm y, ← Nat.div_div_eq_div_mul]
+  congr 1
+  cases x with
+  | zero => simp
+  | succ x =>
+    rw [Nat.succ_mul, Nat.add_sub_assoc hz, Nat.mul_comm x, Nat.mul_add_div hz,
+      Nat.div_eq_of_lt (by omega : z-1 < z)]
+    simp
 
 end DecimalSuffixes
 
@@ -133,32 +139,25 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a113023.main := by
   let D := 2 ^ (t+2)
   let L := 10 ^ (t+1)
   let U := 10 ^ (t+2)
-  have hL : 0 < L := by dsimp [L]; positivity
-  have hU : L ≤ U := by dsimp [L, U]; rw [pow_succ 10 (t+1)]; omega
+  have hL : 0 < L := by positivity
+  have hU : L ≤ U := Nat.pow_le_pow_right (by decide) (by omega)
   have he : terms (t+2) = good D (U-1) \ good D (L-1) := by
     ext m
     simp only [terms, good, mem_filter, mem_Ico, mem_sdiff, mem_range]
-    change ((L ≤ m ∧ m < U) ∧ occurs (t+2) m) ↔
-      (m < U-1+1 ∧ m ≠ 0 ∧ D ∣ m ∧ ¬5 ∣ m) ∧ ¬(m < L-1+1 ∧ m ≠ 0 ∧ D ∣ m ∧ ¬5 ∣ m)
+    change (L ≤ m ∧ m < U) ∧ _ ↔ _
     by_cases hh : L ≤ m ∧ m < U
     · rw [criterion _ _ (by omega) hh.1 hh.2]
-      dsimp only [D]
+      unfold D
       omega
     · omega
-  have hsub : good D (L-1) ⊆ good D (U-1) := by
-    intro m h
-    simp only [good, mem_filter, mem_range] at h ⊢
-    exact ⟨by omega, h.2⟩
+  have hsub : good D (L-1) ⊆ good D (U-1) := filter_subset_filter _ (range_mono (by omega))
   have hc : Nat.Coprime 5 D := (by decide : Nat.Coprime 5 2).pow_right _
   rw [he, card_sdiff_of_subset hsub, card_good _ _ hc, card_good _ _ hc]
   obtain ⟨w, hw⟩ : Odd (5 ^ t) := (by decide : Odd 5).pow
-  have hR : 0 < 2 ^ t := by positivity
-  have hL' : L = 10 * 2^t * (2*w+1) := by dsimp [L]; rw [pow_succ, show (10:ℕ) = 2*5 by decide, mul_pow, hw]; ring
-  have hU' : U = 100 * 2^t * (2*w+1) := by dsimp [U]; rw [pow_add, show (10:ℕ) = 2*5 by decide, mul_pow, hw]; ring
-  have hD : D = 4 * 2^t := by dsimp [D]; rw [pow_add]; ring
-  rw [end_div U D (50*w+24) (by rw [hU', hD]; nlinarith) (by rw [hU', hD]; nlinarith),
-    end_div U (5*D) (10*w+4) (by rw [hU', hD]; nlinarith) (by rw [hU', hD]; nlinarith),
-    end_div L D (5*w+2) (by rw [hL', hD]; nlinarith) (by rw [hL', hD]; nlinarith),
-    end_div L (5*D) w (by rw [hL', hD]; nlinarith) (by rw [hL', hD]; nlinarith)]
-  simp only [Nat.add_sub_cancel, hw]
+  have ten (a : ℕ) : 10^(t+a) = (10^a*5^t)*2^t := by
+    rw [pow_add, show 10^t = 5^t*2^t by rw [← mul_pow]; rfl]
+    ring
+  dsimp only [U,L,D]
+  rw [ten 2, ten 1, show 2^(t+2) = 4*2^t by rw [pow_add,mul_comm]; rfl, ←mul_assoc 5]
+  simp (disch := positivity) only [scaled, Nat.add_sub_cancel, hw]
   omega

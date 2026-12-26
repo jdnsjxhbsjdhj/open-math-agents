@@ -19,20 +19,17 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R2_H1_R1_H1_R4_H1_R3_H2_R1.H1 :=
     · refine ⟨W, subset_rfl, D, subset_rfl, ?_, fun u _ p hp _ => hp, hall⟩
       have : (0 : ℝ) ≤ t * W.card := by positivity
       linarith
-    · push_neg at hall
+    · push Not at hall
       obtain ⟨p0, hp0, hlow⟩ := hall
       obtain ⟨V, hV, E, hE, hcard, hclose, hdeg⟩ :=
         ih (W.erase p0) (Finset.erase_ssubset hp0) (D.filter fun u => ¬ I u p0)
       refine ⟨V, hV.trans (Finset.erase_subset _ _), E, hE.trans (Finset.filter_subset _ _), ?_, ?_,
         hdeg⟩
       · have hsplit := Finset.card_filter_add_card_filter_not (s := D) (fun u => I u p0)
-        have hW := Finset.card_erase_of_mem hp0
         have hWpos : 1 ≤ W.card := Finset.card_pos.2 ⟨p0, hp0⟩
+        rw [Finset.card_erase_of_mem hp0, Nat.cast_sub hWpos, Nat.cast_one] at hcard
         have h1 : (D.card : ℝ) = ((D.filter (fun u => I u p0)).card : ℝ) +
             ((D.filter fun u => ¬ I u p0).card : ℝ) := by exact_mod_cast hsplit.symm
-        have h2 : ((W.erase p0).card : ℝ) = (W.card : ℝ) - 1 := by
-          rw [hW, Nat.cast_sub hWpos, Nat.cast_one]
-        rw [h2] at hcard
         nlinarith
       · intro u hu p hp hI
         by_cases hpp : p = p0

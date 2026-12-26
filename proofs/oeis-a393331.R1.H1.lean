@@ -28,13 +28,11 @@ theorem OMA.solution : OMA.R_oeis_a393331_R1.H1 := by
   intro k hk
   set l := Nat.digits 10 (2 ^ k) with hldef
   have hS : ∑ d ∈ Finset.range 10, (proportion k d - 1 / 10) ^ 2 = 0 := by
-    have h0 : Real.sqrt (∑ d ∈ Finset.range 10, (proportion k d - 1 / 10) ^ 2) = 0 := hk
     have hnn : 0 ≤ ∑ d ∈ Finset.range 10, (proportion k d - 1 / 10) ^ 2 :=
-      Finset.sum_nonneg (fun d _ => sq_nonneg _)
-    have := (Real.sqrt_eq_zero hnn).mp h0
-    exact this
+      Finset.sum_nonneg fun d _ => sq_nonneg _
+    exact (Real.sqrt_eq_zero hnn).mp hk
   have hterm : ∀ d ∈ Finset.range 10, (proportion k d - 1 / 10) ^ 2 = 0 :=
-    (Finset.sum_eq_zero_iff_of_nonneg (fun d _ => sq_nonneg _)).mp hS
+    (Finset.sum_eq_zero_iff_of_nonneg fun d _ => sq_nonneg _).mp hS
   have hLpos : 0 < l.length := by
     rw [hldef, Nat.length_digits 10 (2 ^ k) (by norm_num) (by positivity)]
     omega
@@ -50,10 +48,8 @@ theorem OMA.solution : OMA.R_oeis_a393331_R1.H1 := by
     rw [div_eq_iff hL] at h1
     have : ((10 * l.count d : ℕ) : ℝ) = (l.length : ℝ) := by push_cast; linarith
     exact_mod_cast this
-  have hsum : l.sum = ∑ d ∈ Finset.range 10, d * l.count d :=
-    sum_eq_count_sum l (fun x hx => Nat.digits_lt_base (by norm_num) hx)
   have h10 : 10 * l.sum = 45 * l.length := by
-    rw [hsum, Finset.mul_sum]
+    rw [sum_eq_count_sum l (fun x hx => Nat.digits_lt_base (by norm_num) hx), Finset.mul_sum]
     simp only [Finset.sum_range_succ, Finset.sum_range_zero]
     have := hcount 0 (by norm_num)
     have := hcount 1 (by norm_num)
@@ -66,10 +62,12 @@ theorem OMA.solution : OMA.R_oeis_a393331_R1.H1 := by
     have := hcount 8 (by norm_num)
     have := hcount 9 (by norm_num)
     nlinarith
-  have h0 := hcount 0 (by norm_num)
-  have h9 : 9 ∣ l.sum := by omega
+  have h9 : 9 ∣ l.sum := by
+    have h0 := hcount 0 (by norm_num)
+    omega
   have hmod : 2 ^ k ≡ l.sum [MOD 9] := Nat.modEq_nine_digits_sum (2 ^ k)
-  have h92 : 9 ∣ 2 ^ k := (Nat.modEq_zero_iff_dvd.mp (hmod.trans (Nat.modEq_zero_iff_dvd.mpr h9)))
-  have h32 : 3 ∣ 2 ^ k := (by norm_num : (3:ℕ) ∣ 9).trans h92
-  have := (Nat.prime_three.dvd_of_dvd_pow h32)
+  have h92 : 9 ∣ 2 ^ k :=
+    (Nat.modEq_zero_iff_dvd.mp (hmod.trans (Nat.modEq_zero_iff_dvd.mpr h9)))
+  have h32 : 3 ∣ 2 ^ k := (by norm_num : (3 : ℕ) ∣ 9).trans h92
+  have := Nat.prime_three.dvd_of_dvd_pow h32
   omega

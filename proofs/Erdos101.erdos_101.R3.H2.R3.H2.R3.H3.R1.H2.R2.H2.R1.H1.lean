@@ -21,50 +21,39 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R3_H2_R3_H3_R1_H2_R2_H2_R1
   intro T B hT _ _ hBT _ _ W hW _ Δ
   by_cases hemp : T \ B = ∅
   · rw [hemp, Finset.sum_empty, mul_zero]
-    have hpos : 0 < T.card ^ 5 := pow_pos (by omega) 5
+    exact Nat.mul_pos (by decide) (pow_pos (by omega) 5)
+  obtain ⟨p, hp⟩ := Finset.nonempty_iff_ne_empty.mpr hemp
+  obtain ⟨_, a, ha, _⟩ := hW p hp
+  have hr : (T \ B).card < T.card := by
+    have := Finset.card_pos.mpr (show B.Nonempty from ⟨a, ha⟩)
+    rw [Finset.card_sdiff_of_subset hBT]
     omega
-  · obtain ⟨p₀, hp₀⟩ := Finset.nonempty_iff_ne_empty.mpr hemp
-    obtain ⟨_, a₀, ha₀, _⟩ := hW p₀ hp₀
-    have hBpos : 0 < B.card := Finset.card_pos.mpr ⟨a₀, ha₀⟩
-    have hr_lt : (T \ B).card < T.card := by
-      rw [Finset.card_sdiff_of_subset hBT]
-      omega
-    have hdeg : ∀ v ∈ T \ B, 4 * (Δ.filter (fun s => v ∈ s)).card ^ 2 ≤ T.card ^ 4 := by
-      intro v hv
-      have hcard_le : (Δ.filter (fun s => v ∈ s)).card ≤ (((T \ B).erase v).powersetCard 2).card := by
-        refine Finset.card_le_card_of_injOn (fun s => s.erase v) ?_ ?_
-        · intro s hs
-          rw [Finset.mem_coe, Finset.mem_filter] at hs
-          have hs3 : s ∈ (T \ B).powersetCard 3 := (Finset.mem_filter.mp hs.1).1
-          obtain ⟨hs_sub, hs_card⟩ := Finset.mem_powersetCard.mp hs3
-          rw [Finset.mem_coe, Finset.mem_powersetCard]
-          exact ⟨Finset.erase_subset_erase v hs_sub,
-            by rw [Finset.card_erase_of_mem hs.2, hs_card]⟩
-        · intro s₁ hs₁ s₂ hs₂ heq
-          dsimp only at heq
-          rw [Finset.mem_coe, Finset.mem_filter] at hs₁ hs₂
-          rw [← Finset.insert_erase hs₁.2, ← Finset.insert_erase hs₂.2, heq]
-      rw [Finset.card_powersetCard, Finset.card_erase_of_mem hv, Nat.choose_two_right] at hcard_le
-      have h2d : 2 * (Δ.filter (fun s => v ∈ s)).card ≤ T.card ^ 2 := by
-        calc 2 * (Δ.filter (fun s => v ∈ s)).card
-            ≤ 2 * (((T \ B).card - 1) * ((T \ B).card - 1 - 1) / 2) :=
-              Nat.mul_le_mul_left 2 hcard_le
-          _ ≤ ((T \ B).card - 1) * ((T \ B).card - 1 - 1) := Nat.mul_div_le _ 2
-          _ ≤ T.card * T.card := Nat.mul_le_mul (by omega) (by omega)
-          _ = T.card ^ 2 := (sq T.card).symm
-      calc 4 * (Δ.filter (fun s => v ∈ s)).card ^ 2
-          = (2 * (Δ.filter (fun s => v ∈ s)).card) ^ 2 := by ring
-        _ ≤ (T.card ^ 2) ^ 2 := Nat.pow_le_pow_left h2d 2
-        _ = T.card ^ 4 := by ring
-    have hsum : 4 * ∑ v ∈ T \ B, (Δ.filter (fun s => v ∈ s)).card ^ 2 < T.card ^ 5 := by
-      calc 4 * ∑ v ∈ T \ B, (Δ.filter (fun s => v ∈ s)).card ^ 2
-          = ∑ v ∈ T \ B, 4 * (Δ.filter (fun s => v ∈ s)).card ^ 2 := Finset.mul_sum ..
-        _ ≤ ∑ _v ∈ T \ B, T.card ^ 4 := Finset.sum_le_sum hdeg
-        _ = (T \ B).card * T.card ^ 4 := by rw [Finset.sum_const, smul_eq_mul]
-        _ < T.card * T.card ^ 4 := Nat.mul_lt_mul_of_pos_right hr_lt (pow_pos (by omega) 4)
-        _ = T.card ^ 5 := by ring
-    have hc36 : c ^ 2 ≤ 36 := by nlinarith
-    calc c ^ 2 * ∑ v ∈ T \ B, (Δ.filter (fun s => v ∈ s)).card ^ 2
-        ≤ 36 * ∑ v ∈ T \ B, (Δ.filter (fun s => v ∈ s)).card ^ 2 := Nat.mul_le_mul_right _ hc36
-      _ = 9 * (4 * ∑ v ∈ T \ B, (Δ.filter (fun s => v ∈ s)).card ^ 2) := by ring
-      _ < 9 * T.card ^ 5 := Nat.mul_lt_mul_of_pos_left hsum (by decide)
+  have hdeg : ∀ v ∈ T \ B, 4 * (Δ.filter (fun s => v ∈ s)).card ^ 2 ≤ T.card ^ 4 := by
+    intro v hv
+    have hd : (Δ.filter (fun s => v ∈ s)).card ≤ (((T \ B).erase v).powersetCard 2).card := by
+      refine Finset.card_le_card_of_injOn (fun s => s.erase v) ?_ ?_
+      · intro s hs
+        rw [Finset.mem_coe, Finset.mem_filter] at hs
+        obtain ⟨hsub, hcard⟩ := Finset.mem_powersetCard.mp (Finset.mem_filter.mp hs.1).1
+        exact Finset.mem_powersetCard.mpr ⟨Finset.erase_subset_erase v hsub,
+          by rw [Finset.card_erase_of_mem hs.2, hcard]⟩
+      · intro s hs t ht heq
+        dsimp only at heq
+        rw [Finset.mem_coe, Finset.mem_filter] at hs ht
+        rw [← Finset.insert_erase hs.2, ← Finset.insert_erase ht.2, heq]
+    rw [Finset.card_powersetCard, Finset.card_erase_of_mem hv, Nat.choose_two_right] at hd
+    have h2 : 2 * (Δ.filter (fun s => v ∈ s)).card ≤ T.card ^ 2 := by
+      rw [sq]
+      exact (Nat.mul_le_mul_left 2 hd).trans ((Nat.mul_div_le _ 2).trans
+        (Nat.mul_le_mul (by omega) (by omega)))
+    have h := Nat.pow_le_pow_left h2 2
+    rw [mul_pow, ← pow_mul] at h
+    exact h
+  have hc : c ^ 2 ≤ 9 * 4 := Nat.pow_le_pow_left hc6 2
+  refine lt_of_le_of_lt (Nat.mul_le_mul_right _ hc) ?_
+  rw [mul_assoc]
+  refine Nat.mul_lt_mul_of_pos_left ?_ (by decide)
+  rw [Finset.mul_sum]
+  refine lt_of_le_of_lt (Finset.sum_le_sum hdeg) ?_
+  rw [Finset.sum_const, smul_eq_mul, pow_succ' T.card 4]
+  exact Nat.mul_lt_mul_of_pos_right hr (pow_pos (by omega) 4)

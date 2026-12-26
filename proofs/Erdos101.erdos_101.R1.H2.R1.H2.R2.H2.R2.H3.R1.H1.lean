@@ -6,11 +6,11 @@ import Mathlib
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R2_H2_R2_H3_R1.H1 := by
   intro X Y B hB
   classical
-  have hsub : B ⊆ (X ×ˢ Y).image (fun q : EuclideanSpace ℝ (Fin 2) × EuclideanSpace ℝ (Fin 2) => line[ℝ, q.1, q.2]) := by
-    intro L hL
-    obtain ⟨x, hx, y, hy, he⟩ := hB L hL
-    exact Finset.mem_image.mpr ⟨(x, y), Finset.mem_product.mpr ⟨hx, hy⟩, he⟩
-  calc B.card ≤ ((X ×ˢ Y).image (fun q : EuclideanSpace ℝ (Fin 2) × EuclideanSpace ℝ (Fin 2) => line[ℝ, q.1, q.2])).card :=
-        Finset.card_le_card hsub
+  calc
+    B.card ≤ ((X ×ˢ Y).image (fun q => line[ℝ, q.1, q.2])).card := by
+      apply Finset.card_le_card
+      intro L hL
+      obtain ⟨x, hx, y, hy, he⟩ := hB L hL
+      exact Finset.mem_image.mpr ⟨(x, y), Finset.mem_product.mpr ⟨hx, hy⟩, he⟩
     _ ≤ (X ×ˢ Y).card := Finset.card_image_le
     _ = X.card * Y.card := Finset.card_product X Y

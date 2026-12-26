@@ -12,14 +12,13 @@ theorem OMA.solution : OMA.R_oeis_a337455_R1.H1 := by
   rintro ⟨C, N, hCN⟩
   let M : ℕ := (Finset.range N).sup OMA.S_oeis_a337455.a
   refine ⟨((C + M : ℕ) : ℝ), fun n hn => ?_⟩
-  have hnat : OMA.S_oeis_a337455.a n ≤ (C + M) * n := by
+  have h : OMA.S_oeis_a337455.a n ≤ (C + M) * n := by
     by_cases hN : N ≤ n
     · exact (hCN n hN).trans (Nat.mul_le_mul_right n (Nat.le_add_right C M))
-    · have hlt : n < N := Nat.lt_of_not_ge hN
-      have hleM : OMA.S_oeis_a337455.a n ≤ M :=
-        Finset.le_sup (f := OMA.S_oeis_a337455.a) (Finset.mem_range.mpr hlt)
-      calc OMA.S_oeis_a337455.a n ≤ M := hleM
-        _ = M * 1 := (Nat.mul_one M).symm
-        _ ≤ M * n := Nat.mul_le_mul_left M hn
+    · calc
+        OMA.S_oeis_a337455.a n ≤ M := by
+          simpa [M] using Finset.le_sup (f := OMA.S_oeis_a337455.a)
+            (Finset.mem_range.mpr (Nat.lt_of_not_ge hN))
+        _ ≤ M * n := by simpa using Nat.mul_le_mul_left M hn
         _ ≤ (C + M) * n := Nat.mul_le_mul_right n (Nat.le_add_left M C)
-  simpa only [Nat.cast_mul] using (Nat.cast_le (α := ℝ)).mpr hnat
+  exact_mod_cast h

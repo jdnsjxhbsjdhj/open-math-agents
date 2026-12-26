@@ -13,8 +13,7 @@ private theorem primeCounting_le_self (n : ℕ) : primeCounting n ≤ n := by
 
 theorem OMA.solution : OMA.R_oeis_a002385_R1_H2_R1.H1 := by
   intro p hp100 hpp hpq ho1 ho2 hne
-  have hle : (digits 10 p.primeCounting).length ≤ (digits 10 p).length :=
-    le_length_digits_le 10 (primeCounting p) p (primeCounting_le_self p)
+  have hle := le_length_digits_le 10 (primeCounting p) p (primeCounting_le_self p)
   obtain ⟨k, hk⟩ := ho1
   obtain ⟨l, hl⟩ := ho2
   omega

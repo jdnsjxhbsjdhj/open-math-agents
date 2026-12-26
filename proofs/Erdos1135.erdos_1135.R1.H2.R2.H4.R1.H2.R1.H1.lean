@@ -94,28 +94,22 @@ private lemma small_cert :
 theorem OMA.solution : OMA.R_Erdos1135_erdos_1135_R1_H2_R2_H4_R1_H2_R1.H1 := by
   constructor
   · intro n hn
-    have hcert := of_decide_eq_true (List.all_eq_true.mp elim_cert (n % 65536) hn)
-    obtain ⟨_hrpos, hp1, hp2⟩ := hcert
-    have hdvd : 2 ^ 16 ∣ 65536 := by decide
-    have haff := T_affine_iter 16 65536 (n % 65536) (n / 65536) hdvd
-    have hdiv : 65536 * (n / 65536) + n % 65536 = n := Nat.div_add_mod n 65536
-    rw [hdiv] at haff
-    have hltT : T^[16] n < n := by
+    obtain ⟨_, hp, _⟩ := of_decide_eq_true (List.all_eq_true.mp elim_cert (n % 65536) hn)
+    have haff := T_affine_iter 16 65536 (n % 65536) (n / 65536) (by decide)
+    rw [Nat.div_add_mod n 65536] at haff
+    have hlt : T^[16] n < n := by
       rw [haff]
-      have hmul : (stepTAffine^[16] (65536, n % 65536)).1 * (n / 65536) ≤ 65536 * (n / 65536) :=
-        Nat.mul_le_mul_right _ (le_of_lt hp1)
+      have hmul := Nat.mul_le_mul_right (n / 65536) (le_of_lt hp)
       omega
     obtain ⟨k, hk⟩ := OMA.R_Erdos1135_erdos_1135_R1.accelerated_iterate T (fun _ => rfl) n 16
-    exact ⟨k, by rw [hk]; exact hltT⟩
-  · intro n hn hlt h9 hL _hE32
+    exact ⟨k, by rw [hk]; exact hlt⟩
+  · intro n hn _ h9 hL _
     have hq : n / 8192 ∈ ([0, 1] : List ℕ) := by
       have : n / 8192 < 2 := by omega
       interval_cases n / 8192 <;> simp
     have hrow := List.all_eq_true.mp small_cert (n / 8192) hq
     have hcell := of_decide_eq_true (List.all_eq_true.mp hrow (n % 8192) hL)
-    have hdiv : 8192 * (n / 8192) + n % 8192 = n := Nat.div_add_mod n 8192
-    rw [hdiv] at hcell
-    have hscan : scanT 90 n n = true := hcell hn h9
-    obtain ⟨m, hm⟩ := scanT_sound 90 n n hscan
+    rw [Nat.div_add_mod n 8192] at hcell
+    obtain ⟨m, hm⟩ := scanT_sound 90 n n (hcell hn h9)
     obtain ⟨k, hk⟩ := OMA.R_Erdos1135_erdos_1135_R1.accelerated_iterate T (fun _ => rfl) n m
     exact ⟨k, by rw [hk]; exact hm⟩

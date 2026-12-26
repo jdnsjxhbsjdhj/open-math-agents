@@ -1,6 +1,13 @@
 import FormalConjectures.ErdosProblems.«1084»
 
-/-! Order the points lexicographically and charge each unit pair to its smaller endpoint `p`.
+/-!
+First formal proof: Genbox, upstream PR #52.
+https://github.com/lefttosolve2/open-math-agents/pull/52
+This replaces Vigants's accepted lexicographic proof (PR #138760), retaining
+its geometric argument and replacing its sector helper by direct case analysis.
+https://github.com/lefttosolve2/open-math-agents/pull/138760
+
+Order the points lexicographically and charge each unit pair to its smaller endpoint `p`.
 The differences `q - p` then lie in a half-open half circle `x ≥ 0`, `y > -1`, which is cut into
 three sectors by `⌈y - 1/2⌉ ∈ {-1, 0, 1}`. Two 1-separated unit neighbours of `p` cannot share a
 sector: if `x ≤ z` then `1 - y² + yw ≤ xz + yw ≤ 1/2`, but `y(y - w) < 1/2` within a sector. The
@@ -16,6 +23,7 @@ from it: the unit-distance graph and the degree-sum formula. -/
 open scoped EuclideanGeometry
 open Finset
 
+set_option maxHeartbeats 1000000 in
 theorem OMA.solution : type_of% @Erdos1084.erdos_1084.variants.easy_upper_d2 := by
   intro n hn
   refine (ciSup_le' fun S ↦ ciSup_le' fun c ↦ ciSup_le' fun h ↦ ?_ : _ ≤ (n - 1) * 3).trans_lt (by omega)
@@ -47,10 +55,9 @@ theorem OMA.solution : type_of% @Erdos1084.erdos_1084.variants.easy_upper_d2 := 
     have := h Q R fun H ↦ o (H ▸ rfl)
     simp [edist_dist, D] at this i
     rw [Int.ceil_eq_iff] at f j
-    have K (y w : ℝ) (_ : -1 < y) (_ : y ^ 2 ≤ 1) (f : k - 1 < y - 1 / 2 ∧ y - 1 / 2 ≤ k)
-        (j : k - 1 < w - 1 / 2 ∧ w - 1 / 2 ≤ k) : y * (y - w) < 1 / 2 := by
-      obtain ⟨-, i, _⟩ := i
-      interval_cases k <;> norm_num at f j <;> nlinarith
-    rcases le_total (q 0 - p 0) (r 0 - p 0) with s | s
-    · nlinarith only [this, e, g, mul_nonneg x (sub_nonneg.2 s), K _ _ y (by nlinarith) f j]
-    · nlinarith only [this, e, g, mul_nonneg z (sub_nonneg.2 s), K _ _ w (by nlinarith) j f]
+    obtain ⟨-, i, _⟩ := i
+    interval_cases k <;> norm_num at f j
+    all_goals
+      rcases le_total (q 0 - p 0) (r 0 - p 0) with s | s
+      · nlinarith only [this, e, g, f, j, y, mul_nonneg x (sub_nonneg.2 s)]
+      · nlinarith only [this, e, g, f, j, w, mul_nonneg z (sub_nonneg.2 s)]

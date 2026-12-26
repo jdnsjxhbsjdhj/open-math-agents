@@ -1,0 +1,15 @@
+{
+  "id": "superpermutation-nine-symbol-minimum",
+  "title": "Minimum length of a nine-symbol superpermutation",
+  "statement": "Let $A=\\{0,1,2,3,4,5,6,7,8\\}$. Determine the shortest length of a finite word over $A$ in which every ordering of the nine symbols occurs as a contiguous block. An ordering may occur more than once. This is the nine-symbol problem tracked by Jay Pantone's Superpermutation Almanac.",
+  "why_open": "The Almanac lists 408,470 as a lower bound, from William Echols's Lean proof checked with native_decide, and 408,689 as an upper bound, from Echols's explicit word W-0270. The resulting interval still contains 220 possible integer lengths. The existing wp-superpermutation theorem proves a uniform improvement over Egan's upper bound, leaving the exact nine-symbol minimum open.",
+  "references": [
+    "https://superpermutations.com/n/9",
+    "https://superpermutations.com/b/45",
+    "https://superpermutations.com/w/W-0270"
+  ],
+  "fields": [
+    "Combinatorics"
+  ],
+  "proposer": "rpinho"
+}

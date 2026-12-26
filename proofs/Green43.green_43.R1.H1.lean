@@ -63,11 +63,7 @@ theorem OMA.solution : OMA.R_Green43_green_43_R1.H1 := by
     congr 1
     apply Finset.filter_congr
     intro n _
-    constructor
-    · rintro ⟨p, hp, h1, h2, h3⟩
-      exact ⟨p, hp, (OMA.B1Green43.E1 N p).mp h1, (OMA.B1Green43.E2 N p).mp h2, h3⟩
-    · rintro ⟨p, hp, h1, h2, h3⟩
-      exact ⟨p, hp, (OMA.B1Green43.E1 N p).mpr h1, (OMA.B1Green43.E2 N p).mpr h2, h3⟩
+    simp only [OMA.B1Green43.E1, OMA.B1Green43.E2]
   show (N : ℝ) ^ (1 - ε) ≤
     (Green43.sievedCard N a ((N : ℝ) ^ (0.51 : ℝ)) (2 * (N : ℝ) ^ (0.51 : ℝ)) : ℝ)
   rw [hcard]

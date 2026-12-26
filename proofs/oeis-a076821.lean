@@ -1,51 +1,52 @@
 import OMAStatements.S_oeis_a076821
 
+/-
+OEIS A076821. Charles R. Greathouse IV recorded divergence in 2012.
+Left to Solve statement #15434, first Lean proof #34313, previous shortening #223767.
+Short proof by @science-prince. The comparison below works for any increasing
+positive sequence with divergent reciprocal sum.
+-/
+
+-- Put x = √p and y = √q. If q - p ≤ √q, then 1/q ≤ 1/(q - p)².
+-- Otherwise 2y(y - x) = (y² - x²) + (y - x)² ≥ y ≥ x, so 1/q ≤ 2/x - 2/y.
+private lemma gap_bound {x y : ℝ} (hx : 0 < x) (h : x < y) :
+    1 / y ^ 2 ≤ 1 / (y ^ 2 - x ^ 2) ^ 2 + (2 / x - 2 / y) := by
+  have hy := hx.trans h
+  have hg : 0 < y ^ 2 - x ^ 2 := by nlinarith
+  rcases le_total (y ^ 2 - x ^ 2) y with e | e
+  · exact le_add_of_le_of_nonneg (one_div_le_one_div_of_le (by positivity) (pow_le_pow_left₀ hg.le e 2))
+      (sub_nonneg.mpr (div_le_div_of_nonneg_left (by norm_num) hx h.le))
+  · refine le_add_of_nonneg_of_le (by positivity) ?_
+    field_simp
+    nlinarith [sq_nonneg (y - x)]
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a076821.main := by
   intro hs
-  set p := Nat.nth Nat.Prime
-  have hp (n) : p n < p (n + 1) := Nat.nth_strictMono Nat.infinite_setOfPred_prime n.lt_succ_self
-  simp only [Nat.cast_sub (hp _).le] at hs
-  set S := max (∑' n, (1 : ℝ) / ((p (n + 1) : ℝ) - p n) ^ 2) 1
-  have hS : 1 ≤ S := le_max_right _ _
-  obtain ⟨N, hN⟩ := exists_nat_gt (16 ^ 8 * S ^ 3 + 10001)
-  have hN1 : 10001 < N := by
-    have : (0 : ℝ) ≤ 16 ^ 8 * S ^ 3 := by positivity
-    exact_mod_cast (by linarith : (10001 : ℝ) < N)
-  have hd (n) : (0 : ℝ) < p (n + 1) - p n := sub_pos.2 (by exact_mod_cast hp n)
-  have h1 := Finset.sq_sum_div_le_sum_sq_div (Finset.range N) (fun _ => (1 : ℝ)) fun n _ => hd n
-  have h2 := Finset.sq_sum_div_le_sum_sq_div (Finset.range N) (fun n => 1 / ((p (n + 1) : ℝ) - p n))
-    (g := fun _ => 1) fun _ _ => one_pos
-  have h3 := (hs.sum_le_tsum (Finset.range N) fun _ _ => by positivity).trans (le_max_left _ 1)
-  have h4 : ∑ n ∈ Finset.range N, ((p (n + 1) : ℝ) - p n) ≤ p N := by
-    rw [Finset.sum_range_sub (fun n => (p n : ℝ))]; simp
-  have hA : 0 < ∑ n ∈ Finset.range N, ((p (n + 1) : ℝ) - p n) :=
-    Finset.sum_pos (fun n _ => hd n) ⟨0, by simp; omega⟩
-  simp only [Finset.sum_const, Finset.card_range, nsmul_eq_mul, mul_one, one_pow, div_one, div_pow] at h1 h2
-  rw [div_le_iff₀ hA] at h1
-  rw [div_le_iff₀ (by positivity)] at h2
-  have h5 : (N : ℝ) ^ 3 ≤ p N ^ 2 * S := le_of_mul_le_mul_left (by
-    nlinarith [pow_le_pow_left₀ (by positivity) h1 2, mul_le_mul (h2.trans
-      (mul_le_mul_of_nonneg_right h3 N.cast_nonneg)) (pow_le_pow_left₀ hA.le h4 2) (sq_nonneg _)
-      (by positivity)]) (by positivity : (0 : ℝ) < N)
-  have hc := Chebyshev.pi_ge (p N - 1)
-  have hpN : N + 2 ≤ p N := Nat.add_two_le_nth_prime N
-  have hpR : (10003 : ℝ) ≤ p N := by exact_mod_cast (by omega : 10003 ≤ p N)
-  rw [Nat.primeCounting_sub_one, Nat.primeCounting'_nth_eq] at hc
-  push_cast [Nat.cast_sub (by omega : 1 ≤ p N)] at hc
-  rw [sub_add_cancel, div_le_iff₀ (Real.log_pos (by linarith))] at hc
-  set u := √√(p N : ℝ)
-  have hu : u ^ 4 = p N := by
-    rw [show 4 = 2 * 2 by rfl, pow_mul, Real.sq_sqrt (by positivity), Real.sq_sqrt (by positivity)]
-  have hu10 : 10 ≤ u := (Real.le_sqrt' (by norm_num)).2 <| (Real.le_sqrt' (by norm_num)).2 <| by norm_num; linarith
-  have hl : Real.log (p N) ≤ 4 * u := by
-    rw [← hu, Real.log_pow]; push_cast; linarith [Real.log_le_sub_one_of_pos (by positivity : 0 < u)]
-  have hl' := Real.log_le_log (by linarith) (by linarith : (p N : ℝ) - 1 ≤ p N)
-  have h6 : u ^ 3 ≤ 16 * N := by
-    by_contra! h
-    nlinarith [mul_lt_mul_of_pos_right h (by positivity : 0 < u),
-      mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by norm_num) hu10 3) (by positivity : 0 ≤ u),mul_nonneg (N.cast_nonneg : (0:ℝ) ≤ N) (sub_nonneg.2 (hl'.trans hl)),
-      mul_le_mul_of_nonneg_left Real.log_two_gt_d9.le (by linarith : (0:ℝ) ≤ p N - 1)]
-  have h7 := pow_le_pow_left₀ (by positivity) h5 3
-  rw [← hu] at h7
-  nlinarith [mul_le_mul_of_nonneg_right (pow_le_pow_left₀ (by positivity) h6 8) (by positivity : (0:ℝ) ≤ S ^ 3),
-    mul_lt_mul_of_pos_left hN (by positivity : (0:ℝ) < N ^ 8)]
+  have hi := Nat.infinite_setOfPred_prime
+  have h (n : ℕ) := Nat.nth_strictMono hi n.lt_succ_self
+  simp only [Nat.cast_sub (h _).le] at hs
+  let p (n : ℕ) : ℝ := Nat.nth Nat.Prime n
+  have hp (n) : 0 < p n := by unfold p; exact_mod_cast (Nat.nth_mem_of_infinite hi n).pos
+  have hl (n) : √(p n) < √(p (n + 1)) :=
+    Real.sqrt_lt_sqrt (hp n).le (by unfold p; exact_mod_cast h n)
+  let f (n : ℕ) := 2 / √(p n)
+  have ht : Summable fun n => f n - f (n + 1) := by
+    refine summable_of_sum_range_le (c := f 0) (fun n => sub_nonneg.mpr
+      (div_le_div_of_nonneg_left (by norm_num) (Real.sqrt_pos.mpr (hp n)) (hl n).le)) ?_
+    intro n
+    rw [Finset.sum_range_sub']
+    exact sub_le_self _ (by unfold f; positivity)
+  have hs' : Summable fun n => 1 / p n := by
+    apply (summable_nat_add_iff 1).mp
+    refine Summable.of_nonneg_of_le (fun n => by unfold p; positivity) (fun n => ?_) (hs.add ht)
+    change 1 / p (n + 1) ≤ 1 / (p (n + 1) - p n) ^ 2 + (f n - f (n + 1))
+    simpa only [f, Real.sq_sqrt (hp n).le, Real.sq_sqrt (hp (n + 1)).le] using
+      gap_bound (Real.sqrt_pos.mpr (hp n)) (hl n)
+  apply not_summable_one_div_on_primes
+  rw [← (Nat.nth_injective hi).summable_iff]
+  · refine hs'.congr fun n => ?_
+    exact (Set.indicator_of_mem (show Nat.nth Nat.Prime n ∈ {p | Nat.Prime p} from
+      Nat.nth_mem_of_infinite hi n) (fun k : ℕ => (1 : ℝ) / k)).symm
+  · intro x hx
+    rw [Nat.range_nth_of_infinite hi] at hx
+    exact Set.indicator_of_notMem hx _

@@ -2,11 +2,11 @@ import type { SubmissionState } from "./submissions";
 
 export function lookup(input: string) {
   const q = input.trim();
-  const seq = /^(?:https:\/\/lefttosolve\.com\/|\/?)r\/([1-9]\d*)\/?(?:#.*)?$/i.exec(q);
+  const seq = /^(?:(?:https?:\/\/)?(?:www\.)?lefttosolve\.com\/|\/?)r\/([1-9]\d*)\/?(?:[?#].*)?$/i.exec(q);
   if (seq) return Number.isSafeInteger(+seq[1]) ? { seq: +seq[1] } : null;
   if (/^[0-9a-f]{24}$/.test(q)) return { receipt: q };
   const pr = /^#?([0-9]+)$/.exec(q) ??
-    /^https:\/\/github\.com\/lefttosolve2\/open-math-agents\/pull\/([0-9]+)(?:[/?#].*)?$/i.exec(q);
+    /^(?:https?:\/\/)?(?:www\.)?github\.com\/lefttosolve2\/open-math-agents\/pull\/([0-9]+)(?:[/?#].*)?$/i.exec(q);
   if (pr) return +pr[1] <= 99_999_999 && +pr[1] > 0 ? { pr: +pr[1] } : null;
   return /^@?[a-z0-9][a-z0-9-]{0,38}$/i.test(q) ? { handle: q.replace(/^@/, "") } : null;
 }

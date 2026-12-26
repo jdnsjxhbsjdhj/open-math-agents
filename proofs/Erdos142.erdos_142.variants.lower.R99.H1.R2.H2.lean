@@ -3,7 +3,6 @@ import OMAReductions.R_Erdos142_erdos_142_variants_lower_R99_H1_R2
 /-!
 # Weighted averaging over shifts
 
-Step H2 of reduction R99.H1.R2 of Erdős 142 (reduction by @bennybuoy): for A ⊆ [1, N] and
 nonnegative weights w there are s, t and B ⊆ [1, N] such that every b in B has
 b + s = a + t for some a in A, and |A| · Σ_{n ≤ N} w(n) ≤ 2N · Σ_{b ∈ B} w(b).
 A double-counting lemma.
@@ -25,23 +24,23 @@ theorem wavg (N : ℕ) (A : Finset ℕ) (hN : 0 < N) (hA : A ⊆ Finset.Icc 1 N)
       (∀ b ∈ B, ∃ a ∈ A, b + s = a + t) ∧
       (A.card : ℝ) * (∑ n ∈ Finset.Icc 1 N, w n) ≤ (2 * (N : ℝ)) * ∑ b ∈ B, w b := by
   have key : ∀ b ∈ Finset.Icc 1 N,
-      ((Finset.range (2 * N)).filter (fun σ => ∃ a ∈ A, b + σ = a + N)).card = A.card := by
+      ((range (2 * N)).filter (fun σ => ∃ a ∈ A, b + σ = a + N)).card = A.card := by
     intro b hb
-    have hbb := Finset.mem_Icc.mp hb
-    apply Finset.card_bij (fun σ _ => b + σ - N)
+    have hbb := mem_Icc.1 hb
+    apply card_bij (fun σ _ => b + σ - N)
     · grind
     · grind
     · intro a ha
       refine ⟨a + N - b, ?_, ?_⟩
       · grind
       · omega
-  have hsum : ∑ σ ∈ Finset.range (2 * N),
+  have hsum : ∑ σ ∈ range (2 * N),
       ∑ b ∈ (Finset.Icc 1 N).filter (fun b => ∃ a ∈ A, b + σ = a + N), w b
       = (A.card : ℝ) * ∑ b ∈ Finset.Icc 1 N, w b := by
-    simp_rw [Finset.sum_filter]
-    rw [Finset.sum_comm, Finset.mul_sum]
-    refine Finset.sum_congr rfl (fun b hb => ?_)
-    rw [← Finset.sum_filter, Finset.sum_const, key b hb, nsmul_eq_mul]
+    simp_rw [sum_filter]
+    rw [sum_comm, mul_sum]
+    refine sum_congr rfl (fun b hb => ?_)
+    rw [← sum_filter, sum_const, key b hb, nsmul_eq_mul]
   by_contra h
   have hall : ∀ σ : ℕ, (2 * (N : ℝ)) *
       ∑ b ∈ (Finset.Icc 1 N).filter (fun b => ∃ a ∈ A, b + σ = a + N), w b
@@ -49,10 +48,10 @@ theorem wavg (N : ℕ) (A : Finset ℕ) (hN : 0 < N) (hA : A ⊆ Finset.Icc 1 N)
     intro σ
     by_contra hσ
     exact h ⟨σ, N, (Finset.Icc 1 N).filter (fun b => ∃ a ∈ A, b + σ = a + N),
-      Finset.filter_subset _ _, fun b hb => (Finset.mem_filter.mp hb).2, not_lt.mp hσ⟩
-  have hlt := Finset.sum_lt_sum_of_nonempty (s := Finset.range (2 * N))
-    (Finset.nonempty_range_iff.mpr (by omega)) (fun σ _ => hall σ)
-  rw [← Finset.mul_sum, hsum, Finset.sum_const, Finset.card_range, nsmul_eq_mul] at hlt
+      filter_subset _ _, fun b hb => (mem_filter.1 hb).2, not_lt.1 hσ⟩
+  have hlt := sum_lt_sum_of_nonempty (s := range (2 * N))
+    (nonempty_range_iff.2 (by omega)) (fun σ _ => hall σ)
+  rw [← mul_sum, hsum, sum_const, card_range, nsmul_eq_mul] at hlt
   push_cast at hlt
   exact lt_irrefl _ hlt
 

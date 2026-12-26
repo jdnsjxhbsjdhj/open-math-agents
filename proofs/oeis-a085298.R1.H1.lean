@@ -1,22 +1,9 @@
 import OMAReductions.R_oeis_a085298_R1
 
-/-!
-Step H1 of reduction R1 of A085298: the finite range p ≤ 19, with the explicit least exponents
-x = 1, 1, 1, 1, 1, 1, 1, 2 listed in the reduction (credit @Blueteeth0711):
-rev10 2 = 2, rev10 3 = 3, rev10 5 = 5, rev10 7 = 7, rev10 11 = 11, rev10 13 = 31,
-rev10 17 = 71, rev10 (19 ^ 2) = rev10 361 = 163.
--/
-
-open OMA.S_oeis_a085298 in
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/9ae139deef73d7ebde1195f6d2ed68705554498a/proofs/oeis-a085298.R1.H1.lean#L10-L21 (via LTS Wiki)
 theorem OMA.solution : OMA.R_oeis_a085298_R1.H1 := by
   intro p hp hle
-  interval_cases p <;> norm_num at hp
-  · exact ⟨1, le_rfl, by decide +kernel⟩
-  · exact ⟨1, le_rfl, by decide +kernel⟩
-  · exact ⟨1, le_rfl, by decide +kernel⟩
-  · exact ⟨1, le_rfl, by decide +kernel⟩
-  · exact ⟨1, le_rfl, by decide +kernel⟩
-  · exact ⟨1, le_rfl, by decide +kernel⟩
-  · exact ⟨1, le_rfl, by decide +kernel⟩
-  · exact ⟨2, by norm_num, by decide +kernel⟩
-
+  -- Only 19 needs a square. Reversing 361 gives the prime 163.
+  refine ⟨if p = 19 then 2 else 1, ?_⟩
+  revert hp
+  interval_cases p <;> decide +kernel

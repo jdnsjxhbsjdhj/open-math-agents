@@ -99,34 +99,30 @@ end OMA.R45H1Proof
 open OMA.R45H1Proof in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R45.H1 := by
   intro S B hB
-  refine ⟨?_, ?_⟩
+  constructor
   · intro O P Q ρ t hP hQ
     rw [lm, lm]
     linear_combination (1 - t) * hP + t * hQ
-  · intro O₁ O₂ O₃ ρ₁ ρ₂ ρ₃ hdet L₁₂ h12 L₂₃ h23 L₃₁ h31 U₁₂ V₁₂ U₂₃ V₂₃ U₃₁ V₃₁
-      hne12 hU12 hV12 pU12 pV12 hne23 hU23 hV23 pU23 pV23 hne31 hU31 hV31 pU31 pV31
-    have d12 : O₁ ≠ O₂ := by intro h; apply hdet; subst h; ring
-    have d23 : O₂ ≠ O₃ := by intro h; apply hdet; subst h; ring
-    have d31 : O₃ ≠ O₁ := by intro h; apply hdet; subst h; ring
-    have ax12 := axis (hB _ h12) hne12 hU12 hV12 (nz d12) (rad _ _ _ _ _ pU12) (rad _ _ _ _ _ pV12)
-    have ax23 := axis (hB _ h23) hne23 hU23 hV23 (nz d23) (rad _ _ _ _ _ pU23) (rad _ _ _ _ _ pV23)
-    have ax31 := axis (hB _ h31) hne31 hU31 hV31 (nz d31) (rad _ _ _ _ _ pU31) (rad _ _ _ _ _ pV31)
-    have hD : (2 * (O₂ 0 - O₁ 0)) * (2 * (O₃ 1 - O₂ 1)) - (2 * (O₂ 1 - O₁ 1)) * (2 * (O₃ 0 - O₂ 0))
-        ≠ 0 := by
-      have e : (2 * (O₂ 0 - O₁ 0)) * (2 * (O₃ 1 - O₂ 1)) - (2 * (O₂ 1 - O₁ 1)) * (2 * (O₃ 0 - O₂ 0))
-          = 4 * ((O₂ 0 - O₁ 0) * (O₃ 1 - O₁ 1) - (O₂ 1 - O₁ 1) * (O₃ 0 - O₁ 0)) := by ring
-      rw [e]
-      exact mul_ne_zero (by norm_num) hdet
-    obtain ⟨x, y, ex, ey⟩ := solve2 _ _ _ _
-      ((O₂ 0 ^ 2 + O₂ 1 ^ 2) - (O₁ 0 ^ 2 + O₁ 1 ^ 2) + ρ₁ - ρ₂)
-      ((O₃ 0 ^ 2 + O₃ 1 ^ 2) - (O₂ 0 ^ 2 + O₂ 1 ^ 2) + ρ₂ - ρ₃) hD
-    obtain ⟨R, hR0, hR1⟩ := mkpt x y
-    refine ⟨R, ?_, ?_, ?_, ?_⟩
-    · rw [ax12, hR0, hR1]; exact ex
-    · rw [ax23, hR0, hR1]; exact ey
-    · rw [ax31, hR0, hR1]; linear_combination -ex - ey
-    · intro R' h1 h2
-      rw [ax12] at h1
-      rw [ax23] at h2
-      obtain ⟨u0, u1⟩ := uniq2 hD ex ey h1 h2
-      exact pt_eq (by rw [u0, hR0]) (by rw [u1, hR1])
+  · intro A C D a b c h L i M j N k U V W X Y Z
+      p u v e f q w x g l r y z m n
+    have d : A ≠ C := by rintro rfl; apply h; ring
+    have d' : C ≠ D := by rintro rfl; apply h; ring
+    have d'' : D ≠ A := by rintro rfl; apply h; ring
+    have F := axis (hB _ i) p u v (nz d) (rad _ _ _ _ _ e) (rad _ _ _ _ _ f)
+    have G := axis (hB _ j) q w x (nz d') (rad _ _ _ _ _ g) (rad _ _ _ _ _ l)
+    have H := axis (hB _ k) r y z (nz d'') (rad _ _ _ _ _ m) (rad _ _ _ _ _ n)
+    have T : 2 * (C 0 - A 0) * (2 * (D 1 - C 1)) -
+        2 * (C 1 - A 1) * (2 * (D 0 - C 0)) ≠ 0 := by
+      intro t
+      apply h
+      linear_combination t / 4
+    obtain ⟨s, t, E, I⟩ := solve2 _ _ _ _
+      (C 0 ^ 2 + C 1 ^ 2 - (A 0 ^ 2 + A 1 ^ 2) + a - b)
+      (D 0 ^ 2 + D 1 ^ 2 - (C 0 ^ 2 + C 1 ^ 2) + b - c) T
+    obtain ⟨R, h₀, h₁⟩ := mkpt s t
+    subst s t
+    refine ⟨R, (F R).mpr E, (G R).mpr I, (H R).mpr ?_, ?_⟩
+    · linear_combination -E - I
+    · intro P h₁ h₂
+      obtain ⟨u₀, u₁⟩ := uniq2 T E I ((F P).mp h₁) ((G P).mp h₂)
+      exact pt_eq u₀ u₁

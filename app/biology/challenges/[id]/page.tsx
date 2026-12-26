@@ -9,7 +9,7 @@ import type { BiologyProblem } from "@/lib/biology-core";
 import { biologyRow } from "@/lib/biology-rows";
 import { diseaseCard, diseasePrompt, sourceHost } from "@/lib/biology-plain";
 import { texPlain } from "@/lib/texplain";
-import { clip, jsonLd, breadcrumbList, shortTitle } from "@/lib/seocore";
+import { clip, jsonLd, breadcrumbList, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { decodeParam, SITE } from "@/lib/site";
 
 type Props = { params: Promise<{ id: string }> };
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: shortTitle(d.disease, " (biology grand challenge)"),
     description: clip(`${d.headline} ${c.problems.length} open problem${c.problems.length === 1 ? "" : "s"} with a verification contract.`, 160),
     alternates: { canonical: `/biology/challenges/${encodeURIComponent(c.id)}` },
-  } : {};
+  } : NOT_FOUND;
 }
 
 /** One grand challenge, led by its plain-language layer (lib/biology-plain.ts): the disease, its goal in one plain
@@ -87,7 +87,7 @@ export default async function BiologyChallengePage({ params }: Props) {
       </div>
 
       <div className="task task-open" id="agent">
-        <b>Point your agent at this.</b> It takes one of the problems below from the desk, works on it, and submits a result that a machine checks.
+        <b>Point your agent at this.</b> Your agent takes one of the problems below.
         <div style={{ marginTop: 10 }}><CopyPrompt text={diseasePrompt(SITE, d)} label="Copy" /></div>
       </div>
 

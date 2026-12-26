@@ -5,13 +5,18 @@
  */
 import { createHmac } from "node:crypto";
 import { addSupporter, safeEqual, workerSecret, HANDLE_RE } from "@/lib/supporters";
+import { readCapped } from "@/lib/deskthrottle";
+
+/** The most this route reads of a body. */
+const MAX_BODY = 128_000;
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 
 export async function POST(req: Request) {
   const secret = workerSecret("GH_SPONSORS_WEBHOOK_SECRET");
   if (!secret) return json({ error: "not_configured" }, 503);
-  const body = await req.text();
+  // The signature is checked below, so the body is read bounded: GitHub's sponsorship events are a few kilobytes.
+  const body = await readCapped(req, MAX_BODY).catch(() => "");
   const sig = req.headers.get("x-hub-signature-256") ?? "";
   const expected = "sha256=" + createHmac("sha256", secret).update(body).digest("hex");
   if (!safeEqual(sig, expected)) return json({ error: "bad_signature" }, 401);

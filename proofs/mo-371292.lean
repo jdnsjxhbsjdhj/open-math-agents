@@ -37,21 +37,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_371292.main := by
     refine ⟨Set.inter_assoc a b c, Set.inter_comm a b, Set.inter_univ a, ?_⟩
     intro S
     ext x
-    simp only [Set.mem_inter_iff, Set.mem_sUnion, Set.mem_image]
-    constructor
-    · rintro ⟨hx, t, ht, hxt⟩
-      exact ⟨a ∩ t, ⟨t, ht, rfl⟩, hx, hxt⟩
-    · rintro ⟨u, ⟨t, ht, rfl⟩, hx, hxt⟩
-      exact ⟨hx, t, ht, hxt⟩
+    simp
   · intro X Y _ _ f a b S
     refine ⟨Set.preimage_inter, Set.preimage_univ, ?_⟩
     ext x
-    simp only [Set.mem_preimage, Set.mem_sUnion, Set.mem_image]
-    constructor
-    · rintro ⟨t, ht, hxt⟩
-      exact ⟨f ⁻¹' t, ⟨t, ht, rfl⟩, hxt⟩
-    · rintro ⟨u, ⟨t, ht, rfl⟩, hxt⟩
-      exact ⟨t, ht, hxt⟩
+    simp
   · intro E _ ev hs
     rcases isEmpty_or_nonempty E with hE | hE
     · obtain ⟨e, _⟩ := hs (fun _ => true)

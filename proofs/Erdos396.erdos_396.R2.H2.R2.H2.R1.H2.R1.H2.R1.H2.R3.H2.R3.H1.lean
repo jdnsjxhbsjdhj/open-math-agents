@@ -7,10 +7,8 @@ import Mathlib
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R2_H2_R1_H2_R1_H2_R1_H2_R3_H2_R3.H1 := by
   intro p m r hd
+  rw [Nat.mod_pow_succ, pow_succ]
   calc
-    p ^ (r + 1) = p ^ r * p := pow_succ _ _
     _ ≤ p ^ r * (2 * (m / p ^ r % p)) := Nat.mul_le_mul_left _ hd
     _ = 2 * (p ^ r * (m / p ^ r % p)) := by ring
-    _ ≤ 2 * (m % p ^ (r + 1)) := by
-      rw [Nat.mod_pow_succ]
-      exact Nat.mul_le_mul_left 2 (Nat.le_add_left _ _)
+    _ ≤ _ := Nat.mul_le_mul_left 2 (Nat.le_add_left _ _)

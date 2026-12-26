@@ -18,31 +18,23 @@ private theorem weight_shift (m : ℕ) (hm : m ≠ 0) (k : ℕ) : s2 (m*2^k) = s
   rw [mul_comm m (2^k), Nat.digits_base_pow_mul (by decide) (by omega), List.filter_append]
   simp
 
-private theorem factor_bound (l : List ℕ) (hl : ∀ p ∈ l, 2 ≤ p) : 2^l.length ≤ l.prod := by
-  induction l with
-  | nil => decide
-  | cons p l ih =>
-    rw [List.length_cons, List.prod_cons, pow_succ, mul_comm (2 ^ l.length) 2]
-    exact Nat.mul_le_mul (hl p (by simp)) (ih (fun q hq => hl q (by simp [hq])))
-
+-- The all-ones word already has the right binary weight. Its prime
+-- factors are all at least two, so the missing multiplicity is nonnegative.
 theorem OMA.solution : type_of% @OMA.S_oeis_a115156.main := by
   intro n hn
   let w := 2^n-1
-  have hpow : 1 < (2:ℕ)^n := one_lt_pow₀ (by decide) (by omega)
-  have hw : w ≠ 0 := by dsimp [w]; omega
-  have hb : 2^cardFactors w ≤ w := by
-    rw [cardFactors_apply]
-    calc
-      _ ≤ w.primeFactorsList.prod :=
-        factor_bound _ (fun q hq => (Nat.prime_of_mem_primeFactorsList hq).two_le)
-      _ = w := Nat.prod_primeFactorsList hw
+  have hw : w ≠ 0 := by
+    have := one_lt_pow₀ (by decide : 1 < (2:ℕ)) (by omega : n ≠ 0)
+    unfold w
+    omega
   have hle : cardFactors w ≤ n := by
     apply (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
-    exact hb.trans (Nat.sub_le _ _)
-  let k := n - cardFactors w
-  refine ⟨w * 2^k, ?_, ?_⟩
-  · rw [weight_shift w hw, (rfl : w=2^n-1), mersenne_weight]
-  · have htwo : cardFactors 2 = 1 := by decide +kernel
-    rw [cardFactors_mul hw (by positivity), cardFactors_pow, htwo, mul_one]
-    dsimp [k]
-    omega
+    rw [cardFactors_apply]
+    exact (List.pow_card_le_prod w.primeFactorsList 2
+      (fun _ h => (Nat.prime_of_mem_primeFactorsList h).two_le)).trans
+      ((Nat.prod_primeFactorsList hw).le.trans (Nat.sub_le _ _))
+  refine ⟨w * 2^(n - cardFactors w), ?_, ?_⟩
+  · rw [weight_shift w hw]
+    exact mersenne_weight n
+  · rw [cardFactors_mul hw (by positivity), cardFactors_pow,
+      show cardFactors 2 = 1 by decide +kernel, mul_one, Nat.add_sub_of_le hle]

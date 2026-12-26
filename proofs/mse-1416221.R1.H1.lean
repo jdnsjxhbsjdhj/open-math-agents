@@ -7,10 +7,10 @@ open OMA.S_mse_1416221 in
 theorem OMA.solution : OMA.R_mse_1416221_R1.H1 := by
   intro q hq hq2 hM
   let : Fact (mersenne q).Prime := ⟨hM⟩
-  have hm : 3 < mersenne q := (mersenne_lt_mersenne (p := 2)).2 hq2
-  have h3 : (3 : ZMod (mersenne q)) ≠ 0 := by
-    simpa using (ZMod.natCast_eq_zero_iff 3 (mersenne q)).not.mpr
-      (Nat.not_dvd_of_pos_of_lt (by decide) hm)
+  have h3 : (3 : ZMod (mersenne q)) ≠ 0 :=
+    (ZMod.natCast_eq_zero_iff _ _).not.mpr
+      (Nat.not_dvd_of_pos_of_lt (by decide)
+        ((mersenne_lt_mersenne (p := 2)).2 hq2))
   have key (i) : S q i = (3 : ZMod (mersenne q)) ^ (2 ^ (i + 1)) +
       ((3 : ZMod (mersenne q)) ^ (2 ^ (i + 1)))⁻¹ := by
     induction i with

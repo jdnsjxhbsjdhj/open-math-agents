@@ -1,0 +1,3066 @@
+import OMAReductions.R_Arxiv_2607_05739_tan_arctan_sum_not_integer_R2_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1
+import Mathlib
+
+-- Credit: @bigdegenenergy
+
+/-! Certified 396-digit exclusion of all half-periods 453 <= k <= 565 (2^1024 <= n < 2^1280).
+
+This proves OMA.R_Arxiv_2607_05739_tan_arctan_sum_not_integer_R2_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1.H1,
+extending the verified non-integrality range of tan(arctan 1 + ... + arctan n)
+across all 2^1024 <= n < 2^1280.
+-/
+
+namespace OMA.P_Arxiv_2607_05739_tan_arctan_sum_not_integer_R2_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1_H1
+
+open Arxiv.«2607.05739» Finset Filter
+open scoped Topology
+
+private def S : ℕ := 10 ^ 198 * 10 ^ 198
+
+private lemma nat_div_le_real (a b : ℕ) (hb : 0 < b) : ((a / b : ℕ) : ℝ) ≤ (a : ℝ) / (b : ℝ) := by
+  rw [le_div_iff₀ (by exact_mod_cast hb)]
+  exact_mod_cast Nat.div_mul_le_self a b
+
+private lemma real_div_le_nat_div_add_one (a b : ℕ) (hb : 0 < b) :
+    (a : ℝ) / (b : ℝ) ≤ ((a / b : ℕ) : ℝ) + 1 := by
+  rw [div_le_iff₀ (by exact_mod_cast hb)]
+  have h : a < (a / b + 1) * b := by
+    have := Nat.div_add_mod a b
+    have := Nat.mod_lt a hb
+    nlinarith
+  have h' : (a : ℝ) < (((a / b : ℕ) : ℝ) + 1) * (b : ℝ) := by exact_mod_cast h
+  linarith
+
+-- Section 1: Pure-integer alternating arctan series and pi enclosure
+
+private def evalAtan (k pairs : ℕ) : ℤ × ℤ :=
+  let k2 := k * k
+  let u0 := S / k
+  match (Nat.rec (u0, u0 + 1, 0, 0, 0, 0) (fun n acc =>
+    let d0 := 4 * n + 1
+    let d1 := 4 * n + 3
+    let ul1 := acc.1 / k2
+    let uh1 := acc.2.1 / k2 + 1
+    (ul1 / k2, uh1 / k2 + 1, acc.2.2.1 + acc.1 / d0, acc.2.2.2.1 + acc.2.1 / d0 + 1,
+      acc.2.2.2.2.1 + ul1 / d1, acc.2.2.2.2.2 + uh1 / d1 + 1)) pairs : ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) with
+  | (_, uh, evl, evh, odl, odh) =>
+    let last := uh / (4 * pairs + 1) + 1
+    ((evl : ℤ) - (odh : ℤ), (evh : ℤ) - (odl : ℤ) + (last : ℤ))
+
+private lemma evalAtan_spec (k pairs : ℕ) (hk : 2 ≤ k) :
+    ((evalAtan k pairs).1 : ℝ) ≤ (S : ℝ) * Real.arctan (1 / (k : ℝ)) ∧
+    (S : ℝ) * Real.arctan (1 / (k : ℝ)) ≤ ((evalAtan k pairs).2 : ℝ) := by
+  let k2 := k * k
+  let u0 := S / k
+  let step : ℕ → ℕ × ℕ × ℕ × ℕ × ℕ × ℕ := Nat.rec (u0, u0 + 1, 0, 0, 0, 0) (fun n acc =>
+    let d0 := 4 * n + 1
+    let d1 := 4 * n + 3
+    let ul1 := acc.1 / k2
+    let uh1 := acc.2.1 / k2 + 1
+    (ul1 / k2, uh1 / k2 + 1, acc.2.2.1 + acc.1 / d0, acc.2.2.2.1 + acc.2.1 / d0 + 1,
+      acc.2.2.2.2.1 + ul1 / d1, acc.2.2.2.2.2 + uh1 / d1 + 1))
+  let x : ℝ := 1 / (k : ℝ)
+  have hk_pos : 0 < k := by omega
+  have hk2_pos : 0 < k2 := Nat.mul_pos hk_pos hk_pos
+  have hk1 : (1 : ℝ) < k := by exact_mod_cast (show 1 < k by omega)
+  have hx : 0 < x := by dsimp [x]; positivity
+  have h1 : x < 1 := (div_lt_one (by linarith : (0 : ℝ) < k)).mpr hk1
+  have hx2 : x ^ 2 = 1 / ((k2 : ℕ) : ℝ) := by
+    dsimp only [x, k2]; push_cast; ring
+  let f (i : ℕ) := x ^ (2 * i + 1) / (2 * i + 1 : ℕ)
+  have hspec (n : ℕ) :
+      ((step n).1 : ℝ) ≤ (S : ℝ) * x ^ (4 * n + 1) ∧
+      (S : ℝ) * x ^ (4 * n + 1) ≤ ((step n).2.1 : ℝ) ∧
+      ((step n).2.2.1 : ℝ) ≤ ∑ i ∈ range n, (S : ℝ) * f (2 * i) ∧
+      ∑ i ∈ range n, (S : ℝ) * f (2 * i) ≤ ((step n).2.2.2.1 : ℝ) ∧
+      ((step n).2.2.2.2.1 : ℝ) ≤ ∑ i ∈ range n, (S : ℝ) * f (2 * i + 1) ∧
+      ∑ i ∈ range n, (S : ℝ) * f (2 * i + 1) ≤ ((step n).2.2.2.2.2 : ℝ) := by
+    induction n with
+    | zero =>
+      change ((u0 : ℕ) : ℝ) ≤ (S : ℝ) * x ^ (4 * 0 + 1) ∧
+        (S : ℝ) * x ^ (4 * 0 + 1) ≤ ((u0 + 1 : ℕ) : ℝ) ∧
+        ((0 : ℕ) : ℝ) ≤ ∑ i ∈ range 0, (S : ℝ) * f (2 * i) ∧
+        ∑ i ∈ range 0, (S : ℝ) * f (2 * i) ≤ ((0 : ℕ) : ℝ) ∧
+        ((0 : ℕ) : ℝ) ≤ ∑ i ∈ range 0, (S : ℝ) * f (2 * i + 1) ∧
+        ∑ i ∈ range 0, (S : ℝ) * f (2 * i + 1) ≤ ((0 : ℕ) : ℝ)
+      simp only [range_zero, sum_empty, Nat.cast_zero, mul_zero, zero_add, pow_one, le_refl,
+        and_true]
+      constructor
+      · simpa only [u0, x, mul_one_div] using nat_div_le_real S k hk_pos
+      · simpa only [u0, x, mul_one_div, Nat.cast_add, Nat.cast_one] using
+          real_div_le_nat_div_add_one S k hk_pos
+    | succ n ih =>
+      obtain ⟨hul, huh, hevl, hevh, hodl, hodh⟩ := ih
+      set st := step n
+      have hpow1 : x ^ (4 * n + 3) = x ^ (4 * n + 1) * x ^ 2 := by ring
+      have hpow2 : x ^ (4 * (n + 1) + 1) = x ^ (4 * n + 3) * x ^ 2 := by ring
+      have hul1 : ((st.1 / k2 : ℕ) : ℝ) ≤ (S : ℝ) * x ^ (4 * n + 3) := by
+        calc ((st.1 / k2 : ℕ) : ℝ) ≤ (st.1 : ℝ) / (k2 : ℝ) := nat_div_le_real st.1 k2 hk2_pos
+          _ = (st.1 : ℝ) * x ^ 2 := by rw [hx2, mul_one_div]
+          _ ≤ ((S : ℝ) * x ^ (4 * n + 1)) * x ^ 2 := mul_le_mul_of_nonneg_right hul (sq_nonneg x)
+          _ = (S : ℝ) * x ^ (4 * n + 3) := by rw [hpow1, mul_assoc]
+      have huh1 : (S : ℝ) * x ^ (4 * n + 3) ≤ ((st.2.1 / k2 + 1 : ℕ) : ℝ) := by
+        calc (S : ℝ) * x ^ (4 * n + 3) = ((S : ℝ) * x ^ (4 * n + 1)) * x ^ 2 := by rw [hpow1, mul_assoc]
+          _ ≤ (st.2.1 : ℝ) * x ^ 2 := mul_le_mul_of_nonneg_right huh (sq_nonneg x)
+          _ = (st.2.1 : ℝ) / (k2 : ℝ) := by rw [hx2, mul_one_div]
+          _ ≤ ((st.2.1 / k2 : ℕ) : ℝ) + 1 := real_div_le_nat_div_add_one st.2.1 k2 hk2_pos
+          _ = ((st.2.1 / k2 + 1 : ℕ) : ℝ) := by push_cast; rfl
+      have hul2 : (((st.1 / k2) / k2 : ℕ) : ℝ) ≤ (S : ℝ) * x ^ (4 * (n + 1) + 1) := by
+        calc (((st.1 / k2) / k2 : ℕ) : ℝ) ≤ ((st.1 / k2 : ℕ) : ℝ) / (k2 : ℝ) := nat_div_le_real _ k2 hk2_pos
+          _ = ((st.1 / k2 : ℕ) : ℝ) * x ^ 2 := by rw [hx2, mul_one_div]
+          _ ≤ ((S : ℝ) * x ^ (4 * n + 3)) * x ^ 2 := mul_le_mul_of_nonneg_right hul1 (sq_nonneg x)
+          _ = (S : ℝ) * x ^ (4 * (n + 1) + 1) := by rw [hpow2, mul_assoc]
+      have huh2 : (S : ℝ) * x ^ (4 * (n + 1) + 1) ≤ (((st.2.1 / k2 + 1) / k2 + 1 : ℕ) : ℝ) := by
+        calc (S : ℝ) * x ^ (4 * (n + 1) + 1) = ((S : ℝ) * x ^ (4 * n + 3)) * x ^ 2 := by rw [hpow2, mul_assoc]
+          _ ≤ ((st.2.1 / k2 + 1 : ℕ) : ℝ) * x ^ 2 := mul_le_mul_of_nonneg_right huh1 (sq_nonneg x)
+          _ = ((st.2.1 / k2 + 1 : ℕ) : ℝ) / (k2 : ℝ) := by rw [hx2, mul_one_div]
+          _ ≤ (((st.2.1 / k2 + 1) / k2 : ℕ) : ℝ) + 1 := real_div_le_nat_div_add_one _ k2 hk2_pos
+          _ = (((st.2.1 / k2 + 1) / k2 + 1 : ℕ) : ℝ) := by push_cast; rfl
+      have hd0 : 0 < 4 * n + 1 := by omega
+      have hd1 : 0 < 4 * n + 3 := by omega
+      have hfev : (S : ℝ) * f (2 * n) = ((S : ℝ) * x ^ (4 * n + 1)) / ((4 * n + 1 : ℕ) : ℝ) := by
+        dsimp only [f]; rw [show 2 * (2 * n) + 1 = 4 * n + 1 by omega, mul_div_assoc]
+      have hfod : (S : ℝ) * f (2 * n + 1) = ((S : ℝ) * x ^ (4 * n + 3)) / ((4 * n + 3 : ℕ) : ℝ) := by
+        dsimp only [f]; rw [show 2 * (2 * n + 1) + 1 = 4 * n + 3 by omega, mul_div_assoc]
+      have ht0l : ((st.1 / (4 * n + 1) : ℕ) : ℝ) ≤ (S : ℝ) * f (2 * n) := by
+        rw [hfev]
+        exact (nat_div_le_real _ _ hd0).trans (div_le_div_of_nonneg_right hul (by positivity))
+      have ht0h : (S : ℝ) * f (2 * n) ≤ ((st.2.1 / (4 * n + 1) + 1 : ℕ) : ℝ) := by
+        rw [hfev]
+        exact (div_le_div_of_nonneg_right huh (by positivity)).trans
+          ((real_div_le_nat_div_add_one _ _ hd0).trans_eq (by push_cast; rfl))
+      have ht1l : (((st.1 / k2) / (4 * n + 3) : ℕ) : ℝ) ≤ (S : ℝ) * f (2 * n + 1) := by
+        rw [hfod]
+        exact (nat_div_le_real _ _ hd1).trans (div_le_div_of_nonneg_right hul1 (by positivity))
+      have ht1h : (S : ℝ) * f (2 * n + 1) ≤ (((st.2.1 / k2 + 1) / (4 * n + 3) + 1 : ℕ) : ℝ) := by
+        rw [hfod]
+        exact (div_le_div_of_nonneg_right huh1 (by positivity)).trans
+          ((real_div_le_nat_div_add_one _ _ hd1).trans_eq (by push_cast; rfl))
+      refine ⟨hul2, huh2, ?_, ?_, ?_, ?_⟩
+      · change ((st.2.2.1 + st.1 / (4 * n + 1) : ℕ) : ℝ) ≤ _
+        rw [Nat.cast_add, sum_range_succ]; exact add_le_add hevl ht0l
+      · change _ ≤ ((st.2.2.2.1 + st.2.1 / (4 * n + 1) + 1 : ℕ) : ℝ)
+        rw [sum_range_succ]
+        exact (add_le_add hevh ht0h).trans_eq (by push_cast; ring)
+      · change ((st.2.2.2.2.1 + (st.1 / k2) / (4 * n + 3) : ℕ) : ℝ) ≤ _
+        rw [Nat.cast_add, sum_range_succ]; exact add_le_add hodl ht1l
+      · change _ ≤ ((st.2.2.2.2.2 + (st.2.1 / k2 + 1) / (4 * n + 3) + 1 : ℕ) : ℝ)
+        rw [sum_range_succ]
+        exact (add_le_add hodh ht1h).trans_eq (by push_cast; ring)
+  have ha : Antitone f := by
+    intro i j hij; dsimp only [f]
+    apply div_le_div₀ (by positivity) _ (by positivity) _
+    · exact pow_le_pow_of_le_one hx.le h1.le (by omega)
+    · exact_mod_cast (show 2 * i + 1 ≤ 2 * j + 1 by omega)
+  have hconv : Tendsto (fun n => ∑ i ∈ range n, (-1) ^ i * f i) atTop (𝓝 (Real.arctan x)) := by
+    simpa only [f, ← mul_div_assoc] using
+      (Real.hasSum_arctan (by simpa [Real.norm_eq_abs, abs_of_pos hx] using h1)).tendsto_sum_nat
+  have hlo := ha.alternating_series_le_tendsto hconv pairs
+  have hhi := ha.tendsto_le_alternating_series hconv pairs
+  have hpair (n : ℕ) : ∑ i ∈ range (2 * n), (-1) ^ i * f i =
+      (∑ i ∈ range n, f (2 * i)) - (∑ i ∈ range n, f (2 * i + 1)) := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [show 2 * (n + 1) = 2 * n + 1 + 1 by omega, sum_range_succ, sum_range_succ, ih,
+        sum_range_succ, sum_range_succ]
+      simp [pow_mul, pow_succ]; ring
+  have hSpos : (0 : ℝ) ≤ (S : ℝ) := by positivity
+  obtain ⟨_, huh, hevl, hevh, hodl, hodh⟩ := hspec pairs
+  have hlast : (S : ℝ) * f (2 * pairs) ≤ (((step pairs).2.1 / (4 * pairs + 1) + 1 : ℕ) : ℝ) := by
+    have hf : (S : ℝ) * f (2 * pairs) = ((S : ℝ) * x ^ (4 * pairs + 1)) / ((4 * pairs + 1 : ℕ) : ℝ) := by
+      dsimp only [f]; rw [show 2 * (2 * pairs) + 1 = 4 * pairs + 1 by omega, mul_div_assoc]
+    rw [hf]
+    exact (div_le_div_of_nonneg_right huh (by positivity)).trans
+      ((real_div_le_nat_div_add_one _ _ (by omega)).trans_eq (by push_cast; rfl))
+  have hlo' : (S : ℝ) * ((∑ i ∈ range pairs, f (2 * i)) - ∑ i ∈ range pairs, f (2 * i + 1)) ≤
+      (S : ℝ) * Real.arctan x := by
+    rw [← hpair]; exact mul_le_mul_of_nonneg_left hlo hSpos
+  have hhi' : (S : ℝ) * Real.arctan x ≤
+      (S : ℝ) * ((∑ i ∈ range pairs, f (2 * i)) - (∑ i ∈ range pairs, f (2 * i + 1)) + f (2 * pairs)) := by
+    have hsum : ∑ i ∈ range (2 * pairs + 1), (-1) ^ i * f i =
+        (∑ i ∈ range pairs, f (2 * i)) - (∑ i ∈ range pairs, f (2 * i + 1)) + f (2 * pairs) := by
+      rw [sum_range_succ, hpair]; simp [pow_mul]
+    rw [← hsum]; exact mul_le_mul_of_nonneg_left hhi hSpos
+  rw [mul_sub, mul_sum, mul_sum] at hlo'
+  rw [mul_add, mul_sub, mul_sum, mul_sum] at hhi'
+  rcases hst : step pairs with ⟨ul, uh, evl, evh, odl, odh⟩
+  rw [hst] at hlast hevl hevh hodl hodh
+  have heval : evalAtan k pairs =
+      ((evl : ℤ) - (odh : ℤ), (evh : ℤ) - (odl : ℤ) + ((uh / (4 * pairs + 1) + 1 : ℕ) : ℤ)) := by
+    unfold evalAtan
+    change (match step pairs with
+      | (_, uh, evl, evh, odl, odh) =>
+        let last := uh / (4 * pairs + 1) + 1
+        ((evl : ℤ) - (odh : ℤ), (evh : ℤ) - (odl : ℤ) + (last : ℤ))) = _
+    rw [hst]
+  rw [heval]
+  dsimp only
+  simp only [Int.cast_add, Int.cast_sub, Int.cast_natCast]
+  exact ⟨(sub_le_sub hevl hodh).trans hlo', hhi'.trans (add_le_add (sub_le_sub hevh hodl) hlast)⟩
+
+private def piLo : ℕ := 3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909145648566923460348610454326648213393607260249141273724587006606315588174881520920962829254091715364367892590360011330530548820466521384146951939028
+private def piHi : ℕ := 3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381964428810975665933446128475648233786783165271201909145648566923460348610454326648213393607260249141273724587006606315588174881520920962829254091715364367892590360011330530548820466521384146951944148
+private def a5Lo : ℤ := 197395559849880758370049765194790293447585103787852101517688940241033969978243785732697828037288044112628118073691360104456479886794239355747565495216303270052210747001564501556006128618552663325731869280664389680618952840582593112425161329731399339711323353782179608417664831052547303966572565048887815530938429057931169593419285180636491969751940170856094952736867373850840081236785615800932838
+private def a5Hi : ℤ := 197395559849880758370049765194790293447585103787852101517688940241033969978243785732697828037288044112628118073691360104456479886794239355747565495216303270052210747001564501556006128618552663325731869280664389680618952840582593112425161329731399339711323353782179608417664831052547303966572565048887815530938429057931169593419285180636491969751940170856094952736867373850840081236785615800933136
+private def a239Lo : ℤ := 4184076002074723864538214959285452741048065307631950827019612887181778341422893273782605813622909454975450666444863756052458394789311865058922128833092800846271962330773375947634603318473414570331986015454814805992449830211460391253949527607796881558881273397853346518045742548135867464475197910232830977002064652827634653296910481838654356078919591451232220944636862766155208316796426465746507
+private def a239Hi : ℤ := 4184076002074723864538214959285452741048065307631950827019612887181778341422893273782605813622909454975450666444863756052458394789311865058922128833092800846271962330773375947634603318473414570331986015454814805992449830211460391253949527607796881558881273397853346518045742548135867464475197910232830977002064652827634653296910481838654356078919591451232220944636862766155208316796426465746595
+
+private theorem evalAtan_5 : evalAtan 5 143 = (a5Lo, a5Hi) := by
+  dsimp -iota only [evalAtan, a5Lo, a5Hi, S]; decide +kernel
+
+private theorem evalAtan_239 : evalAtan 239 42 = (a239Lo, a239Hi) := by
+  dsimp -iota only [evalAtan, a239Lo, a239Hi, S]; decide +kernel
+
+private theorem pi_bounds :
+    (piLo : ℝ) ≤ (S : ℝ) * Real.pi ∧ (S : ℝ) * Real.pi ≤ (piHi : ℝ) := by
+  have h5 := evalAtan_spec 5 143 (by decide)
+  have h239 := evalAtan_spec 239 42 (by decide)
+  rw [evalAtan_5] at h5
+  rw [evalAtan_239] at h239
+  dsimp only at h5 h239
+  have hmach := Real.four_mul_arctan_inv_5_sub_arctan_inv_239
+  have hpi : (S : ℝ) * Real.pi =
+      16 * ((S : ℝ) * Real.arctan (1 / (5 : ℝ))) - 4 * ((S : ℝ) * Real.arctan (1 / (239 : ℝ))) := by
+    have h1 : (5 : ℝ)⁻¹ = 1 / (5 : ℝ) := by ring
+    have h2 : (239 : ℝ)⁻¹ = 1 / (239 : ℝ) := by ring
+    rw [h1, h2] at hmach
+    linarith [congrArg (fun z : ℝ => 4 * (S : ℝ) * z) hmach]
+  have hloZ : (piLo : ℤ) ≤ 16 * a5Lo - 4 * a239Hi := by
+    dsimp only [piLo, a5Lo, a239Hi]; decide +kernel
+  have hhiZ : 16 * a5Hi - 4 * a239Lo ≤ (piHi : ℤ) := by
+    dsimp only [piHi, a5Hi, a239Lo]; decide +kernel
+  have hloR : (piLo : ℝ) ≤ 16 * (a5Lo : ℝ) - 4 * (a239Hi : ℝ) := by exact_mod_cast hloZ
+  have hhiR : 16 * (a5Hi : ℝ) - 4 * (a239Lo : ℝ) ≤ (piHi : ℝ) := by exact_mod_cast hhiZ
+  rw [hpi]
+  constructor <;> linarith only [h5.1, h5.2, h239.1, h239.2, hloR, hhiR]
+
+-- Section 2: Chunked anchor sum sum_{k=2}^{750} arctan(1/k)
+
+private def pairsFor (k : ℕ) : ℕ :=
+  if k ≤ 2 then 332
+  else if k ≤ 3 then 209
+  else if k ≤ 4 then 166
+  else if k ≤ 5 then 143
+  else if k ≤ 7 then 128
+  else if k ≤ 10 then 111
+  else if k ≤ 15 then 96
+  else if k ≤ 25 then 83
+  else if k ≤ 50 then 71
+  else if k ≤ 100 then 59
+  else if k ≤ 200 then 50
+  else if k ≤ 350 then 44
+  else if k ≤ 550 then 39
+  else 37
+
+private def chunkAtan (start cnt : ℕ) : ℤ × ℤ :=
+  Nat.rec (0, 0) (fun i acc =>
+    match evalAtan (start + i) (pairsFor (start + i)) with
+    | (b1, b2) => (acc.1 + b1, acc.2 + b2)) cnt
+
+private lemma chunkAtan_spec (start cnt : ℕ) (hs : 2 ≤ start) :
+    ((chunkAtan start cnt).1 : ℝ) ≤
+      ∑ i ∈ range cnt, (S : ℝ) * Real.arctan (1 / ((start + i : ℕ) : ℝ)) ∧
+    ∑ i ∈ range cnt, (S : ℝ) * Real.arctan (1 / ((start + i : ℕ) : ℝ)) ≤
+      ((chunkAtan start cnt).2 : ℝ) := by
+  induction cnt with
+  | zero => simp [chunkAtan]
+  | succ m ih =>
+    have hb := evalAtan_spec (start + m) (pairsFor (start + m)) (by omega)
+    rcases hbeq : evalAtan (start + m) (pairsFor (start + m)) with ⟨b1, b2⟩
+    rw [hbeq] at hb
+    have hstep : chunkAtan start (m + 1) = ((chunkAtan start m).1 + b1, (chunkAtan start m).2 + b2) := by
+      change (match evalAtan (start + m) (pairsFor (start + m)) with | (b1, b2) => ((chunkAtan start m).1 + b1, (chunkAtan start m).2 + b2)) = _
+      rw [hbeq]
+    rw [hstep, sum_range_succ]
+    dsimp only
+    rw [Int.cast_add, Int.cast_add]
+    exact ⟨add_le_add ih.1 hb.1, add_le_add ih.2 hb.2⟩
+
+private def acLo_0 : ℤ := 2320366435520838953962087760463593749600167063457535027217054159030827397340806771228544049951450338536608053955203936250069982351936208793436041203488239644906629372087707851353815618187602687084673160579961722971781433400496412335834744820103849030869279246243132786542045931902838703990657495161923078386721249687414651012058613194730565598480821465429231745552119832448545212903719922046451875
+private def acHi_0 : ℤ := 2320366435520838953962087760463593749600167063457535027217054159030827397340806771228544049951450338536608053955203936250069982351936208793436041203488239644906629372087707851353815618187602687084673160579961722971781433400496412335834744820103849030869279246243132786542045931902838703990657495161923078386721249687414651012058613194730565598480821465429231745552119832448545212903719922046455962
+private theorem anchorChunk_0 : chunkAtan 2 15 = (acLo_0, acHi_0) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_0, acHi_0, S]; decide +kernel
+private def acLo_1 : ℤ := 1137536064815334762685925686699552227324797247713137129778495633853194046060718244910967909753693177262523260949304412718002076017154931817480065489757468826628195698205990608418559550933175517618386988445991153358822858648758417901367630861217568295058036318090132680986607278494288940912740699442295065654995461463365534181244716046288891844364793940406445864953824912410435875314372386488316681
+private def acHi_1 : ℤ := 1137536064815334762685925686699552227324797247713137129778495633853194046060718244910967909753693177262523260949304412718002076017154931817480065489757468826628195698205990608418559550933175517618386988445991153358822858648758417901367630861217568295058036318090132680986607278494288940912740699442295065654995461463365534181244716046288891844364793940406445864953824912410435875314372386488322007
+private theorem anchorChunk_1 : chunkAtan 17 35 = (acLo_1, acHi_1) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_1, acHi_1, S]; decide +kernel
+private def acLo_2 : ℤ := 678418676403232478065285524764112744083356333361114999079466426230146331987011678905671097487304170927336092229034559102050159742647237278215818677995580861667196753148395008809015767683647650704090222909686833642849838393288003215496318629150559364030371727223039485136457178300428760440207710629351274358357892675669107336034875893492206629627249429613669590061748346208445007295667683142348849
+private def acHi_2 : ℤ := 678418676403232478065285524764112744083356333361114999079466426230146331987011678905671097487304170927336092229034559102050159742647237278215818677995580861667196753148395008809015767683647650704090222909686833642849838393288003215496318629150559364030371727223039485136457178300428760440207710629351274358357892675669107336034875893492206629627249429613669590061748346208445007295667683142354953
+private theorem anchorChunk_2 : chunkAtan 52 50 = (acLo_2, acHi_2) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_2, acHi_2, S]; decide +kernel
+private def acLo_3 : ℤ := 400515681907536603321396829103903292786824953326187002749895272218557375358315045104931425167212273774406777979951126130308962309920818632873314468947088281347272541744649578261126267747555164202323325502466325177272292992396499576721948066011740447326815657172716652096955876272301520120429488691251719574500319086687521345155409665755626934200708450760822611013993457071436768716317560723304360
+private def acHi_3 : ℤ := 400515681907536603321396829103903292786824953326187002749895272218557375358315045104931425167212273774406777979951126130308962309920818632873314468947088281347272541744649578261126267747555164202323325502466325177272292992396499576721948066011740447326815657172716652096955876272301520120429488691251719574500319086687521345155409665755626934200708450760822611013993457071436768716317560723309579
+private theorem anchorChunk_3 : chunkAtan 102 50 = (acLo_3, acHi_3) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_3, acHi_3, S]; decide +kernel
+private def acLo_4 : ℤ := 285199810828385580132319977121400518271670849591081730188273913105862826831094829209903135729061276241916273747192570610042448760042964231009809424366525525716730929079119450821194631475925637172596774133358589950390339074116640356082387564911624535640071059916409414600491677321206430326977714214786608937843053872876441676108315921001156415606165000244723776386873735380482592475456334056693702
+private def acHi_4 : ℤ := 285199810828385580132319977121400518271670849591081730188273913105862826831094829209903135729061276241916273747192570610042448760042964231009809424366525525716730929079119450821194631475925637172596774133358589950390339074116640356082387564911624535640071059916409414600491677321206430326977714214786608937843053872876441676108315921001156415606165000244723776386873735380482592475456334056698897
+private theorem anchorChunk_4 : chunkAtan 152 50 = (acLo_4, acHi_4) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_4, acHi_4, S]; decide +kernel
+private def acLo_5 : ℤ := 221651770800291210932515965702834739105634497462991153320043740053877969021000037516045699843019956605363310522529876960573099200962479754602592769018633122773315834992448205649209662390858765980121997124902668822429293832449038222718751019435167992840326092292543242970332338522669709819725899428309100900844639864952966237714045028505660548752263962696597472310078918869963575778622453484649326
+private def acHi_5 : ℤ := 221651770800291210932515965702834739105634497462991153320043740053877969021000037516045699843019956605363310522529876960573099200962479754602592769018633122773315834992448205649209662390858765980121997124902668822429293832449038222718751019435167992840326092292543242970332338522669709819725899428309100900844639864952966237714045028505660548752263962696597472310078918869963575778622453484653925
+private theorem anchorChunk_5 : chunkAtan 202 50 = (acLo_5, acHi_5) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_5, acHi_5, S]; decide +kernel
+private def acLo_6 : ℤ := 181326024788857357256125751612291118538406378572285262031664329869560946855490559726734957852450744552701586903880950145772683757773714868363776045410816882428002822868772288664673027167298518661157815655299835054164180655139127152956460866827513343154049695394012671811845985990784811079408473776870669785158162060856964070791568375460651997112244440560587681997634850137475093134459472137277638
+private def acHi_6 : ℤ := 181326024788857357256125751612291118538406378572285262031664329869560946855490559726734957852450744552701586903880950145772683757773714868363776045410816882428002822868772288664673027167298518661157815655299835054164180655139127152956460866827513343154049695394012671811845985990784811079408473776870669785158162060856964070791568375460651997112244440560587681997634850137475093134459472137282239
+private theorem anchorChunk_6 : chunkAtan 252 50 = (acLo_6, acHi_6) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_6, acHi_6, S]; decide +kernel
+private def acLo_7 : ℤ := 153439089446035909454279091984164313471951541868085004419314001246859363017274607224637387085992214050126548915618565750081920064028060859775288315133186005482351389558970241664484108386788583933236493751314283298999093424759708551767244523269414486197023547577735016287322326874219350488612813154281261119789215485070728835175355920075184771701750327801052178710690622193464332292423316511555695
+private def acHi_7 : ℤ := 153439089446035909454279091984164313471951541868085004419314001246859363017274607224637387085992214050126548915618565750081920064028060859775288315133186005482351389558970241664484108386788583933236493751314283298999093424759708551767244523269414486197023547577735016287322326874219350488612813154281261119789215485070728835175355920075184771701750327801052178710690622193464332292423316511560297
+private theorem anchorChunk_7 : chunkAtan 302 50 = (acLo_7, acHi_7) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_7, acHi_7, S]; decide +kernel
+private def acLo_8 : ℤ := 132997428314946899954648112605715367502772449137345923013094917532332461034279842712674762152763069314827641458240173653334445426508536464436362961575642340290655545591337786440920178120176720156051925841326639588648706150259866535424871217403582742762764690520142896536958296531864128474801434013317024613488710825187170961192234632018622254219065311539648866030162248356180863103677594712864746
+private def acHi_8 : ℤ := 132997428314946899954648112605715367502772449137345923013094917532332461034279842712674762152763069314827641458240173653334445426508536464436362961575642340290655545591337786440920178120176720156051925841326639588648706150259866535424871217403582742762764690520142896536958296531864128474801434013317024613488710825187170961192234632018622254219065311539648866030162248356180863103677594712868865
+private theorem anchorChunk_8 : chunkAtan 352 50 = (acLo_8, acHi_8) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_8, acHi_8, S]; decide +kernel
+private def acLo_9 : ℤ := 117367569081299483690927244180177459481177802244690743735302981303648065518022198464758674855409312097267993772597058426375723044549742101403283254724831561268553454520474673452645466151340569638287845541721089396287263317158551308478112059130377224240566242839534199556815838311946084236520571555986421034043473616054914734280136768813290030259582942094173525723809077306132876835684374233251503
+private def acHi_9 : ℤ := 117367569081299483690927244180177459481177802244690743735302981303648065518022198464758674855409312097267993772597058426375723044549742101403283254724831561268553454520474673452645466151340569638287845541721089396287263317158551308478112059130377224240566242839534199556815838311946084236520571555986421034043473616054914734280136768813290030259582942094173525723809077306132876835684374233255606
+private theorem anchorChunk_9 : chunkAtan 402 50 = (acLo_9, acHi_9) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_9, acHi_9, S]; decide +kernel
+private def acLo_10 : ℤ := 105028040919495070789777854913954199116117983951128474813719009947721795775110726782735402628404138300064449331523208553498963890206614365033266792437235061304312838640615565709840947807453182790903597208288864384950971022735466153554534296642320979927730557993520494214590470854415647621150239614770773420641725410460859076875344222716236214125776070135706088305541256469050414299204967507342885
+private def acHi_10 : ℤ := 105028040919495070789777854913954199116117983951128474813719009947721795775110726782735402628404138300064449331523208553498963890206614365033266792437235061304312838640615565709840947807453182790903597208288864384950971022735466153554534296642320979927730557993520494214590470854415647621150239614770773420641725410460859076875344222716236214125776070135706088305541256469050414299204967507347006
+private theorem anchorChunk_10 : chunkAtan 452 50 = (acLo_10, acHi_10) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_10, acHi_10, S]; decide +kernel
+private def acLo_11 : ℤ := 95038087900290287013408380049855741475371213572394227508805653537438272912982088781078864841294163114510881583181461542965061410818086752645646249870284135502682024212313811187346771386515718630937843842714117553093376639035891853526018784238302547433817379221137905139508067983440228241758479425296404247606777506372497133650039516003385805284927455907677424775536214818695611693784903853788098
+private def acHi_11 : ℤ := 95038087900290287013408380049855741475371213572394227508805653537438272912982088781078864841294163114510881583181461542965061410818086752645646249870284135502682024212313811187346771386515718630937843842714117553093376639035891853526018784238302547433817379221137905139508067983440228241758479425296404247606777506372497133650039516003385805284927455907677424775536214818695611693784903853792197
+private theorem anchorChunk_11 : chunkAtan 502 50 = (acLo_11, acHi_11) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_11, acHi_11, S]; decide +kernel
+private def acLo_12 : ℤ := 86784587578517704958515073727946654629425707438628635857911251587291066058585927859075560913935662643228286976775036905872374364002500763237988547066147438144524559994003377215105091620449225991311929135771903296427262563506559670982380991689052532915069354093011609023438954914466244491717202734059509189944790257563562751213266431007721059600277556243676437592009786462915722282904932442045310
+private def acHi_12 : ℤ := 86784587578517704958515073727946654629425707438628635857911251587291066058585927859075560913935662643228286976775036905872374364002500763237988547066147438144524559994003377215105091620449225991311929135771903296427262563506559670982380991689052532915069354093011609023438954914466244491717202734059509189944790257563562751213266431007721059600277556243676437592009786462915722282904932442049208
+private theorem anchorChunk_12 : chunkAtan 552 50 = (acLo_12, acHi_12) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_12, acHi_12, S]; decide +kernel
+private def acLo_13 : ℤ := 79850776158043084657697208902040200064824106773067116953084514047697942232815936108933364358401552968640951886404736150922873285717012496301019482233435910005393267114003598241166393743605238212025861739296424848145318411693346657578161501958526536951515426196053011081943811918041687207680854123276675936405039212199004907960998623270739981430794942741277761236372470407800867158105976264640873
+private def acHi_13 : ℤ := 79850776158043084657697208902040200064824106773067116953084514047697942232815936108933364358401552968640951886404736150922873285717012496301019482233435910005393267114003598241166393743605238212025861739296424848145318411693346657578161501958526536951515426196053011081943811918041687207680854123276675936405039212199004907960998623270739981430794942741277761236372470407800867158105976264644782
+private theorem anchorChunk_13 : chunkAtan 602 50 = (acLo_13, acHi_13) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_13, acHi_13, S]; decide +kernel
+private def acLo_14 : ℤ := 73943435502837329604035018843303824991843684424553326593284102802227468834200037980832248192259749047666030013859041592052150652147974011593188334949499706020480593907578888619826313397912902123991930477727470959214889353628948116465670079277614955252196438278949349077639601674584844198737758802724298971504514314369884191798235178132815561140076633264173440823200863014492992611629988723939625
+private def acHi_14 : ℤ := 73943435502837329604035018843303824991843684424553326593284102802227468834200037980832248192259749047666030013859041592052150652147974011593188334949499706020480593907578888619826313397912902123991930477727470959214889353628948116465670079277614955252196438278949349077639601674584844198737758802724298971504514314369884191798235178132815561140076633264173440823200863014492992611629988723943526
+private theorem anchorChunk_14 : chunkAtan 652 50 = (acLo_14, acHi_14) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_14, acHi_14, S]; decide +kernel
+private def acLo_15 : ℤ := 67518698054383490956061757286622282413663905921176025424950367469409234211551240904057615990688941568652377834309763835830072915899094682972588344659281208247629887266360121638478822873981210401984205921848733848326863725838894709139301384354830924664346024367742712079343998577639724382603326605375047293227134092488080684514293311117770690072165004811791845382064620929327729287705705614345970
+private def acHi_15 : ℤ := 67518698054383490956061757286622282413663905921176025424950367469409234211551240904057615990688941568652377834309763835830072915899094682972588344659281208247629887266360121638478822873981210401984205921848733848326863725838894709139301384354830924664346024367742712079343998577639724382603326605375047293227134092488080684514293311117770690072165004811791845382064620929327729287705705614349772
+private theorem anchorChunk_15 : chunkAtan 702 49 = (acLo_15, acHi_15) := by
+  dsimp -iota only [chunkAtan, evalAtan, pairsFor, acLo_15, acHi_15, S]; decide +kernel
+
+private def angLo : ℕ := 6922380341417774517050668083781344153907298068659178237928096421913606664620812023078590863138870008001377539687927054989526458346703623431311390213666016791096498538608225686423798530230024532034677408918879400068287343137380284376541232456939846416550391599150679214294911216107190164435545223659193364571823811010486932856147678969097839858907504026224403900858493845122050651814083608680801893
+private def angHi : ℕ := 6922380341417774517050668083781344153907298068659178237928096421913606664620812023078590863138870008001377539687927054989526458346703623431311390213666016791096498538608225686423798530230024532034677408918879400068287343137380284376541232456939846416550391599150679214294911216107190164435545223659193364571823811010486932856147678969097839858907504026224403900858493845122050651814083608680874858
+
+private theorem angleSum_M_bounds :
+    (angLo : ℝ) ≤ (S : ℝ) * angleSum 750 ∧ (S : ℝ) * angleSum 750 ≤ (angHi : ℝ) := by
+  let g (k : ℕ) : ℝ := (S : ℝ) * Real.arctan (1 / (k : ℝ))
+  have hIcc : (S : ℝ) * angleSum 750 = g 1 + ∑ i ∈ range 749, g (2 + i) := by
+    unfold angleSum
+    rw [mul_sum]
+    have hins : Icc 1 750 = insert 1 (Icc 2 750) := by
+      ext x; simp only [mem_Icc, mem_insert]; omega
+    rw [hins, sum_insert (by simp)]
+    have h2 : ∑ x ∈ Icc 2 750, g x = ∑ i ∈ range 749, g (2 + i) := by
+      rw [← Ico_add_one_right_eq_Icc, sum_Ico_eq_sum_range, show 750 + 1 - 2 = 749 by decide]
+    exact congrArg (g 1 + ·) h2
+  have hsplit : ∑ i ∈ range 749, g (2 + i) =
+      (∑ i ∈ range 15, g (2 + i)) +
+      (∑ i ∈ range 35, g (17 + i)) +
+      (∑ i ∈ range 50, g (52 + i)) +
+      (∑ i ∈ range 50, g (102 + i)) +
+      (∑ i ∈ range 50, g (152 + i)) +
+      (∑ i ∈ range 50, g (202 + i)) +
+      (∑ i ∈ range 50, g (252 + i)) +
+      (∑ i ∈ range 50, g (302 + i)) +
+      (∑ i ∈ range 50, g (352 + i)) +
+      (∑ i ∈ range 50, g (402 + i)) +
+      (∑ i ∈ range 50, g (452 + i)) +
+      (∑ i ∈ range 50, g (502 + i)) +
+      (∑ i ∈ range 50, g (552 + i)) +
+      (∑ i ∈ range 50, g (602 + i)) +
+      (∑ i ∈ range 50, g (652 + i)) +
+      (∑ i ∈ range 49, g (702 + i)) := by
+    have s0 := sum_range_add (fun i => g (2 + i)) 15 734
+    have s1 := sum_range_add (fun i => g (17 + i)) 35 699
+    have s2 := sum_range_add (fun i => g (52 + i)) 50 649
+    have s3 := sum_range_add (fun i => g (102 + i)) 50 599
+    have s4 := sum_range_add (fun i => g (152 + i)) 50 549
+    have s5 := sum_range_add (fun i => g (202 + i)) 50 499
+    have s6 := sum_range_add (fun i => g (252 + i)) 50 449
+    have s7 := sum_range_add (fun i => g (302 + i)) 50 399
+    have s8 := sum_range_add (fun i => g (352 + i)) 50 349
+    have s9 := sum_range_add (fun i => g (402 + i)) 50 299
+    have s10 := sum_range_add (fun i => g (452 + i)) 50 249
+    have s11 := sum_range_add (fun i => g (502 + i)) 50 199
+    have s12 := sum_range_add (fun i => g (552 + i)) 50 149
+    have s13 := sum_range_add (fun i => g (602 + i)) 50 99
+    have s14 := sum_range_add (fun i => g (652 + i)) 50 49
+    simp only [show ∀ a b i : ℕ, a + (b + i) = (a + b) + i by intros; omega] at s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12 s13 s14
+    linarith
+  have c0 := chunkAtan_spec 2 15 (by decide); rw [anchorChunk_0] at c0; dsimp only at c0
+  have c1 := chunkAtan_spec 17 35 (by decide); rw [anchorChunk_1] at c1; dsimp only at c1
+  have c2 := chunkAtan_spec 52 50 (by decide); rw [anchorChunk_2] at c2; dsimp only at c2
+  have c3 := chunkAtan_spec 102 50 (by decide); rw [anchorChunk_3] at c3; dsimp only at c3
+  have c4 := chunkAtan_spec 152 50 (by decide); rw [anchorChunk_4] at c4; dsimp only at c4
+  have c5 := chunkAtan_spec 202 50 (by decide); rw [anchorChunk_5] at c5; dsimp only at c5
+  have c6 := chunkAtan_spec 252 50 (by decide); rw [anchorChunk_6] at c6; dsimp only at c6
+  have c7 := chunkAtan_spec 302 50 (by decide); rw [anchorChunk_7] at c7; dsimp only at c7
+  have c8 := chunkAtan_spec 352 50 (by decide); rw [anchorChunk_8] at c8; dsimp only at c8
+  have c9 := chunkAtan_spec 402 50 (by decide); rw [anchorChunk_9] at c9; dsimp only at c9
+  have c10 := chunkAtan_spec 452 50 (by decide); rw [anchorChunk_10] at c10; dsimp only at c10
+  have c11 := chunkAtan_spec 502 50 (by decide); rw [anchorChunk_11] at c11; dsimp only at c11
+  have c12 := chunkAtan_spec 552 50 (by decide); rw [anchorChunk_12] at c12; dsimp only at c12
+  have c13 := chunkAtan_spec 602 50 (by decide); rw [anchorChunk_13] at c13; dsimp only at c13
+  have c14 := chunkAtan_spec 652 50 (by decide); rw [anchorChunk_14] at c14; dsimp only at c14
+  have c15 := chunkAtan_spec 702 49 (by decide); rw [anchorChunk_15] at c15; dsimp only at c15
+  have hg1 : g 1 = (S : ℝ) * Real.pi / 4 := by
+    dsimp only [g]; norm_num [Real.arctan_one]; ring
+  obtain ⟨hplo, hphi⟩ := pi_bounds
+  have hloZ : 4 * (angLo : ℤ) ≤ (piLo : ℤ) + 4 * (acLo_0 + acLo_1 + acLo_2 + acLo_3 + acLo_4 + acLo_5 + acLo_6 + acLo_7 + acLo_8 + acLo_9 + acLo_10 + acLo_11 + acLo_12 + acLo_13 + acLo_14 + acLo_15) := by
+    dsimp only [angLo, piLo, acLo_0, acLo_1, acLo_2, acLo_3, acLo_4, acLo_5, acLo_6, acLo_7, acLo_8, acLo_9, acLo_10, acLo_11, acLo_12, acLo_13, acLo_14, acLo_15]; decide +kernel
+  have hhiZ : (piHi : ℤ) + 4 * (acHi_0 + acHi_1 + acHi_2 + acHi_3 + acHi_4 + acHi_5 + acHi_6 + acHi_7 + acHi_8 + acHi_9 + acHi_10 + acHi_11 + acHi_12 + acHi_13 + acHi_14 + acHi_15) ≤ 4 * (angHi : ℤ) := by
+    dsimp only [angHi, piHi, acHi_0, acHi_1, acHi_2, acHi_3, acHi_4, acHi_5, acHi_6, acHi_7, acHi_8, acHi_9, acHi_10, acHi_11, acHi_12, acHi_13, acHi_14, acHi_15]; decide +kernel
+  have hloR : 4 * (angLo : ℝ) ≤ (piLo : ℝ) + 4 * ((acLo_0 : ℝ) + (acLo_1 : ℝ) + (acLo_2 : ℝ) + (acLo_3 : ℝ) + (acLo_4 : ℝ) + (acLo_5 : ℝ) + (acLo_6 : ℝ) + (acLo_7 : ℝ) + (acLo_8 : ℝ) + (acLo_9 : ℝ) + (acLo_10 : ℝ) + (acLo_11 : ℝ) + (acLo_12 : ℝ) + (acLo_13 : ℝ) + (acLo_14 : ℝ) + (acLo_15 : ℝ)) := by exact_mod_cast hloZ
+  have hhiR : (piHi : ℝ) + 4 * ((acHi_0 : ℝ) + (acHi_1 : ℝ) + (acHi_2 : ℝ) + (acHi_3 : ℝ) + (acHi_4 : ℝ) + (acHi_5 : ℝ) + (acHi_6 : ℝ) + (acHi_7 : ℝ) + (acHi_8 : ℝ) + (acHi_9 : ℝ) + (acHi_10 : ℝ) + (acHi_11 : ℝ) + (acHi_12 : ℝ) + (acHi_13 : ℝ) + (acHi_14 : ℝ) + (acHi_15 : ℝ)) ≤ 4 * (angHi : ℝ) := by exact_mod_cast hhiZ
+  rw [hIcc, hg1, hsplit]
+  dsimp only [g]
+  constructor <;> linarith only [hplo, hphi, hloR, hhiR, c0.1, c0.2, c1.1, c1.2, c2.1, c2.2, c3.1, c3.2, c4.1, c4.2, c5.1, c5.2, c6.1, c6.2, c7.1, c7.2, c8.1, c8.2, c9.1, c9.2, c10.1, c10.2, c11.1, c11.2, c12.1, c12.2, c13.1, c13.2, c14.1, c14.2, c15.1, c15.2]
+
+-- Section 3: Chunked scalar pure-Nat order-116 telescoping on the phaseDefect tail (in v = y^2 / 4)
+
+private def teleD : ℕ := 6266026330170488292811401305060983651395603527762368688106728668845384414541754110597802798782627259451119212882463569720067585980039469983177113600
+
+private def teleNumsAbs : List ℕ := [
+  1305422152118851727669041938554371594040750734950493476688901806009455086362865439707875583079714012385649836017179910358347413745841556246495232000, 620075522256454570642794920813326507169356599101484401427228357854491166022361083861240901962864155883183672108160457420215021529274739217085235200,
+  586662931458174437136980156909851519940932621956918199345310037819725351311882980344908372157847666280455729876768352571757319867922842241728512000, 862462499980605946118843593258448107833693910044115091239516635897392592214216047015333425591988137870415008847808706400814424133645840676395417600,
+  1831577742550278116484511611941875769905897071658167516476509600690112587435966389306042765890607266667507990803933887012013718646953120997834752000, 5439095060920684240117254988896837705670914984401964712562246176691357431611772863706214703304876315193488841730937201560173025186490404923926118400,
+  22005490412596767559756422162011959804953280597875999545294871193281896403327873470966658145852818153050979798870749300155824007817983016558395392000, 117971031359255416209677908687815648903705542238798135615629675112651932578852818324721559009494279987220551433538883141787993447889217893526457548800,
+  814712248624871219145163686443114618226445823011392937065221672697796051397991064012797650521643353277546100261463299662027877981018985427141394432000, 7062479860343968361218263602932151009775622425009033183543372146732158193835235244118651269709953371031376664577033873886709239784110484454619784151040,
+  75149063854817199230708561514584709921283053937135153473849137553573770053261092050042094502665126928626993460102567174599401070601118983271189839872000, 963239570321621164836477849734738805672265830897382539797410262556975874895389821136440961489858298664288725366357280507890021172118771705468524114739200,
+  14639657731850904954868511510638606433026550753208298807454743115614463651592787030957993285776554669236693704302778930683921724408824138207837093363712000, 260321228845935745660216368826927912683495590340972663345037213001848947478944385957814440153121187714879351347083971667309370978745390615070369763662233600,
+  5354343159226364768761756023151493037619411121378337254884459686619443832378174105646856058589367874403251582208039715989676895758803603304014134433021952000, 126133223406090941582158704974798652185768787646027981973692912161090670401857292223045345771208366353786710535697031587138256289775807055119589569057941094400,
+  3373911575518908253225227522184777159507936883620691926553663674375931966332441843206763368431784180501495487791540615374909145839916290886195562590442094592000, 101699993703239426541108577158139661976578867860020118381100667142846277718294114779105415087866572789377009413455712688354738559158593693749086446943598333132800,
+  3431353134922444393141816932339461116902710908816533991129188834127949251676199672281823815446465267270381889026867806715118373349079516577370624598255842885632000, 128811276090976407484189609394972158210547677282196308433500132046043700929618253142906708601229134632768130836002488189754552232515120088445452048559186904633835520,
+  5351037494584507445438688878367802462228951722083389500598350978966805555635733396081460451441608548817475417602303310542995664601162583084537264331089647419523072000, 244791313889799815335100353466179330352695644967785367896479165673493913369216669329650791235645864017490277547136005092526248614551429329830573297257311805545591603200,
+  12277260106135530761559298457397541686622984711857936098295472787608300720211206175703730080385986441774344747726962377403968188360811401947736392279470333271486758912000, 672353097217630861504885942977643206004672356356293942740506899732103878910479527787534588850762550132965526203448360160595006567676941468504899103801616008786004777369600,
+  40056683641809685795960014517338194597063609630770207475968246424475241484655676010208804267989299842657822811872959570136089260135057751344822678846032608099818014769152000, 2587351507101913378572107662207486315664356920827628366357741989151413396475476431857476553992312891030746481606569052962884765833792939910377414688432690453610056510760550400,
+  180623773349672834032593000307853596630638605756857204553636873247683625140330799049425348103943069791332341949425854063828930559789042505107909096211112332323177509569953792000, 13588503273477792189610712698060280469545041591257618536422594566623584242426557788687273835063149885380206026106703591642086954340242695088971793521156203498363918665485438156800,
+  1098688982006051030206626270562794645330362930336132450698055700786708797880966245044512647198108825798161216960763765760424466670108600765900037359002051221912951363052431736832000, 95234660469515132034627243578113961682005950262584394656729424816070076999362910032554310977811949844282701395624905854436763120177209473095064202087212523847636869513340998312263680,
+  8829098998130898326490595505206174010653307728179314534161154284678912401211061918001849948686064887467231312074508647545593537316670959421354227145137812166974214744673389245366272000, 873552254102830191879448082627218327669002900428535079822543446473656568666005778059467138099909755750638722318622422463337412951274905202589637255239352594237414420351148040060613427200,
+  92049722293496206504760776218939736139493892740013644693504303767772797985205330653690573473664937198556168798342502330348749121702925116853717822748181369539886674629483244713370714112000, 10310541725890064962887761528422610551755115540490330685739955208837374814584524344272668465286962876721824697773421520006315561802770768959479110289514692907552817472745407467641273686425600,
+  1225405290118228081699025331036480355023225158416521328632198550914754805168212420887980755829199187455636618284097907269230067637089916290314008509463401455753477158727284840446094687076352000, 154268196687178768998763897246917747548982328084987469145738079019973901348056951902383110454669296098773900167912027113350073835945885651806139711000882321039966528859833021611470658686314086400,
+  20538656080742095443274478092323881844214635156684389664758712878224325284087436718706715257894229186964474363416495975675926503343642775033255616121352869236390641713922244357801519105013972992000, 2887388810526615994980796802079701440520347191888444298326339567979285562950981340163074488691163211878445012076209892399495548331930727122966235288117730564940773527658941032959107580478473686220800,
+  428005992756324375427470813870907045271924667941131351992439231550971338341406404683599781541070456990864173025319535447582329518716749825640959030003091277687932945225421058291872866339938507948032000, 66805436676706375598771209815993389240223734438621296748768499608546084008111813295776164365057361641554548560608339303426203104424501396101808861777969109714693128071856192386473706863103639117637877760,
+  10965465586879956811990017116273298765269702539753816427950623211229997072140213754333981162847592375720623941484958515620425668142537528245742096756026264814149962405078463500814880626223391018395369472000, 1890424270097076691718022323652093701145799687485336720903621361836092597489102639324411951768505294520739459068623408185668492294322687122163337742364265609716944169217235666045968460188387491890091733811200,
+  341898943968902272651755978514184164387639907758014581993299433803205580791488105850233491147463206796691409222786412082687222102311952676418463848778749493827764459642172565044111754345399768979686201229312000, 64797123441264210761951878891314716382089442330106199369551275775539951808772397390226727120963586335005588141195869320015830714280655276202876880362887472332393205893320569428977053087817109873059493609839001600,
+  12854898995140243884273517475651714612437709872275357435357288915520402930007453912553751482606354229235454599339348709594806555190241822601751101556986864705529013313483193568836866221611240815461781403233943552000, 2666814658715655494737354452136284251061239662904644039394392331956943899015923676366240937363120052022173279987620369554190032119035950206715296842561968802630079386761380045334969399651518626833310750499639027302400,
+  577968105222451729312239062389299766853533784792952143187912380405984107460525310541154551588084927307692894785791377709752573837413691425199232387645818751109869679192905385582458487020373902104811192021476486152192000, 130736120970229056548372502080465163791488887610687096614041578687913798571802063116313745814011895689345537015399131224748954160473213723053132316769643608801818759760900077082273295325508644527714164733874497404062924800,
+  30837476078078689080572847330802255701786566689180637369063128849259221990270800845833490112009359427475783019600870415687146451194818114258803626517113599045506127968899466058970262168493484472390263131727092572311519232000, 7578449468463417958176434083146308800483635035176661004106819757738172360575825021182392595118183638422110910023647143477997999176897419592593286967493860131124899333696371898637387408803359367575069943163665161508547574366208,
+  1938840112553856581854782120980566804893803618460183727842471747242370373230332331688895117972466839793162003639058144213647951264922332253891057541926479850353838468140547605706903911154073649531265370315283479031521237532672000, 515964302992796160276236804865050406222319333797581000042340473094022771908912267539437144937003417274869732294930638314401826812004266916265537726618853353081979187814535910430569943979600627346258467619207652003799009607234355200,
+  142719250937237268747270615128071577669458351517426675620420105001264804911607840418866980579190075005361407491164405519279305873290526383684652154153216854340498611154042799999938208456962835044230784368376271059563214866074304512000, 41002700775713931355482717038176822747355463268335409840584479283334100436893444115794697898663579417118164017102205818103264265490346773961031190220766749102195314953052298909011180750480569361920779774002109543145415610798469388697600,
+  12226523321401517513775525352367145009551332637566777214518319055991343555848499509763841396323851867506668870866046737146393572512429800343255671311529459588085841266011781285504702074268365504311058719503365448692897885339383079370752000, 3781454749539786203351372781332379283773994706106871000561717690492312043606280479490756289879473028234744787928880719082988713770989723194858510917919122265645878561341559940454963470712193198515915331231592515024506455563634150493021798400,
+  1212259614602516194871145400809532930240480996081235091535935617121545158287291631862040313273154998773183676723403399972815230875587527569477798971125152229579928291456615979819860876826907894475964930186277744480277322656321690932338491392000, 402567390281742860172293648804290593059418328617778352566450346965080977170256652551033846037471807271497395715962457078219350098388158542650471361398918913141218526992650489949285270483662306322353187733840709744795102161990790025818573425868800,
+  138395734997766570850077955546854563716433391726255707658475193348358751045923734656042700915094553741073445594662330023858331407070098825142382587228182847158695054243287718812274434335197117602154201123557886417433146675455866393794388722450432000, 49225704290238330295430033383425917226735737967230784009458308994753777829956367628483596970436068808217874963241615822085145370887995229215967694807501608394302868459350008993548403513441053627252297791499942746586914419629360427293210635417776291840,
+  18105012046262187373560081402417968515043442762359210422967177084788076130503313829209215437322224843732253052441579268002532027270372325493776831586586158455933998905183500149567189543625105775125656350159669199121225317114734266266892467388779855872000, 6881831320823336512779235061900556489322694603148590661640762428848291706592685443717803032058323839513777637138515789068973403911967360005438877280136216855226154886045574639700169968480066505771777978805154324180416047944653685096813026523104693924659200,
+  2701941768329341086264922898269376805580965629555805504957552342998245707569775345940598829772652505809556440027783925615401597801372345930127620512359911534447040790817365156000673295333715828699462050949853677983716674590743152203549496681749921725939712000, 1095192634368250006055938729250393859760831991865253691116195036887024799353457579723944912818620264131584162045991451439455200863158533271520442450168998256907735816346519089334628435692570086589123197854574290335319607012596075071932907942006563331368393113600,
+  458068531518156403733137744162132607264981360650775712157422496470621092897344394972650941984359558924714548671639371564557503760645544673244800738589357212268974209424207000409764990282732145543241261284090528876023693915070785681143720808697240043514287357952000, 197599285005110681507962327842339882199577451563043256807856667060039843932205176962144560878648341208717080159794406297168690366641734311659539938016054295573786509083600408035142780765633978927374653688904328692763918322514486842614557637559198249519294389315174400,
+  87872140223949250471483394080875012097661602584789543361609107912631212283842097571025047730760660066856279177508066518056007971460133491371368898977862226974502735930667435104677543399305678236798303892592577718099720431561824283913053192036243345928479429562990592000, 40265216113317290107900174269262360713664196337185432109425710430016123977319044151662305708405749410268804504862083810662450732756507250632175739424098371414560479547493778349307907775134004749943448544075937168963018083001981780092345377612490117333799616576899304652800,
+  19003332761253378402132085187257238782862965266536248058020951560681882696876462547529575272184624032271510465316582074055004895667203533721534401304693872286581845122500346905790707007576239194017164077809916041177493467315242912681250917585561278541601152438839260741632000, 9233448328134817603186590697186674651451204259261265620409490476881151058228820000538843715534292443557650541269429222099696259326921543048272019734805815561923241531080509120858085990231320170598944459594139418198090470865355068687042241736808030786834342048062066670667038720,
+  4616909214143968630284889248858376121415284145595216742610211440741187999938788356333575412180329815401847711876581725602220000257794415466751784962659126449946531230205521845089075743139061712618460270029832102240887117118920176838432217028442086606341910285622349656670339072000, 2374739520766902651863830139101061101148474141594937838084054535016771981793557003257413616961768779590879192884346546726791980362341723575257463337968748380363141511463848073496672442772117352068697182956671864029300172685755091957294482007568602319883826059023932621419585942323200,
+  1255991607630697595110590719019512773275854435048040281108454782058595691047093787317898127865759902205011477958074892699185868680219158112897168393178320985454763059391263116139750519713544577020394855894754677492781744970702243104039477180080234186074084793298791302175354532134912000, 682805783988534290268809860221402894314949591798051107102254875113155695063092137556603183556740105142812572450876448259791633617589726297862338834971789974151617735177950602396768402523099143872859119266174862256343940004734838010916373689425192581645266408016974649995995343518013849600,
+  381404171246550025961029738702734060367147710098234810563099793606495452155084519593449931205736657824811033617651407865502503559695258375312330354617108908917703792955304942528742704397462007947796817134540223556197715798379401477034946821022340967877948464857961384663776315757561905152000, 218823473760023480258291429987622833833550934181122995867290315516491989461697449721865119866998989877700337485200984078306319232722516534344446551499177637901728012894626609321597881455034047219430304126469923154619283867514260804327878293804358172479110674876227800534088219850677001021030400,
+  128904829893724304367010278394025833761335116645611198894084975128232332235751560114208813619878896558259422247494241395415330160411174345529145911476790006969403398410693277320519230450932557894223348918879694547153566490373712863474281110793012442146196379679759740867063719925922013791649792000, 77940263979161605301039089302137177121558478961763391224832420919159854336776582599974907429759457719519761345752761075987166386909590502743105283375065979696059439934926850646800077042358860721927411739757002489628244806544311020007482850677205181402730434799194146031066111776929740082188700876800,
+  48353329773960584754506672049786619678829485338507259910577784056185612460936250094092198507414756730393052961447991112146769901164794902319118351309896325619490840415141001067843017291759792310374712395743088799643606447009627335486488003580274484988021915606086070206060961007921432353632086392832000, 30769529892387621935983694492413243565995563810772498505573617364257120560004891542945850310747264043895221007911199264443910730770045805092462322910100339532749693961466623142079010407404788930043324929270669074884685344281594904489987476329565750376908104676498681701537626753502826586888505553458298880,
+  20077377415968650287143888134793972580240680138068544381708079836590993039626628864688044292597438687435608813016403520774124887679627955451902457305874919975811684295793192796145278900725787122103614820935147170894733097643554722823776154881136881779744500422554170143134463813709014129580746945196982272000, 13429191447317568212102457947431555698824297380776807214876475457249648503755830371942799840235762997003137460157029621584068901808339080012761526224514708741776213976221984235123116287777938685575143752986356616639021150043523771273635843847252659724419753292487090500451837603400893740370558967349989552947200,
+  9204875540004008514269424192087803377521881651667907099800251036759398373010019753080862077576636119328754979224778006446670406385346385290019137800345592580587221548179318362458534645689083466033814822045157262944868730066847664998651808968402304708360920483867541047678413990140501559772914561924338508890112000, 6463723097448208617376747719164019212074444650610802633713296451365568478100329902121932698153157344101275431123048198276990624334054367329515321212101984457840513240734931401628595772826946655628507659967804938208996646444240725541511695068709907011073887714106120964757759626928896671321150992835386006291716505600,
+  4648565908135429362183214011205105436193993787330645063700676178040753386578929529320124570098771829831889629995186089814949505314789508640793820939319759218367223829616398179706393810924525823531831230223095448063344709357145868128709720339233715351810333242486380922589035166989517933519996362533773709194247012352000, 3422979418875733333103113062073112615409379355480100012754793705861674867700101511333147465161407119830517767090149090172720496224073069804800139825199601865453381177841290647354640372447300124312245286112591058792270652593489941661334395012614251663217840034789256195310115268028800758324316977655255285035226456548966400,
+  2579996407374346122932626518035884474833512724948570198198134104588609318896342846256131867338947095039559992377219285837844927278285154767154261241647672862804093926623712935942773778744839835786916959374373321774805415839758171619607752722590680443464661270044503670348974725943906084666057967829832090930238259296468992000, 1989970606012275246811093274813638437734863017452717667532532374376857845801503694475412866169411227030302918963617591098302454667264545853772970335286668711416542417444947216462974464795171211267435774689133147317684578086048587678152112541269966001392334964738976481910444177961126977900308148124299482815501943607950888140800,
+  1570264668147491126601492065620599666427862400711524162078526755593916009040226959161796710440891893707929376207926842008473174327195195796790803995756201997281160932979593497300394029750506813578502501424411912475925334974395207633189002010075129624090768922273163281527355877906637431270297036432369637896494041218971999404032000, 1267319611386680810373932167720531257809332952257626718073441747535962494673405458260518178456974182640817191900495576526132232686171058219288565053921537261932846274019304125998622059552456723329052509571897508783337571637605676382670851234739343467800021299323125735779605982124289647268460669419580404991791652568477983448823234560,
+  1045869501477200873916015956783283291476460811477705343080900079069250299075826883246744208320617667089002789623899042324006336810610173207972198081010273016891808711651141795253254935040154956671849195626588845081861026044620644317743936068980453686374277064711389718262560377110285487754156575204248493686849927336774928499287785472000, 882348678847626247161620669590013376698920892418039086708622779758187266493714620688957110944339000845694257623768152225155466939392160546273249152432353687983971668988659408018768764519378747773046887273010892180955285135183889186172478394480115033081788327313165972045188633257269940127675676097446138002175935050981223525195543950131200,
+  760799212597063787470578476702582578925940894455276460682375631548109089152052719502676756405169062079211975677982881937224072054121902660622347298794270599140889644582857732048196130122690353728795356861712489744893688373235433262512312938302650471196686188258113342157924092929541443682260709466692665458948190487075480343908560312205312000, 670293284744784542434831780989701185568350344253965936580849548497257768580979181264309906782249272518486885529139295453352092957093578671851853394688459249999204613517439593658930951966971197750324281148303291285033473659715771343561954476115308110621740492792254618058986511634464480975615927008257556603712269539602486340431609631564470681600,
+  603288136627920361141565682749779251293782918799881847033294175836036349974564946929572395943585196250455499690813849282300633836619346530498811407965124670057641280966445265957057663612077649033179019687248233425016590354884557761626241061081915802730457957198971528532291472443202538027140786040826763035302016764948851325916689564666326679552000, 554564438160529304097292385841838605297734278731182822842785695111023680078909160836918749616035875745556075651673516983316317600384240640078497698584402730281983392261707578782416650649399271775489023924599536074650031629241460064344658992659680562934449344053565370810601939607637018743732486728415196251233488075602077833919307123080823310804582400,
+  520536056597374159544717791447316368308783195414728824280523415852612399205837962405976556295470932111102390542494007200687499112927946543810925994902453299298771979100511640724564250276755831669989953258855911303270515133067980027547143300504944534971359678216064312658553179895699636786764323604942450912930205248220983607880825611053097708989448192000, 498801122639352476160307898379134999596050944151064292485707473637533721122302757866841186917803839874334224595531136631325980286440155863045215086322352855953397408063430494813960918879847812216857090285769013727678606928178981137721176856979462460203563415283300751630362469365599830431398358194320943786040729115280529932979565484563855202223794212044800,
+  487854126788123478852387973449135690999786795896195195370630622777451849330221762094776259845174353765206687761745401289238101480469573213157820664603754281282667303922298140083093542819344759266577415057272728866877534354918947006995809304366874144014126415234497063653768817050567548123929280240416019363181208038392349136524237052077402480789800439775232000, 486909797052857655006006563045274035620058516850254671777200771807408501829381363785716412101556247401464935740045263047363490194746704355129971025014363446210426332160004451215963520734688046768520860019837936792112404959721583904948087328668178858563246564000132075087958147608924626653168654029892080908720274873081426056042586272526917953020886944607165743104,
+  495809483492682350942833650763250576597869759487969931256288143383455729795399589936408645087448205097417867833555526075041820063405635766479113175934945246035714497964615940962808600866966325716920798215629071460780892096435028659383482443114123434018910973176417157966955020341237772619555068704721594871052776737751053019523097452425441688700834491228510748672000, 514994392223483601923333111686362363403020707589273760904688232862660405276964888483247498650425154657340942022227773171356770748439778389459016522580770290968923738306730719604326057067006042114152397143361591121802677120836471020988239572510324545092139575473224654476168531959766360071312706203495960193883725870106740617797648295991184452433601479981269658055475200,
+  545540241724605709005387981825741212059902838768970619175093841924386642594798156319479003210650983757888185690006067357508652802301647037499547964690478967156163004798649806687163400157732172953861204470069377409433065038083258224416735041658200133007131885552310622068949867783969567125286790028985183823157663504076771992901529129827211929508155043420938059238080512000, 589256824342751484603285674564504570216333283045703898416734013651479260723716346847331452349622278993360021764356835853213523166935495484475794730891553186094022780029814365703609131440676426002958728414085154953491216307092590077722870018856052375781533508122525525741120239453121581167826689995757526645822952484673546387093535344321229906061716943818542271934163949977600,
+  648865233772710910256559951900459699965373806876707697809660177414742532600573782719079882046188884788163818245218629198006539964231628202030732223922356959678474920287940908403388020571441784713758943684651849251710046644958261395790156060372261605424722005443473530528332274686389800996590068042416329915447870940054995687618330698709896201362058433311160567891416424906752000, 728276872609387506989862526113601495381497899574097879220515929592922241055899724839283192599716607567657783733964722452862210697819029286819169056549953770574606589927222197913124248094806728990382801882992991961493074909060169457887383371935549279374887040489481873368199142031883680233672589106210874205071129177718731390596205193970439198181320555251653607763154046004389478400,
+  833013896076718606787166226721722027570270644789674663855898104550370359852011864184667439973824862125199918922523548741745829504101946467191466248258288573827138465582725557753859483945511828890425578145402211274734806000306722457557129760421233042133495380795196007200630456989922207337540871283534003778925635073756377171552895206946707944761386828745861263390223249314422587392000, 970833475206450013427102718941329452477958207764384142464391108028668524387544294559647108598000518488690521703172415492479864810448295765465319847481671781024482397395738459868644717988860107072911077083839620682683135826956695391500654090324197087238434658220393789565315429271203638763683408156748628485745175295541505034073395546730287637010340787189239946575296577255032046890188800,
+  1152652750824899227845890229518537356953390951812580577140288863350588812961268084145561821083522535112939651747699015776427562682940488548189500517200230226881211968151981769451488396240631017755518286584318160814949484811055506910781274819871830748816777073512288968195005875539112039206969007579193980546120201656041763030827897388193354945850281586300398486593997108240272035487506432000, 1393924857408884663759027203580035335915187765206445857076622086296043507454061176219454549133831881874060886410302709544065117914428595678865523968624768466082983057290014010604441560771645286183092604454599631666668518438825085160595066903550783716740690955834297203995666016406319606423207541000400928609730279060574741709447874819857862570653491989539576005854210199940122605594661288304640,
+  1716700685585218633503652699199560486327286930055883918768190116808213660662506372501261558002253500662443583706687794924529086602821834231401362905516674757397418767773452250716316876402058393777699078704649867131419414290730715341983753513483998924762567016326966005969611123174326477992822280445192589943028328947290085803598236902430773517706200371613701068586564242192368061858872073871872000, 2152745456829084922593695884043124363720484916447633176069656509669527386284276555340428936139519158370719301139038252162470703565044440970092994758515486206672794375755474958470493113849526381342560711738879458351653522739703045606072431735489345469836642477729616611208747269383960245235433474195067933433172769391276037331251378970376134881141589469481547252039597589683193757272861641410193579200,
+  2748295843859009208116360361357855350659558664580391701859165515712614562535764351702975200314580420284721774980145180178151593191511755417288654082619258004841890395902645356716706620630519707108890922658814035117562138103206047682592544631177862367408870659497450049965689660742335622914717410194653780743936710041611603388610959516865896288484994818253478174325204920017400780016621995184410015712000, 3571396270100065134382642539725741586862509053882126407879486088069323010795178542351510560440699045568540546417531125264278467705554184641116943782245804976357109777799121898449304443503232592957208215191467059216417786401403686810933557709208751962139001885102169034974818995633402808714399246603265186145807428325451002681656867726960328369725073270668123970559896344531951333972587335137890225294493600,
+  4723333744609940584323116714561674593293807844269538050325221150790092377327647086454328446610231069464703504275677514903735927460128838869771224216949296245577193839390902470481926906838756355208427669055328982974213510083139049988663789767660326176366479670001092109237390053140832755887641269296690232181950308841478000470874823450431206520264566991426898561400208925457678312495277125187800206809600202000, 6356656043463794532976231383509922566825762493581137320072192431155514453265052087071400171959289588748039034402661134392205692653476040281244848141974354245178590690287016906226937122393142843702034785578923738137513574553854310456579913380963398515335962653501314706876113367277170274469881973277510509151695583859995652944836860596003652856820631770291827342905418116724072516423605205260439669454783467270025
+]
+
+private def teleCoeff (j : ℕ) : ℤ :=
+  if j % 2 = 0 then (teleNumsAbs.getD j 0 : ℤ) else -(teleNumsAbs.getD j 0 : ℤ)
+
+private def chooseFast (n k : ℕ) : ℕ :=
+  if Nat.ble k n then
+    Nat.rec 1 (fun i acc => Nat.div (Nat.mul acc (Nat.sub n i)) (Nat.add i 1)) k
+  else 0
+
+private lemma chooseFast_eq (n k : ℕ) : chooseFast n k = Nat.choose n k := by
+  unfold chooseFast
+  by_cases hkn : k ≤ n
+  · have hble : Nat.ble k n = true := Nat.ble_eq.mpr hkn
+    rw [if_pos hble]
+    clear hble
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      have hk' : k ≤ n := by omega
+      change Nat.div (Nat.mul (Nat.rec 1 (fun i acc => Nat.div (Nat.mul acc (Nat.sub n i)) (Nat.add i 1)) k) (Nat.sub n k)) (Nat.add k 1) = Nat.choose n (k + 1)
+      rw [ih hk']
+      change Nat.choose n k * (n - k) / (k + 1) = Nat.choose n (k + 1)
+      rw [← Nat.choose_succ_right_eq n k, Nat.mul_div_cancel _ (Nat.succ_pos k)]
+  · have hble : Nat.ble k n = false := Bool.eq_false_iff.mpr (fun h' => by have := Nat.ble_eq.mp h'; omega)
+    rw [if_neg (by simp [hble])]
+    exact (Nat.choose_eq_zero_of_lt (by omega)).symm
+
+private def convTerm (m k d : ℕ) : ℕ × ℕ :=
+  let rmax := if Nat.ble m d then m else d
+  let rmin := if Nat.ble (Nat.mul 2 k) d then Nat.sub d (Nat.mul 2 k) else 0
+  if Nat.ble rmin rmax then
+    let cnt := Nat.add (Nat.sub rmax rmin) 1
+    let b1_0 := chooseFast (Nat.add (Nat.mul 2 m) 1) (Nat.add (Nat.mul 2 rmin) 1)
+    let t_0 := Nat.sub d rmin
+    let b2_0 := chooseFast (Nat.mul 2 k) t_0
+    match (Nat.rec (b1_0, b2_0, 0, 0) (fun i acc =>
+      let r := Nat.add rmin i
+      let t := Nat.sub d r
+      let val := Nat.mul acc.1 acc.2.1
+      let pos' := if Nat.beq (Nat.mod t 2) 0 then Nat.add acc.2.2.1 val else acc.2.2.1
+      let neg' := if Nat.beq (Nat.mod t 2) 0 then acc.2.2.2 else Nat.add acc.2.2.2 val
+      let b1' := Nat.div (Nat.mul (Nat.mul acc.1 (Nat.sub (Nat.mul 2 m) (Nat.mul 2 r))) (Nat.sub (Nat.sub (Nat.mul 2 m) (Nat.mul 2 r)) 1))
+        (Nat.mul (Nat.add (Nat.mul 2 r) 2) (Nat.add (Nat.mul 2 r) 3))
+      let b2' := Nat.div (Nat.mul acc.2.1 t) (Nat.add (Nat.sub (Nat.mul 2 k) t) 1)
+      (b1', b2', pos', neg')) cnt : ℕ × ℕ × ℕ × ℕ) with
+    | (_, _, pos, neg) => (pos, neg)
+  else (0, 0)
+
+private lemma convTerm_spec (m k d : ℕ) :
+    ((convTerm m k d).1 : ℝ) - ((convTerm m k d).2 : ℝ) =
+      ∑ r ∈ range (m + 1), if r ≤ d ∧ d - r ≤ 2 * k then
+        (-1 : ℝ) ^ (d - r) * (Nat.choose (2 * m + 1) (2 * r + 1) : ℝ) * (Nat.choose (2 * k) (d - r) : ℝ)
+      else 0 := by
+  unfold convTerm
+  dsimp only
+  set rmax := if Nat.ble m d then m else d
+  set rmin := if Nat.ble (Nat.mul 2 k) d then Nat.sub d (Nat.mul 2 k) else 0
+  have hrmax_eq : rmax = min m d := by
+    dsimp only [rmax]
+    by_cases h : m ≤ d
+    · rw [if_pos (Nat.ble_eq.mpr h), min_eq_left h]
+    · have hf : Nat.ble m d = false := Bool.eq_false_iff.mpr (fun h' => by have := Nat.ble_eq.mp h'; omega)
+      rw [if_neg (by simp [hf]), min_eq_right (by omega)]
+  have hrmin_eq : rmin = d - 2 * k := by
+    dsimp only [rmin]
+    by_cases h : 2 * k ≤ d
+    · have ht : Nat.ble (Nat.mul 2 k) d = true := Nat.ble_eq.mpr h
+      rw [if_pos ht]; rfl
+    · rw [if_neg (by simp [Nat.ble_eq]; omega)]; omega
+  by_cases hle : rmin ≤ rmax
+  · rw [if_pos (Nat.ble_eq.mpr hle)]
+    set cnt := Nat.add (Nat.sub rmax rmin) 1
+    have hcnt : cnt = rmax - rmin + 1 := rfl
+    set b1_0 := chooseFast (Nat.add (Nat.mul 2 m) 1) (Nat.add (Nat.mul 2 rmin) 1)
+    set b2_0 := chooseFast (Nat.mul 2 k) (Nat.sub d rmin)
+    let step : ℕ → ℕ × ℕ × ℕ × ℕ := Nat.rec (b1_0, b2_0, 0, 0) (fun i acc =>
+      let r := Nat.add rmin i
+      let t := Nat.sub d r
+      let val := Nat.mul acc.1 acc.2.1
+      let pos' := if Nat.beq (Nat.mod t 2) 0 then Nat.add acc.2.2.1 val else acc.2.2.1
+      let neg' := if Nat.beq (Nat.mod t 2) 0 then acc.2.2.2 else Nat.add acc.2.2.2 val
+      let b1' := Nat.div (Nat.mul (Nat.mul acc.1 (Nat.sub (Nat.mul 2 m) (Nat.mul 2 r))) (Nat.sub (Nat.sub (Nat.mul 2 m) (Nat.mul 2 r)) 1))
+        (Nat.mul (Nat.add (Nat.mul 2 r) 2) (Nat.add (Nat.mul 2 r) 3))
+      let b2' := Nat.div (Nat.mul acc.2.1 t) (Nat.add (Nat.sub (Nat.mul 2 k) t) 1)
+      (b1', b2', pos', neg'))
+    have hinv (i : ℕ) (hi : i ≤ cnt) :
+        (i < cnt → (step i).1 = Nat.choose (2 * m + 1) (2 * (rmin + i) + 1) ∧
+          (step i).2.1 = Nat.choose (2 * k) (d - (rmin + i))) ∧
+        ((step i).2.2.1 : ℝ) - ((step i).2.2.2 : ℝ) =
+          ∑ j ∈ range i, (-1 : ℝ) ^ (d - (rmin + j)) *
+            (Nat.choose (2 * m + 1) (2 * (rmin + j) + 1) : ℝ) * (Nat.choose (2 * k) (d - (rmin + j)) : ℝ) := by
+      induction i with
+      | zero =>
+        refine ⟨fun _ => ?_, by simp [step]⟩
+        simp only [step, Nat.add_zero]
+        exact ⟨by simpa [b1_0] using chooseFast_eq (2 * m + 1) (2 * rmin + 1),
+               by simpa [b2_0] using chooseFast_eq (2 * k) (d - rmin)⟩
+      | succ i ih =>
+        obtain ⟨hb_prev, hsum_prev⟩ := ih (by omega)
+        obtain ⟨hb1, hb2⟩ := hb_prev (by omega)
+        set r := rmin + i
+        set t := d - r
+        have hlt_rmax : r ≤ rmax := by omega
+        have hr_le_m : r ≤ m := by omega
+        have hr_le_d : r ≤ d := by omega
+        have ht_le_2k : t ≤ 2 * k := by omega
+        refine ⟨fun hi_lt => ?_, ?_⟩
+        · have hr_lt_m : r < m := by omega
+          have hr_lt_d : r < d := by omega
+          have ht_pos : 1 ≤ t := by omega
+          constructor
+          · change Nat.div (Nat.mul (Nat.mul (step i).1 (Nat.sub (Nat.mul 2 m) (Nat.mul 2 r))) (Nat.sub (Nat.sub (Nat.mul 2 m) (Nat.mul 2 r)) 1))
+              (Nat.mul (Nat.add (Nat.mul 2 r) 2) (Nat.add (Nat.mul 2 r) 3)) = Nat.choose (2 * m + 1) (2 * (rmin + (i + 1)) + 1)
+            rw [hb1]
+            have h1 := Nat.choose_succ_right_eq (2 * m + 1) (2 * r + 1)
+            have h2 := Nat.choose_succ_right_eq (2 * m + 1) (2 * r + 2)
+            have hsub1 : 2 * m + 1 - (2 * r + 1) = 2 * m - 2 * r := by omega
+            have hsub2 : 2 * m + 1 - (2 * r + 2) = 2 * m - 2 * r - 1 := by omega
+            rw [hsub1] at h1; rw [hsub2] at h2
+            have hprod : Nat.choose (2 * m + 1) (2 * r + 1) * (2 * m - 2 * r) * (2 * m - 2 * r - 1) =
+                Nat.choose (2 * m + 1) (2 * r + 3) * ((2 * r + 2) * (2 * r + 3)) := by
+              calc _ = (Nat.choose (2 * m + 1) (2 * r + 2) * (2 * r + 2)) * (2 * m - 2 * r - 1) := by rw [← h1]
+                _ = (Nat.choose (2 * m + 1) (2 * r + 2) * (2 * m - 2 * r - 1)) * (2 * r + 2) := by ring
+                _ = (Nat.choose (2 * m + 1) (2 * r + 3) * (2 * r + 3)) * (2 * r + 2) := by rw [← h2]
+                _ = _ := by ring
+            have hidx : 2 * (rmin + (i + 1)) + 1 = 2 * r + 3 := by omega
+            rw [hidx]
+            change Nat.choose (2 * m + 1) (2 * r + 1) * (2 * m - 2 * r) * (2 * m - 2 * r - 1) / ((2 * r + 2) * (2 * r + 3)) = _
+            rw [hprod, Nat.mul_div_cancel _ (by positivity)]
+          · change Nat.div (Nat.mul (step i).2.1 t) (Nat.add (Nat.sub (Nat.mul 2 k) t) 1) = Nat.choose (2 * k) (d - (rmin + (i + 1)))
+            rw [hb2]
+            have ht1 : t - 1 + 1 = t := by omega
+            have hsub : 2 * k - (t - 1) = 2 * k - t + 1 := by omega
+            have h3 := Nat.choose_succ_right_eq (2 * k) (t - 1)
+            rw [ht1, hsub] at h3
+            have hidx : d - (rmin + (i + 1)) = t - 1 := by omega
+            rw [hidx]
+            change Nat.choose (2 * k) t * t / (2 * k - t + 1) = Nat.choose (2 * k) (t - 1)
+            rw [h3, Nat.mul_div_cancel _ (by omega)]
+        · rw [sum_range_succ, ← hsum_prev]
+          change (((if Nat.beq (Nat.mod t 2) 0 then Nat.add (step i).2.2.1 (Nat.mul (step i).1 (step i).2.1) else (step i).2.2.1 : ℕ) : ℝ) -
+              ((if Nat.beq (Nat.mod t 2) 0 then (step i).2.2.2 else Nat.add (step i).2.2.2 (Nat.mul (step i).1 (step i).2.1) : ℕ) : ℝ)) = _
+          rw [hb1, hb2]
+          by_cases hev : t % 2 = 0
+          · have hbeq : Nat.beq (Nat.mod t 2) 0 = true := Nat.beq_eq.mpr hev
+            rw [if_pos hbeq, if_pos hbeq]
+            have hsign : (-1 : ℝ) ^ t = 1 := by
+              have : t = 2 * (t / 2) := by omega
+              rw [this, pow_mul]; norm_num
+            have : Nat.add (step i).2.2.1 (Nat.mul (Nat.choose (2 * m + 1) (2 * r + 1)) (Nat.choose (2 * k) t)) =
+                (step i).2.2.1 + Nat.choose (2 * m + 1) (2 * r + 1) * Nat.choose (2 * k) t := rfl
+            rw [this, Nat.cast_add, Nat.cast_mul, show d - (rmin + i) = t from rfl, hsign]
+            ring
+          · have hodd : t % 2 = 1 := by omega
+            have hbeq : Nat.beq (Nat.mod t 2) 0 = false :=
+              Bool.eq_false_iff.mpr (fun h' => by have : t % 2 = 0 := Nat.beq_eq.mp h'; omega)
+            rw [if_neg (by simp [hbeq]), if_neg (by simp [hbeq])]
+            have hsign : (-1 : ℝ) ^ t = -1 := by
+              have : t = 2 * (t / 2) + 1 := by omega
+              rw [this, pow_succ, pow_mul]; norm_num
+            have : Nat.add (step i).2.2.2 (Nat.mul (Nat.choose (2 * m + 1) (2 * r + 1)) (Nat.choose (2 * k) t)) =
+                (step i).2.2.2 + Nat.choose (2 * m + 1) (2 * r + 1) * Nat.choose (2 * k) t := rfl
+            rw [this, Nat.cast_add, Nat.cast_mul, show d - (rmin + i) = t from rfl, hsign]
+            ring
+    have hfinal := (hinv cnt le_rfl).2
+    rcases hst : step cnt with ⟨_, _, pos, neg⟩
+    rw [hst] at hfinal
+    change ((match step cnt with | (_, _, pos, neg) => (pos, neg)).1 : ℝ) -
+      ((match step cnt with | (_, _, pos, neg) => (pos, neg)).2 : ℝ) = _
+    rw [hst]
+    dsimp only at hfinal ⊢
+    rw [hfinal]
+    have hbij : ∑ j ∈ range cnt, (-1 : ℝ) ^ (d - (rmin + j)) *
+          (Nat.choose (2 * m + 1) (2 * (rmin + j) + 1) : ℝ) * (Nat.choose (2 * k) (d - (rmin + j)) : ℝ) =
+        ∑ r ∈ (range (m + 1)).filter (fun r => r ≤ d ∧ d - r ≤ 2 * k),
+          (-1 : ℝ) ^ (d - r) * (Nat.choose (2 * m + 1) (2 * r + 1) : ℝ) * (Nat.choose (2 * k) (d - r) : ℝ) := by
+      refine Finset.sum_nbij (fun j => rmin + j) ?_ ?_ ?_ ?_
+      · intro j hj; simp only [mem_range] at hj; simp only [mem_filter, mem_range]; omega
+      · intro a _ b _ h; dsimp only at h; omega
+      · intro r hr; simp only [mem_coe, mem_filter, mem_range] at hr
+        exact ⟨r - rmin, mem_coe.mpr (mem_range.mpr (by omega)), by dsimp only; omega⟩
+      · intro _ _; rfl
+    rw [hbij, sum_filter]
+  · have hf : Nat.ble rmin rmax = false := Bool.eq_false_iff.mpr (fun h' => by have := Nat.ble_eq.mp h'; omega)
+    rw [if_neg (by simp [hf])]
+    simp only [Nat.cast_zero, sub_zero]
+    symm
+    refine sum_eq_zero fun r hr => ?_
+    simp only [mem_range] at hr
+    rw [if_neg (by omega)]
+
+private noncomputable def R_poly (m : ℕ) (v : ℝ) : ℝ :=
+  ∑ r ∈ range (m + 1), (Nat.choose (2 * m + 1) (2 * r + 1) : ℝ) * v ^ r
+
+private lemma sum_range_two_mul (n : ℕ) (g : ℕ → ℝ) :
+    ∑ i ∈ range (2 * n), g i = ∑ r ∈ range n, (g (2 * r) + g (2 * r + 1)) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by omega, sum_range_succ, sum_range_succ, ih, sum_range_succ]
+    ring
+
+private lemma R_poly_spec (m : ℕ) (y : ℝ) :
+    2 * y * (4 : ℝ) ^ m * R_poly m (y ^ 2 / 4) = (2 + y) ^ (2 * m + 1) - (2 - y) ^ (2 * m + 1) := by
+  have hp := add_pow y (2 : ℝ) (2 * m + 1)
+  have hm := add_pow (-y) (2 : ℝ) (2 * m + 1)
+  rw [show (2 + y) = y + 2 by ring, show (2 - y) = -y + 2 by ring, hp, hm, ← sum_sub_distrib]
+  rw [show 2 * m + 1 + 1 = 2 * (m + 1) by omega, sum_range_two_mul (m + 1)]
+  unfold R_poly
+  rw [mul_sum]
+  refine sum_congr rfl fun r hr => ?_
+  have hrm : r ≤ m := Nat.lt_succ_iff.mp (mem_range.mp hr)
+  have hev : (-y) ^ (2 * r) = y ^ (2 * r) := by
+    rw [neg_pow, pow_mul]; norm_num
+  have hodd : (-y) ^ (2 * r + 1) = -(y ^ (2 * r + 1)) := by
+    rw [neg_pow, pow_succ, pow_mul]; norm_num
+  have h2pow : (2 : ℝ) ^ (2 * m + 1 - (2 * r + 1)) = (4 : ℝ) ^ (m - r) := by
+    rw [show 2 * m + 1 - (2 * r + 1) = 2 * (m - r) by omega, pow_mul]; norm_num
+  have h4div : (4 : ℝ) ^ m * (y ^ 2 / 4) ^ r = (4 : ℝ) ^ (m - r) * y ^ (2 * r) := by
+    rw [div_pow, ← pow_mul]
+    have h4split : (4 : ℝ) ^ m = (4 : ℝ) ^ (m - r) * (4 : ℝ) ^ r := by
+      rw [← pow_add, Nat.sub_add_cancel hrm]
+    rw [h4split]
+    have hne : (4 : ℝ) ^ r ≠ 0 := by positivity
+    field_simp [hne]
+  rw [hev, hodd, h2pow]
+  have h1 : 2 * y * (4 : ℝ) ^ m * ((Nat.choose (2 * m + 1) (2 * r + 1) : ℝ) * (y ^ 2 / 4) ^ r) =
+      2 * y * (Nat.choose (2 * m + 1) (2 * r + 1) : ℝ) * ((4 : ℝ) ^ m * (y ^ 2 / 4) ^ r) := by ring
+  rw [h1, h4div, pow_succ]
+  ring
+
+private lemma R_mul_one_sub_pow (m k : ℕ) (v : ℝ) :
+    R_poly m v * (1 - v) ^ (2 * k) =
+      ∑ d ∈ range (m + 2 * k + 1), (((convTerm m k d).1 : ℝ) - ((convTerm m k d).2 : ℝ)) * v ^ d := by
+  have hsub : (1 - v) ^ (2 * k) = ∑ t ∈ range (2 * k + 1), (-1 : ℝ) ^ t * (Nat.choose (2 * k) t : ℝ) * v ^ t := by
+    have h := add_pow (-v) (1 : ℝ) (2 * k)
+    rw [show (1 - v) = -v + 1 by ring, h]
+    refine sum_congr rfl fun t _ => ?_
+    rw [one_pow, mul_one, neg_eq_neg_one_mul, mul_pow]
+    ring
+  simp_rw [convTerm_spec, sum_mul]
+  rw [Finset.sum_comm]
+  unfold R_poly
+  rw [hsub, sum_mul]
+  refine sum_congr rfl fun r hr => ?_
+  have hrm : r ≤ m := Nat.lt_succ_iff.mp (mem_range.mp hr)
+  rw [mul_sum]
+  have hite : ∑ d ∈ range (m + 2 * k + 1),
+        (if r ≤ d ∧ d - r ≤ 2 * k then
+          (-1 : ℝ) ^ (d - r) * (Nat.choose (2 * m + 1) (2 * r + 1) : ℝ) * (Nat.choose (2 * k) (d - r) : ℝ)
+        else 0) * v ^ d =
+      ∑ d ∈ (range (m + 2 * k + 1)).filter (fun d => r ≤ d ∧ d - r ≤ 2 * k),
+        (-1 : ℝ) ^ (d - r) * (Nat.choose (2 * m + 1) (2 * r + 1) : ℝ) * (Nat.choose (2 * k) (d - r) : ℝ) * v ^ d := by
+    rw [sum_filter]
+    refine sum_congr rfl fun d _ => by split_ifs <;> ring
+  rw [hite]
+  refine Finset.sum_nbij (fun t => r + t) ?_ ?_ ?_ ?_
+  · intro t ht; simp only [mem_range] at ht; simp only [mem_filter, mem_range]; omega
+  · intro a _ b _ h; dsimp only at h; omega
+  · intro d hd; simp only [mem_coe, mem_filter, mem_range] at hd
+    exact ⟨d - r, mem_coe.mpr (mem_range.mpr (by omega)), by dsimp only; omega⟩
+  · intro t _; rw [Nat.add_sub_cancel_left, pow_add]; ring
+
+private def coeffPN (s : ℕ) : ℕ × ℕ :=
+  let lhsVal := if Nat.ble 1 s && Nat.ble s 233 then
+      Nat.mul (Nat.mul 5 teleD) (chooseFast 232 (Nat.sub s 1))
+    else 0
+  let p0 := if Nat.ble 1 s && Nat.beq (Nat.mod (Nat.sub s 1) 2) 0 then lhsVal else 0
+  let n0 := if Nat.ble 1 s && Nat.beq (Nat.mod (Nat.sub s 1) 2) 1 then lhsVal else 0
+  let mLim := if Nat.ble 116 s then 116 else s
+  Nat.rec (p0, n0) (fun j acc =>
+    let m := Nat.add j 1
+    let a := teleNumsAbs.getD j 0
+    let fac := Nat.mul a (Nat.mul (Nat.mul 2 m) (Nat.pow 4 m))
+    match convTerm m (Nat.sub 116 m) (Nat.sub s m) with
+    | (cp0, cn0) =>
+      match (if Nat.ble (Nat.add m 1) s then convTerm m (Nat.sub 116 m) (Nat.sub s (Nat.add m 1)) else (0, 0)) with
+      | (cp1, cn1) =>
+        let tp := Nat.add cp0 (Nat.mul 4 cp1)
+        let tn := Nat.add cn0 (Nat.mul 4 cn1)
+        if Nat.beq (Nat.mod j 2) 0 then
+          (Nat.add acc.1 (Nat.mul fac tn), Nat.add acc.2 (Nat.mul fac tp))
+        else
+          (Nat.add acc.1 (Nat.mul fac tp), Nat.add acc.2 (Nat.mul fac tn))) mLim
+
+private lemma convTerm_zero_of_gt {m k d : ℕ} (h : m + 2 * k < d) :
+    ((convTerm m k d).1 : ℝ) - ((convTerm m k d).2 : ℝ) = 0 := by
+  rw [convTerm_spec]
+  refine sum_eq_zero fun r hr => ?_
+  have : r ≤ m := Nat.lt_succ_iff.mp (mem_range.mp hr)
+  rw [if_neg (by omega)]
+
+private lemma coeffPN_sum_eq (v : ℝ) :
+    5 * (teleD : ℝ) * v * (1 - v) ^ 232 -
+      (1 + 4 * v) * ∑ j ∈ range 116, ((teleCoeff j : ℤ) : ℝ) *
+        ((2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) * v ^ (j + 1) *
+          R_poly (j + 1) v * (1 - v) ^ (2 * (116 - (j + 1)))) =
+    ∑ s ∈ range 234, (((coeffPN s).1 : ℝ) - ((coeffPN s).2 : ℝ)) * v ^ s := by
+  have hcoeff (s : ℕ) (hs : s < 234) :
+      ((coeffPN s).1 : ℝ) - ((coeffPN s).2 : ℝ) =
+        (if 1 ≤ s then (-1 : ℝ) ^ (s - 1) * (5 * (teleD : ℝ)) * (Nat.choose 232 (s - 1) : ℝ) else 0) -
+        ∑ j ∈ range 116, ((teleCoeff j : ℤ) : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+          ((if j + 1 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).2 : ℝ) else 0) +
+           4 * (if j + 2 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).2 : ℝ) else 0)) := by
+    unfold coeffPN
+    dsimp only
+    set lhsVal := if Nat.ble 1 s && Nat.ble s 233 then Nat.mul (Nat.mul 5 teleD) (chooseFast 232 (Nat.sub s 1)) else 0
+    set p0 := if Nat.ble 1 s && Nat.beq (Nat.mod (Nat.sub s 1) 2) 0 then lhsVal else 0
+    set n0 := if Nat.ble 1 s && Nat.beq (Nat.mod (Nat.sub s 1) 2) 1 then lhsVal else 0
+    set mLim := if Nat.ble 116 s then 116 else s
+    have hmLim : mLim = min 116 s := by
+      dsimp only [mLim]
+      by_cases h : 116 ≤ s
+      · rw [if_pos (Nat.ble_eq.mpr h), min_eq_left h]
+      · have hf : Nat.ble 116 s = false := Bool.eq_false_iff.mpr (fun h' => by have := Nat.ble_eq.mp h'; omega)
+        rw [if_neg (by simp [hf]), min_eq_right (by omega)]
+    have hbase : (p0 : ℝ) - (n0 : ℝ) =
+        if 1 ≤ s then (-1 : ℝ) ^ (s - 1) * (5 * (teleD : ℝ)) * (Nat.choose 232 (s - 1) : ℝ) else 0 := by
+      by_cases hs1 : 1 ≤ s
+      · rw [if_pos hs1]
+        have h1b : Nat.ble 1 s = true := Nat.ble_eq.mpr hs1
+        have h2b : Nat.ble s 233 = true := Nat.ble_eq.mpr (by omega)
+        have hlhs : lhsVal = 5 * teleD * Nat.choose 232 (s - 1) := by
+          dsimp only [lhsVal]; rw [h1b, h2b]; simp only [Bool.and_self, if_true]; exact congrArg _ (chooseFast_eq 232 (s - 1))
+        by_cases hev : (s - 1) % 2 = 0
+        · have hb0 : Nat.beq (Nat.mod (Nat.sub s 1) 2) 0 = true := Nat.beq_eq.mpr hev
+          have hb1 : Nat.beq (Nat.mod (Nat.sub s 1) 2) 1 = false :=
+            Bool.eq_false_iff.mpr (fun h' => by have : (s - 1) % 2 = 1 := Nat.beq_eq.mp h'; omega)
+          have hp0 : p0 = lhsVal := by dsimp only [p0]; rw [h1b, hb0]; rfl
+          have hn0 : n0 = 0 := by dsimp only [n0]; rw [h1b, hb1]; rfl
+          have hsign : (-1 : ℝ) ^ (s - 1) = 1 := by
+            have : s - 1 = 2 * ((s - 1) / 2) := by omega
+            rw [this, pow_mul]; norm_num
+          rw [hp0, hn0, hlhs, hsign]; push_cast; ring
+        · have hodd : (s - 1) % 2 = 1 := by omega
+          have hb0 : Nat.beq (Nat.mod (Nat.sub s 1) 2) 0 = false :=
+            Bool.eq_false_iff.mpr (fun h' => by have : (s - 1) % 2 = 0 := Nat.beq_eq.mp h'; omega)
+          have hb1 : Nat.beq (Nat.mod (Nat.sub s 1) 2) 1 = true := Nat.beq_eq.mpr hodd
+          have hp0 : p0 = 0 := by dsimp only [p0]; rw [h1b, hb0]; rfl
+          have hn0 : n0 = lhsVal := by dsimp only [n0]; rw [h1b, hb1]; rfl
+          have hsign : (-1 : ℝ) ^ (s - 1) = -1 := by
+            have : s - 1 = 2 * ((s - 1) / 2) + 1 := by omega
+            rw [this, pow_succ, pow_mul]; norm_num
+          rw [hp0, hn0, hlhs, hsign]; push_cast; ring
+      · rw [if_neg hs1]
+        have h1b : Nat.ble 1 s = false := Bool.eq_false_iff.mpr (fun h' => by have := Nat.ble_eq.mp h'; omega)
+        have hp0 : p0 = 0 := by dsimp only [p0]; rw [h1b]; rfl
+        have hn0 : n0 = 0 := by dsimp only [n0]; rw [h1b]; rfl
+        rw [hp0, hn0]; simp
+    let loop : ℕ → ℕ × ℕ := Nat.rec (p0, n0) (fun j acc =>
+      let m := Nat.add j 1
+      let a := teleNumsAbs.getD j 0
+      let fac := Nat.mul a (Nat.mul (Nat.mul 2 m) (Nat.pow 4 m))
+      match convTerm m (Nat.sub 116 m) (Nat.sub s m) with
+      | (cp0, cn0) =>
+        match (if Nat.ble (Nat.add m 1) s then convTerm m (Nat.sub 116 m) (Nat.sub s (Nat.add m 1)) else (0, 0)) with
+        | (cp1, cn1) =>
+          let tp := Nat.add cp0 (Nat.mul 4 cp1)
+          let tn := Nat.add cn0 (Nat.mul 4 cn1)
+          if Nat.beq (Nat.mod j 2) 0 then
+            (Nat.add acc.1 (Nat.mul fac tn), Nat.add acc.2 (Nat.mul fac tp))
+          else
+            (Nat.add acc.1 (Nat.mul fac tp), Nat.add acc.2 (Nat.mul fac tn)))
+    have hloop (L : ℕ) (hL : L ≤ mLim) :
+        ((loop L).1 : ℝ) - ((loop L).2 : ℝ) = ((p0 : ℝ) - (n0 : ℝ)) -
+          ∑ j ∈ range L, ((teleCoeff j : ℤ) : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+            ((((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).2 : ℝ)) +
+             4 * (if j + 2 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).2 : ℝ) else 0)) := by
+      induction L with
+      | zero => simp [loop]
+      | succ j ih =>
+        have ih' := ih (by omega)
+        rw [sum_range_succ]
+        rcases hc0 : convTerm (j + 1) (116 - (j + 1)) (s - (j + 1)) with ⟨cp0, cn0⟩
+        rcases hc1 : (if Nat.ble (Nat.add (j + 1) 1) s then convTerm (j + 1) (116 - (j + 1)) (s - (j + 2)) else (0, 0)) with ⟨cp1, cn1⟩
+        have hc1_diff : (cp1 : ℝ) - (cn1 : ℝ) =
+            if j + 2 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).2 : ℝ) else 0 := by
+          have hc1' : (cp1, cn1) = if Nat.ble (Nat.add (j + 1) 1) s then convTerm (j + 1) (116 - (j + 1)) (s - (j + 2)) else (0, 0) := hc1.symm
+          by_cases h2 : j + 2 ≤ s
+          · rw [if_pos (Nat.ble_eq.mpr h2)] at hc1'
+            rw [if_pos h2, ← hc1']
+          · have hf : Nat.ble (Nat.add (j + 1) 1) s = false :=
+              Bool.eq_false_iff.mpr (fun h' => by have : j + 2 ≤ s := Nat.ble_eq.mp h'; omega)
+            rw [if_neg (by simp [hf])] at hc1'
+            obtain ⟨rfl, rfl⟩ := Prod.mk.inj hc1'
+            rw [if_neg h2]; simp
+        set fac := teleNumsAbs.getD j 0 * (2 * (j + 1) * 4 ^ (j + 1))
+        have hfacR : (fac : ℝ) = (teleNumsAbs.getD j 0 : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) := by
+          dsimp only [fac]; push_cast; ring
+        have hstep_eq : loop (j + 1) =
+            if Nat.beq (Nat.mod j 2) 0 then
+              ((loop j).1 + fac * (cn0 + 4 * cn1), (loop j).2 + fac * (cp0 + 4 * cp1))
+            else
+              ((loop j).1 + fac * (cp0 + 4 * cp1), (loop j).2 + fac * (cn0 + 4 * cn1)) := by
+          change (match convTerm (j + 1) (116 - (j + 1)) (s - (j + 1)) with
+            | (cp0, cn0) =>
+              match (if Nat.ble (Nat.add (j + 1) 1) s then convTerm (j + 1) (116 - (j + 1)) (s - (j + 2)) else (0, 0)) with
+              | (cp1, cn1) =>
+                let tp := Nat.add cp0 (Nat.mul 4 cp1)
+                let tn := Nat.add cn0 (Nat.mul 4 cn1)
+                if Nat.beq (Nat.mod j 2) 0 then
+                  (Nat.add (loop j).1 (Nat.mul fac tn), Nat.add (loop j).2 (Nat.mul fac tp))
+                else
+                  (Nat.add (loop j).1 (Nat.mul fac tp), Nat.add (loop j).2 (Nat.mul fac tn))) = _
+          rw [hc0, hc1]
+          rfl
+        rw [hstep_eq]
+        dsimp only
+        by_cases hj : j % 2 = 0
+        · have ht : Nat.beq (Nat.mod j 2) 0 = true := Nat.beq_eq.mpr hj
+          rw [if_pos ht]
+          have htc : ((teleCoeff j : ℤ) : ℝ) = (teleNumsAbs.getD j 0 : ℝ) := by
+            unfold teleCoeff; rw [if_pos hj]; simp
+          rw [htc, ← hc1_diff]
+          have hcast_lhs : (((loop j).1 + fac * (cn0 + 4 * cn1) : ℕ) : ℝ) -
+              (((loop j).2 + fac * (cp0 + 4 * cp1) : ℕ) : ℝ) =
+              (((loop j).1 : ℝ) - ((loop j).2 : ℝ)) -
+              (fac : ℝ) * (((cp0 : ℝ) - (cn0 : ℝ)) + 4 * ((cp1 : ℝ) - (cn1 : ℝ))) := by
+            push_cast; ring
+          change (((loop j).1 + fac * (cn0 + 4 * cn1) : ℕ) : ℝ) -
+              (((loop j).2 + fac * (cp0 + 4 * cp1) : ℕ) : ℝ) = _
+          rw [hcast_lhs, hfacR]
+          linarith only [ih']
+        · have hf : Nat.beq (Nat.mod j 2) 0 = false :=
+            Bool.eq_false_iff.mpr (fun h' => by have : j % 2 = 0 := Nat.beq_eq.mp h'; omega)
+          rw [if_neg (by simp [hf])]
+          have htc : ((teleCoeff j : ℤ) : ℝ) = -(teleNumsAbs.getD j 0 : ℝ) := by
+            unfold teleCoeff; rw [if_neg hj]; simp
+          rw [htc, ← hc1_diff]
+          have hcast_lhs : (((loop j).1 + fac * (cp0 + 4 * cp1) : ℕ) : ℝ) -
+              (((loop j).2 + fac * (cn0 + 4 * cn1) : ℕ) : ℝ) =
+              (((loop j).1 : ℝ) - ((loop j).2 : ℝ)) +
+              (fac : ℝ) * (((cp0 : ℝ) - (cn0 : ℝ)) + 4 * ((cp1 : ℝ) - (cn1 : ℝ))) := by
+            push_cast; ring
+          change (((loop j).1 + fac * (cp0 + 4 * cp1) : ℕ) : ℝ) -
+              (((loop j).2 + fac * (cn0 + 4 * cn1) : ℕ) : ℝ) = _
+          rw [hcast_lhs, hfacR]
+          have hneg : -(teleNumsAbs.getD j 0 : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+              (((cp0 : ℝ) - (cn0 : ℝ)) + 4 * ((cp1 : ℝ) - (cn1 : ℝ))) =
+              -((teleNumsAbs.getD j 0 : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+              (((cp0 : ℝ) - (cn0 : ℝ)) + 4 * ((cp1 : ℝ) - (cn1 : ℝ)))) := by ring
+          linarith only [ih', hneg]
+    change ((loop mLim).1 : ℝ) - ((loop mLim).2 : ℝ) = _
+    rw [hloop mLim le_rfl, hbase]
+    congr 1
+    have hsplit_sum : ∑ j ∈ range 116, ((teleCoeff j : ℤ) : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+          ((if j + 1 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).2 : ℝ) else 0) +
+           4 * (if j + 2 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).2 : ℝ) else 0)) =
+        ∑ j ∈ range mLim, ((teleCoeff j : ℤ) : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+          ((((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).2 : ℝ)) +
+           4 * (if j + 2 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).2 : ℝ) else 0)) := by
+      have hm_le : mLim ≤ 116 := by omega
+      rw [← sum_range_add_sum_Ico _ hm_le]
+      have htail : ∑ j ∈ Ico mLim 116, ((teleCoeff j : ℤ) : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+          ((if j + 1 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).2 : ℝ) else 0) +
+           4 * (if j + 2 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).2 : ℝ) else 0)) = 0 := by
+        refine sum_eq_zero fun j hj => ?_
+        have hj1 : mLim ≤ j := (mem_Ico.mp hj).1
+        have hj2 : j < 116 := (mem_Ico.mp hj).2
+        have hns1 : ¬ (j + 1 ≤ s) := by omega
+        have hns2 : ¬ (j + 2 ≤ s) := by omega
+        rw [if_neg hns1, if_neg hns2]; ring
+      rw [htail, add_zero]
+      refine sum_congr rfl fun j hj => ?_
+      have hj1 : j + 1 ≤ s := by have := mem_range.mp hj; omega
+      rw [if_pos hj1]
+    exact hsplit_sum.symm
+  have hrhs : ∑ s ∈ range 234, (((coeffPN s).1 : ℝ) - ((coeffPN s).2 : ℝ)) * v ^ s =
+      (∑ s ∈ range 234, (if 1 ≤ s then (-1 : ℝ) ^ (s - 1) * (5 * (teleD : ℝ)) * (Nat.choose 232 (s - 1) : ℝ) else 0) * v ^ s) -
+      ∑ s ∈ range 234, (∑ j ∈ range 116, ((teleCoeff j : ℤ) : ℝ) * (2 * ((j + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (j + 1)) *
+        ((if j + 1 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 1))).2 : ℝ) else 0) +
+         4 * (if j + 2 ≤ s then ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).1 : ℝ) - ((convTerm (j + 1) (116 - (j + 1)) (s - (j + 2))).2 : ℝ) else 0))) * v ^ s := by
+    rw [← sum_sub_distrib]
+    refine sum_congr rfl fun s hs => ?_
+    rw [hcoeff s (mem_range.mp hs), sub_mul]
+  rw [hrhs]
+  congr 1
+  · have hpow := add_pow (-v) (1 : ℝ) 232
+    rw [show (1 - v) = -v + 1 by ring, hpow, mul_sum]
+    conv_rhs => rw [show 234 = 233 + 1 by decide, sum_range_succ']
+    rw [if_neg (by decide : ¬(1 ≤ 0)), zero_mul, add_zero]
+    refine sum_congr rfl fun t _ => ?_
+    rw [if_pos (by omega), Nat.add_sub_cancel, one_pow, mul_one, neg_eq_neg_one_mul, mul_pow, pow_succ]
+    ring
+  · simp_rw [sum_mul]
+    rw [Finset.sum_comm, mul_sum]
+    refine sum_congr rfl fun j hj => ?_
+    have hjK : j < 116 := mem_range.mp hj
+    set m := j + 1
+    set k := 116 - m
+    set c : ℕ → ℝ := fun d => ((convTerm m k d).1 : ℝ) - ((convTerm m k d).2 : ℝ)
+    have hsplit_s : ∑ s ∈ range 234, ((teleCoeff j : ℤ) : ℝ) * (2 * ((m : ℕ) : ℝ) * (4 : ℝ) ^ m) *
+          ((if m ≤ s then c (s - m) else 0) + 4 * (if m + 1 ≤ s then c (s - (m + 1)) else 0)) * v ^ s =
+        ((teleCoeff j : ℤ) : ℝ) * (2 * ((m : ℕ) : ℝ) * (4 : ℝ) ^ m) *
+          ((∑ s ∈ range 234, if m ≤ s then c (s - m) * v ^ s else 0) +
+           4 * (∑ s ∈ range 234, if m + 1 ≤ s then c (s - (m + 1)) * v ^ s else 0)) := by
+      rw [mul_add, mul_sum, mul_sum, mul_sum, ← sum_add_distrib]
+      refine sum_congr rfl fun s _ => by split_ifs <;> ring
+    rw [hsplit_s]
+    have hsum1 : ∑ s ∈ range 234, (if m ≤ s then c (s - m) * v ^ s else 0) =
+        v ^ m * (R_poly m v * (1 - v) ^ (2 * k)) := by
+      rw [R_mul_one_sub_pow, mul_sum, ← sum_filter]
+      have hlen : m + 2 * k + 1 ≤ 234 - m := by omega
+      have hbij : ∑ d ∈ range (m + 2 * k + 1), v ^ m * (c d * v ^ d) =
+          ∑ s ∈ (range 234).filter (fun s => m ≤ s), c (s - m) * v ^ s := by
+        have hfilt : ∑ s ∈ (range 234).filter (fun s => m ≤ s), c (s - m) * v ^ s =
+            ∑ d ∈ range (234 - m), c d * v ^ (m + d) := by
+          refine Finset.sum_nbij (fun s => s - m) ?_ ?_ ?_ ?_
+          · intro s hs; simp only [mem_filter, mem_range] at hs; exact mem_range.mpr (by omega)
+          · intro a ha b hb h; simp only [mem_coe, mem_filter] at ha hb; dsimp only at h; omega
+          · intro d hd; simp only [mem_coe, mem_range] at hd
+            exact ⟨m + d, mem_coe.mpr (mem_filter.mpr ⟨mem_range.mpr (by omega), by omega⟩), by dsimp only; omega⟩
+          · intro s hs; simp only [mem_filter] at hs; rw [Nat.add_sub_of_le hs.2]
+        rw [hfilt, ← sum_range_add_sum_Ico _ hlen]
+        have hzero : ∑ d ∈ Ico (m + 2 * k + 1) (234 - m), c d * v ^ (m + d) = 0 := by
+          refine sum_eq_zero fun d hd => ?_
+          have hgt : m + 2 * k < d := by have := (mem_Ico.mp hd).1; omega
+          rw [show c d = 0 from convTerm_zero_of_gt hgt, zero_mul]
+        rw [hzero, add_zero]
+        refine sum_congr rfl fun d _ => by rw [pow_add]; ring
+      exact hbij.symm
+    have hsum2 : ∑ s ∈ range 234, (if m + 1 ≤ s then c (s - (m + 1)) * v ^ s else 0) =
+        v ^ (m + 1) * (R_poly m v * (1 - v) ^ (2 * k)) := by
+      rw [R_mul_one_sub_pow, mul_sum, ← sum_filter]
+      have hlen : m + 2 * k + 1 ≤ 234 - (m + 1) := by omega
+      have hbij : ∑ d ∈ range (m + 2 * k + 1), v ^ (m + 1) * (c d * v ^ d) =
+          ∑ s ∈ (range 234).filter (fun s => m + 1 ≤ s), c (s - (m + 1)) * v ^ s := by
+        have hfilt : ∑ s ∈ (range 234).filter (fun s => m + 1 ≤ s), c (s - (m + 1)) * v ^ s =
+            ∑ d ∈ range (234 - (m + 1)), c d * v ^ (m + 1 + d) := by
+          refine Finset.sum_nbij (fun s => s - (m + 1)) ?_ ?_ ?_ ?_
+          · intro s hs; simp only [mem_filter, mem_range] at hs; exact mem_range.mpr (by omega)
+          · intro a ha b hb h; simp only [mem_coe, mem_filter] at ha hb; dsimp only at h; omega
+          · intro d hd; simp only [mem_coe, mem_range] at hd
+            exact ⟨m + 1 + d, mem_coe.mpr (mem_filter.mpr ⟨mem_range.mpr (by omega), by omega⟩), by dsimp only; omega⟩
+          · intro s hs; simp only [mem_filter] at hs; rw [Nat.add_sub_of_le hs.2]
+        rw [hfilt, ← sum_range_add_sum_Ico _ hlen]
+        have hzero : ∑ d ∈ Ico (m + 2 * k + 1) (234 - (m + 1)), c d * v ^ (m + 1 + d) = 0 := by
+          refine sum_eq_zero fun d hd => ?_
+          have hgt : m + 2 * k < d := by have := (mem_Ico.mp hd).1; omega
+          rw [show c d = 0 from convTerm_zero_of_gt hgt, zero_mul]
+        rw [hzero, add_zero]
+        refine sum_congr rfl fun d _ => by rw [pow_add]; ring
+      exact hbij.symm
+    rw [hsum1, hsum2, pow_succ]
+    ring
+
+private def checkZeroChunk (start cnt : ℕ) : Bool :=
+  (List.range cnt).all (fun i =>
+    match coeffPN (Nat.add start i) with
+    | (p, n) => Nat.beq p n)
+
+private lemma checkZeroChunk_spec (start cnt : ℕ) (h : checkZeroChunk start cnt = true) :
+    ∀ s, start ≤ s → s < start + cnt → (coeffPN s).1 = (coeffPN s).2 := by
+  intro s hs1 hs2
+  unfold checkZeroChunk at h
+  have hi : s - start ∈ List.range cnt := List.mem_range.mpr (by omega)
+  have hmem := List.all_eq_true.mp h (s - start) hi
+  have hadd : Nat.add start (s - start) = s := by change start + (s - start) = s; omega
+  rw [hadd] at hmem
+  rcases hc : coeffPN s with ⟨p, n⟩
+  rw [hc] at hmem
+  dsimp only at hmem ⊢
+  exact Nat.beq_eq.mp hmem
+
+private theorem zeroChunk_0 : checkZeroChunk 0 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_1 : checkZeroChunk 10 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_2 : checkZeroChunk 20 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_3 : checkZeroChunk 30 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_4 : checkZeroChunk 40 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_5 : checkZeroChunk 50 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_6 : checkZeroChunk 60 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_7 : checkZeroChunk 70 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_8 : checkZeroChunk 80 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_9 : checkZeroChunk 90 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_10 : checkZeroChunk 100 10 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+private theorem zeroChunk_11 : checkZeroChunk 110 7 = true := by
+  dsimp -iota only [checkZeroChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD]
+  decide +kernel
+
+private lemma coeffPN_zero_lt (s : ℕ) (hs : s < 117) : (coeffPN s).1 = (coeffPN s).2 := by
+  by_cases h0 : s < 10
+  · exact checkZeroChunk_spec 0 10 zeroChunk_0 s (by omega) h0
+  by_cases h1 : s < 20
+  · exact checkZeroChunk_spec 10 10 zeroChunk_1 s (by omega) h1
+  by_cases h2 : s < 30
+  · exact checkZeroChunk_spec 20 10 zeroChunk_2 s (by omega) h2
+  by_cases h3 : s < 40
+  · exact checkZeroChunk_spec 30 10 zeroChunk_3 s (by omega) h3
+  by_cases h4 : s < 50
+  · exact checkZeroChunk_spec 40 10 zeroChunk_4 s (by omega) h4
+  by_cases h5 : s < 60
+  · exact checkZeroChunk_spec 50 10 zeroChunk_5 s (by omega) h5
+  by_cases h6 : s < 70
+  · exact checkZeroChunk_spec 60 10 zeroChunk_6 s (by omega) h6
+  by_cases h7 : s < 80
+  · exact checkZeroChunk_spec 70 10 zeroChunk_7 s (by omega) h7
+  by_cases h8 : s < 90
+  · exact checkZeroChunk_spec 80 10 zeroChunk_8 s (by omega) h8
+  by_cases h9 : s < 100
+  · exact checkZeroChunk_spec 90 10 zeroChunk_9 s (by omega) h9
+  by_cases h10 : s < 110
+  · exact checkZeroChunk_spec 100 10 zeroChunk_10 s (by omega) h10
+  exact checkZeroChunk_spec 110 7 zeroChunk_11 s (by omega) hs
+
+private def evalQChunk (start cnt : ℕ) : Bool × ℕ :=
+  Nat.rec (true, 0) (fun i acc =>
+    match coeffPN (Nat.add start i) with
+    | (p, n) =>
+      if acc.1 && Nat.ble n p then (true, Nat.add (Nat.mul acc.2 40000) (Nat.sub p n))
+      else (false, 0)) cnt
+
+private lemma evalQChunk_spec (start cnt val : ℕ) (h : evalQChunk start cnt = (true, val)) :
+    (∀ i < cnt, (coeffPN (start + i)).2 ≤ (coeffPN (start + i)).1) ∧
+    (val : ℝ) / (40000 : ℝ) ^ cnt * (40000 : ℝ) =
+      ∑ i ∈ range cnt, (((coeffPN (start + i)).1 : ℝ) - ((coeffPN (start + i)).2 : ℝ)) * (1 / 40000 : ℝ) ^ i := by
+  have hgen : ∀ k, (evalQChunk start k).1 = true →
+      (∀ i < k, (coeffPN (start + i)).2 ≤ (coeffPN (start + i)).1) ∧
+      ((evalQChunk start k).2 : ℝ) / (40000 : ℝ) ^ k * (40000 : ℝ) =
+        ∑ i ∈ range k, (((coeffPN (start + i)).1 : ℝ) - ((coeffPN (start + i)).2 : ℝ)) * (1 / 40000 : ℝ) ^ i := by
+    intro k
+    induction k with
+    | zero => intro _; simp [evalQChunk]
+    | succ k ih =>
+      intro hk
+      rcases hc_pn : coeffPN (start + k) with ⟨p, n⟩
+      have hstep : evalQChunk start (k + 1) =
+          if (evalQChunk start k).1 && Nat.ble n p then
+            (true, (evalQChunk start k).2 * 40000 + (p - n))
+          else (false, 0) := by
+        change (match coeffPN (Nat.add start k) with
+          | (p, n) =>
+            if (evalQChunk start k).1 && Nat.ble n p then (true, Nat.add (Nat.mul (evalQChunk start k).2 40000) (Nat.sub p n))
+            else (false, 0)) = _
+        change (match coeffPN (start + k) with
+          | (p, n) =>
+            if (evalQChunk start k).1 && Nat.ble n p then (true, (evalQChunk start k).2 * 40000 + (p - n))
+            else (false, 0)) = _
+        rw [hc_pn]
+      rw [hstep] at hk
+      by_cases hc : ((evalQChunk start k).1 && Nat.ble n p) = true
+      · rw [if_pos hc] at hk
+        obtain ⟨hk1, hk2⟩ := Bool.and_eq_true_iff.mp hc
+        have hle : n ≤ p := Nat.ble_eq.mp hk2
+        obtain ⟨hprev_le, hprev_sum⟩ := ih hk1
+        refine ⟨fun i hi => by
+          by_cases hik : i < k
+          · exact hprev_le i hik
+          · have : i = k := by omega
+            subst this; rw [hc_pn]; exact hle, ?_⟩
+        rw [hstep, if_pos hc]
+        dsimp only
+        rw [sum_range_succ, ← hprev_sum, hc_pn]
+        dsimp only
+        have hsub : ((p - n : ℕ) : ℝ) = (p : ℝ) - (n : ℝ) := Nat.cast_sub hle
+        rw [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, hsub, pow_succ, one_div_pow]
+        have hne : (40000 : ℝ) ^ k ≠ 0 := by positivity
+        field_simp [hne]
+      · rw [if_neg hc] at hk; simp at hk
+  have h1 : (evalQChunk start cnt).1 = true := congrArg Prod.fst h
+  have h2 : (evalQChunk start cnt).2 = val := congrArg Prod.snd h
+  obtain ⟨ha, hb⟩ := hgen cnt h1
+  rw [h2] at hb
+  exact ⟨ha, hb⟩
+
+private def qAcc_0 : ℕ := 3770716560107974975477700086816404505572962146926973943848843829906695758916074240355183666325637026840652119655027242875335573259805607478780171811328971115516082464129915200442541138716081037375250172671093689850591341334013763391160321839989526505504546607202458734582700251135865672190305630674772269015363929373579033662611774989840062300129796523781975565257184905727816502385483424521797883626130358178663031051041620033210974739510940675962635007269925293148239443074896705293654944356142626583117520872328977190419745996800
+private theorem qChunk_0 : evalQChunk 117 10 = (true, qAcc_0) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_0]
+  decide +kernel
+private def qAcc_1 : ℕ := 97912222792339309115203873803076068918519553464420280899846963706217390230836553942701850153618872836203555202531510745283164417322110394411971761327444151284821044549964395475600178988691460534750041621894860990876210107675847727171190944898812890920413804711249031790627197806950248197481995539888980201058763579525879236364699309841869267814521748712157902652807271922761954936780970327604952296105838233865640541274138902762704006781676777174302640986390046758233348892212953735230837311320033730883956668013743517823842412648531240769893222296689049600
+private theorem qChunk_1 : evalQChunk 127 10 = (true, qAcc_1) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_1]
+  decide +kernel
+private def qAcc_2 : ℕ := 528260063792363625544533977327859674752055228767282150760417121510141117628106895013564393357470408116207594248635968136584017871731951298024480931560523048308889923535221779295633733604169095635577561373536187047126109925521866780905643810984020107896742905331066206576320032371511570049268727365815228025969874816261396802970851406677033225267654342845586120780154653063253569202834887495452231296074701897632247363611803464200745734982612800927583312198804928850551230809414779262680406087819319751659489786920355064671812498818507634248598595252434064897898748418457600
+private theorem qChunk_2 : evalQChunk 137 10 = (true, qAcc_2) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_2]
+  decide +kernel
+private def qAcc_3 : ℕ := 27499807463652772395858821720590610021218452774027552638927915626470159100228138245000753870070708400799989697438371373515891819513593543002428354553090341886399263593815678528359367494821140450329614407949856719228134565823060906329188920414111631093226955987297337500114298190073586658398878595723063433939534948450348334764982254718913036669011054699639170803910345420969505580221898891659136508080282795467815399085048977924231833902594648416583532633800224121136397632032480455255941712466633575428989755703614421782605150665558100721989446763001534623646882551866096722378752000
+private theorem qChunk_3 : evalQChunk 147 10 = (true, qAcc_3) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_3]
+  decide +kernel
+private def qAcc_4 : ℕ := 250678834878712995519984673099640040257071231338404195802571163187341016963035427642772209868273034193731269357293473787365919840759457175323450713044565277121272619371354376147735596764165859615517022390210103247892620226636943908147422784211045631009255167753123752980113107124991915841423244509074423830826725877397052268524920402150763768310758271403340144353849138365632136322877223414377136722061399845299138088638725683363615518213644409584309447235811257229955922170327127513451725342949762032260647123822368504410707306679531599303399943136859036861268458820357232168289622294528000
+private theorem qChunk_4 : evalQChunk 157 10 = (true, qAcc_4) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_4]
+  decide +kernel
+private def qAcc_5 : ℕ := 1384645567745345716983194043051410459993605994179933508403521759843045899332446928421005357942005980733395842104507912626575180090275146719338299525712666377967839219915167272193002787496483871209731929711578028381111499888127743776164737871565736489669439446617851874056107566426047587374768591124832185341569338150323772019120397885759564367518194558043883009943638119071546623710869924301758366253187592051986169665851895720397810035715087901690769294588264878573424307023609197217944470066239660828133600112015281450326536450913526732276157176682800449464342671129510222302090048387730636800
+private theorem qChunk_5 : evalQChunk 167 10 = (true, qAcc_5) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_5]
+  decide +kernel
+private def qAcc_6 : ℕ := 7809713542340313410357113012689577667295253274904943017961951735111199580194882887525707040460638772736490116462866308654505704561048482294727398475384355172923461987542608629541141418004388781089374529302067986763069354061431623305369256490031440495482119623550781276009649546492269594109568064446808068668373112563835656031677560246369107476148942102556448240787698692238845365892079438076679824010533282245351317947792008172651959796710822570043739123410739507483267669736888613296392459670195345070452988969375311228857082663425411525710690943193650762969232925262406278876612102673399808000
+private theorem qChunk_6 : evalQChunk 177 10 = (true, qAcc_6) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_6]
+  decide +kernel
+private def qAcc_7 : ℕ := 48308024660891428462011258473010667807317134224473854911587515118738444027137141497374444079782804414436880241332005458458443804435400231278073404619565069724655331723218612653601957761583724672903863235061556261292006867449396772428458440082255244561818772481417820427354903013690743488441054727823022345457920714045095335582633261854488857835532432086769960723908366466004880718539747117933035333430221682364002886837856280404372667741417618114103945119988872752853462453103567109735373074202012549311753597229210718562449543180411020494179700525205028855463845973416566424299044733976576000
+private theorem qChunk_7 : evalQChunk 187 10 = (true, qAcc_7) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_7]
+  decide +kernel
+private def qAcc_8 : ℕ := 233206159215726563085332343467847264041187100020213988920933248124005151211017508322885429185250710847008528630021665311074063470680395183804266941159548080924298571775544351983740442524106920661033839243729949227011403396229885633386741831187366672567871517803098489199700075902526088041294284055405136348063368119443767091883073585075859334067829963317194079879797807859439544050943144318221097210787706627304812997554946090932853124618581859996823523276757617334518835301833757498275512263700134348298023405169473270425272968190504894163560741249065349357683318698257787207005346201600
+private theorem qChunk_8 : evalQChunk 197 10 = (true, qAcc_8) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_8]
+  decide +kernel
+private def qAcc_9 : ℕ := 359530899884152245949463606927142007775309078438179598708329276505181276752940200564574034472735647994010700330513589997945570750611519655685053312453439994468456292264061522785813053481296288725112707446167779533468507221926308706607757512471445687911592948404978069646757379379564690937355457600723675140461384101921196325060060058840643965785663183299237235496856946796898717566912647252095849478737002630099330084760497509747922776381204771220842579213067711723139748771223756488990977307421642877391258777577842839064094148230802833193043741136728592148308180755493263769600
+private theorem qChunk_9 : evalQChunk 207 10 = (true, qAcc_9) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_9]
+  decide +kernel
+private def qAcc_10 : ℕ := 24935612265561464492468187022588153609458334116890732953954332464961382830372229091753180414284142941197453095525262065523351443794444598113996787151739639024063710540869146889928018546572595359102240956009954886545051500176631279775640255296645860477095825946976570515786373974914285405086682706829117024978269402641982391718897437708284003120776582019895543531754877315894640100319145275167540517855093554359244505453473950443348783195737349816285532806341786886989914598856014809802028017385425620064322790098116409200698065283593992109333182525221055482350796800
+private theorem qChunk_10 : evalQChunk 217 10 = (true, qAcc_10) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_10]
+  decide +kernel
+private def qAcc_11 : ℕ := 6685798340708576867884344267274993750560362367915086072733187437844351814202308393607238024884097345274620810043761738240236166303828305978276035709315803763181277681791156182646470153176151327773173916816423319984637501578661164891343290364038074387613680687349510659641805406262631485642416753704278453849176373590466452430875172445448122559519448508264659008019442160565764752574202640521775127086932012855025378857990585772259291417254664384695223612617338811858539893267709666815751166173928150457159504348458715362514016665600
+private theorem qChunk_11 : evalQChunk 227 7 = (true, qAcc_11) := by
+  dsimp -iota only [evalQChunk, coeffPN, convTerm, chooseFast, teleNumsAbs, teleD, qAcc_11]
+  decide +kernel
+
+private def Q_tilde_scaled : ℕ := 9927570054438742682506186346895135748560859687624392826690405888745415919605456672787170391515166393395226630282168812355162475564431390494194526488582147075865199268534454701552269031328610794016171546092294146640947314749118902485115191934447143922423381716670656834985613340443265412521840229267555559521323048126235162490958151566012570181672981847790380101266561739891821983972268121031873916390479937804473517729591439556818791799381569070469274368421088533882935176424302171796920436547245062467425360683826794904112015041916884782667012490506150050253268522658525135267790487358004243489420936074766494370531581197724739123518056725175985303055267607528162304320032212054108300056683714056274450956299600437999505726748838961383857247911494849628571137555566062654586153786996471730396851098095914612015236452918807796292669821119202297925826537462600973915491359836120120302588132859069705554484398634378408036354507051000539954426711589531310467922579560460858291747968896402282698169159504348458715362514016665600
+private def Cv : ℕ := 83637792642790718015444637241489601915359161498325794111562529770933796787323830413507565149961967979603545914481418664730398983951949852191223850838356070614394442949086455120441781221266058752507683393199598121691686545352591308003597087583104702607985567103043486408089
+private def Ce : ℕ := 355905500607620076661466541453147242193017708503514017496010764982697007605633320908542830425370076508951259210559228360554889293412552562515846173780238598359125289145048745193369281792621526606415674013615311156134836363202516204270625904608956181310576881289546750673
+private def Ctail : ℕ := 1520963677810342207954985219885244624756485933775700929470131474285029947032621029523687309510128532089535295771620634019465338860737404113315581939231788881876603799765165577749441375182143276095793478690663722889465112663258616257566777370123744364575114877305755345
+
+private theorem C_v_ok :
+    Q_tilde_scaled * 10000 ^ 117 ≤ Cv * teleD * 39999 ^ 233 := by
+  have hp : (39999 : ℕ) ^ 233 = 39999 ^ 220 * 39999 ^ 13 := by rw [← pow_add]
+  rw [hp]; dsimp only [Q_tilde_scaled, Cv, teleD]; decide +kernel
+
+private theorem Q_chunks_combined :
+    (∀ i < 117, (coeffPN (117 + i)).2 ≤ (coeffPN (117 + i)).1) ∧
+    ∑ i ∈ range 117, (((coeffPN (117 + i)).1 : ℝ) - ((coeffPN (117 + i)).2 : ℝ)) * (1 / 40000 : ℝ) ^ i =
+      (Q_tilde_scaled : ℝ) / (40000 : ℝ) ^ 116 := by
+  have ⟨hq_le_0, hq_sum_0⟩ := evalQChunk_spec 117 10 qAcc_0 qChunk_0
+  have ⟨hq_le_1, hq_sum_1⟩ := evalQChunk_spec 127 10 qAcc_1 qChunk_1
+  have ⟨hq_le_2, hq_sum_2⟩ := evalQChunk_spec 137 10 qAcc_2 qChunk_2
+  have ⟨hq_le_3, hq_sum_3⟩ := evalQChunk_spec 147 10 qAcc_3 qChunk_3
+  have ⟨hq_le_4, hq_sum_4⟩ := evalQChunk_spec 157 10 qAcc_4 qChunk_4
+  have ⟨hq_le_5, hq_sum_5⟩ := evalQChunk_spec 167 10 qAcc_5 qChunk_5
+  have ⟨hq_le_6, hq_sum_6⟩ := evalQChunk_spec 177 10 qAcc_6 qChunk_6
+  have ⟨hq_le_7, hq_sum_7⟩ := evalQChunk_spec 187 10 qAcc_7 qChunk_7
+  have ⟨hq_le_8, hq_sum_8⟩ := evalQChunk_spec 197 10 qAcc_8 qChunk_8
+  have ⟨hq_le_9, hq_sum_9⟩ := evalQChunk_spec 207 10 qAcc_9 qChunk_9
+  have ⟨hq_le_10, hq_sum_10⟩ := evalQChunk_spec 217 10 qAcc_10 qChunk_10
+  have ⟨hq_le_11, hq_sum_11⟩ := evalQChunk_spec 227 7 qAcc_11 qChunk_11
+  constructor
+  · intro i hi
+    by_cases h0 : i < 10
+    · simpa only [Nat.add_assoc] using hq_le_0 i h0
+    by_cases h1 : i < 20
+    · have := hq_le_1 (i - 10) (by omega); rwa [show 127 + (i - 10) = 117 + i by omega] at this
+    by_cases h2 : i < 30
+    · have := hq_le_2 (i - 20) (by omega); rwa [show 137 + (i - 20) = 117 + i by omega] at this
+    by_cases h3 : i < 40
+    · have := hq_le_3 (i - 30) (by omega); rwa [show 147 + (i - 30) = 117 + i by omega] at this
+    by_cases h4 : i < 50
+    · have := hq_le_4 (i - 40) (by omega); rwa [show 157 + (i - 40) = 117 + i by omega] at this
+    by_cases h5 : i < 60
+    · have := hq_le_5 (i - 50) (by omega); rwa [show 167 + (i - 50) = 117 + i by omega] at this
+    by_cases h6 : i < 70
+    · have := hq_le_6 (i - 60) (by omega); rwa [show 177 + (i - 60) = 117 + i by omega] at this
+    by_cases h7 : i < 80
+    · have := hq_le_7 (i - 70) (by omega); rwa [show 187 + (i - 70) = 117 + i by omega] at this
+    by_cases h8 : i < 90
+    · have := hq_le_8 (i - 80) (by omega); rwa [show 197 + (i - 80) = 117 + i by omega] at this
+    by_cases h9 : i < 100
+    · have := hq_le_9 (i - 90) (by omega); rwa [show 207 + (i - 90) = 117 + i by omega] at this
+    by_cases h10 : i < 110
+    · have := hq_le_10 (i - 100) (by omega); rwa [show 217 + (i - 100) = 117 + i by omega] at this
+    have := hq_le_11 (i - 110) (by omega); rwa [show 227 + (i - 110) = 117 + i by omega] at this
+  · let f (i : ℕ) : ℝ := (((coeffPN (117 + i)).1 : ℝ) - ((coeffPN (117 + i)).2 : ℝ)) * (1 / 40000 : ℝ) ^ i
+    change ∑ i ∈ range 117, f i = _
+    have hsplit : ∑ i ∈ range 117, f i =
+        (∑ i ∈ range 10, f i) +
+        (∑ i ∈ range 10, f (10 + i)) +
+        (∑ i ∈ range 10, f (20 + i)) +
+        (∑ i ∈ range 10, f (30 + i)) +
+        (∑ i ∈ range 10, f (40 + i)) +
+        (∑ i ∈ range 10, f (50 + i)) +
+        (∑ i ∈ range 10, f (60 + i)) +
+        (∑ i ∈ range 10, f (70 + i)) +
+        (∑ i ∈ range 10, f (80 + i)) +
+        (∑ i ∈ range 10, f (90 + i)) +
+        (∑ i ∈ range 10, f (100 + i)) +
+        (∑ i ∈ range 7, f (110 + i)) := by
+      have s0 := sum_range_add f 10 107
+      have s1 := sum_range_add (fun i => f (10 + i)) 10 97
+      have s2 := sum_range_add (fun i => f (20 + i)) 10 87
+      have s3 := sum_range_add (fun i => f (30 + i)) 10 77
+      have s4 := sum_range_add (fun i => f (40 + i)) 10 67
+      have s5 := sum_range_add (fun i => f (50 + i)) 10 57
+      have s6 := sum_range_add (fun i => f (60 + i)) 10 47
+      have s7 := sum_range_add (fun i => f (70 + i)) 10 37
+      have s8 := sum_range_add (fun i => f (80 + i)) 10 27
+      have s9 := sum_range_add (fun i => f (90 + i)) 10 17
+      have s10 := sum_range_add (fun i => f (100 + i)) 10 7
+      simp only [show ∀ a b i : ℕ, a + (b + i) = (a + b) + i by intros; omega] at s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10
+      linarith
+    have hshift : ∀ (off cnt : ℕ) (val : ℕ) (hle : off + cnt ≤ 117),
+        (val : ℝ) / (40000 : ℝ) ^ cnt * (40000 : ℝ) =
+          ∑ i ∈ range cnt, (((coeffPN (117 + off + i)).1 : ℝ) - ((coeffPN (117 + off + i)).2 : ℝ)) * (1 / 40000 : ℝ) ^ i →
+        ∑ i ∈ range cnt, f (off + i) = (val : ℝ) * (40000 : ℝ) ^ (117 - (off + cnt)) / (40000 : ℝ) ^ 116 := by
+      intro off cnt val hle hq
+      have hfactor : ∑ i ∈ range cnt, f (off + i) =
+          (1 / 40000 : ℝ) ^ off * ∑ i ∈ range cnt, (((coeffPN (117 + off + i)).1 : ℝ) - ((coeffPN (117 + off + i)).2 : ℝ)) * (1 / 40000 : ℝ) ^ i := by
+        rw [mul_sum]
+        refine sum_congr rfl fun i _ => ?_
+        dsimp only [f]
+        rw [show 117 + (off + i) = 117 + off + i by omega, pow_add]
+        ring
+      rw [hfactor, ← hq, one_div_pow]
+      have hpow : (40000 : ℝ) ^ 116 * (40000 : ℝ) = (40000 : ℝ) ^ off * (40000 : ℝ) ^ cnt * (40000 : ℝ) ^ (117 - (off + cnt)) := by
+        rw [← pow_add, ← pow_add, ← pow_succ]; congr 1; omega
+      have : (1 / (40000 : ℝ) ^ off) * ((val : ℝ) / (40000 : ℝ) ^ cnt * 40000) =
+          (val : ℝ) * 40000 / ((40000 : ℝ) ^ off * (40000 : ℝ) ^ cnt) := by ring
+      rw [this]
+      rw [div_eq_div_iff (by positivity) (by positivity)]
+      linarith [congrArg ((val : ℝ) * ·) hpow]
+    have e0 := hshift 0 10 qAcc_0 (by decide) hq_sum_0
+    have e1 := hshift 10 10 qAcc_1 (by decide) hq_sum_1
+    have e2 := hshift 20 10 qAcc_2 (by decide) hq_sum_2
+    have e3 := hshift 30 10 qAcc_3 (by decide) hq_sum_3
+    have e4 := hshift 40 10 qAcc_4 (by decide) hq_sum_4
+    have e5 := hshift 50 10 qAcc_5 (by decide) hq_sum_5
+    have e6 := hshift 60 10 qAcc_6 (by decide) hq_sum_6
+    have e7 := hshift 70 10 qAcc_7 (by decide) hq_sum_7
+    have e8 := hshift 80 10 qAcc_8 (by decide) hq_sum_8
+    have e9 := hshift 90 10 qAcc_9 (by decide) hq_sum_9
+    have e10 := hshift 100 10 qAcc_10 (by decide) hq_sum_10
+    have e11 := hshift 110 7 qAcc_11 (by decide) hq_sum_11
+    have hnat_eq :
+        qAcc_0 * 40000 ^ 107 +
+        qAcc_1 * 40000 ^ 97 +
+        qAcc_2 * 40000 ^ 87 +
+        qAcc_3 * 40000 ^ 77 +
+        qAcc_4 * 40000 ^ 67 +
+        qAcc_5 * 40000 ^ 57 +
+        qAcc_6 * 40000 ^ 47 +
+        qAcc_7 * 40000 ^ 37 +
+        qAcc_8 * 40000 ^ 27 +
+        qAcc_9 * 40000 ^ 17 +
+        qAcc_10 * 40000 ^ 7 +
+        qAcc_11 * 40000 ^ 0 = Q_tilde_scaled := by
+      dsimp only [Q_tilde_scaled, qAcc_0, qAcc_1, qAcc_2, qAcc_3, qAcc_4, qAcc_5, qAcc_6, qAcc_7, qAcc_8, qAcc_9, qAcc_10, qAcc_11]
+      decide +kernel
+    have hreal_eq :
+        (qAcc_0 : ℝ) * (40000 : ℝ) ^ 107 +
+        (qAcc_1 : ℝ) * (40000 : ℝ) ^ 97 +
+        (qAcc_2 : ℝ) * (40000 : ℝ) ^ 87 +
+        (qAcc_3 : ℝ) * (40000 : ℝ) ^ 77 +
+        (qAcc_4 : ℝ) * (40000 : ℝ) ^ 67 +
+        (qAcc_5 : ℝ) * (40000 : ℝ) ^ 57 +
+        (qAcc_6 : ℝ) * (40000 : ℝ) ^ 47 +
+        (qAcc_7 : ℝ) * (40000 : ℝ) ^ 37 +
+        (qAcc_8 : ℝ) * (40000 : ℝ) ^ 27 +
+        (qAcc_9 : ℝ) * (40000 : ℝ) ^ 17 +
+        (qAcc_10 : ℝ) * (40000 : ℝ) ^ 7 +
+        (qAcc_11 : ℝ) * (40000 : ℝ) ^ 0 = (Q_tilde_scaled : ℝ) := by
+      have h := congrArg (Nat.cast (R := ℝ)) hnat_eq
+      simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] at h
+      exact h
+    rw [hsplit]
+    simp only [Nat.zero_add] at e0
+    rw [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11]
+    simp only [show 117 - (0 + 10) = 107 by decide, show 117 - (10 + 10) = 97 by decide, show 117 - (20 + 10) = 87 by decide, show 117 - (30 + 10) = 77 by decide, show 117 - (40 + 10) = 67 by decide, show 117 - (50 + 10) = 57 by decide, show 117 - (60 + 10) = 47 by decide, show 117 - (70 + 10) = 37 by decide, show 117 - (80 + 10) = 27 by decide, show 117 - (90 + 10) = 17 by decide, show 117 - (100 + 10) = 7 by decide, show 117 - (110 + 7) = 0 by decide]
+    rw [← hreal_eq]
+    ring
+
+private noncomputable def teleG (y : ℝ) : ℝ :=
+  ∑ i ∈ range 116, ((teleCoeff i : ℤ) : ℝ) / (teleD : ℝ) *
+    ((2 * y / (2 - y)) ^ (2 * (i + 1)) - (2 * y / (2 + y)) ^ (2 * (i + 1)))
+
+private noncomputable def teleT (t : ℝ) : ℝ :=
+  ∑ i ∈ range 116, ((teleCoeff i : ℤ) : ℝ) / (teleD : ℝ) / (t + 1 / 2) ^ (2 * (i + 1))
+
+private noncomputable def Q_tilde_eval (v : ℝ) : ℝ :=
+  ∑ i ∈ range 117, (((coeffPN (117 + i)).1 : ℝ) - ((coeffPN (117 + i)).2 : ℝ)) * v ^ i
+
+private lemma teleTerm_hasDerivAt (m : ℕ) (hm : 1 ≤ m) {y : ℝ} (h2m : 2 - y ≠ 0) (h2p : 2 + y ≠ 0) :
+    HasDerivAt (fun z : ℝ => (2 * z / (2 - z)) ^ (2 * m) - (2 * z / (2 + z)) ^ (2 * m))
+      ((2 * (m : ℝ) * (4 : ℝ) ^ m) * (y ^ 2 / 4) ^ m * R_poly m (y ^ 2 / 4) /
+        (1 - y ^ 2 / 4) ^ (2 * m + 1)) y := by
+  have hqm : HasDerivAt (fun z : ℝ => 2 * z / (2 - z)) (4 / (2 - y) ^ 2) y := by
+    have h := ((hasDerivAt_id y).const_mul (2 : ℝ)).div ((hasDerivAt_const y (2 : ℝ)).sub (hasDerivAt_id y)) h2m
+    exact h.congr_deriv (by simp only [Pi.sub_apply, id_eq]; field_simp [h2m]; ring)
+  have hqp : HasDerivAt (fun z : ℝ => 2 * z / (2 + z)) (4 / (2 + y) ^ 2) y := by
+    have h := ((hasDerivAt_id y).const_mul (2 : ℝ)).div ((hasDerivAt_const y (2 : ℝ)).add (hasDerivAt_id y)) h2p
+    exact h.congr_deriv (by simp only [Pi.add_apply, id_eq]; field_simp [h2p]; ring)
+  have hsub := (hqm.pow (2 * m)).sub (hqp.pow (2 * m))
+  refine hsub.congr_deriv ?_
+  have hrp := R_poly_spec m y
+  have h4eq : 4 - y ^ 2 = (2 - y) * (2 + y) := by ring
+  have h4ne : 4 - y ^ 2 ≠ 0 := by rw [h4eq]; exact mul_ne_zero h2m h2p
+  have h2m1 : 2 * m - 1 + 1 = 2 * m := by omega
+  have hpow_y : (2 * y) ^ (2 * m - 1) * (2 * y) = (4 : ℝ) ^ m * (y ^ 2) ^ m := by
+    rw [← pow_succ, h2m1, mul_pow]
+    have h1 : (2 : ℝ) ^ (2 * m) = (4 : ℝ) ^ m := by rw [pow_mul]; norm_num
+    have h2 : y ^ (2 * m) = (y ^ 2) ^ m := by rw [pow_mul]
+    rw [h1, h2]
+  have hsub_frac : 1 / (2 - y) ^ (2 * m + 1) - 1 / (2 + y) ^ (2 * m + 1) =
+      ((2 + y) ^ (2 * m + 1) - (2 - y) ^ (2 * m + 1)) / (4 - y ^ 2) ^ (2 * m + 1) := by
+    rw [h4eq, mul_pow]; field_simp [h2m, h2p]
+  have hLHS :
+      (2 * m : ℕ) * (2 * y / (2 - y)) ^ (2 * m - 1) * (4 / (2 - y) ^ 2) -
+      (2 * m : ℕ) * (2 * y / (2 + y)) ^ (2 * m - 1) * (4 / (2 + y) ^ 2) =
+      (2 * (m : ℝ)) * (2 * y) ^ (2 * m - 1) * 4 *
+        (1 / (2 - y) ^ (2 * m + 1) - 1 / (2 + y) ^ (2 * m + 1)) := by
+    rw [div_pow, div_pow]
+    have hp1 : (2 - y) ^ (2 * m - 1) * (2 - y) ^ 2 = (2 - y) ^ (2 * m + 1) := by
+      rw [← pow_add, show 2 * m - 1 + 2 = 2 * m + 1 by omega]
+    have hp2 : (2 + y) ^ (2 * m - 1) * (2 + y) ^ 2 = (2 + y) ^ (2 * m + 1) := by
+      rw [← pow_add, show 2 * m - 1 + 2 = 2 * m + 1 by omega]
+    push_cast; field_simp [h2m, h2p]; rw [← hp1, ← hp2]; ring
+  rw [hLHS, hsub_frac, ← hrp]
+  have hmove : (2 * (m : ℝ)) * (2 * y) ^ (2 * m - 1) * 4 *
+      (2 * y * (4 : ℝ) ^ m * R_poly m (y ^ 2 / 4) / (4 - y ^ 2) ^ (2 * m + 1)) =
+      8 * (m : ℝ) * ((2 * y) ^ (2 * m - 1) * (2 * y)) * (4 : ℝ) ^ m * R_poly m (y ^ 2 / 4) /
+        (4 - y ^ 2) ^ (2 * m + 1) := by ring
+  rw [hmove, hpow_y]
+  have hden : (4 - y ^ 2) ^ (2 * m + 1) = (4 : ℝ) ^ (2 * m + 1) * (1 - y ^ 2 / 4) ^ (2 * m + 1) := by
+    rw [← mul_pow]; congr 1; ring
+  have hnum : (y ^ 2 / 4) ^ m = (y ^ 2) ^ m / (4 : ℝ) ^ m := by rw [div_pow]
+  have h4pow : (4 : ℝ) ^ (2 * m + 1) = 4 * (4 : ℝ) ^ m * (4 : ℝ) ^ m := by
+    rw [pow_succ, show 2 * m = m + m by omega, pow_add]; ring
+  rw [hden, hnum, h4pow]
+  have h1m : 1 - y ^ 2 / 4 ≠ 0 := by
+    intro he; apply h4ne; linarith
+  have h4m : (4 : ℝ) ^ m ≠ 0 := by positivity
+  field_simp [h1m, h4m]
+  ring
+
+private lemma nonneg_on_small {f g : ℝ → ℝ} (hz : f 0 = 0)
+    (hd : ∀ x ∈ Set.Icc (0 : ℝ) (1 / 100), HasDerivAt f (g x) x)
+    (hpos : ∀ x ∈ Set.Icc (0 : ℝ) (1 / 100), 0 ≤ g x)
+    {x : ℝ} (hx : 0 ≤ x) (hx1 : x ≤ 1 / 100) : 0 ≤ f x := by
+  have mono := monotoneOn_of_hasDerivWithinAt_nonneg (convex_Icc (0 : ℝ) (1 / 100))
+    (fun y hy => (hd y hy).continuousAt.continuousWithinAt)
+    (fun y hy => (hd y (interior_subset hy)).hasDerivWithinAt)
+    (fun y hy => hpos y (interior_subset hy))
+  simpa only [hz] using mono (show (0 : ℝ) ∈ Set.Icc 0 (1 / 100) by norm_num) ⟨hx, hx1⟩ hx
+
+private lemma teleD_pos : (0 : ℝ) < (teleD : ℝ) := by
+  exact_mod_cast (by unfold teleD; decide : 0 < teleD)
+
+private lemma teleK_hasDerivAt {y : ℝ} (hy : y ∈ Set.Icc (0 : ℝ) (1 / 100)) :
+    HasDerivAt
+      (fun z : ℝ => (Real.log (1 + z / 2) - Real.log (1 - z / 2) - Real.arctan z) - teleG z)
+      ((y ^ 2 / 4) ^ 117 * Q_tilde_eval (y ^ 2 / 4) /
+        ((teleD : ℝ) * (1 - y ^ 2 / 4) ^ 233 * (1 + y ^ 2))) y := by
+  obtain ⟨h0, h1⟩ := hy
+  have h1' : y ≤ 1 := by linarith
+  have h2m : 2 - y ≠ 0 := by linarith
+  have h2p : 2 + y ≠ 0 := by linarith
+  have hDpos : (0 : ℝ) < (teleD : ℝ) := teleD_pos
+  set v : ℝ := y ^ 2 / 4
+  have hv1 : 1 - v ≠ 0 := by dsimp only [v]; nlinarith
+  have h14v : 1 + 4 * v ≠ 0 := by dsimp only [v]; positivity
+  have h4eq : 1 + y ^ 2 = 1 + 4 * v := by dsimp only [v]; ring
+  have htele_d : HasDerivAt teleG
+      (∑ i ∈ range 116, ((teleCoeff i : ℤ) : ℝ) / (teleD : ℝ) *
+        ((2 * ((i + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (i + 1)) * v ^ (i + 1) * R_poly (i + 1) v /
+          (1 - v) ^ (2 * (i + 1) + 1))) y := by
+    unfold teleG
+    exact HasDerivAt.fun_sum fun i _ => (teleTerm_hasDerivAt (i + 1) (by omega) h2m h2p).const_mul _
+  have hdg := (ArctanR2H2Phase.phaseDefect_hasDerivAt h0 h1').sub htele_d
+  refine hdg.congr_deriv ?_
+  have hphase : 5 * y ^ 2 / ((4 - y ^ 2) * (1 + y ^ 2)) = 5 * v / ((1 - v) * (1 + 4 * v)) := by
+    dsimp only [v]; field_simp [hv1, h14v]
+  rw [hphase, h4eq]
+  have hden_ne : (teleD : ℝ) * (1 - v) ^ 233 * (1 + 4 * v) ≠ 0 :=
+    mul_ne_zero (mul_ne_zero hDpos.ne' (pow_ne_zero 233 hv1)) h14v
+  rw [eq_div_iff hden_ne, sub_mul]
+  have hleft1 : 5 * v / ((1 - v) * (1 + 4 * v)) * ((teleD : ℝ) * (1 - v) ^ 233 * (1 + 4 * v)) =
+      5 * (teleD : ℝ) * v * (1 - v) ^ 232 := by
+    have hpow1 : (1 - v) ^ 233 = (1 - v) * (1 - v) ^ 232 := by
+      rw [show (233 : ℕ) = 232 + 1 by decide, pow_succ']
+    have hden1 : (1 - v) * (1 + 4 * v) ≠ 0 := mul_ne_zero hv1 h14v
+    rw [hpow1]
+    generalize (1 - v) ^ 232 = P
+    rw [div_mul_eq_mul_div, div_eq_iff hden1]
+    ring
+  have hleft2 : (∑ i ∈ range 116, ((teleCoeff i : ℤ) : ℝ) / (teleD : ℝ) *
+        ((2 * ((i + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (i + 1)) * v ^ (i + 1) * R_poly (i + 1) v /
+          (1 - v) ^ (2 * (i + 1) + 1))) *
+      ((teleD : ℝ) * (1 - v) ^ 233 * (1 + 4 * v)) =
+      (1 + 4 * v) * ∑ i ∈ range 116, ((teleCoeff i : ℤ) : ℝ) *
+        ((2 * ((i + 1 : ℕ) : ℝ) * (4 : ℝ) ^ (i + 1)) * v ^ (i + 1) * R_poly (i + 1) v *
+          (1 - v) ^ (2 * (116 - (i + 1)))) := by
+    rw [sum_mul, mul_sum]
+    refine sum_congr rfl fun i hi => ?_
+    have hi' : i < 116 := mem_range.mp hi
+    have hpow : (1 - v) ^ 233 = (1 - v) ^ (2 * (i + 1) + 1) * (1 - v) ^ (2 * (116 - (i + 1))) := by
+      rw [← pow_add]; congr 1; omega
+    have hA : (1 - v) ^ (2 * (i + 1) + 1) ≠ 0 := pow_ne_zero _ hv1
+    rw [hpow]
+    generalize (1 - v) ^ (2 * (i + 1) + 1) = A at hA ⊢
+    generalize (1 - v) ^ (2 * (116 - (i + 1))) = B
+    field_simp [hDpos.ne', hA]
+  rw [hleft1, hleft2, coeffPN_sum_eq v]
+  rw [show 234 = 117 + 117 by decide, sum_range_add]
+  have hzero : ∑ s ∈ range 117, (((coeffPN s).1 : ℝ) - ((coeffPN s).2 : ℝ)) * v ^ s = 0 := by
+    refine sum_eq_zero fun s hs => ?_
+    rw [coeffPN_zero_lt s (mem_range.mp hs), sub_self, zero_mul]
+  rw [hzero, zero_add]
+  unfold Q_tilde_eval
+  rw [mul_sum]
+  refine sum_congr rfl fun i _ => ?_
+  rw [pow_add]; ring
+
+private lemma teleK_deriv_bound_gen (k : ℕ) (hCv_nat : Q_tilde_scaled * 10000 ^ (k + 1) ≤ Cv * teleD * 39999 ^ (2 * k + 1))
+    (hQ0_fn : ∀ v : ℝ, 0 ≤ v → 0 ≤ Q_tilde_eval v)
+    (hQle_fn : ∀ v : ℝ, 0 ≤ v → v ≤ 1 / 40000 → Q_tilde_eval v ≤ (Q_tilde_scaled : ℝ) / (40000 : ℝ) ^ k)
+    {y : ℝ} (hy : y ∈ Set.Icc (0 : ℝ) (1 / 100)) :
+    0 ≤ (y ^ 2 / 4) ^ (k + 1) * Q_tilde_eval (y ^ 2 / 4) /
+        ((teleD : ℝ) * (1 - y ^ 2 / 4) ^ (2 * k + 1) * (1 + y ^ 2)) ∧
+    (y ^ 2 / 4) ^ (k + 1) * Q_tilde_eval (y ^ 2 / 4) /
+        ((teleD : ℝ) * (1 - y ^ 2 / 4) ^ (2 * k + 1) * (1 + y ^ 2)) ≤
+      (Cv : ℝ) * y ^ (2 * k + 2) := by
+  obtain ⟨h0, h1⟩ := hy
+  have hDpos : (0 : ℝ) < (teleD : ℝ) := teleD_pos
+  set v : ℝ := y ^ 2 / 4
+  have hv0 : 0 ≤ v := by dsimp only [v]; positivity
+  have hv1 : v ≤ 1 / 40000 := by dsimp only [v]; nlinarith
+  have h1lo : (39999 / 40000 : ℝ) ≤ 1 - v := by linarith
+  have hden_lo : (teleD : ℝ) * (39999 / 40000 : ℝ) ^ (2 * k + 1) ≤
+      (teleD : ℝ) * (1 - v) ^ (2 * k + 1) * (1 + y ^ 2) := by
+    have hp := pow_le_pow_left₀ (by norm_num : (0 : ℝ) ≤ 39999 / 40000) h1lo (2 * k + 1)
+    have h1le : (1 : ℝ) ≤ 1 + y ^ 2 := by nlinarith
+    have hm1 := mul_le_mul_of_nonneg_left hp hDpos.le
+    have hnn := mul_nonneg hDpos.le (pow_nonneg (show 0 ≤ 1 - v by linarith) (2 * k + 1))
+    have hm2 : (teleD : ℝ) * (1 - v) ^ (2 * k + 1) * 1 ≤ (teleD : ℝ) * (1 - v) ^ (2 * k + 1) * (1 + y ^ 2) :=
+      mul_le_mul_of_nonneg_left h1le hnn
+    linarith
+  have hden_pos : (0 : ℝ) < (teleD : ℝ) * (1 - v) ^ (2 * k + 1) * (1 + y ^ 2) := by
+    have : (0 : ℝ) < (teleD : ℝ) * (39999 / 40000 : ℝ) ^ (2 * k + 1) := by positivity
+    linarith
+  have hQ0 : 0 ≤ Q_tilde_eval v := hQ0_fn v hv0
+  have hQle : Q_tilde_eval v ≤ (Q_tilde_scaled : ℝ) / (40000 : ℝ) ^ k := hQle_fn v hv0 hv1
+  have hQhi : Q_tilde_eval v ≤ (Cv : ℝ) * (4 : ℝ) ^ (k + 1) * ((teleD : ℝ) * (39999 / 40000 : ℝ) ^ (2 * k + 1)) := by
+    refine hQle.trans ?_
+    rw [div_le_iff₀ (by positivity)]
+    have hnat : (Q_tilde_scaled : ℝ) * (10000 : ℝ) ^ (k + 1) ≤
+        (Cv : ℝ) * (teleD : ℝ) * (39999 : ℝ) ^ (2 * k + 1) := by
+      exact_mod_cast hCv_nat
+    have hdiv : (39999 / 40000 : ℝ) ^ (2 * k + 1) = (39999 : ℝ) ^ (2 * k + 1) / (40000 : ℝ) ^ (2 * k + 1) := by rw [div_pow]
+    have hpow : (40000 : ℝ) ^ (2 * k + 1) = (40000 : ℝ) ^ k * ((4 : ℝ) ^ (k + 1) * (10000 : ℝ) ^ (k + 1)) := by
+      rw [← mul_pow, show (4 : ℝ) * 10000 = 40000 by norm_num, ← pow_add]; congr 1; omega
+    rw [hdiv, hpow]
+    have h4k : (40000 : ℝ) ^ k ≠ 0 := by positivity
+    have h4p : (4 : ℝ) ^ (k + 1) ≠ 0 := by positivity
+    have h10p : (10000 : ℝ) ^ (k + 1) ≠ 0 := by positivity
+    have hcancel : (Cv : ℝ) * (4 : ℝ) ^ (k + 1) * ((teleD : ℝ) * ((39999 : ℝ) ^ (2 * k + 1) /
+        ((40000 : ℝ) ^ k * ((4 : ℝ) ^ (k + 1) * (10000 : ℝ) ^ (k + 1))))) * (40000 : ℝ) ^ k =
+        ((Cv : ℝ) * (teleD : ℝ) * (39999 : ℝ) ^ (2 * k + 1)) / (10000 : ℝ) ^ (k + 1) := by
+      field_simp [h4k, h4p, h10p]
+    rw [hcancel, le_div_iff₀ (by positivity)]
+    exact hnat
+  constructor
+  · exact div_nonneg (mul_nonneg (pow_nonneg hv0 (k + 1)) hQ0) hden_pos.le
+  · rw [div_le_iff₀ hden_pos]
+    have hvpow : v ^ (k + 1) = y ^ (2 * k + 2) / (4 : ℝ) ^ (k + 1) := by
+      dsimp only [v]; rw [div_pow, ← pow_mul, show 2 * (k + 1) = 2 * k + 2 by omega]
+    rw [hvpow]
+    have hcoeff : Q_tilde_eval v ≤ (Cv : ℝ) * (4 : ℝ) ^ (k + 1) * ((teleD : ℝ) * (1 - v) ^ (2 * k + 1) * (1 + y ^ 2)) :=
+      hQhi.trans (mul_le_mul_of_nonneg_left hden_lo (by positivity))
+    have hmul := mul_le_mul_of_nonneg_left hcoeff (show (0 : ℝ) ≤ y ^ (2 * k + 2) / (4 : ℝ) ^ (k + 1) by positivity)
+    refine hmul.trans_eq ?_
+    have h4p : (4 : ℝ) ^ (k + 1) ≠ 0 := by positivity
+    field_simp [h4p]
+
+private lemma Q_tilde_eval_bounds :
+    (∀ v : ℝ, 0 ≤ v → 0 ≤ Q_tilde_eval v) ∧
+    (∀ v : ℝ, 0 ≤ v → v ≤ 1 / 40000 → Q_tilde_eval v ≤ (Q_tilde_scaled : ℝ) / (40000 : ℝ) ^ 116) := by
+  obtain ⟨hQ_nn_coeff, hQ_val⟩ := Q_chunks_combined
+  constructor
+  · intro v hv0
+    unfold Q_tilde_eval
+    refine sum_nonneg fun i hi => mul_nonneg ?_ (pow_nonneg hv0 i)
+    have hle : ((coeffPN (117 + i)).2 : ℝ) ≤ ((coeffPN (117 + i)).1 : ℝ) :=
+      by exact_mod_cast hQ_nn_coeff i (mem_range.mp hi)
+    linarith
+  · intro v hv0 hv1
+    rw [← hQ_val]
+    unfold Q_tilde_eval
+    refine sum_le_sum fun i hi => ?_
+    have hle : ((coeffPN (117 + i)).2 : ℝ) ≤ ((coeffPN (117 + i)).1 : ℝ) :=
+      by exact_mod_cast hQ_nn_coeff i (mem_range.mp hi)
+    exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hv0 hv1 i) (by linarith)
+
+private lemma teleK_local_bound_gen (e : ℕ) (g : ℝ → ℝ)
+    (hd : ∀ y ∈ Set.Icc (0 : ℝ) (1 / 100),
+      HasDerivAt (fun z : ℝ => (Real.log (1 + z / 2) - Real.log (1 - z / 2) - Real.arctan z) - teleG z) (g y) y)
+    (hb : ∀ y ∈ Set.Icc (0 : ℝ) (1 / 100), 0 ≤ g y ∧ g y ≤ (Cv : ℝ) * y ^ e)
+    (hc_nat : Cv ≤ Ce * (e + 1))
+    {x : ℝ} (hx : 0 ≤ x) (hx1 : x ≤ 1 / 100) :
+    let d := fun y : ℝ => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+    0 ≤ d x - teleG x ∧ d x - teleG x ≤ (Ce : ℝ) * x ^ (e + 1) := by
+  let d : ℝ → ℝ := fun y => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+  have hz : d 0 - teleG 0 = 0 := by
+    simp only [d, teleG, zero_div, add_zero, sub_zero, Real.log_one, Real.arctan_zero, mul_zero]
+    rw [Finset.sum_eq_zero]
+    · norm_num
+    · intro i _; simp [zero_pow (show 2 * (i + 1) ≠ 0 by omega)]
+  constructor
+  · exact nonneg_on_small hz hd (fun y hy => (hb y hy).1) hx hx1
+  · apply sub_nonneg.mp
+    apply nonneg_on_small
+      (f := fun y => (Ce : ℝ) * y ^ (e + 1) - (d y - teleG y))
+      (g := fun y => (Ce : ℝ) * (((e + 1 : ℕ) : ℝ) * y ^ e) - g y)
+      (by simp [hz]) _ _ hx hx1
+    · intro y hy
+      have hpow : HasDerivAt (fun z : ℝ => (Ce : ℝ) * z ^ (e + 1))
+          ((Ce : ℝ) * (((e + 1 : ℕ) : ℝ) * y ^ e)) y := by
+        simpa only [Nat.add_sub_cancel] using (hasDerivAt_pow (e + 1) y).const_mul (Ce : ℝ)
+      exact hpow.sub (hd y hy)
+    · intro y hy
+      have hle := (hb y hy).2
+      have hnn := pow_nonneg hy.1 e
+      have hc : (Cv : ℝ) ≤ (Ce : ℝ) * ((e + 1 : ℕ) : ℝ) := by exact_mod_cast hc_nat
+      have hmul := mul_le_mul_of_nonneg_right hc hnn
+      rw [mul_assoc] at hmul
+      exact sub_nonneg.mpr (hle.trans hmul)
+
+private lemma teleK_local_bound {x : ℝ} (hx : 0 ≤ x) (hx1 : x ≤ 1 / 100) :
+    let d := fun y : ℝ => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+    0 ≤ d x - teleG x ∧ d x - teleG x ≤ (Ce : ℝ) * x ^ 235 := by
+  have hc_nat : Cv ≤ Ce * (234 + 1) := by dsimp only [Cv, Ce]; decide +kernel
+  have hCv' : Q_tilde_scaled * 10000 ^ (116 + 1) ≤ Cv * teleD * 39999 ^ (2 * 116 + 1) := by
+    rw [show (116 + 1 : ℕ) = 117 by decide, show (2 * 116 + 1 : ℕ) = 233 by decide]
+    exact C_v_ok
+  have hd' : ∀ y ∈ Set.Icc (0 : ℝ) (1 / 100),
+      HasDerivAt (fun z : ℝ => (Real.log (1 + z / 2) - Real.log (1 - z / 2) - Real.arctan z) - teleG z)
+        ((y ^ 2 / 4) ^ (116 + 1) * Q_tilde_eval (y ^ 2 / 4) /
+          ((teleD : ℝ) * (1 - y ^ 2 / 4) ^ (2 * 116 + 1) * (1 + y ^ 2))) y := by
+    intro y hy
+    rw [show (116 + 1 : ℕ) = 117 by decide, show (2 * 116 + 1 : ℕ) = 233 by decide]
+    exact teleK_hasDerivAt hy
+  have hb' : ∀ y ∈ Set.Icc (0 : ℝ) (1 / 100),
+      0 ≤ (y ^ 2 / 4) ^ (116 + 1) * Q_tilde_eval (y ^ 2 / 4) /
+            ((teleD : ℝ) * (1 - y ^ 2 / 4) ^ (2 * 116 + 1) * (1 + y ^ 2)) ∧
+      (y ^ 2 / 4) ^ (116 + 1) * Q_tilde_eval (y ^ 2 / 4) /
+            ((teleD : ℝ) * (1 - y ^ 2 / 4) ^ (2 * 116 + 1) * (1 + y ^ 2)) ≤
+        (Cv : ℝ) * y ^ 234 := by
+    intro y hy
+    have h0 := teleK_deriv_bound_gen 116 hCv' Q_tilde_eval_bounds.1 Q_tilde_eval_bounds.2 hy
+    rw [show (2 * 116 + 2 : ℕ) = 234 by decide] at h0
+    exact h0
+  have h := teleK_local_bound_gen 234
+    (fun y => (y ^ 2 / 4) ^ (116 + 1) * Q_tilde_eval (y ^ 2 / 4) /
+      ((teleD : ℝ) * (1 - y ^ 2 / 4) ^ (2 * 116 + 1) * (1 + y ^ 2)))
+    hd' hb' hc_nat hx hx1
+  dsimp only at h ⊢
+  rw [show (234 + 1 : ℕ) = 235 by decide] at h
+  exact h
+
+private lemma teleG_eq_sub_teleT (t : ℝ) (ht : 0 ≤ t) :
+    teleG (1 / (t + 1)) = teleT t - teleT (t + 1) := by
+  have ht1 : (0 : ℝ) < t + 1 := by linarith
+  have h1 : 2 * (1 / (t + 1)) / (2 - 1 / (t + 1)) = 1 / (t + 1 / 2) := by
+    have h2a : 2 - 1 / (t + 1) ≠ 0 := by
+      have : 1 / (t + 1) ≤ 1 := (div_le_one ht1).mpr (by linarith); linarith
+    rw [div_eq_div_iff h2a (by linarith)]; field_simp [ht1.ne']; ring
+  have h2 : 2 * (1 / (t + 1)) / (2 + 1 / (t + 1)) = 1 / (t + 1 + 1 / 2) := by
+    have h2b : 2 + 1 / (t + 1) ≠ 0 := by positivity
+    rw [div_eq_div_iff h2b (by linarith)]; field_simp [ht1.ne']
+  unfold teleG teleT
+  rw [← sum_sub_distrib]
+  refine sum_congr rfl fun i _ => ?_
+  rw [h1, h2, one_div_pow, one_div_pow]
+  ring
+
+private lemma teleT_tendsto_zero : Tendsto (fun N : ℕ => teleT ((750 : ℝ) + N)) atTop (𝓝 0) := by
+  have hbase : Tendsto (fun N : ℕ => (750 : ℝ) + (N : ℝ) + 1 / 2) atTop atTop :=
+    (tendsto_const_nhds.add_atTop tendsto_natCast_atTop_atTop).atTop_add tendsto_const_nhds
+  have hsum : Tendsto (fun N : ℕ => ∑ i ∈ range 116,
+      ((teleCoeff i : ℤ) : ℝ) / (teleD : ℝ) / ((750 : ℝ) + (N : ℝ) + 1 / 2) ^ (2 * (i + 1)))
+      atTop (𝓝 (∑ _i ∈ range 116, (0 : ℝ))) :=
+    tendsto_finsetSum (range 116) fun i _ =>
+      tendsto_const_nhds.div_atTop ((tendsto_pow_atTop (by omega : 2 * (i + 1) ≠ 0)).comp hbase)
+  simpa only [teleT, sum_const_zero] using hsum
+
+private lemma pow_step_generic (k : ℕ) (hk : 1 ≤ k) {u : ℝ} (hu : 0 < u) :
+    (1 / (u + 1)) ^ (k + 1) ≤ 1 / ((k : ℝ) * u ^ k) - 1 / ((k : ℝ) * (u + 1) ^ k) := by
+  have hdiff : (k : ℝ) * u ^ (k - 1) ≤ (u + 1) ^ k - u ^ k := by
+    have hind : ∀ n : ℕ, (n : ℝ) * u ^ (n - 1) ≤ (u + 1) ^ n - u ^ n := by
+      intro n; induction n with
+      | zero => norm_num
+      | succ n ih =>
+        cases n with
+        | zero => norm_num
+        | succ m =>
+          simp only [Nat.add_sub_cancel] at ih ⊢
+          have h1 : (u + 1) ^ (m + 2) - u ^ (m + 2) =
+              (u + 1) * ((u + 1) ^ (m + 1) - u ^ (m + 1)) + u ^ (m + 1) := by ring
+          have h2 : (m + 1 : ℝ) * u ^ m * u = (m + 1 : ℝ) * u ^ (m + 1) := by ring
+          have h3 : (0 : ℝ) ≤ (u + 1) ^ (m + 1) - u ^ (m + 1) :=
+            sub_nonneg.mpr (pow_le_pow_left₀ hu.le (by linarith) _)
+          push_cast at ih ⊢
+          nlinarith [mul_le_mul_of_nonneg_left ih hu.le, h1, h2, h3]
+    exact hind k
+  have hkpos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast hk
+  have hu1 : (0 : ℝ) < u + 1 := by linarith
+  have hmul : (k : ℝ) * u ^ k ≤ (u + 1) * ((u + 1) ^ k - u ^ k) := by
+    have h1 := mul_le_mul_of_nonneg_left hdiff hu.le
+    have h2 : u * ((k : ℝ) * u ^ (k - 1)) = (k : ℝ) * u ^ k := by
+      rw [show (k : ℝ) * u ^ k = (k : ℝ) * (u * u ^ (k - 1)) by
+        rw [← pow_succ', Nat.sub_add_cancel hk]]; ring
+    have h3 : 0 ≤ (u + 1) ^ k - u ^ k := sub_nonneg.mpr (pow_le_pow_left₀ hu.le (by linarith) _)
+    nlinarith only [h1, h2, h3]
+  rw [one_div_pow, div_sub_div _ _ (by positivity) (by positivity),
+    div_le_div_iff₀ (by positivity) (by positivity)]
+  have hlhs : 1 * ((k : ℝ) * u ^ k * ((k : ℝ) * (u + 1) ^ k)) =
+      (k : ℝ) * ((k : ℝ) * u ^ k) * (u + 1) ^ k := by ring
+  have hrhs : (1 * ((k : ℝ) * (u + 1) ^ k) - (k : ℝ) * u ^ k * 1) * (u + 1) ^ (k + 1) =
+      (k : ℝ) * ((u + 1) * ((u + 1) ^ k - u ^ k)) * (u + 1) ^ k := by
+    rw [pow_succ]; ring
+  rw [hlhs, hrhs]
+  exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hmul hkpos.le) (by positivity)
+
+private lemma tail_M_bounds_gen (e : ℕ) (he : 1 ≤ e)
+    (hloc_all : ∀ x : ℝ, 0 ≤ x → x ≤ 1 / 100 →
+      0 ≤ (Real.log (1 + x / 2) - Real.log (1 - x / 2) - Real.arctan x) - teleG x ∧
+      (Real.log (1 + x / 2) - Real.log (1 - x / 2) - Real.arctan x) - teleG x ≤ (Ce : ℝ) * x ^ (e + 1))
+    (hCt_nat : Ce ≤ Ctail * e) :
+    let d := fun y : ℝ => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+    teleT 750 ≤ ∑' k : ℕ, d (1 / (((750 + k : ℕ) : ℝ) + 1)) ∧
+    ∑' k : ℕ, d (1 / (((750 + k : ℕ) : ℝ) + 1)) ≤ teleT 750 + (Ctail : ℝ) / (750 : ℝ) ^ e := by
+  let d : ℝ → ℝ := fun y => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+  have hsum : Summable (fun k : ℕ => d (1 / (((750 + k : ℕ) : ℝ) + 1))) := by
+    have h := (ArctanR2H2Phase.phaseDefect_summable).comp_injective (add_left_injective 750)
+    simpa only [Function.comp_def, Nat.add_comm] using h
+  have hstep (k : ℕ) :
+      0 ≤ d (1 / (((750 + k : ℕ) : ℝ) + 1)) - (teleT ((750 : ℝ) + k) - teleT ((750 : ℝ) + ((k + 1 : ℕ) : ℝ))) ∧
+      d (1 / (((750 + k : ℕ) : ℝ) + 1)) - (teleT ((750 : ℝ) + k) - teleT ((750 : ℝ) + ((k + 1 : ℕ) : ℝ))) ≤
+        (Ce : ℝ) * (1 / ((750 : ℝ) + (k : ℝ) + 1)) ^ (e + 1) := by
+    have hx0 : (0 : ℝ) ≤ 1 / (((750 + k : ℕ) : ℝ) + 1) := by positivity
+    have hx1 : 1 / (((750 + k : ℕ) : ℝ) + 1) ≤ 1 / 100 := by
+      rw [div_le_div_iff₀ (by positivity) (by norm_num)]
+      have : (0 : ℝ) ≤ k := Nat.cast_nonneg k
+      push_cast; linarith
+    have hloc := hloc_all _ hx0 hx1
+    have htele := teleG_eq_sub_teleT ((750 : ℝ) + (k : ℝ)) (by positivity)
+    have harg : (((750 + k : ℕ) : ℝ) + 1) = (750 : ℝ) + (k : ℝ) + 1 := by push_cast; ring
+    have harg2 : (750 : ℝ) + ((k + 1 : ℕ) : ℝ) = (750 : ℝ) + (k : ℝ) + 1 := by push_cast; ring
+    have htele' : teleG (1 / ((750 : ℝ) + (k : ℝ) + 1)) =
+        teleT ((750 : ℝ) + (k : ℝ)) - teleT ((750 : ℝ) + ((k + 1 : ℕ) : ℝ)) := by
+      rw [harg2]; exact htele
+    rw [harg] at hloc ⊢
+    rw [htele'] at hloc
+    exact hloc
+  have hfin (N : ℕ) :
+      teleT 750 - teleT ((750 : ℝ) + N) ≤ ∑ k ∈ range N, d (1 / (((750 + k : ℕ) : ℝ) + 1)) ∧
+      ∑ k ∈ range N, d (1 / (((750 + k : ℕ) : ℝ) + 1)) ≤
+        teleT 750 - teleT ((750 : ℝ) + N) + (Ctail : ℝ) / (750 : ℝ) ^ e -
+          (Ctail : ℝ) / ((750 : ℝ) + N) ^ e := by
+    induction N with
+    | zero => simp
+    | succ N ih =>
+      rw [sum_range_succ]
+      obtain ⟨hs0, hs1⟩ := hstep N
+      have hMN : (0 : ℝ) < (750 : ℝ) + (N : ℝ) := by positivity
+      have hp := pow_step_generic e he hMN
+      have he_pos : (0 : ℝ) < (e : ℝ) := by exact_mod_cast he
+      have hCt : (Ce : ℝ) / (e : ℝ) ≤ (Ctail : ℝ) := by
+        rw [div_le_iff₀ he_pos]
+        exact_mod_cast hCt_nat
+      have hdiff_nn : 0 ≤ 1 / ((750 : ℝ) + (N : ℝ)) ^ e - 1 / ((750 : ℝ) + (N : ℝ) + 1) ^ e := by
+        apply sub_nonneg.mpr
+        apply one_div_le_one_div_of_le (by positivity)
+        exact pow_le_pow_left₀ hMN.le (by linarith) e
+      have hmul : (Ce : ℝ) * (1 / ((750 : ℝ) + (N : ℝ) + 1)) ^ (e + 1) ≤
+          (Ctail : ℝ) / ((750 : ℝ) + (N : ℝ)) ^ e -
+            (Ctail : ℝ) / ((750 : ℝ) + (N : ℝ) + 1) ^ e := by
+        have h1 := mul_le_mul_of_nonneg_left hp (show (0 : ℝ) ≤ (Ce : ℝ) by positivity)
+        have h3_gen (A B : ℝ) :
+            (Ce : ℝ) * (1 / ((e : ℝ) * A) - 1 / ((e : ℝ) * B)) =
+            ((Ce : ℝ) / (e : ℝ)) * (1 / A - 1 / B) := by
+          ring
+        have h3 := h3_gen (((750 : ℝ) + (N : ℝ)) ^ e) (((750 : ℝ) + (N : ℝ) + 1) ^ e)
+        have h4 := mul_le_mul_of_nonneg_right hCt hdiff_nn
+        have h5_gen (A B : ℝ) :
+            (Ctail : ℝ) * (1 / A - 1 / B) =
+            (Ctail : ℝ) / A - (Ctail : ℝ) / B := by
+          ring
+        have h5 := h5_gen (((750 : ℝ) + (N : ℝ)) ^ e) (((750 : ℝ) + (N : ℝ) + 1) ^ e)
+        exact h1.trans (h3.trans_le (h4.trans_eq h5))
+      have hcast : (750 : ℝ) + ((N + 1 : ℕ) : ℝ) = (750 : ℝ) + (N : ℝ) + 1 := by push_cast; ring
+      rw [hcast] at hs0 hs1 ⊢
+      constructor <;> linarith only [ih.1, ih.2, hs0, hs1, hmul]
+  have herr_zero : Tendsto (fun N : ℕ => (Ctail : ℝ) / ((750 : ℝ) + (N : ℝ)) ^ e) atTop (𝓝 0) := by
+    have h1 : Tendsto (fun N : ℕ => (750 : ℝ) + (N : ℝ)) atTop atTop :=
+      tendsto_const_nhds.add_atTop tendsto_natCast_atTop_atTop
+    exact tendsto_const_nhds.div_atTop ((tendsto_pow_atTop (by omega : e ≠ 0)).comp h1)
+  have htsum := hsum.hasSum.tendsto_sum_nat
+  have hlo_lim : Tendsto (fun N : ℕ => teleT 750 - teleT ((750 : ℝ) + N)) atTop (𝓝 (teleT 750)) := by
+    simpa only [sub_zero] using tendsto_const_nhds.sub teleT_tendsto_zero
+  have hhi_lim : Tendsto (fun N : ℕ => teleT 750 - teleT ((750 : ℝ) + N) +
+      (Ctail : ℝ) / (750 : ℝ) ^ e -
+      (Ctail : ℝ) / ((750 : ℝ) + (N : ℝ)) ^ e) atTop
+      (𝓝 (teleT 750 + (Ctail : ℝ) / (750 : ℝ) ^ e)) := by
+    have h := (((tendsto_const_nhds (x := teleT 750)).sub teleT_tendsto_zero).add
+      (tendsto_const_nhds (x := (Ctail : ℝ) / (750 : ℝ) ^ e))).sub herr_zero
+    simpa only [sub_zero, add_zero] using h
+  exact ⟨le_of_tendsto_of_tendsto hlo_lim htsum (Eventually.of_forall fun N => (hfin N).1),
+    le_of_tendsto_of_tendsto htsum hhi_lim (Eventually.of_forall fun N => (hfin N).2)⟩
+
+private theorem tail_M_bounds :
+    let d := fun y : ℝ => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+    teleT 750 ≤ ∑' k : ℕ, d (1 / (((750 + k : ℕ) : ℝ) + 1)) ∧
+    ∑' k : ℕ, d (1 / (((750 + k : ℕ) : ℝ) + 1)) ≤ teleT 750 + (Ctail : ℝ) / (750 : ℝ) ^ 234 := by
+  have hCt_nat : Ce ≤ Ctail * 234 := by dsimp only [Ce, Ctail]; decide +kernel
+  have hloc' : ∀ x : ℝ, 0 ≤ x → x ≤ 1 / 100 →
+      0 ≤ (Real.log (1 + x / 2) - Real.log (1 - x / 2) - Real.arctan x) - teleG x ∧
+      (Real.log (1 + x / 2) - Real.log (1 - x / 2) - Real.arctan x) - teleG x ≤ (Ce : ℝ) * x ^ (234 + 1) := by
+    intro x hx0 hx1
+    rw [show (234 + 1 : ℕ) = 235 by decide]
+    exact teleK_local_bound hx0 hx1
+  exact tail_M_bounds_gen 234 (by decide) hloc' hCt_nat
+
+private def evalTeleT (k : ℕ) : ℕ × ℕ × ℤ × ℤ :=
+  Nat.rec (1, 1, 0, 0) (fun i acc =>
+    let pwN := acc.1 * 4
+    let pwD := acc.2.1 * ((2 * 750 + 1) * (2 * 750 + 1))
+    let den := teleD * pwD
+    let a := teleNumsAbs.getD i 0
+    let q := S * a * pwN / den
+    if i % 2 = 0 then
+      (pwN, pwD, acc.2.2.1 + (q : ℤ), acc.2.2.2 + (q : ℤ) + 1)
+    else
+      (pwN, pwD, acc.2.2.1 - (q : ℤ) - 1, acc.2.2.2 - (q : ℤ))) k
+
+private lemma evalTeleT_spec (k : ℕ) :
+    (evalTeleT k).1 = 4 ^ k ∧
+    (evalTeleT k).2.1 = ((2 * 750 + 1) ^ 2) ^ k ∧
+    ((evalTeleT k).2.2.1 : ℝ) ≤
+      ∑ i ∈ range k, (S : ℝ) * (((teleCoeff i : ℤ) : ℝ) / (teleD : ℝ) / ((750 : ℝ) + 1 / 2) ^ (2 * (i + 1))) ∧
+    ∑ i ∈ range k, (S : ℝ) * (((teleCoeff i : ℤ) : ℝ) / (teleD : ℝ) / ((750 : ℝ) + 1 / 2) ^ (2 * (i + 1))) ≤
+      ((evalTeleT k).2.2.2 : ℝ) := by
+  induction k with
+  | zero => simp [evalTeleT]
+  | succ k ih =>
+    obtain ⟨hN, hD, hlo, hhi⟩ := ih
+    set acc := evalTeleT k
+    set pwN := acc.1 * 4
+    set pwD := acc.2.1 * ((2 * 750 + 1) * (2 * 750 + 1))
+    set den := teleD * pwD
+    set a := teleNumsAbs.getD k 0
+    have hN' : pwN = 4 ^ (k + 1) := by dsimp only [pwN]; rw [hN, pow_succ]
+    have hD' : pwD = ((2 * 750 + 1) ^ 2) ^ (k + 1) := by dsimp only [pwD]; rw [hD, ← sq, ← pow_succ]
+    have hden_pos : 0 < den := by
+      dsimp only [den]; rw [hD']
+      have h1 : 0 < teleD := by unfold teleD; decide
+      positivity
+    have hterm_eq : ∀ u : ℕ,
+        (S : ℝ) * ((u : ℝ) / (teleD : ℝ) / ((750 : ℝ) + 1 / 2) ^ (2 * (k + 1))) =
+        ((S * u * pwN : ℕ) : ℝ) / (den : ℝ) := by
+      intro u
+      have hhalf : ((750 : ℝ) + 1 / 2) ^ (2 * (k + 1)) =
+          ((2 * (750 : ℝ) + 1) ^ 2) ^ (k + 1) / (4 : ℝ) ^ (k + 1) := by
+        have h1 : (750 : ℝ) + 1 / 2 = (2 * (750 : ℝ) + 1) / 2 := by ring
+        rw [h1, div_pow, pow_mul, pow_mul]
+        norm_num
+      rw [hhalf, show den = teleD * ((2 * 750 + 1) ^ 2) ^ (k + 1) from by rw [← hD'], hN']
+      push_cast
+      have h1 : (teleD : ℝ) ≠ 0 := by unfold teleD; positivity
+      have h2 : ((2 * (750 : ℝ) + 1) ^ 2) ^ (k + 1) ≠ 0 := by positivity
+      field_simp [h1, h2]
+      norm_num
+    have hstep_def : evalTeleT (k + 1) =
+        if k % 2 = 0 then
+          (pwN, pwD, acc.2.2.1 + ((S * a * pwN / den : ℕ) : ℤ),
+            acc.2.2.2 + ((S * a * pwN / den : ℕ) : ℤ) + 1)
+        else
+          (pwN, pwD, acc.2.2.1 - ((S * a * pwN / den : ℕ) : ℤ) - 1,
+            acc.2.2.2 - ((S * a * pwN / den : ℕ) : ℤ)) := rfl
+    rw [hstep_def]
+    by_cases hk : k % 2 = 0
+    · rw [if_pos hk]
+      have ha_eq : ((teleCoeff k : ℤ) : ℝ) = (a : ℝ) := by unfold teleCoeff; rw [if_pos hk]; simp [a]
+      refine ⟨hN', hD', ?_, ?_⟩
+      · rw [sum_range_succ, ha_eq, hterm_eq a]
+        have hq := nat_div_le_real (S * a * pwN) den hden_pos
+        simp only [Int.cast_add, Int.cast_natCast]; linarith only [hlo, hq]
+      · rw [sum_range_succ, ha_eq, hterm_eq a]
+        have hq := real_div_le_nat_div_add_one (S * a * pwN) den hden_pos
+        simp only [Int.cast_add, Int.cast_natCast, Int.cast_one]; linarith only [hhi, hq]
+    · rw [if_neg hk]
+      have ha_eq : ((teleCoeff k : ℤ) : ℝ) = -(a : ℝ) := by unfold teleCoeff; rw [if_neg hk]; simp [a]
+      refine ⟨hN', hD', ?_, ?_⟩
+      · rw [sum_range_succ, ha_eq]
+        have hneg : (S : ℝ) * (-(a : ℝ) / (teleD : ℝ) / ((750 : ℝ) + 1 / 2) ^ (2 * (k + 1))) =
+            -((S : ℝ) * ((a : ℝ) / (teleD : ℝ) / ((750 : ℝ) + 1 / 2) ^ (2 * (k + 1)))) := by ring
+        rw [hneg, hterm_eq a]
+        have hq := real_div_le_nat_div_add_one (S * a * pwN) den hden_pos
+        simp only [Int.cast_sub, Int.cast_natCast, Int.cast_one]; linarith only [hlo, hq]
+      · rw [sum_range_succ, ha_eq]
+        have hneg : (S : ℝ) * (-(a : ℝ) / (teleD : ℝ) / ((750 : ℝ) + 1 / 2) ^ (2 * (k + 1))) =
+            -((S : ℝ) * ((a : ℝ) / (teleD : ℝ) / ((750 : ℝ) + 1 / 2) ^ (2 * (k + 1)))) := by ring
+        rw [hneg, hterm_eq a]
+        have hq := nat_div_le_real (S * a * pwN) den hden_pos
+        simp only [Int.cast_sub, Int.cast_natCast]; linarith only [hhi, hq]
+
+private def teleTLo : ℤ := 369876724674398395574073359721911977943353929811157901072054840941962374218424457213572674181165691542683434089085518541129838434003212502997801434351513544483746969980813608699716635265846345237647600711844472970225829229873038646327789614841561824859755980160810564115099921760448353620741637900788591592439757670384788159593988341090657929486263634969032813312042544069472847874686992377
+private def teleTHi : ℤ := 369876724674398395574073359721911977943353929811157901072054840941962374218424457213572674181165691542683434089085518541129838434003212502997801434351513544483746969980813608699716635265846345237647600711844472970225829229873038646327789614841561824859755980160810564115099921760448353620741637900788591592439757670384788159593988341090657929486263634969032813312042544069472847874686992493
+
+private theorem evalTeleT_K :
+    ((evalTeleT 116).2.2.1, (evalTeleT 116).2.2.2) = (teleTLo, teleTHi) := by
+  dsimp -iota only [evalTeleT, teleNumsAbs, teleD, teleTLo, teleTHi, S]; decide +kernel
+
+private theorem teleT_M_bounds :
+    (teleTLo : ℝ) ≤ (S : ℝ) * teleT 750 ∧
+    (S : ℝ) * teleT 750 ≤ (teleTHi : ℝ) := by
+  have h := evalTeleT_spec 116
+  have hlo := h.2.2.1
+  have hhi := h.2.2.2
+  have h1 : (evalTeleT 116).2.2.1 = teleTLo := congrArg Prod.fst evalTeleT_K
+  have h2 : (evalTeleT 116).2.2.2 = teleTHi := congrArg Prod.snd evalTeleT_K
+  rw [h1] at hlo
+  rw [h2] at hhi
+  unfold teleT
+  rw [mul_sum]
+  exact ⟨hlo, hhi⟩
+
+-- Section 4: Pure-integer 16-bit binary-step logarithmic series at scale 10^396
+
+private def logLoop (p q N : ℕ) : ℕ × ℕ × ℕ × ℕ :=
+  Nat.rec ((S * p) / q, (S * p) / q + 1, 0, 0)
+    (fun i acc =>
+      let d := 2 * i + 1
+      ((acc.1 * (p * p)) / (q * q), (acc.2.1 * (p * p)) / (q * q) + 1,
+        acc.2.2.1 + acc.1 / d, acc.2.2.2 + acc.2.1 / d + 1)) N
+
+private lemma log_div_nat_bounds (p q N : ℕ) (hq : 0 < q) (hpq : p < q) (hN : 1 ≤ N)
+    (hrem : S * 2 * p ^ (2 * N + 1) < (2 * N + 1) * (q * q - p * p) * q ^ (2 * N - 1)) :
+    let st := logLoop p q N
+    let x : ℝ := (p : ℝ) / (q : ℝ)
+    ((2 * st.2.2.1 : ℕ) : ℝ) ≤ (S : ℝ) * Real.log ((1 + x) / (1 - x)) ∧
+    (S : ℝ) * Real.log ((1 + x) / (1 - x)) ≤ ((2 * st.2.2.2 + 1 : ℕ) : ℝ) := by
+  let x : ℝ := (p : ℝ) / (q : ℝ)
+  have hloop (M : ℕ) :
+      ((logLoop p q M).1 : ℝ) ≤ (S : ℝ) * x ^ (2 * M + 1) ∧
+      (S : ℝ) * x ^ (2 * M + 1) ≤ ((logLoop p q M).2.1 : ℝ) ∧
+      ((logLoop p q M).2.2.1 : ℝ) ≤ ∑ i ∈ range M, (S : ℝ) * (x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) ∧
+      ∑ i ∈ range M, (S : ℝ) * (x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) ≤ ((logLoop p q M).2.2.2 : ℝ) := by
+    induction M with
+    | zero =>
+      change ((S * p / q : ℕ) : ℝ) ≤ (S : ℝ) * x ^ 1 ∧
+        (S : ℝ) * x ^ 1 ≤ ((S * p / q + 1 : ℕ) : ℝ) ∧
+        ((0 : ℕ) : ℝ) ≤ ∑ i ∈ range 0, (S : ℝ) * (x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) ∧
+        ∑ i ∈ range 0, (S : ℝ) * (x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) ≤ ((0 : ℕ) : ℝ)
+      simp only [range_zero, sum_empty, Nat.cast_zero, pow_one]
+      refine ⟨?_, ?_, le_rfl, le_rfl⟩
+      · simpa only [x, Nat.cast_mul, mul_div_assoc] using nat_div_le_real (S * p) q hq
+      · simpa only [x, Nat.cast_mul, mul_div_assoc, Nat.cast_add, Nat.cast_one] using
+          real_div_le_nat_div_add_one (S * p) q hq
+    | succ n ih =>
+      obtain ⟨hu, hv, hsl, hsh⟩ := ih
+      set st := logLoop p q n
+      have hq2 : 0 < q * q := Nat.mul_pos hq hq
+      have hx2 : x ^ 2 = ((p * p : ℕ) : ℝ) / ((q * q : ℕ) : ℝ) := by
+        dsimp only [x]; push_cast; ring
+      have hpow : x ^ (2 * (n + 1) + 1) = x ^ (2 * n + 1) * x ^ 2 := by ring
+      have hu' : (((st.1 * (p * p)) / (q * q) : ℕ) : ℝ) ≤ (S : ℝ) * x ^ (2 * (n + 1) + 1) := by
+        calc (((st.1 * (p * p)) / (q * q) : ℕ) : ℝ)
+            ≤ ((st.1 * (p * p) : ℕ) : ℝ) / ((q * q : ℕ) : ℝ) := nat_div_le_real _ _ hq2
+          _ = (st.1 : ℝ) * x ^ 2 := by rw [hx2]; push_cast; ring
+          _ ≤ ((S : ℝ) * x ^ (2 * n + 1)) * x ^ 2 := mul_le_mul_of_nonneg_right hu (sq_nonneg x)
+          _ = (S : ℝ) * x ^ (2 * (n + 1) + 1) := by rw [hpow, mul_assoc]
+      have hv' : (S : ℝ) * x ^ (2 * (n + 1) + 1) ≤ (((st.2.1 * (p * p)) / (q * q) + 1 : ℕ) : ℝ) := by
+        calc (S : ℝ) * x ^ (2 * (n + 1) + 1)
+            = ((S : ℝ) * x ^ (2 * n + 1)) * x ^ 2 := by rw [hpow, mul_assoc]
+          _ ≤ (st.2.1 : ℝ) * x ^ 2 := mul_le_mul_of_nonneg_right hv (sq_nonneg x)
+          _ = ((st.2.1 * (p * p) : ℕ) : ℝ) / ((q * q : ℕ) : ℝ) := by rw [hx2]; push_cast; ring
+          _ ≤ (((st.2.1 * (p * p)) / (q * q) : ℕ) : ℝ) + 1 := real_div_le_nat_div_add_one _ _ hq2
+          _ = (((st.2.1 * (p * p)) / (q * q) + 1 : ℕ) : ℝ) := by push_cast; rfl
+      have hd : 0 < 2 * n + 1 := by omega
+      have htl : ((st.1 / (2 * n + 1) : ℕ) : ℝ) ≤ (S : ℝ) * (x ^ (2 * n + 1) / (2 * n + 1 : ℕ)) := by
+        calc ((st.1 / (2 * n + 1) : ℕ) : ℝ)
+            ≤ (st.1 : ℝ) / ((2 * n + 1 : ℕ) : ℝ) := nat_div_le_real _ _ hd
+          _ ≤ ((S : ℝ) * x ^ (2 * n + 1)) / ((2 * n + 1 : ℕ) : ℝ) := div_le_div_of_nonneg_right hu (by positivity)
+          _ = (S : ℝ) * (x ^ (2 * n + 1) / (2 * n + 1 : ℕ)) := by rw [mul_div_assoc]
+      have hth : (S : ℝ) * (x ^ (2 * n + 1) / (2 * n + 1 : ℕ)) ≤ ((st.2.1 / (2 * n + 1) + 1 : ℕ) : ℝ) := by
+        calc (S : ℝ) * (x ^ (2 * n + 1) / (2 * n + 1 : ℕ))
+            = ((S : ℝ) * x ^ (2 * n + 1)) / ((2 * n + 1 : ℕ) : ℝ) := by rw [mul_div_assoc]
+          _ ≤ (st.2.1 : ℝ) / ((2 * n + 1 : ℕ) : ℝ) := div_le_div_of_nonneg_right hv (by positivity)
+          _ ≤ ((st.2.1 / (2 * n + 1) : ℕ) : ℝ) + 1 := real_div_le_nat_div_add_one _ _ hd
+          _ = ((st.2.1 / (2 * n + 1) + 1 : ℕ) : ℝ) := by push_cast; rfl
+      refine ⟨hu', hv', ?_, ?_⟩
+      · change (((st.2.2.1 + st.1 / (2 * n + 1) : ℕ) : ℝ)) ≤ _
+        rw [Nat.cast_add, sum_range_succ]; exact add_le_add hsl htl
+      · change _ ≤ (((st.2.2.2 + st.2.1 / (2 * n + 1) + 1 : ℕ) : ℝ))
+        rw [sum_range_succ]
+        exact (add_le_add hsh hth).trans_eq (by simp only [Nat.cast_add, Nat.cast_one]; ring)
+  have hx0 : 0 ≤ x := by dsimp only [x]; positivity
+  have hx1 : x < 1 := by
+    dsimp only [x]
+    rw [div_lt_one (by exact_mod_cast hq)]
+    exact_mod_cast hpq
+  have h1p : 0 < 1 + x := by linarith
+  have h1m : 0 < 1 - x := by linarith
+  have hlog_eq : Real.log ((1 + x) / (1 - x)) = 2 * ∑' i : ℕ, x ^ (2 * i + 1) / (2 * i + 1 : ℕ) := by
+    have h1 := Real.hasSum_pow_div_log_of_abs_lt_one (show |x| < 1 by rwa [abs_of_nonneg hx0])
+    have h2 := Real.hasSum_pow_div_log_of_abs_lt_one (show |-x| < 1 by rwa [abs_neg, abs_of_nonneg hx0])
+    have hlog_sub : Real.log ((1 + x) / (1 - x)) = Real.log (1 + x) - Real.log (1 - x) :=
+      Real.log_div h1p.ne' h1m.ne'
+    have hsum_diff : HasSum (fun n : ℕ => x ^ (n + 1) / (n + 1 : ℕ) - (-x) ^ (n + 1) / (n + 1 : ℕ))
+        (Real.log ((1 + x) / (1 - x))) := by
+      have h := h1.sub h2
+      rw [show -Real.log (1 - x) - -Real.log (1 - -x) = Real.log ((1 + x) / (1 - x)) by
+        simp only [sub_neg_eq_add, hlog_sub]; ring] at h
+      simpa only [Nat.cast_add, Nat.cast_one] using h
+    have hsum_odd : HasSum (fun i : ℕ => 2 * (x ^ (2 * i + 1) / (2 * i + 1 : ℕ)))
+        (Real.log ((1 + x) / (1 - x))) := by
+      rw [hasSum_iff_tendsto_nat_of_nonneg (fun i => by positivity)]
+      have htend := hsum_diff.tendsto_sum_nat
+      have heven : ∀ k : ℕ, ∑ i ∈ range (2 * k), (x ^ (i + 1) / (i + 1 : ℕ) - (-x) ^ (i + 1) / (i + 1 : ℕ)) =
+          ∑ i ∈ range k, 2 * (x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) := by
+        intro k
+        induction k with
+        | zero => simp
+        | succ k ih =>
+          rw [show 2 * (k + 1) = 2 * k + 1 + 1 by omega, sum_range_succ, sum_range_succ, ih, sum_range_succ]
+          have hodd : (-x) ^ (2 * k + 1) = -(x ^ (2 * k + 1)) := by
+            rw [neg_pow, show (-1 : ℝ) ^ (2 * k + 1) = -1 by rw [pow_succ, pow_mul]; norm_num]; ring
+          have hev : (-x) ^ (2 * k + 1 + 1) = x ^ (2 * k + 1 + 1) := by
+            rw [neg_pow, show 2 * k + 1 + 1 = 2 * (k + 1) by omega, pow_mul]; norm_num
+          rw [hodd, hev]; ring
+      have hsub_t : Tendsto (fun k => ∑ i ∈ range (2 * k),
+          (x ^ (i + 1) / (i + 1 : ℕ) - (-x) ^ (i + 1) / (i + 1 : ℕ))) atTop (𝓝 (Real.log ((1 + x) / (1 - x)))) :=
+        htend.comp (tendsto_atTop_atTop_of_monotone (fun a b hab => by omega) fun b => ⟨b, by omega⟩)
+      simpa only [heven] using hsub_t
+    rw [← hsum_odd.tsum_eq, tsum_mul_left]
+  have hsumm : Summable (fun i : ℕ => x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) := by
+    have hgeom : Summable (fun i : ℕ => x * (x ^ 2) ^ i) :=
+      (summable_geometric_of_lt_one (sq_nonneg x) (by nlinarith)).mul_left x
+    refine Summable.of_nonneg_of_le (fun i => by positivity) (fun i => ?_) hgeom
+    have hp : x ^ (2 * i + 1) = x * (x ^ 2) ^ i := by rw [pow_succ, pow_mul]; ring
+    rw [hp]
+    exact div_le_self (by positivity) (by exact_mod_cast (show 1 ≤ 2 * i + 1 by omega))
+  have hsplit := hsumm.sum_add_tsum_nat_add N
+  have htail_nn : 0 ≤ ∑' i : ℕ, x ^ (2 * (i + N) + 1) / (2 * (i + N) + 1 : ℕ) :=
+    tsum_nonneg fun i => by positivity
+  have htail_le : ∑' i : ℕ, x ^ (2 * (i + N) + 1) / (2 * (i + N) + 1 : ℕ) ≤
+      x ^ (2 * N + 1) / ((2 * N + 1 : ℕ) * (1 - x ^ 2)) := by
+    have hgeom : Summable (fun i : ℕ => (x ^ (2 * N + 1) / (2 * N + 1 : ℕ)) * (x ^ 2) ^ i) :=
+      (summable_geometric_of_lt_one (sq_nonneg x) (by nlinarith)).mul_left _
+    have hle : ∑' i : ℕ, x ^ (2 * (i + N) + 1) / (2 * (i + N) + 1 : ℕ) ≤
+        ∑' i : ℕ, (x ^ (2 * N + 1) / (2 * N + 1 : ℕ)) * (x ^ 2) ^ i := by
+      have hsub_summ : Summable (fun i : ℕ => x ^ (2 * (i + N) + 1) / (2 * (i + N) + 1 : ℕ)) :=
+        hsumm.comp_injective (fun a b hab => by dsimp only at hab; omega : Function.Injective (· + N))
+      apply Summable.tsum_le_tsum _ hsub_summ hgeom
+      intro i
+      have hp : x ^ (2 * (i + N) + 1) = x ^ (2 * N + 1) * (x ^ 2) ^ i := by
+        rw [show 2 * (i + N) + 1 = (2 * N + 1) + 2 * i by omega, pow_add, pow_mul]
+      rw [hp, div_mul_eq_mul_div]
+      exact div_le_div_of_nonneg_left (by positivity) (by positivity) (by exact_mod_cast (show 2 * N + 1 ≤ 2 * (i + N) + 1 by omega))
+    rw [tsum_mul_left, tsum_geometric_of_lt_one (sq_nonneg x) (by nlinarith)] at hle
+    exact hle.trans_eq (by rw [← div_eq_mul_inv, div_div])
+  have hrem_lt : (S : ℝ) * (2 * (x ^ (2 * N + 1) / ((2 * N + 1 : ℕ) * (1 - x ^ 2)))) ≤ 1 := by
+    have hq_pos : (0 : ℝ) < (q : ℝ) := by exact_mod_cast hq
+    have hqp : (p : ℝ) < (q : ℝ) := by exact_mod_cast hpq
+    have hq2p2 : (0 : ℝ) < (q : ℝ) ^ 2 - (p : ℝ) ^ 2 := by nlinarith
+    have h1mx2 : 1 - x ^ 2 = ((q : ℝ) ^ 2 - (p : ℝ) ^ 2) / (q : ℝ) ^ 2 := by
+      dsimp only [x]; field_simp [hq_pos.ne']
+    have hxp : x ^ (2 * N + 1) = (p : ℝ) ^ (2 * N + 1) / (q : ℝ) ^ (2 * N + 1) := by
+      dsimp only [x]; rw [div_pow]
+    rw [h1mx2, hxp]
+    have hqpow : (q : ℝ) ^ (2 * N + 1) = (q : ℝ) ^ 2 * (q : ℝ) ^ (2 * N - 1) := by
+      rw [← pow_add]; congr 1; omega
+    have hsimpl : (S : ℝ) * (2 * ((p : ℝ) ^ (2 * N + 1) / (q : ℝ) ^ (2 * N + 1) /
+        (((2 * N + 1 : ℕ) : ℝ) * (((q : ℝ) ^ 2 - (p : ℝ) ^ 2) / (q : ℝ) ^ 2)))) =
+        ((S * 2 * p ^ (2 * N + 1) : ℕ) : ℝ) / (((2 * N + 1) * (q * q - p * p) * q ^ (2 * N - 1) : ℕ) : ℝ) := by
+      have hsub_cast : ((q * q - p * p : ℕ) : ℝ) = (q : ℝ) ^ 2 - (p : ℝ) ^ 2 := by
+        have hle : p * p ≤ q * q := Nat.mul_le_mul hpq.le hpq.le
+        rw [Nat.cast_sub hle]; push_cast; ring
+      rw [hqpow]
+      push_cast [hsub_cast]
+      field_simp [hq_pos.ne', hq2p2.ne', (show (2 * (N : ℝ) + 1) ≠ 0 by positivity)]
+    rw [hsimpl]
+    have hden_pos : (0 : ℝ) < (((2 * N + 1) * (q * q - p * p) * q ^ (2 * N - 1) : ℕ) : ℝ) := by
+      have : 0 < q * q - p * p := Nat.sub_pos_of_lt (Nat.mul_lt_mul'' hpq hpq)
+      exact_mod_cast (show 0 < (2 * N + 1) * (q * q - p * p) * q ^ (2 * N - 1) by positivity)
+    rw [div_le_one hden_pos]
+    exact_mod_cast hrem.le
+  obtain ⟨_, _, hsl, hsh⟩ := hloop N
+  change ((2 * (logLoop p q N).2.2.1 : ℕ) : ℝ) ≤ (S : ℝ) * Real.log ((1 + x) / (1 - x)) ∧
+    (S : ℝ) * Real.log ((1 + x) / (1 - x)) ≤ ((2 * (logLoop p q N).2.2.2 + 1 : ℕ) : ℝ)
+  rw [hlog_eq, ← hsplit]
+  have hSpos : (0 : ℝ) ≤ (S : ℝ) := by positivity
+  have hsum_cast : (S : ℝ) * (2 * ∑ i ∈ range N, x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) =
+      2 * ∑ i ∈ range N, (S : ℝ) * (x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) := by
+    rw [mul_left_comm, mul_sum]
+  constructor
+  · have h1 : (S : ℝ) * (2 * ∑ i ∈ range N, x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) ≤
+        (S : ℝ) * (2 * ((∑ i ∈ range N, x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) +
+          ∑' i : ℕ, x ^ (2 * (i + N) + 1) / (2 * (i + N) + 1 : ℕ))) :=
+      mul_le_mul_of_nonneg_left (by linarith only [htail_nn]) hSpos
+    rw [hsum_cast] at h1
+    rw [Nat.cast_mul, Nat.cast_ofNat]
+    linarith only [hsl, h1]
+  · have h1 : (S : ℝ) * (2 * ((∑ i ∈ range N, x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) +
+          ∑' i : ℕ, x ^ (2 * (i + N) + 1) / (2 * (i + N) + 1 : ℕ))) ≤
+        (S : ℝ) * (2 * ∑ i ∈ range N, x ^ (2 * i + 1) / (2 * i + 1 : ℕ)) +
+          (S : ℝ) * (2 * (x ^ (2 * N + 1) / ((2 * N + 1 : ℕ) * (1 - x ^ 2)))) := by
+      have := mul_le_mul_of_nonneg_left htail_le (show (0 : ℝ) ≤ 2 * (S : ℝ) by positivity)
+      linarith only [this]
+    rw [hsum_cast] at h1
+    rw [Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
+    linarith only [hsh, h1, hrem_lt]
+
+private lemma log_rem_of_R (p q : ℕ) (hq : 0 < q) (hR : 250000 * p ≤ q) :
+    S * 2 * p ^ 75 < 75 * (q * q - p * p) * q ^ 73 := by
+  have hbase : S * 2 < 75 * (250000 * 250000 - 1) * 250000 ^ 73 := by
+    dsimp only [S]; decide +kernel
+  by_cases hp0 : p = 0
+  · subst hp0
+    have h0 : 0 ^ 75 = 0 := zero_pow (by decide)
+    rw [h0, mul_zero]
+    have hq2 : 0 < q * q - 0 * 0 := by simpa using Nat.mul_pos hq hq
+    positivity
+  · have hp_pos : 0 < p := Nat.pos_of_ne_zero hp0
+    have hpp : 250000 * 250000 * (p * p) ≤ q * q := by nlinarith
+    have hsub : (250000 * 250000 - 1) * (p * p) ≤ q * q - p * p := by omega
+    have hpow : 250000 ^ 73 * p ^ 73 ≤ q ^ 73 := by
+      rw [← mul_pow]; exact Nat.pow_le_pow_left hR 73
+    have hmul1 : 75 * ((250000 * 250000 - 1) * (p * p)) *
+        (250000 ^ 73 * p ^ 73) ≤
+        75 * (q * q - p * p) * q ^ 73 :=
+      Nat.mul_le_mul (Nat.mul_le_mul_left _ hsub) hpow
+    have hrearr : 75 * ((250000 * 250000 - 1) * (p * p)) *
+        (250000 ^ 73 * p ^ 73) =
+        (75 * (250000 * 250000 - 1) * 250000 ^ 73) * p ^ 75 := by
+      have hp2 : p * p * p ^ 73 = p ^ 75 := by
+        rw [show p * p = p ^ 2 by ring, ← pow_add]
+      calc _ = (75 * (250000 * 250000 - 1) * 250000 ^ 73) * (p * p * p ^ 73) := by ring
+        _ = _ := by rw [hp2]
+    rw [hrearr] at hmul1
+    have hstrict := Nat.mul_lt_mul_of_pos_right hbase (pow_pos hp_pos 75)
+    exact lt_of_lt_of_le hstrict hmul1
+
+private def log2Lo : ℕ := 693147180559945309417232121458176568075500134360255254120680009493393621969694715605863326996418687542001481020570685733685520235758130557032670751635075961930727570828371435190307038623891673471123350115364497955239120475172681574932065155524734139525882950453007095326366642654104239157814952043740430385500801944170641671518644712839968171784546957026271631064546150257207402481637773389638154
+private def log2Hi : ℕ := 693147180559945309417232121458176568075500134360255254120680009493393621969694715605863326996418687542001481020570685733685520235758130557032670751635075961930727570828371435190307038623891673471123350115364497955239120475172681574932065155524734139525882950453007095326366642654104239157814952043740430385500801944170641671518644712839968171784546957026271631064546150257207402481637773389638985
+
+private theorem logLoop_log2 :
+    (2 * (logLoop 1 3 412).2.2.1, 2 * (logLoop 1 3 412).2.2.2 + 1) = (log2Lo, log2Hi) := by
+  dsimp -iota only [logLoop, log2Lo, log2Hi, S]; decide +kernel
+
+private lemma log_div_one_bounds (q N : ℕ) (hq : 1 < q) (hN : 1 ≤ N)
+    (hrem : S * 2 < (2 * N + 1) * (q * q - 1) * q ^ (2 * N - 1)) :
+    let st := logLoop 1 q N
+    let x : ℝ := (1 : ℝ) / (q : ℝ)
+    ((2 * st.2.2.1 : ℕ) : ℝ) ≤ (S : ℝ) * Real.log ((1 + x) / (1 - x)) ∧
+    (S : ℝ) * Real.log ((1 + x) / (1 - x)) ≤ ((2 * st.2.2.2 + 1 : ℕ) : ℝ) := by
+  have hrem' : S * 2 * 1 ^ (2 * N + 1) < (2 * N + 1) * (q * q - 1 * 1) * q ^ (2 * N - 1) := by
+    simpa only [one_pow, mul_one] using hrem
+  have h := log_div_nat_bounds 1 q N (by omega) hq hN hrem'
+  simpa only [Nat.cast_one] using h
+
+private theorem log2_bounds :
+    (log2Lo : ℝ) ≤ (S : ℝ) * Real.log 2 ∧ (S : ℝ) * Real.log 2 ≤ (log2Hi : ℝ) := by
+  have hrem : S * 2 < (2 * 412 + 1) * (3 * 3 - 1) * 3 ^ (2 * 412 - 1) := by
+    have hpow : (3 : ℕ) ^ (2 * 412 - 1) = 3 ^ 220 * 3 ^ 220 * 3 ^ 220 * 3 ^ 163 := by rw [← pow_add]; rw [← pow_add]; rw [← pow_add]
+    rw [hpow]
+    dsimp only [S]; decide +kernel
+  have h := log_div_one_bounds 3 412 (by decide) (by decide) hrem
+  dsimp only at h
+  simp only [Nat.cast_ofNat] at h
+  have h2 : (1 + (1 : ℝ) / 3) / (1 - (1 : ℝ) / 3) = 2 := by norm_num
+  rw [h2] at h
+  obtain ⟨hlo, hhi⟩ := Prod.mk.inj logLoop_log2
+  rw [hlo, hhi] at h
+  exact ⟨by exact_mod_cast h.1, by exact_mod_cast h.2⟩
+
+private lemma logStep_of_loop (m q N lo hi : ℕ) (hm : 1 ≤ m) (hN : 1 ≤ N)
+    (hq : q = 2 ^ (m + 1) + 1)
+    (hrem : S * 2 < (2 * N + 1) * (q * q - 1) * q ^ (2 * N - 1))
+    (heval : (2 * (logLoop 1 q N).2.2.1, 2 * (logLoop 1 q N).2.2.2 + 1) = (lo, hi)) :
+    (lo : ℝ) ≤ (S : ℝ) * Real.log (((2 ^ m + 1 : ℕ) : ℝ) / ((2 : ℝ) ^ m)) ∧
+    (S : ℝ) * Real.log (((2 ^ m + 1 : ℕ) : ℝ) / ((2 : ℝ) ^ m)) ≤ (hi : ℝ) := by
+  have h1q : 1 < q := by
+    rw [hq]
+    have : 2 ≤ 2 ^ (m + 1) := by
+      calc 2 = 2 ^ 1 := by norm_num
+        _ ≤ 2 ^ (m + 1) := Nat.pow_le_pow_right (by decide) (by omega)
+    omega
+  have h := log_div_one_bounds q N h1q hN hrem
+  dsimp only at h
+  have hrat : (1 + (1 : ℝ) / (q : ℝ)) / (1 - (1 : ℝ) / (q : ℝ)) =
+      ((2 ^ m + 1 : ℕ) : ℝ) / ((2 : ℝ) ^ m) := by
+    rw [hq]
+    push_cast
+    have hpow : (2 : ℝ) ^ (m + 1) = 2 * (2 : ℝ) ^ m := by rw [pow_succ]; ring
+    rw [hpow]
+    have hne1 : (2 : ℝ) * (2 : ℝ) ^ m + 1 ≠ 0 := by positivity
+    have hne2 : (2 : ℝ) ^ m ≠ 0 := by positivity
+    field_simp [hne1, hne2]
+    ring
+  rw [hrat] at h
+  obtain ⟨hlo, hhi⟩ := Prod.mk.inj heval
+  rw [hlo, hhi] at h
+  exact ⟨by exact_mod_cast h.1, by exact_mod_cast h.2⟩
+
+private def logStepLo_1 : ℕ := 405465108108164381978013115464349136571990423462494197614014324144100671248914251267752427817313401245968548045387180008682483990172389264020131119132201448672435198355009931989066660220469286432619220201431413565906471442577989772122875011250846082677287302493890465363739878851538628980221365329558147396866189710621490146630375317263855458337701695721926594926551302233689055571829235456326264
+private def logStepHi_1 : ℕ := 405465108108164381978013115464349136571990423462494197614014324144100671248914251267752427817313401245968548045387180008682483990172389264020131119132201448672435198355009931989066660220469286432619220201431413565906471442577989772122875011250846082677287302493890465363739878851538628980221365329558147396866189710621490146630375317263855458337701695721926594926551302233689055571829235456326851
+private theorem logLoop_step_1 : (2 * (logLoop 1 5 282).2.2.1, 2 * (logLoop 1 5 282).2.2.2 + 1) = (logStepLo_1, logStepHi_1) := by
+  dsimp -iota only [logLoop, logStepLo_1, logStepHi_1, S]; decide +kernel
+private theorem logStep_1_bounds : (logStepLo_1 : ℝ) ≤ (S : ℝ) * Real.log ((3 : ℝ) / ((2 : ℝ) ^ (1 : ℕ))) ∧ (S : ℝ) * Real.log ((3 : ℝ) / ((2 : ℝ) ^ (1 : ℕ))) ≤ (logStepHi_1 : ℝ) := by
+  have hrem : S * 2 < (2 * 282 + 1) * (5 * 5 - 1) * 5 ^ (2 * 282 - 1) := by
+    have hpow : (5 : ℕ) ^ (2 * 282 - 1) = 5 ^ 220 * 5 ^ 220 * 5 ^ 123 := by rw [← pow_add]; rw [← pow_add]
+    rw [hpow]
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 1 5 282 logStepLo_1 logStepHi_1 (by decide) (by decide) (by decide) hrem logLoop_step_1
+  simpa only [show 2 ^ 1 + 1 = 3 by decide, Nat.cast_ofNat] using h
+private def logStepLo_2 : ℕ := 223143551314209755766295090309834503374601085548007213671287872487391743768268333418407224100342235715963340980574191432352964757808415085568275114193553803690724495840440375272878778954558178115023454962871883866911484737848177562902024420172341248896755391915343869069834386977078762145959544090883810557672394536296476250152134418254417107481881140401651478372273686573452578249855026192763334
+private def logStepHi_2 : ℕ := 223143551314209755766295090309834503374601085548007213671287872487391743768268333418407224100342235715963340980574191432352964757808415085568275114193553803690724495840440375272878778954558178115023454962871883866911484737848177562902024420172341248896755391915343869069834386977078762145959544090883810557672394536296476250152134418254417107481881140401651478372273686573452578249855026192763759
+private theorem logLoop_step_2 : (2 * (logLoop 1 9 206).2.2.1, 2 * (logLoop 1 9 206).2.2.2 + 1) = (logStepLo_2, logStepHi_2) := by
+  dsimp -iota only [logLoop, logStepLo_2, logStepHi_2, S]; decide +kernel
+private theorem logStep_2_bounds : (logStepLo_2 : ℝ) ≤ (S : ℝ) * Real.log ((5 : ℝ) / ((2 : ℝ) ^ (2 : ℕ))) ∧ (S : ℝ) * Real.log ((5 : ℝ) / ((2 : ℝ) ^ (2 : ℕ))) ≤ (logStepHi_2 : ℝ) := by
+  have hrem : S * 2 < (2 * 206 + 1) * (9 * 9 - 1) * 9 ^ (2 * 206 - 1) := by
+    have hpow : (9 : ℕ) ^ (2 * 206 - 1) = 9 ^ 220 * 9 ^ 191 := by rw [← pow_add]
+    rw [hpow]
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 2 9 206 logStepLo_2 logStepHi_2 (by decide) (by decide) (by decide) hrem logLoop_step_2
+  simpa only [show 2 ^ 2 + 1 = 5 by decide, Nat.cast_ofNat] using h
+private def logStepLo_3 : ℕ := 117783035656383454538794109470521705068480712564733141107348638794807720528133786929641528638208114949935615070203674283679447744586647971007591486629326935414142825881648428787826281817046899394115090287498329176573822409983297969313684866976958025828691654534773835401113115048973018802627778615375864408231577477072338621742105921687742744890856434417581558788556454210170708662020697523014360
+private def logStepHi_3 : ℕ := 117783035656383454538794109470521705068480712564733141107348638794807720528133786929641528638208114949935615070203674283679447744586647971007591486629326935414142825881648428787826281817046899394115090287498329176573822409983297969313684866976958025828691654534773835401113115048973018802627778615375864408231577477072338621742105921687742744890856434417581558788556454210170708662020697523014685
+private theorem logLoop_step_3 : (2 * (logLoop 1 17 160).2.2.1, 2 * (logLoop 1 17 160).2.2.2 + 1) = (logStepLo_3, logStepHi_3) := by
+  dsimp -iota only [logLoop, logStepLo_3, logStepHi_3, S]; decide +kernel
+private theorem logStep_3_bounds : (logStepLo_3 : ℝ) ≤ (S : ℝ) * Real.log ((9 : ℝ) / ((2 : ℝ) ^ (3 : ℕ))) ∧ (S : ℝ) * Real.log ((9 : ℝ) / ((2 : ℝ) ^ (3 : ℕ))) ≤ (logStepHi_3 : ℝ) := by
+  have hrem : S * 2 < (2 * 160 + 1) * (17 * 17 - 1) * 17 ^ (2 * 160 - 1) := by
+    have hpow : (17 : ℕ) ^ (2 * 160 - 1) = 17 ^ 220 * 17 ^ 99 := by rw [← pow_add]
+    rw [hpow]
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 3 17 160 logStepLo_3 logStepHi_3 (by decide) (by decide) (by decide) hrem logLoop_step_3
+  simpa only [show 2 ^ 3 + 1 = 9 by decide, Nat.cast_ofNat] using h
+private def logStepLo_4 : ℕ := 60624621816434842580606132040420263286202475144723770814517699908718087922152418488641560051828197350342337964904314356655511898914216136169071559201717423537002924758604738315243527229599966412115106447738822140388667394473465794743608771155876760365412648563771934340563359973220313372013821584312272606239239207532999736359816104472905601607482457153352970926618201785006756003445516922977524
+private def logStepHi_4 : ℕ := 60624621816434842580606132040420263286202475144723770814517699908718087922152418488641560051828197350342337964904314356655511898914216136169071559201717423537002924758604738315243527229599966412115106447738822140388667394473465794743608771155876760365412648563771934340563359973220313372013821584312272606239239207532999736359816104472905601607482457153352970926618201785006756003445516922977793
+private theorem logLoop_step_4 : (2 * (logLoop 1 33 130).2.2.1, 2 * (logLoop 1 33 130).2.2.2 + 1) = (logStepLo_4, logStepHi_4) := by
+  dsimp -iota only [logLoop, logStepLo_4, logStepHi_4, S]; decide +kernel
+private theorem logStep_4_bounds : (logStepLo_4 : ℝ) ≤ (S : ℝ) * Real.log ((17 : ℝ) / ((2 : ℝ) ^ (4 : ℕ))) ∧ (S : ℝ) * Real.log ((17 : ℝ) / ((2 : ℝ) ^ (4 : ℕ))) ≤ (logStepHi_4 : ℝ) := by
+  have hrem : S * 2 < (2 * 130 + 1) * (33 * 33 - 1) * 33 ^ (2 * 130 - 1) := by
+    have hpow : (33 : ℕ) ^ (2 * 130 - 1) = 33 ^ 220 * 33 ^ 39 := by rw [← pow_add]
+    rw [hpow]
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 4 33 130 logStepLo_4 logStepHi_4 (by decide) (by decide) (by decide) hrem logLoop_step_4
+  simpa only [show 2 ^ 4 + 1 = 17 by decide, Nat.cast_ofNat] using h
+private def logStepLo_5 : ℕ := 30771658666753688371028207596772164091696739958890356349861995301099807283372101919353827834273442492678349851242435596195972205735654431244750503393005666001166821722199287817299173662840839217180483545660708740347155702520166172555751392219592812186787531213756224228849503379460036167259412382093353524367452811172131957284489362043103457229272381168948939492527701380911305403631416056610366
+private def logStepHi_5 : ℕ := 30771658666753688371028207596772164091696739958890356349861995301099807283372101919353827834273442492678349851242435596195972205735654431244750503393005666001166821722199287817299173662840839217180483545660708740347155702520166172555751392219592812186787531213756224228849503379460036167259412382093353524367452811172131957284489362043103457229272381168948939492527701380911305403631416056610591
+private theorem logLoop_step_5 : (2 * (logLoop 1 65 109).2.2.1, 2 * (logLoop 1 65 109).2.2.2 + 1) = (logStepLo_5, logStepHi_5) := by
+  dsimp -iota only [logLoop, logStepLo_5, logStepHi_5, S]; decide +kernel
+private theorem logStep_5_bounds : (logStepLo_5 : ℝ) ≤ (S : ℝ) * Real.log ((33 : ℝ) / ((2 : ℝ) ^ (5 : ℕ))) ∧ (S : ℝ) * Real.log ((33 : ℝ) / ((2 : ℝ) ^ (5 : ℕ))) ≤ (logStepHi_5 : ℝ) := by
+  have hrem : S * 2 < (2 * 109 + 1) * (65 * 65 - 1) * 65 ^ (2 * 109 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 5 65 109 logStepLo_5 logStepHi_5 (by decide) (by decide) (by decide) hrem logLoop_step_5
+  simpa only [show 2 ^ 5 + 1 = 33 by decide, Nat.cast_ofNat] using h
+private def logStepLo_6 : ℕ := 15504186535965254150854046042446835877868492867193313607613345177281923213899650394528579555156974317215608991054170129143038306762479871262860224625547707751511293004516678616216525638381478573269649241341396107344611470558005161703573385381345858373590091290870136759071998389264486934200714130950928378949222966904546380596989532597274887933006950241242952981997689247391188321694533204168766
+private def logStepHi_6 : ℕ := 15504186535965254150854046042446835877868492867193313607613345177281923213899650394528579555156974317215608991054170129143038306762479871262860224625547707751511293004516678616216525638381478573269649241341396107344611470558005161703573385381345858373590091290870136759071998389264486934200714130950928378949222966904546380596989532597274887933006950241242952981997689247391188321694533204168961
+private theorem logLoop_step_6 : (2 * (logLoop 1 129 93).2.2.1, 2 * (logLoop 1 129 93).2.2.2 + 1) = (logStepLo_6, logStepHi_6) := by
+  dsimp -iota only [logLoop, logStepLo_6, logStepHi_6, S]; decide +kernel
+private theorem logStep_6_bounds : (logStepLo_6 : ℝ) ≤ (S : ℝ) * Real.log ((65 : ℝ) / ((2 : ℝ) ^ (6 : ℕ))) ∧ (S : ℝ) * Real.log ((65 : ℝ) / ((2 : ℝ) ^ (6 : ℕ))) ≤ (logStepHi_6 : ℝ) := by
+  have hrem : S * 2 < (2 * 93 + 1) * (129 * 129 - 1) * 129 ^ (2 * 93 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 6 129 93 logStepLo_6 logStepHi_6 (by decide) (by decide) (by decide) hrem logLoop_step_6
+  simpa only [show 2 ^ 6 + 1 = 65 by decide, Nat.cast_ofNat] using h
+private def logStepLo_7 : ℕ := 7782140442054948947462900061136763678125802182518088081619532106598113303732396170164463922798562891465342290059857154328912957534089542405403735854373511259176900283924475083954248550063050837331837259747567383336209909020430092346274522537313031423200030308273113927925635875108893971191591246906977728922663437458097395649172512253623300104380506535727142508447289735561399214842052114894216
+private def logStepHi_7 : ℕ := 7782140442054948947462900061136763678125802182518088081619532106598113303732396170164463922798562891465342290059857154328912957534089542405403735854373511259176900283924475083954248550063050837331837259747567383336209909020430092346274522537313031423200030308273113927925635875108893971191591246906977728922663437458097395649172512253623300104380506535727142508447289735561399214842052114894391
+private theorem logLoop_step_7 : (2 * (logLoop 1 257 82).2.2.1, 2 * (logLoop 1 257 82).2.2.2 + 1) = (logStepLo_7, logStepHi_7) := by
+  dsimp -iota only [logLoop, logStepLo_7, logStepHi_7, S]; decide +kernel
+private theorem logStep_7_bounds : (logStepLo_7 : ℝ) ≤ (S : ℝ) * Real.log ((129 : ℝ) / ((2 : ℝ) ^ (7 : ℕ))) ∧ (S : ℝ) * Real.log ((129 : ℝ) / ((2 : ℝ) ^ (7 : ℕ))) ≤ (logStepHi_7 : ℝ) := by
+  have hrem : S * 2 < (2 * 82 + 1) * (257 * 257 - 1) * 257 ^ (2 * 82 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 7 257 82 logStepLo_7 logStepHi_7 (by decide) (by decide) (by decide) hrem logLoop_step_7
+  simpa only [show 2 ^ 7 + 1 = 129 by decide, Nat.cast_ofNat] using h
+private def logStepLo_8 : ℕ := 3898640415657323013937343095842907010723754104902805077679750269987208863798551667829923953287280902978319526036278736835197661345686317960188427383002109763376565804698082389775086216058677717013529889297171065223288260691814553103095501582153007387038989603626299557544455024682887422739198863961021148643130587169410776636390673916676304107230084903075030709422367880553316482476924889558484
+private def logStepHi_8 : ℕ := 3898640415657323013937343095842907010723754104902805077679750269987208863798551667829923953287280902978319526036278736835197661345686317960188427383002109763376565804698082389775086216058677717013529889297171065223288260691814553103095501582153007387038989603626299557544455024682887422739198863961021148643130587169410776636390673916676304107230084903075030709422367880553316482476924889558635
+private theorem logLoop_step_8 : (2 * (logLoop 1 513 73).2.2.1, 2 * (logLoop 1 513 73).2.2.2 + 1) = (logStepLo_8, logStepHi_8) := by
+  dsimp -iota only [logLoop, logStepLo_8, logStepHi_8, S]; decide +kernel
+private theorem logStep_8_bounds : (logStepLo_8 : ℝ) ≤ (S : ℝ) * Real.log ((257 : ℝ) / ((2 : ℝ) ^ (8 : ℕ))) ∧ (S : ℝ) * Real.log ((257 : ℝ) / ((2 : ℝ) ^ (8 : ℕ))) ≤ (logStepHi_8 : ℝ) := by
+  have hrem : S * 2 < (2 * 73 + 1) * (513 * 513 - 1) * 513 ^ (2 * 73 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 8 513 73 logStepLo_8 logStepHi_8 (by decide) (by decide) (by decide) hrem logLoop_step_8
+  simpa only [show 2 ^ 8 + 1 = 257 by decide, Nat.cast_ofNat] using h
+private def logStepLo_9 : ℕ := 1951220131261749439674049531841538500349725525079886655923151881232983992771748882235705289167974282937391233487561972956284346649705061129002176123305005849638783876679897839419749639025088635839450534692061815099463878547790520760008525529490052862689042647480910993792740421581428717576820042192117917142953899666309534937227023479468707501008817916347358095503289645927468023012354414250638
+private def logStepHi_9 : ℕ := 1951220131261749439674049531841538500349725525079886655923151881232983992771748882235705289167974282937391233487561972956284346649705061129002176123305005849638783876679897839419749639025088635839450534692061815099463878547790520760008525529490052862689042647480910993792740421581428717576820042192117917142953899666309534937227023479468707501008817916347358095503289645927468023012354414250775
+private theorem logLoop_step_9 : (2 * (logLoop 1 1025 65).2.2.1, 2 * (logLoop 1 1025 65).2.2.2 + 1) = (logStepLo_9, logStepHi_9) := by
+  dsimp -iota only [logLoop, logStepLo_9, logStepHi_9, S]; decide +kernel
+private theorem logStep_9_bounds : (logStepLo_9 : ℝ) ≤ (S : ℝ) * Real.log ((513 : ℝ) / ((2 : ℝ) ^ (9 : ℕ))) ∧ (S : ℝ) * Real.log ((513 : ℝ) / ((2 : ℝ) ^ (9 : ℕ))) ≤ (logStepHi_9 : ℝ) := by
+  have hrem : S * 2 < (2 * 65 + 1) * (1025 * 1025 - 1) * 1025 ^ (2 * 65 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 9 1025 65 logStepLo_9 logStepHi_9 (by decide) (by decide) (by decide) hrem logLoop_step_9
+  simpa only [show 2 ^ 9 + 1 = 513 by decide, Nat.cast_ofNat] using h
+private def logStepLo_10 : ℕ := 976085973055458895960824908017186672611834333784536237758598274400372124025879163951627594159157217908285233098760309343439265303952868194537311016410940881300064967934321113547488002258417112527761353771948689993134683795128755387848837639823313772397242348485136886200727283241818862432098776805117174431840299494747741445245732795887092250746218099117527150515849154666509158904812731720480
+private def logStepHi_10 : ℕ := 976085973055458895960824908017186672611834333784536237758598274400372124025879163951627594159157217908285233098760309343439265303952868194537311016410940881300064967934321113547488002258417112527761353771948689993134683795128755387848837639823313772397242348485136886200727283241818862432098776805117174431840299494747741445245732795887092250746218099117527150515849154666509158904812731720605
+private theorem logLoop_step_10 : (2 * (logLoop 1 2049 60).2.2.1, 2 * (logLoop 1 2049 60).2.2.2 + 1) = (logStepLo_10, logStepHi_10) := by
+  dsimp -iota only [logLoop, logStepLo_10, logStepHi_10, S]; decide +kernel
+private theorem logStep_10_bounds : (logStepLo_10 : ℝ) ≤ (S : ℝ) * Real.log ((1025 : ℝ) / ((2 : ℝ) ^ (10 : ℕ))) ∧ (S : ℝ) * Real.log ((1025 : ℝ) / ((2 : ℝ) ^ (10 : ℕ))) ≤ (logStepHi_10 : ℝ) := by
+  have hrem : S * 2 < (2 * 60 + 1) * (2049 * 2049 - 1) * 2049 ^ (2 * 60 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 10 2049 60 logStepLo_10 logStepHi_10 (by decide) (by decide) (by decide) hrem logLoop_step_10
+  simpa only [show 2 ^ 10 + 1 = 1025 by decide, Nat.cast_ofNat] using h
+private def logStepLo_11 : ℕ := 488162079501351188537049692645409850317679427001175005414241947760733152263223854159949022308706507511448916506196396674308332594866127089200408506619600354195911765269370016885585547869838567075909911039287627868987194531219672465512491948021621979956278238873124744701308629468346451955019936576674532759695211375755866779468192127654946443530473368751397678281094910832591442719655930043020
+private def logStepHi_11 : ℕ := 488162079501351188537049692645409850317679427001175005414241947760733152263223854159949022308706507511448916506196396674308332594866127089200408506619600354195911765269370016885585547869838567075909911039287627868987194531219672465512491948021621979956278238873124744701308629468346451955019936576674532759695211375755866779468192127654946443530473368751397678281094910832591442719655930043135
+private theorem logLoop_step_11 : (2 * (logLoop 1 4097 55).2.2.1, 2 * (logLoop 1 4097 55).2.2.2 + 1) = (logStepLo_11, logStepHi_11) := by
+  dsimp -iota only [logLoop, logStepLo_11, logStepHi_11, S]; decide +kernel
+private theorem logStep_11_bounds : (logStepLo_11 : ℝ) ≤ (S : ℝ) * Real.log ((2049 : ℝ) / ((2 : ℝ) ^ (11 : ℕ))) ∧ (S : ℝ) * Real.log ((2049 : ℝ) / ((2 : ℝ) ^ (11 : ℕ))) ≤ (logStepHi_11 : ℝ) := by
+  have hrem : S * 2 < (2 * 55 + 1) * (4097 * 4097 - 1) * 4097 ^ (2 * 55 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 11 4097 55 logStepLo_11 logStepHi_11 (by decide) (by decide) (by decide) hrem logLoop_step_11
+  simpa only [show 2 ^ 11 + 1 = 2049 by decide, Nat.cast_ofNat] using h
+private def logStepLo_12 : ℕ := 244110827527362709160479085823453699461164278929575520479885173265624069404140347658738622459664931938710921666186202302723340243787614402554847515852044046005584822845060934797795963545322490933489560550298962792055350216889977915497914222645048924524795570625363116617708368438587690836058745244594771756786446202968305794247014981888317848906170045234588662924563312831304806609479302933972
+private def logStepHi_12 : ℕ := 244110827527362709160479085823453699461164278929575520479885173265624069404140347658738622459664931938710921666186202302723340243787614402554847515852044046005584822845060934797795963545322490933489560550298962792055350216889977915497914222645048924524795570625363116617708368438587690836058745244594771756786446202968305794247014981888317848906170045234588662924563312831304806609479302934083
+private theorem logLoop_step_12 : (2 * (logLoop 1 8193 50).2.2.1, 2 * (logLoop 1 8193 50).2.2.2 + 1) = (logStepLo_12, logStepHi_12) := by
+  dsimp -iota only [logLoop, logStepLo_12, logStepHi_12, S]; decide +kernel
+private theorem logStep_12_bounds : (logStepLo_12 : ℝ) ≤ (S : ℝ) * Real.log ((4097 : ℝ) / ((2 : ℝ) ^ (12 : ℕ))) ∧ (S : ℝ) * Real.log ((4097 : ℝ) / ((2 : ℝ) ^ (12 : ℕ))) ≤ (logStepHi_12 : ℝ) := by
+  have hrem : S * 2 < (2 * 50 + 1) * (8193 * 8193 - 1) * 8193 ^ (2 * 50 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 12 8193 50 logStepLo_12 logStepHi_12 (by decide) (by decide) (by decide) hrem logLoop_step_12
+  simpa only [show 2 ^ 12 + 1 = 4097 by decide, Nat.cast_ofNat] using h
+private def logStepLo_13 : ℕ := 122062862525677371623055367162203200666222502552141284256563815945821035471703256849710131160582916507744756156702642329429725311613758212968540208466140273180726146289498499014595204883623177703204463329425473900702101293371363598402303962838791613324752595606295337809789747340722372106900348854025369364941895224744564029145128292723447385150926414714132317610537381230325864829274951795412
+private def logStepHi_13 : ℕ := 122062862525677371623055367162203200666222502552141284256563815945821035471703256849710131160582916507744756156702642329429725311613758212968540208466140273180726146289498499014595204883623177703204463329425473900702101293371363598402303962838791613324752595606295337809789747340722372106900348854025369364941895224744564029145128292723447385150926414714132317610537381230325864829274951795513
+private theorem logLoop_step_13 : (2 * (logLoop 1 16385 47).2.2.1, 2 * (logLoop 1 16385 47).2.2.2 + 1) = (logStepLo_13, logStepHi_13) := by
+  dsimp -iota only [logLoop, logStepLo_13, logStepHi_13, S]; decide +kernel
+private theorem logStep_13_bounds : (logStepLo_13 : ℝ) ≤ (S : ℝ) * Real.log ((8193 : ℝ) / ((2 : ℝ) ^ (13 : ℕ))) ∧ (S : ℝ) * Real.log ((8193 : ℝ) / ((2 : ℝ) ^ (13 : ℕ))) ≤ (logStepHi_13 : ℝ) := by
+  have hrem : S * 2 < (2 * 47 + 1) * (16385 * 16385 - 1) * 16385 ^ (2 * 47 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 13 16385 47 logStepLo_13 logStepHi_13 (by decide) (by decide) (by decide) hrem logLoop_step_13
+  simpa only [show 2 ^ 13 + 1 = 8193 by decide, Nat.cast_ofNat] using h
+private def logStepLo_14 : ℕ := 61033293680638524913158789648963992442775850682037885146145553022966828834150277604517461046485820608274068347496502655716629959321427227670206846600389677807633854740643117393395144487185144780846163147657367122357670856596278973399853160112433142653579081120430089786028003691912605809285001227414385591388168312936116698935139286667946309460734664076286646053214663898587746318096367519590
+private def logStepHi_14 : ℕ := 61033293680638524913158789648963992442775850682037885146145553022966828834150277604517461046485820608274068347496502655716629959321427227670206846600389677807633854740643117393395144487185144780846163147657367122357670856596278973399853160112433142653579081120430089786028003691912605809285001227414385591388168312936116698935139286667946309460734664076286646053214663898587746318096367519681
+private theorem logLoop_step_14 : (2 * (logLoop 1 32769 44).2.2.1, 2 * (logLoop 1 32769 44).2.2.2 + 1) = (logStepLo_14, logStepHi_14) := by
+  dsimp -iota only [logLoop, logStepLo_14, logStepHi_14, S]; decide +kernel
+private theorem logStep_14_bounds : (logStepLo_14 : ℝ) ≤ (S : ℝ) * Real.log ((16385 : ℝ) / ((2 : ℝ) ^ (14 : ℕ))) ∧ (S : ℝ) * Real.log ((16385 : ℝ) / ((2 : ℝ) ^ (14 : ℕ))) ≤ (logStepHi_14 : ℝ) := by
+  have hrem : S * 2 < (2 * 44 + 1) * (32769 * 32769 - 1) * 32769 ^ (2 * 44 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 14 32769 44 logStepLo_14 logStepHi_14 (by decide) (by decide) (by decide) hrem logLoop_step_14
+  simpa only [show 2 ^ 14 + 1 = 16385 by decide, Nat.cast_ofNat] using h
+private def logStepLo_15 : ℕ := 30517112473186378569069514168994681243049894709893641659718852724429179559653571092990284202678259467908274581054171895153551577192347520550418107382927947622402607606554969624850826927935882708948110951826624723672748394215411999556416210176137548525639117159165489555409525185418809199361757472128177221233105550632394159226382859787275182763751439982700080281208372504038864741771942715876
+private def logStepHi_15 : ℕ := 30517112473186378569069514168994681243049894709893641659718852724429179559653571092990284202678259467908274581054171895153551577192347520550418107382927947622402607606554969624850826927935882708948110951826624723672748394215411999556416210176137548525639117159165489555409525185418809199361757472128177221233105550632394159226382859787275182763751439982700080281208372504038864741771942715967
+private theorem logLoop_step_15 : (2 * (logLoop 1 65537 41).2.2.1, 2 * (logLoop 1 65537 41).2.2.2 + 1) = (logStepLo_15, logStepHi_15) := by
+  dsimp -iota only [logLoop, logStepLo_15, logStepHi_15, S]; decide +kernel
+private theorem logStep_15_bounds : (logStepLo_15 : ℝ) ≤ (S : ℝ) * Real.log ((32769 : ℝ) / ((2 : ℝ) ^ (15 : ℕ))) ∧ (S : ℝ) * Real.log ((32769 : ℝ) / ((2 : ℝ) ^ (15 : ℕ))) ≤ (logStepHi_15 : ℝ) := by
+  have hrem : S * 2 < (2 * 41 + 1) * (65537 * 65537 - 1) * 65537 ^ (2 * 41 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 15 65537 41 logStepLo_15 logStepHi_15 (by decide) (by decide) (by decide) hrem logLoop_step_15
+  simpa only [show 2 ^ 15 + 1 = 32769 by decide, Nat.cast_ofNat] using h
+private def logStepLo_16 : ℕ := 15258672648362397405757325134888819882662480115396563697239256901670426343768572457931334082168208136066163280525024007732265654382286407098869544696890306922895537732282946105653818250097530289541333870946321333157806484390874464238680367456916474271989401372678601354186094434494823034899189275115516711773382966495626180298378545944063391774259118890327635846260471855169188524363880508170
+private def logStepHi_16 : ℕ := 15258672648362397405757325134888819882662480115396563697239256901670426343768572457931334082168208136066163280525024007732265654382286407098869544696890306922895537732282946105653818250097530289541333870946321333157806484390874464238680367456916474271989401372678601354186094434494823034899189275115516711773382966495626180298378545944063391774259118890327635846260471855169188524363880508255
+private theorem logLoop_step_16 : (2 * (logLoop 1 131073 39).2.2.1, 2 * (logLoop 1 131073 39).2.2.2 + 1) = (logStepLo_16, logStepHi_16) := by
+  dsimp -iota only [logLoop, logStepLo_16, logStepHi_16, S]; decide +kernel
+private theorem logStep_16_bounds : (logStepLo_16 : ℝ) ≤ (S : ℝ) * Real.log ((65537 : ℝ) / ((2 : ℝ) ^ (16 : ℕ))) ∧ (S : ℝ) * Real.log ((65537 : ℝ) / ((2 : ℝ) ^ (16 : ℕ))) ≤ (logStepHi_16 : ℝ) := by
+  have hrem : S * 2 < (2 * 39 + 1) * (131073 * 131073 - 1) * 131073 ^ (2 * 39 - 1) := by
+    dsimp only [S]; decide +kernel
+  have h := logStep_of_loop 16 131073 39 logStepLo_16 logStepHi_16 (by decide) (by decide) (by decide) hrem logLoop_step_16
+  simpa only [show 2 ^ 16 + 1 = 65537 by decide, Nat.cast_ofNat] using h
+
+private def logStepTable : List (ℕ × ℕ × ℕ × ℕ) := [
+  (3, 1, logStepLo_1, logStepHi_1),
+  (5, 2, logStepLo_2, logStepHi_2),
+  (9, 3, logStepLo_3, logStepHi_3),
+  (17, 4, logStepLo_4, logStepHi_4),
+  (33, 5, logStepLo_5, logStepHi_5),
+  (65, 6, logStepLo_6, logStepHi_6),
+  (129, 7, logStepLo_7, logStepHi_7),
+  (257, 8, logStepLo_8, logStepHi_8),
+  (513, 9, logStepLo_9, logStepHi_9),
+  (1025, 10, logStepLo_10, logStepHi_10),
+  (2049, 11, logStepLo_11, logStepHi_11),
+  (4097, 12, logStepLo_12, logStepHi_12),
+  (8193, 13, logStepLo_13, logStepHi_13),
+  (16385, 14, logStepLo_14, logStepHi_14),
+  (32769, 15, logStepLo_15, logStepHi_15),
+  (65537, 16, logStepLo_16, logStepHi_16)
+]
+
+private def maskInfoAux (a b lo hi : ℕ) : List (ℕ × ℕ × ℕ × ℕ) → ℕ → ℕ × ℕ × ℕ × ℕ
+  | [], _ => (a, b, lo, hi)
+  | entry :: rest, mask =>
+    if mask % 2 = 1 then
+      maskInfoAux (a * entry.1) (b + entry.2.1) (lo + entry.2.2.1) (hi + entry.2.2.2) rest (mask / 2)
+    else
+      maskInfoAux a b lo hi rest (mask / 2)
+
+private def maskInfo (mask : ℕ) : ℕ × ℕ × ℕ × ℕ := maskInfoAux 1 0 0 0 logStepTable mask
+
+private lemma maskInfoAux_spec (tbl : List (ℕ × ℕ × ℕ × ℕ))
+    (htbl : ∀ e ∈ tbl, 0 < e.1 ∧
+      (e.2.2.1 : ℝ) ≤ (S : ℝ) * Real.log ((e.1 : ℝ) / (2 : ℝ) ^ e.2.1) ∧
+      (S : ℝ) * Real.log ((e.1 : ℝ) / (2 : ℝ) ^ e.2.1) ≤ (e.2.2.2 : ℝ))
+    (a b lo hi mask : ℕ)
+    (ha : 0 < a)
+    (hlo : (lo : ℝ) ≤ (S : ℝ) * Real.log ((a : ℝ) / (2 : ℝ) ^ b))
+    (hhi : (S : ℝ) * Real.log ((a : ℝ) / (2 : ℝ) ^ b) ≤ (hi : ℝ)) :
+    0 < (maskInfoAux a b lo hi tbl mask).1 ∧
+    ((maskInfoAux a b lo hi tbl mask).2.2.1 : ℝ) ≤ (S : ℝ) * Real.log (((maskInfoAux a b lo hi tbl mask).1 : ℝ) / (2 : ℝ) ^ (maskInfoAux a b lo hi tbl mask).2.1) ∧
+    (S : ℝ) * Real.log (((maskInfoAux a b lo hi tbl mask).1 : ℝ) / (2 : ℝ) ^ (maskInfoAux a b lo hi tbl mask).2.1) ≤ ((maskInfoAux a b lo hi tbl mask).2.2.2 : ℝ) := by
+  induction tbl generalizing a b lo hi mask with
+  | nil => exact ⟨ha, hlo, hhi⟩
+  | cons e rest ih =>
+    have he := htbl e (List.mem_cons.mpr (Or.inl rfl))
+    have hrest := fun x hx => htbl x (List.mem_cons.mpr (Or.inr hx))
+    unfold maskInfoAux
+    split_ifs with h
+    · obtain ⟨he_pos, hlo_e, hhi_e⟩ := he
+      have hmul : ((a * e.1 : ℕ) : ℝ) / (2 : ℝ) ^ (b + e.2.1) =
+          ((a : ℝ) / (2 : ℝ) ^ b) * ((e.1 : ℝ) / (2 : ℝ) ^ e.2.1) := by
+        rw [Nat.cast_mul, pow_add]; ring
+      have hlog : (S : ℝ) * Real.log (((a * e.1 : ℕ) : ℝ) / (2 : ℝ) ^ (b + e.2.1)) =
+          (S : ℝ) * Real.log ((a : ℝ) / (2 : ℝ) ^ b) + (S : ℝ) * Real.log ((e.1 : ℝ) / (2 : ℝ) ^ e.2.1) := by
+        rw [hmul, Real.log_mul (by positivity) (by positivity), mul_add]
+      exact ih hrest (a * e.1) (b + e.2.1) (lo + e.2.2.1) (hi + e.2.2.2) (mask / 2)
+        (Nat.mul_pos ha he_pos)
+        (by rw [hlog, Nat.cast_add]; linarith only [hlo, hlo_e])
+        (by rw [hlog, Nat.cast_add]; linarith only [hhi, hhi_e])
+    · exact ih hrest a b lo hi (mask / 2) ha hlo hhi
+
+private lemma maskInfo_spec (mask : ℕ) :
+    0 < (maskInfo mask).1 ∧
+    ((maskInfo mask).2.2.1 : ℝ) ≤ (S : ℝ) * Real.log (((maskInfo mask).1 : ℝ) / (2 : ℝ) ^ (maskInfo mask).2.1) ∧
+    (S : ℝ) * Real.log (((maskInfo mask).1 : ℝ) / (2 : ℝ) ^ (maskInfo mask).2.1) ≤ ((maskInfo mask).2.2.2 : ℝ) := by
+  apply maskInfoAux_spec logStepTable _ 1 0 0 0 mask (by decide) (by simp) (by simp)
+  intro e he
+  simp only [logStepTable, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨by decide, logStep_1_bounds⟩
+  · exact ⟨by decide, logStep_2_bounds⟩
+  · exact ⟨by decide, logStep_3_bounds⟩
+  · exact ⟨by decide, logStep_4_bounds⟩
+  · exact ⟨by decide, logStep_5_bounds⟩
+  · exact ⟨by decide, logStep_6_bounds⟩
+  · exact ⟨by decide, logStep_7_bounds⟩
+  · exact ⟨by decide, logStep_8_bounds⟩
+  · exact ⟨by decide, logStep_9_bounds⟩
+  · exact ⟨by decide, logStep_10_bounds⟩
+  · exact ⟨by decide, logStep_11_bounds⟩
+  · exact ⟨by decide, logStep_12_bounds⟩
+  · exact ⟨by decide, logStep_13_bounds⟩
+  · exact ⟨by decide, logStep_14_bounds⟩
+  · exact ⟨by decide, logStep_15_bounds⟩
+  · exact ⟨by decide, logStep_16_bounds⟩
+
+private def evalLogNatOk (u e mask : ℕ) : Bool :=
+  match maskInfo mask with
+  | (A, B, _, _) =>
+    let lhs := u * 2 ^ B
+    let rhs := A * 2 ^ e
+    let p := if lhs ≥ rhs then lhs - rhs else rhs - lhs
+    let q := lhs + rhs
+    decide (0 < u ∧ 250000 * p ≤ q)
+
+private def evalLogNat (u e mask : ℕ) : ℤ × ℤ :=
+  match maskInfo mask with
+  | (A, B, mlo0, mhi0) =>
+    let lhs := u * 2 ^ B
+    let rhs := A * 2 ^ e
+    let mlo : ℤ := (e : ℤ) * (log2Lo : ℤ) + (mlo0 : ℤ)
+    let mhi : ℤ := (e : ℤ) * (log2Hi : ℤ) + (mhi0 : ℤ)
+    if lhs ≥ rhs then
+      match logLoop (lhs - rhs) (lhs + rhs) 37 with
+      | (_, _, sl, sh) => (mlo + (2 * sl : ℕ), mhi + (2 * sh + 1 : ℕ))
+    else
+      match logLoop (rhs - lhs) (lhs + rhs) 37 with
+      | (_, _, sl, sh) => (mlo - (2 * sh + 1 : ℕ), mhi - (2 * sl : ℕ))
+
+private lemma evalLogNat_spec (u e mask : ℕ) (hok : evalLogNatOk u e mask = true) :
+    ((evalLogNat u e mask).1 : ℝ) ≤ (S : ℝ) * Real.log (u : ℝ) ∧
+    (S : ℝ) * Real.log (u : ℝ) ≤ ((evalLogNat u e mask).2 : ℝ) := by
+  obtain ⟨hApos, hmlo, hmhi⟩ := maskInfo_spec mask
+  rcases hmi : maskInfo mask with ⟨A, B, mlo0, mhi0⟩
+  rw [hmi] at hApos hmlo hmhi
+  dsimp only at hApos hmlo hmhi
+  unfold evalLogNatOk at hok
+  rw [hmi] at hok
+  dsimp only at hok
+  obtain ⟨hu, hR⟩ := of_decide_eq_true hok
+  set lhs := u * 2 ^ B
+  set rhs := A * 2 ^ e
+  have hlhs_pos : 0 < lhs := Nat.mul_pos hu (by positivity)
+  have hrhs_pos : 0 < rhs := Nat.mul_pos hApos (by positivity)
+  have hq_pos : 0 < lhs + rhs := by omega
+  obtain ⟨h2lo, h2hi⟩ := log2_bounds
+  have huR : (0 : ℝ) < (u : ℝ) := by exact_mod_cast hu
+  have hAR : (0 : ℝ) < (A : ℝ) := by exact_mod_cast hApos
+  have hbase : (u : ℝ) = (2 : ℝ) ^ e * ((A : ℝ) / (2 : ℝ) ^ B) * ((lhs : ℝ) / (rhs : ℝ)) := by
+    dsimp only [lhs, rhs]
+    push_cast
+    field_simp [hAR.ne']
+  have hlog_base : Real.log (u : ℝ) = (e : ℝ) * Real.log 2 + Real.log ((A : ℝ) / (2 : ℝ) ^ B) +
+      Real.log ((lhs : ℝ) / (rhs : ℝ)) := by
+    conv_lhs => rw [hbase]
+    rw [Real.log_mul (by positivity) (by positivity), Real.log_mul (by positivity) (by positivity),
+      Real.log_pow]
+  have he_nn : (0 : ℝ) ≤ (e : ℝ) := Nat.cast_nonneg e
+  have hmul2_lo : (e : ℝ) * (log2Lo : ℝ) ≤ (S : ℝ) * ((e : ℝ) * Real.log 2) := by
+    have h := mul_le_mul_of_nonneg_left h2lo he_nn
+    linarith only [h, show (S : ℝ) * ((e : ℝ) * Real.log 2) = (e : ℝ) * ((S : ℝ) * Real.log 2) by ring]
+  have hmul2_hi : (S : ℝ) * ((e : ℝ) * Real.log 2) ≤ (e : ℝ) * (log2Hi : ℝ) := by
+    have h := mul_le_mul_of_nonneg_left h2hi he_nn
+    linarith only [h, show (S : ℝ) * ((e : ℝ) * Real.log 2) = (e : ℝ) * ((S : ℝ) * Real.log 2) by ring]
+  unfold evalLogNat
+  rw [hmi]
+  dsimp only
+  by_cases hge : lhs ≥ rhs
+  · rw [if_pos hge] at hR ⊢
+    have hp_lt : lhs - rhs < lhs + rhs := by omega
+    have hrem := log_rem_of_R (lhs - rhs) (lhs + rhs) hq_pos hR
+    have hlb := log_div_nat_bounds (lhs - rhs) (lhs + rhs) 37 hq_pos hp_lt (by decide) hrem
+    dsimp only at hlb
+    have hrat : (1 + ((lhs - rhs : ℕ) : ℝ) / ((lhs + rhs : ℕ) : ℝ)) /
+        (1 - ((lhs - rhs : ℕ) : ℝ) / ((lhs + rhs : ℕ) : ℝ)) = (lhs : ℝ) / (rhs : ℝ) := by
+      have hsub : ((lhs - rhs : ℕ) : ℝ) = (lhs : ℝ) - (rhs : ℝ) := Nat.cast_sub hge
+      have hadd : ((lhs + rhs : ℕ) : ℝ) = (lhs : ℝ) + (rhs : ℝ) := Nat.cast_add lhs rhs
+      rw [hsub, hadd]
+      have h1 : (lhs : ℝ) + (rhs : ℝ) ≠ 0 := by positivity
+      have hnum : (1 : ℝ) + ((lhs : ℝ) - (rhs : ℝ)) / ((lhs : ℝ) + (rhs : ℝ)) =
+          2 * (lhs : ℝ) / ((lhs : ℝ) + (rhs : ℝ)) := by field_simp [h1]; ring
+      have hden : (1 : ℝ) - ((lhs : ℝ) - (rhs : ℝ)) / ((lhs : ℝ) + (rhs : ℝ)) =
+          2 * (rhs : ℝ) / ((lhs : ℝ) + (rhs : ℝ)) := by field_simp [h1]; ring
+      rw [hnum, hden, div_div_div_cancel_right₀ h1, mul_div_mul_left _ _ (by norm_num : (2 : ℝ) ≠ 0)]
+    rw [hrat] at hlb
+    rcases hll : logLoop (lhs - rhs) (lhs + rhs) 37 with ⟨_, _, sl, sh⟩
+    rw [hll] at hlb
+    dsimp only at hlb ⊢
+    rw [hlog_base, mul_add, mul_add]
+    simp only [Int.cast_add, Int.cast_mul, Int.cast_natCast]
+    constructor <;> linarith only [hmul2_lo, hmul2_hi, hmlo, hmhi, hlb.1, hlb.2]
+  · rw [if_neg hge] at hR ⊢
+    have hlt : lhs ≤ rhs := by omega
+    have hp_lt : rhs - lhs < lhs + rhs := by omega
+    have hrem := log_rem_of_R (rhs - lhs) (lhs + rhs) hq_pos hR
+    have hlb := log_div_nat_bounds (rhs - lhs) (lhs + rhs) 37 hq_pos hp_lt (by decide) hrem
+    dsimp only at hlb
+    have hrat : (1 + ((rhs - lhs : ℕ) : ℝ) / ((lhs + rhs : ℕ) : ℝ)) /
+        (1 - ((rhs - lhs : ℕ) : ℝ) / ((lhs + rhs : ℕ) : ℝ)) = (rhs : ℝ) / (lhs : ℝ) := by
+      have hsub : ((rhs - lhs : ℕ) : ℝ) = (rhs : ℝ) - (lhs : ℝ) := Nat.cast_sub hlt
+      have hadd : ((lhs + rhs : ℕ) : ℝ) = (lhs : ℝ) + (rhs : ℝ) := Nat.cast_add lhs rhs
+      rw [hsub, hadd]
+      have h1 : (lhs : ℝ) + (rhs : ℝ) ≠ 0 := by positivity
+      have hnum : (1 : ℝ) + ((rhs : ℝ) - (lhs : ℝ)) / ((lhs : ℝ) + (rhs : ℝ)) =
+          2 * (rhs : ℝ) / ((lhs : ℝ) + (rhs : ℝ)) := by field_simp [h1]; ring
+      have hden : (1 : ℝ) - ((rhs : ℝ) - (lhs : ℝ)) / ((lhs : ℝ) + (rhs : ℝ)) =
+          2 * (lhs : ℝ) / ((lhs : ℝ) + (rhs : ℝ)) := by field_simp [h1]; ring
+      rw [hnum, hden, div_div_div_cancel_right₀ h1, mul_div_mul_left _ _ (by norm_num : (2 : ℝ) ≠ 0)]
+    rw [hrat] at hlb
+    have hinv : Real.log ((lhs : ℝ) / (rhs : ℝ)) = -Real.log ((rhs : ℝ) / (lhs : ℝ)) := by
+      rw [← Real.log_inv, inv_div]
+    rcases hll : logLoop (rhs - lhs) (lhs + rhs) 37 with ⟨_, _, sl, sh⟩
+    rw [hll] at hlb
+    dsimp only at hlb ⊢
+    rw [hlog_base, hinv, mul_add, mul_add, mul_neg]
+    simp only [Int.cast_add, Int.cast_sub, Int.cast_mul, Int.cast_natCast]
+    constructor <;> linarith only [hmul2_lo, hmul2_hi, hmlo, hmhi, hlb.1, hlb.2]
+
+private def lMLo : ℤ := 7313886831633461954181972973369264459410920485721738443950131353969098763188629566860098749589819502435343450716584788941168969225349615589771988548287982735022013177399340189239540449425655853346073647341977519278799761132011829831632889414305966213818577041055910238459486671451743104436555832595872107472043514964340156181979807644250660743542309494268333726797239604317464431274952678288058164
+private def lMHi : ℤ := 7313886831633461954181972973369264459410920485721738443950131353969098763188629566860098749589819502435343450716584788941168969225349615589771988548287982735022013177399340189239540449425655853346073647341977519278799761132011829831632889414305966213818577041055910238459486671451743104436555832595872107472043514964340156181979807644250660743542309494268333726797239604317464431274952678288067965
+
+private theorem logM_ok : evalLogNatOk 1501 10 854 = true := by
+  dsimp -iota only [evalLogNatOk, maskInfo, maskInfoAux, logStepTable]; decide +kernel
+
+private theorem logM_eval : evalLogNat 1501 10 854 = (lMLo, lMHi) := by
+  dsimp -iota only [evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, lMLo, lMHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def cLo : ℕ := 301640320467533197887531657796896540659899773943765236940744005383060581439502953399898226972795011942344027308478862696524468227273704395359569419211675666491668448290286951560956419711625086313381874044665666900253732254711906246801761870368999500695872648791795910351227072209629538708450722365423786696689505550559747960898356443698806196491812002718706836092987079019249553547920829095379588
+private def cHi : ℕ := 301640320467533197887531657796896540659899773943765236940744005383060581439502953399898226972795011942344027308478862696524468227273704395359569419211675666491668448290286951560956419711625086313381874044665666900253732254711906246801761870368999500695872648791795910351227072209629538708450722365423786696689505550559747960898356443698806196491812002718706836092987079019249553547920829095463302
+
+private theorem phaseConst_bounds :
+    let d := fun y : ℝ => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+    let c := -Real.log (1 / 2) - ∑' r : ℕ, d (1 / ((r : ℝ) + 1))
+    (cLo : ℝ) ≤ (S : ℝ) * c ∧ (S : ℝ) * c ≤ (cHi : ℝ) := by
+  let d : ℝ → ℝ := fun y => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+  let c : ℝ := -Real.log (1 / 2) - ∑' r : ℕ, d (1 / ((r : ℝ) + 1))
+  have hsplit := ArctanR2H2Phase.phaseConst_eq_sub_tsum 750
+  have hc_eq : (S : ℝ) * c = (S : ℝ) * angleSum 750 - (S : ℝ) * Real.log ((750 : ℝ) + 1 / 2) -
+      (S : ℝ) * ∑' k : ℕ, d (1 / (((750 + k : ℕ) : ℝ) + 1)) := by
+    have := congrArg ((S : ℝ) * ·) hsplit
+    dsimp only [c, d] at this ⊢; linarith only [this]
+  obtain ⟨hang_lo, hang_hi⟩ := angleSum_M_bounds
+  obtain ⟨htail_lo, htail_hi⟩ := tail_M_bounds
+  obtain ⟨htT_lo, htT_hi⟩ := teleT_M_bounds
+  have hlM := evalLogNat_spec 1501 10 854 logM_ok
+  rw [logM_eval] at hlM
+  dsimp only at hlM
+  simp only [Nat.cast_ofNat] at hlM
+  obtain ⟨h2lo, h2hi⟩ := log2_bounds
+  have hlogM : Real.log ((750 : ℝ) + 1 / 2) = Real.log (1501 : ℝ) - Real.log 2 := by
+    rw [show ((750 : ℝ) + 1 / 2) = (1501 : ℝ) / 2 by norm_num, Real.log_div (by norm_num) (by norm_num)]
+  have herr : (S : ℝ) * ((Ctail : ℝ) / (750 : ℝ) ^ 234) ≤ (1 : ℝ) := by
+    have hnat : S * Ctail ≤ 1 * 750 ^ 234 := by
+
+      have hp : (750 : ℕ) ^ 234 = 750 ^ 220 * 750 ^ 14 := by rw [← pow_add]
+      rw [hp]; dsimp only [S, Ctail]; decide +kernel
+    rw [← mul_div_assoc, div_le_iff₀ (by positivity)]
+    exact_mod_cast hnat
+  have hSnn : (0 : ℝ) ≤ (S : ℝ) := by positivity
+  have htail_lo' := mul_le_mul_of_nonneg_left htail_lo hSnn
+  have htail_hi' := mul_le_mul_of_nonneg_left htail_hi hSnn
+  rw [mul_add] at htail_hi'
+  have hloZ : (cLo : ℤ) ≤ (angLo : ℤ) - (lMHi - (log2Lo : ℤ)) - (teleTHi + 1) := by
+    dsimp only [cLo, angLo, lMHi, log2Lo, teleTHi]; decide +kernel
+  have hhiZ : (angHi : ℤ) - (lMLo - (log2Hi : ℤ)) - teleTLo ≤ (cHi : ℤ) := by
+    dsimp only [cHi, angHi, lMLo, log2Hi, teleTLo]; decide +kernel
+  have hloR : (cLo : ℝ) ≤ (angLo : ℝ) - ((lMHi : ℝ) - (log2Lo : ℝ)) - ((teleTHi : ℝ) + 1) := by
+    exact_mod_cast hloZ
+  have hhiR : (angHi : ℝ) - ((lMLo : ℝ) - (log2Hi : ℝ)) - (teleTLo : ℝ) ≤ (cHi : ℝ) := by
+    exact_mod_cast hhiZ
+  change (cLo : ℝ) ≤ (S : ℝ) * c ∧ (S : ℝ) * c ≤ (cHi : ℝ)
+  rw [hc_eq, hlogM, mul_sub]
+  dsimp only [d] at htail_lo' htail_hi' ⊢
+  constructor <;> linarith only [hang_lo, hang_hi, hlM.1, hlM.2, h2lo, h2hi,
+    htT_lo, htT_hi, htail_lo', htail_hi', herr, hloR, hhiR]
+
+-- Section 5: Chunked ONE-LOG straddle certificate for 453 <= k <= 565
+
+private def checkRow (row : ℕ × ℕ × ℕ × ℕ) : Bool :=
+  let k := row.1
+  let l := row.2.1
+  let e := row.2.2.1
+  let mask := row.2.2.2
+  if evalLogNatOk (2 * l + 1) e mask then
+    match evalLogNat (2 * l + 1) e mask with
+    | (lv1, lv2) =>
+      let lhi : ℤ := lv2 - (log2Lo : ℤ)
+      let rlo : ℤ := lv1 - (log2Hi : ℤ) + ((2 * S / (2 * l + 3) : ℕ) : ℤ)
+      let eps : ℤ := (S / (3 * l * l) + 1 : ℕ)
+      decide (1 ≤ l ∧
+        2 * (lhi + eps + (cHi : ℤ)) < (k : ℤ) * (piLo : ℤ) ∧
+        (k : ℤ) * (piHi : ℤ) < 2 * (rlo + (cLo : ℤ)))
+  else false
+
+private def certChunk_0 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (453, 794773573947342859129151938719154217039867817027511574411812734080236257881552271957660251689777146161650381660539203439408261062571725246624439976824052877508162655987805336074516501274510135931972049923022631538945752321333864867890401784230920485531515422485459019372624985568639360192664254848263764904403, 1027, 15448),
+  (454, 3823240300462686120281600459135165764213039347409637015934089352652290131632052674988394746622165429188709549770116448132917980816332417180462689513962712302929639012366699157806163017467407540891427548495039331940938886100567370810565480918980055519235013028452227762405214768224291934667586195909143231803652, 1029, 27658),
+  (455, 18391610987370926468977478575325031351244043032158163150185779355839991655568841191061975316523508993789349805536977545287004432600189660835610475778501461663070828436107338094526540773775866002925068067631250467076514411179263930462064654169849083787071786308751869812897920541491866018765537307347816573809315, 1031, 41737),
+  (456, 88472428654261679562134028346914953415250251604282333254248370975492823177058592084883411619739109579053413082429384331647072724579014663529765130838617367132127084058959429338690049533426943031148594714207890883870366499552740879383578451658454315190160973594781588648932671293331776025027203243702649127057401, 1033, 63075),
+  (457, 425594616880396655599565597332874919173339341305670449723789008420699953841407722656890477679509309734410228563743504240112419387654602661807427429932238360653684822536355124140094822312933049538948724202748373679691664070749756813191206413469661391226551870858014894269237626720018532713814483478988320688970890, 1036, 32612),
+  (458, 2047313277963762745155263925677069659818501301343375708619220306119278319414850813524313220564839189997094929883587692579945894708077082785815134656307857610839235951235282186399605230411309961236400497837599006315738463381561419031793573541603430031348306500782971623162862067613213574066780946432833123400452109, 1038, 11226),
+  (459, 9848554215394710407410347299855720585005204211777785058632010403940139107130469893100060237175119227100912378383137154337003593634636104879377989550093734356120323275095248114130153253423856309751818948996242024090200856025678096635721492322454603175893389306175691021574132247966700491887684290654507816622681200, 1040, 5689),
+  (460, 47376247288367220302345287643287407162099243503582664275600137360633751617539819347317712296887748949236002223780725031195437389291907576774412473349990935955132055629821258367673058833337652007094013105502706563976111602131522678796514124231335136574370066608342850640855018583324874241533997960040036954626436052, 1043, 14976),
+  (461, 227902365975711589147833980246224659153920932780147631486524042731062173796570560681904577231397605831863176244197677216419398564953433033107255098360119491531072853451382073609329525754591673233514779279716206089894564227521719886992624864743456007586012405310251607966872814434283130375408738967383003964251161891, 1045, 46924),
+  (462, 1096319176594648155280383657989073831906942880301860897213190226961909424486900761591714441926319251320571381585140355784141115900859557354397828066858104961682197943279896248552877750893248303310930111936372849840398873152719116956100227216763281192805522466448958550528033264097804139338058378942161341565505221488, 1047, 54550),
+  (463, 5273818601327113912087492077941358064565814144629648743451691768615364398201183214794722504316268138458210146811349943678407850344525983564589166738937753132955719984953997484842083134469497310103334176200961834039096191610288229806183387778197055490653268569807409262004934637847338371016326045536614686160507549743, 1049, 56469),
+  (464, 25369585092998408972235808131427132965763380479764416577284800365045715730648442428486999199271901131524352313905413131605630555970115497229155207194815238719358428541242436548489729503580373221260697489758605655905627423285536982299596369654788209129748935527988641623895960446384172708937150351986353118065092337063, 1052, 65328),
+  (465, 122039815254344613705119464654431105396341181664709572995105200691813856313703793920378741960632108735976943761341175922303864175864203434367474693494192591206850928681278681450536371325452042612518648960491346318435375867202750477657452383445844625344279027287773241098653590288246137549303607421967106089923557735343, 1054, 28482),
+  (466, 587069770858215048642720179071674634906422409417788380167260800396310249440100825461526458211483889431055727873280416800323679446771408354512031818038299517518790249680394735409249862187920846519260052050893316120628454811503512081644498350794473396728503966364072354662387805310044003751057001951039366548765069583728, 1056, 41409),
+  (467, 2824085853761955453847558731106577957844071152067920159493741680921389605141256681255640873127343792598559832725216578860401953911701625456474101503139701474218746092606042813434767963429257924708731003680240954126928007317281261096672770450412115217910142861787020487196352087870166201048338483514054176218080990760223, 1058, 22701)
+]
+private theorem certChunk_0_ok : certChunk_0.all checkRow = true := by
+  dsimp -iota only [certChunk_0, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def certChunk_1 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (468, 13585201121426110569428400252280862953419577078611997550750289554209064172185354817557293388555241810528506262168583807902358804467076418838392956462786331577803313063042764277266995767361525544928694466778725385540056154625427837901844092939485671797174606964928723684343839263209615225211602273833295209978307274539995, 1061, 30488),
+  (469, 65351302710485434628117075411373544892778415099536396165397544207091841313161236191012406958710959103957300456619258141953768579429364803503980258879573528936327292174665708575792201979733259849094329018538093046779908667736333267788615825717832316702054756421239948917426659208002395340371675771693775710833889026197969, 1063, 39282),
+  (470, 314370963505409860356912500477432255172256583038015215288996088416992824710437002678804106780919049851411912210508687227336578574819764861764063657900240592290681688684092754878472796005371648959801860619227738779185155831827012446900937602635096092712754342251771528183389406530847764610661503534355821395792261815283212, 1065, 5361),
+  (471, 1512274409175058170928486998648899383001807850034719119799764755213740441925781923859528346257275758167410308816405738901174125902200186215484654196924913077952968127723005170458583698349676307284601048162927322415255862925268932543811924062837282054143401646666328737840217144625384869815797476574791034076956370931577811, 1067, 17571),
+  (472, 7274761839149358395862309628034977832461279333423010412336118905349536505267449735775539237185039136442113419479243231224963544857617410673293461231531503485762860245587683849882721222146346751538451401118305337658410351980476138581220833803444804314017928032604991992384602790233407951528711510098077232146690830960831493, 1070, 36260),
+  (473, 34995077279137890389403624796545920454654235777354617153635557832331746412110030660404592612863833459098850918579171639336057588954394113319001634946648506736347598880816632445067331185965707126986176408523296033410211278551645816254434610885998745068868012798780209460865016508735753036611939217554465017243616933967504017, 1072, 4442),
+  (474, 168343027696427323403968107946499790674565958409771669755153258846007250599051618528085120341020687293892042884198441557303092026208434014420100174930028963571716359355729393528243726011751951536325044367371829054487951208509249391467789766145300806437242481499939769215095553557241367139941587223598424902988138452605306799, 1074, 59609),
+  (475, 809810326976887366522822396094597684024663718041524537013598129308675786716715081396055167274625170529658952096235073282474275111199133149611207286167750612045633753723667383353699981828877839024727733176782251420155065288056537552110665425781437879841032518697346038602323384823579693360127887307358299316436987801454746318, 1077, 2048),
+  (476, 3895574260794472199232104924117021710791316153432762697561051646807833716491886779339414914280586618363806601574201074231108786216239109308422861143972342955210567625869763932083256423861724840411252071882856598343823616229519704523972991460041383829483083233212778836837418190598139147159098523519935857943996940285973080213, 1079, 1420),
+  (477, 18739571867422628405120985027280956687302840248222273111158457047935350397482068219512871876520374085080715220132266159254985686357761648315626030316429507833203659416687227486214818159015021611809560492815949844166095342621870750964365029765125732397386135500129810629613454847460546998548813071791243312467359676515549577743, 1081, 53990),
+  (478, 90146286597211189568052335424437936606094222134717716468014507668808643330988021977487007178808922869435074610467306207150644010741785943560974771082507384857861992085784564663654519265839485477937470565040205015596178623581947402255919054474108300224981472433630414900347765264354734635955305262407698682193963972254041927847, 1083, 23525),
+  (479, 433646672653904465501372279230856061914241914010842018123160556219712979384045419530057444000275850615445353470344724976437162809502533254625942404935471696603100176541807647231317604370251455531178464044793719979194425443364324480969650694370863999860495824680401362747700627778326635075307877534210744019728353957753884861739, 1086, 30160),
+  (480, 2086047510132493533312161969095455598102477511276591646693748779118521880371338393252705157456460984900614446627155529563173729950740326363310501082640058591407260223470171767669645381227290137413331379090031014734007059202963239878840724710240441393285911288471039313614180807741735098500684667317539376719968441181578277880440, 1088, 38274),
+  (481, 10034884363111450362296238407621036571586692206858975228695195322078798522053177349070379649573089744050275105100429748844834553266125466470344726893425854870134850365223086933399865101934841884445950934961224117352943348438977816427331509226719063882389290743763924627009479167145288587410004868713805767191203075897385746762629, 1090, 40001),
+  (482, 48272584249350530619228977490641534175449379065759370237834349012261490504753933198392798558088212084227958388218694381167784275291069439883405089596191269282157390179115375522536915127837732168380335385167303129010620714719721503793622582669201011738007188704392159461132490732785990859257436044584023460177293548838017647981247, 1092, 37837)
+]
+private theorem certChunk_1_ok : certChunk_1.all checkRow = true := by
+  dsimp -iota only [certChunk_1, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def certChunk_2 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (483, 232214174652245026353870510741569612294118416987051924667828091336980647675753605863003114396775781277398280089650584851704547286372175973414290907298794529362068907013348483242039423839794356461469454658736619036893238559715196621480079691375625248426234302252230040841905230190256565079216609803596695571308625201776936262218303, 1095, 29160),
+  (484, 1117061034704162403417647339952300231810389530660021716935002859350729991733761800403786207922157290835206978839431663968617775905614425422478515677129077220695617618566541950565921913390466269372956694099997482330977308960417132865303178800855747012653691395555655489872243168359000551321873058741354015857827276357789328677913787, 1097, 12978),
+  (485, 5373596840602124952603112544485871195819233212244668142548638254431501106876169686023191552276145774732055964000382281223160496448525238806975702370218913684373184287178459362109989529000567664678629073310565332649643997977819515009200133904655857757698358796198757446514100749138768925221788840734734427967246345628641938336587298, 1099, 56241),
+  (486, 25849566056143398270350780496447575852303838902628032869008010426913202602263551294792437741951608273686626672155315782432090059883168695650512173640855763965946967883012719689478222345561007880457196565791425674538443806182926079300666183840077129565767287189631212055454073583325077154968088301752175575523832428627155426375267462, 1101, 35779),
+  (487, 124348752820847548801411173394486064061572503710480736349655699331902923368814172890350635968687808426071532007290831483145928376442356777215175820183344368080285551441757997706059046644949290814249515688900382686784372874296413929093288845640523973279530651008471410037685359811446442133505378284072540169147951079235641283501103881, 1104, 42532),
+  (488, 598176862795938600329247056625968340857643292185899809451891890712078589726412840278699100158639140367517344364012212114392569664683294791940788862982475539423978358094724975266263907433174878664764605860268102592567323362391604147272885376762264958793345000129642656609909332976631321510856718248225783538698694804561121062809609383, 1106, 56474),
+  (489, 2877516268296677217518429764536506144687363066638113964910545349138746978128600944950827567976133632324500882625151556589649511975140472402541291947411439736048657363476769521857674713168221063547199348011215671288231957073418173850537478468054350732932489641219977250648115983675072465174425574833844642131391402544007708192190598762, 1108, 21401),
+  (490, 13842226922000991977284535324778644823975829070225166159296229996753426425278043933211139630899194728196377852138624032374711618026605217468463601527438376599247944565832806622191372372892073577017376653838448643461895577541649798590887590656680594845494943846725479444123041583244465577393833036589715290970142364881565556712275101723, 1110, 12019),
+  (491, 66587719510475412918875811561286460157820431881339231940968746313331082052833481327458295719256513802234857698945621894722267404961263776509284455975259134177035863470082513424093054301169233205201744576999158657349804729738712799356677544940436485926869246011863805953803297937232799453212796410059322271106428801263166662587876152449, 1113, 10764),
+  (492, 320318718555207212156023462535681719448577547786792432027658813884633918273275689640938622791155796013688635589343053538087226841107071635289146426651891600244631494383453342920216858601716662159694874155812228885899059209156212461595756459321246528489276619400908326247705916501075190444826671490086202774964299096013052814221414588796, 1115, 49062),
+  (493, 1540885950309630780525682566989407648556771796038983720105925905159553792946551769780528815360859805960402924081565488744842765766473056380861727082060611410506860441298910714968728207243529687153044966310975166728565855339189091394045821287452543604008293856354744962655875931126784490942415868079330786053872342317589056553027050965674, 1117, 29029),
+  (494, 7412397010611779668897084346801575307326396414005679709732704342659987920061358677045332536093840760391641506252144485972773715645533788735906318409753527083575733559828186922653747490921683114557548426808602866788837424653107489705215958571748336857092239142924275669243374743766240595842015517517452294852777443079411304313228693751950, 1120, 18000),
+  (495, 35657168158283155783990776025894448588265710167243827983052282682586110337519814542377789435817511007318308720262912678489345162707615026403818637280239787492442418820757542180276810438120939514066277449745325420401160713906185231966534891870667652300623841305102641507448411975481892336917485442788230966102327749135696393424825326430782, 1122, 14850),
+  (496, 171528000894699086844982852908434019498682974681391934061002027145876588272250251434430587395228197750522526071812683102907148542119642746199235618923450637930210304571380246770366804491402081736725591071568556423794359852087920590847761817997353057669526216488556707943710151647292782330161269121136406797975823937839807128881546779181363, 1124, 55041),
+  (497, 825131568506154558798123686878281655071152121523419242321222493214903483484872383231672315254253117124440332129567624511006285311706869805593146869385498598870387114272574589468876695644745680813107151235847859013398447954513217559288630205808867629196395580193314382271206655152138985682742461584476855502394368457645466949423182666371468, 1126, 48717)
+]
+private theorem certChunk_2_ok : certChunk_2.all checkRow = true := by
+  dsimp -iota only [certChunk_2, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def certChunk_3 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (498, 3969276746619319021522732824818428605376309367334738825796591399499430089365235065838329753837200996868922486769030979333096287568189866990818443336995690595785943694187981222683105714063828501485315582864152111099205123723814746233379287244038649434272066655127670206236643747731512115810312691657095413457632824281360855135190246003192444, 1129, 17000),
+  (499, 19094116008403973502418424154141595449762333402996946516476291426155432027256818492501606858684255314960779978830234109923523157417291546952327568666438032639706095893658085282588133057153297601127229654250983482503473453351713016767376667755408024516396663924858083928476899803606691210193483478411549235879377456687312223762662337788151948, 1131, 24530),
+  (500, 91851813167955740934010172314035257056499626248302034551014826445954150289831573832319166024063933562157831421430220328925744320563255471569969505202748744320329963843996681493669237027846995397251247317498520352288747222190896967031361371663811792606398304730570650361928081257672907928455484555481397019654470025845260687402149803304393446, 1133, 61745),
+  (501, 441851069645106532504082057763826688820817067539593250974014621545786104628841537867909516085448777611060315217098395405206141579503762034191848388217179181079372482291560335615431715450832472162977148699957524232500146739257238315788328770767727331795843738872338711306303558639913533977349605983285107195153325971347364693847500428732112877, 1135, 41283),
+  (502, 2125514576283131263855556665654243349522130633306713813419081234016250205227797894226688234826620495636873667789023768479292724301905202197239568508266259152186922849189769563784734597145727502511588133061601433325621590548819226749809021330153110456445646466973855480691390772170309865492542036511583646700792975549234034613739722055042101864, 1138, 10436),
+  (503, 10224739792122156435294955646263970213403819291147842954738626653967971619357946731292440544690281969886299605503120082228010600868457663811981634887412552765231921108672043628293482919537543932659558042024431354595551543234210592050127979319538627270030246647754711760446549379983835096751570741324839387629981965467974488699723538456397155465, 1140, 23530),
+  (504, 49185879496260005213913964045876712463986622174249592767446082491861909553925924458271330509021144443741754512555415665470559102204680482718189019390299751763086827491353527897435306691081143343654574201208547868384912206504861659549234780588304449567373041567646368755152269409435887705489092180807272933423899960038948139834437320752985353110, 1142, 48665),
+  (505, 236607560779646219877827022952311429211699437746729588786011518984615397427577654264868346876135724787739096712462809333340187909769152757313261308228387069505503210295432220471831557670682008534606590155267597848513530973825126560183475920128628761611843307590668871125905072438082407471415383163593529052780618052966336701615559050994771717438, 1144, 5235),
+  (506, 1138195319295872805620861641398956831444469320391665186463253751390901669997278339150529959213138452040866491162510375805165435068524485293763480792019751264668073615858855254176095855911154771730314770925949424079948419977348911930375297484829693104822598442863734578275106031768582729450618539474287681918028863463018891063097745475205054053058, 1147, 60788),
+  (507, 5475262838593432394530223011337250894991417653336833070800866163840238980619331524549082581716492218267835024002571395349564460808098160889138551221441060091529649759870192487116806910533382497143788708504336806322750535451033363020896219609530827503458147373043404443144364471901562299423763117293852924379034569825279620252847394501994871778712, 1149, 36134),
+  (508, 26338628039893851595833035963816458870722184685500251351713081781674096027102207734363709070798413682898189031508313074097246972880492248292094377160701416867688468387176270000024304925495296149997652374617530612672266309154513769042257244636233622392977861158426125466623358150862348991481940580770525956816607660714402355795908618692025724468365, 1151, 33445),
+  (509, 126701374431569148884031767897942847817740503189482819492344464082346482489257568600619288651476278296450570151876951761001900115658176883331758611093157012773834535557633361282629675684784942073675417137818565145178279375980484367016518906309663323813496504577212316046591272476578868145081320807691464673307267145150386381704934178744624834164205, 1154, 43152),
+  (510, 609494095840285130170711293923134996424392149859226274181319724198169396065250272323846349077225405568291116438012932475512749669569007716811659679636245532483033027620112208844328312249326360949734346032515162865980104524615250874973304336397911443188695021488982328980765687279160669574668896300265920488637435687377780921120877346356994250985251, 1156, 25948),
+  (511, 2931957561871619845857022529987818180273626563724978716043648761218671584045923217589756326655205925368810315543559381856700425999809502884158824964259534033476208697321488490663182339261732614972282151646467965521505580445629340053613076356491255994521146436268360451576663000163683404537912795055078442783636251136467060289713995887261454524477244, 1158, 1294),
+  (512, 14104115533333747818583747210412979381954269251970098505355397515049708498366961324591939208845558026193747627056906928268208015872755967126001171250509080539443673492741822019166569331468123079905653887505023429046328773778125762525594210149521632327763406842768501079559127702746117730750642344242147674025773059747040407473996015199490936202417286, 1160, 3213)
+]
+private theorem certChunk_3_ok : certChunk_3.all checkRow = true := by
+  dsimp -iota only [certChunk_3, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def certChunk_4 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (513, 67847528751624061151008150409930616231405469371795417872037656639275503590865940158760457355283478425644472101058646049080935508865328135157538283353467921865822885856612042530769027730340601620426689845155869256807751793203520913044399500395257059335388905316989239556978803736963268873297195477646581176288228748973089016365325485519428524977309048, 1163, 12072),
+  (514, 326379002414083908630796144109787854294646742009629069420751688032186838365768602987666794188812384947491142288491241698024432065424791535582171110884246008726986672283285286353070419011041128813982367887359834836891445942276381380081512865624150284033851123725483155118389101140408663431903509119626694446839635552646330239481312414704707792866674322, 1165, 30034),
+  (515, 1570038808734986546182505428142040694523397821191411054763957519357195500679207424704744398721784465311353004397702239876444389636894187311700045786481966377672901352377780332695866286083205296195140190858986543824056192417157834853209900176925960073925526961221864103849491525240478172662369414880543404663178535798224659438457144113411058415479485277, 1167, 48337),
+  (516, 7552636176657438758184499787205364036828023973496834757363966927335960140162433944149589835227129495031889630104542403249749630257180972114114900719757062201032422037504256716049668534935422058271185418162703560816901724241782580074569337724731232804946063930325225155989830231681191215811935400176223543464991526033771704315497478697545871505864164760, 1169, 7299),
+  (517, 36331785494471242991303623255437409508288872095547201128536889141114920885111271136296705139962719178988169417212352581327520595355789922604045076929560641866099114687315322214367383699217523800929907085837838206086333925126465139469430355579642997107889226642845850493535805451579649392456534354859496214959567702474269846852104940250113867299917514136, 1172, 58244),
+  (518, 174773232331238978743528654527803581680703429570108259685926844780633956858618565357840095507576226370496503738442278774666714421730676447573190297038179987508230356616951763492606714086585498911892228788792949632917586043975887854855096965631236423575127993073016368795125694225883426386861314606591496579843827257968116724097358284165583534691247152522, 1174, 29034),
+  (519, 840742680927627403783380442796200471382461204599199941938105875316122254706090404291127390710894335372576049089355688421208495545112069717504731398634913129555150347433441424824114026727912814242338057602511969297752390479615418448772740265381707796161053008679878002706368612836667745112507348660025688456375097081683473361218442008398254410453093249120, 1176, 47337),
+  (520, 4044373649814521381828401364070114165834080076255777226697826329598145202839978992427411525676451358451032680385331438620393433525177641391784717563377642789038922691860679690044504089953695694544409443223669663227424988473927248244264935430976471165284599882498355274911323303445667745954528926366721684529303524382492466379024233779929827897345695910365, 1178, 56115),
+  (521, 19455367962605039101011839448240790160135172131716632699393492125733881151432499011168043465268685587559848944663914739855672514409369617528016797174753635406191191208017212722403093468809241230411656747172689973259309497211096773786166159053002574402377299635273704301306759961342196784940068049937056281103260544907471010049094203975315460251952869649753, 1181, 22196),
+  (522, 93589607522469498139970824340614763468905007357614472239853079882998609843335301101546657627924604879837608131926946513218041736948518843321678746033657016085753998074281986183427642838275638081234856028860922916581843115495473663855259607809392101052503592070627281320900306107150957878383154096383491858592712090637601969223257435565357586527769968715060, 1183, 1734),
+  (523, 450210690080264245099169326457862426967640238149270008641438932043758042006395446274597006981857401745063550270060320924966735066162464003005601594975588139464085128029465385084085816243482471980054548663783136372583770228688305666377612102478442045224894441881139182750786525845010952308659399314280650004529364739274307776643377519034416833279445488359617, 1185, 63429),
+  (524, 2165728341299913170452970787498502064671009610884290041135715796739076981207961712541468477885981118223505759794725076306617286566474015914825194701403692877181976825109132473730680273486021180822053299794818812638557661937869540529880968817273680100722946389624980425841966452920208506450521215334238586190547167453787782326051885172811421253456110521009353, 1188, 11744),
+  (525, 10418187199138841542006843107341594497057830622714698433373328889481842411037892240411810108049161164940164171712677943590601009996911682479798005226271888490731844030849875416066249183978940436806273850787935027347355801497091789291921201083566450858644964639396987267921083165686967571424387089420784918563414869172113405421596900574804356445113208119348516, 1190, 39580),
+  (526, 50116453872120166976944907958024692079206344228789081026958299865985363168382687193969766932490481197596954497799543951240596869493076922270334154006814942113483665968223522951674353741453719912649164767550854351195281429044245844541465086535881753615089224346116477506595408052114770949638678305637427755700409199586145667727813964836590026350944823402922486, 1192, 49398),
+  (527, 241084067766027477596305692958560146899962557489238613769328277257964736809698049751087293571581575328610867039319125901896065680838547557255653788298882748295844332030546094173965071895951824688418328112150687358298763579771168921574324920915652085196757882945310186341591444018293188346274462390995011025537832878319441114718125520479003753136100065536180398, 1194, 18933)
+]
+private theorem certChunk_4_ok : certChunk_4.all checkRow = true := by
+  dsimp -iota only [certChunk_4, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def certChunk_5 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (528, 1159729454899593217361593448542822879792906370230555685641317854519303569166544308867159628345876084835679624629213902354138367847001301418447909761322190220661126476957020775571319963368443308471841279622831879339888960991096175102064910962312350704146433838829973497295910638335075892349719631490108492628626899958554660128547902334834845912349050547962208552, 1197, 50632),
+  (529, 5578852310833770092507532132072734442290680069681039083676469685092517282795329051811542510943399070777767914326624751135461574233832079550388656900704184382380155320138705782647848668949630217521633771258508496906548806384839359429679440565640387924305544910803182091600429917472111116073247862690451430696301655428685266675826999507992099712131569881706602665, 1199, 34450),
+  (530, 26836942853012134284030941311948183307651668462686857771149630976393989496979955295599870678153253486333664466395794592416939523412482263002841218495640089924576721096246542631177690114019890993949795003714384507959841994856487826658987313555824955758846109686834636039517337141058823206046739916418731150287503454423975528636375152308379810052158164760386680860, 1201, 3985),
+  (531, 129098506568674624049843855122173033238366874032746891773468889383819103582570466436644402328012514886481400455449502996981826345989442630235357243316868291788366135054887378865831980103194911278893645973210591044302322830221745045749677228617851537937649568462921449208767420620925973608876289099186148176905073143737556360912851105611576809218224802856306383363, 1203, 33245),
+  (532, 621025445765016152606944475205412261888171737260251773400490123855431140597528863599270940332340073186609557766016215798162304523089942914052956652182568241930578224663659329914156764505091927028300721955913411102929049299774149737061203823963240803069399939108619437084055315709666406884514742792630885331036928949996423289691763063531296383112886222701360459289, 1206, 56836),
+  (533, 2987428859856534939610472698689952529330161861163504854175069292467287217416969080721006628069622346575628408508807961256062772102758542435919635734046626846925471038807393261427914600982851928325182415964423269077385782776114448274201637676505895767437613963053642463997505821650562862849862404009263186030911612705420380015810439103869366279423921595995272930532, 1208, 33450),
+  (534, 14370958957582970767646274397126375214541150553848226230898693071716438249870763893708198759173573332044201819768511479975585198493720426041734266958558453693769581382466380525930743384123955546837582884218840348598061847684694230234503171192005573224351304706603867263364145067992168699341602636419617685071069191165945448566600958112608983201259012597107353730283, 1210, 2985),
+  (535, 69131173008234289371401410610687199714465465383840445327429958394869307745801184261555868174387135762604064742673797781709035150012562687829144001652642396549009171046210777594477094574065862817153779068751658000836902171730667479526087108651353315759525394355587233920438390056725892467952492411193267381870855977524649046764099982261377796466545004374033623103991, 1212, 20947),
+  (536, 332553944075713495069792715029202162070582950441248222080305005744944354843518144747794042360485521609856957588660633148600447602667602702989599257700980298706713922181610916251500740491817917454353776574308638754377726933959743272092794848370247555817056536452645381976223810835241858076242820211789455494976066404094628481952520805616951453036114551166496252693658, 1215, 30772),
+  (537, 1599743225927036275841556721359066147765735513580007690105510019644820688619230580529826283111589547989617100032565645641865169836180360946881079781863179838256624144648115167015118549659265878286947754021478195459218654805755253011110627990292259823422462045963475614096478149363835289076834491409172997558028928354102187049226049842487362192562015087106943231384111, 1217, 10310),
+  (538, 7695528603674552306855688053644770208765750479943877044717156972637316460249358211251114986834195233364804474496773277563486918540693884111752226152480332777026352055890050232595308843804264733026818121436060488596458313126860958971465024415738090739854736893736532146954229657968861407655420781184370781240306501991086807526417136830304051185496797675862524000404232, 1219, 50501),
+  (539, 37019166282548310031053433960879209807389791233051372007238056842263331801229259981062169655078699420951426427461172120791215557790214655994509038901909848772699070358064285484285821253894859606440367875669888531036770897949507560273028411144711687341104668515137266905305951390509945793201469695740200516770675662858112385428485556974075152800814763592330831466908742, 1222, 5728),
+  (540, 178079862064393847616699236349349077112008116610430644587459960727069986930330324249106364099089071140408157586470753229256284717668189902849895295527536273627344649961652992314651718260167816635298240584941135684531326251824950791717953906324998609837124550304019370143205520575112101077332974738024166534991533586332221701249256893712176697823423007012315039955690624, 1224, 45084),
+  (541, 856649148466196397021571030368573111275851607686917648530554509952667224466520130667275462751375811343395431469246213891460372638683868858768028263045196409133146219953045165872610377800158977408393075955631073196134882897604708865457833818352325882955168801826077742287048143289014275021257179014529409248333542704496227893607235188921567370918877812078328774896425598, 1226, 28086),
+  (542, 4120891352119867136141175818147102819071404343673212514267841554499621920013698610294326315365852726458325554177340712455851970853622595843177780665906732152363138170469693009807024929602793721123428351389157528574138127012453422874669848715694644412790921456365661575584566200629571851799600968878485762504404126216216164979720684375668124784669652393426693075641935133, 1228, 25205)
+]
+private theorem certChunk_5_ok : certChunk_5.all checkRow = true := by
+  dsimp -iota only [certChunk_5, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def certChunk_6 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (543, 19823454638788345195805936846217707719824306309468828280334858405502274866844286649856338864887282967546221308670161632568260687276361192072565631348441967041411879002870299562191142326695180990245733406066242072962048763554110550884843305425698961731114913334320441060250033534621560909623583907918823957082598475548307234737496541715718278503733644422040390593917425431, 1231, 59976),
+  (544, 95360280152484009924805087379353820091996045943154237420254106443445150839828993412451897311155122583189239448277774104641944162572564632994559835352174325699240044585594925764712340920304287854641785671499722501515188026869752820374670466793336770596987295352209111343246188528660412832909361533488797815429053425073823707538717061638204740747114642046211293188832552650, 1233, 43026),
+  (545, 458728470716043484866543278788246626525511486829786056168622188324157496623145310621478187387163826543516878896851743876334245753516104586762232382919330385729766656307028763462944373986457383584669763756727407445340637192601765933088327604361766762409433208404555171582322596682559530333365812137176332689797984776782472972487867425314291632060369788018421546556057682469, 1235, 9489),
+  (546, 2206702932384353875665225302550972635526702329747201100731292218931602660531968815598214933317782143753327313458823083033203234565124106003601323750436422152961459156163175553555466869388951590540507645967583438581204154498818111805309824341671741992129521801902135452786729740495814564289638829800032892465926605992834750567634765463809234524324670171271773302401224485981, 1237, 44125),
+  (547, 10615294542744848113717337073341936059435061777892745054285077281845933101930326375320524708627350990752969517772270813835649831561225449445203067277325721057651320352064748160842100415546231288775834935979385539968418528990429246826009850481429916007333928207022897395041031577347696645613944638276481592043658093150789635119673823476340137930647436941359279356409551833016, 1240, 40888),
+  (548, 51064634290159027122745538005732314606375944720407541674184048762757564476321944814257092858244255840620919537568154548642942354351369129500797091336180179597153533491763257762707746292401002594680687395042407015656145881462764759625992110475532985985088487043705451047968003859845764868032487498858419003465187805798682085965835777142617876478296201709059838540799225056258, 1242, 63434),
+  (549, 245645268220077685824904054445070696848047526687303221264445621794046023846919020228586774861568003895527237033353179913668316634217784210514831346249073116435221676575057924814883520799954495416732298101440924852200491836707511796293753952899872538006262705547058144218231748978764811615900865917528565804859328408050112998195001042986518722324954320373687243631447458398460, 1244, 49449),
+  (550, 1181671006513850635838817466043068568663340639604628827899970744526585170260817125951492461481114167001405846458093421288868542392485918955154605058199596284511225776987033595383687139400096975906394094674689329301833339742055105625807749031546251584900502183918654780026780242206855182985533330816876812029372088421837630172069707068164727424330756924286418131043444051145239, 1246, 48211),
+  (551, 5684401648577439202763882770469773082059361480289304465638336559868674300515878808404394308311816574831136687399552992956638956039286740231530059679687905101095551645948706580961668180189073744990384190363136067478656000807167545966337745192673988417591592610298483279838173965214828188218756283814161844859092752700517386102026342278752807244351898719026271133609217339553338, 1249, 13140),
+  (552, 27344685554803927005048775602013767281508045567816799913120719416514409666005749178458783584923908732903094412659094776536119196300666678155622024764759624308113307115887613455554819294218175836053745474945516798021163933740969529210249685113217753775023975994053767907506520871219224317318598149025512268175564852556166711829000157560477054800789604181212278348363205136367647, 1251, 58118),
+  (553, 131540991350994278661677856527229489473848582140747567585617368577054247806661274648364648510496394716729209516453509805269785749338796657343619280633424446374988404439111429986636563218065916148751817299852095270072715693287309199797563427898436037400800324157642711189305250899976093491381507478455286582584070519407878773744917220216841273707158851409524653143192868336700257, 1253, 27269),
+  (554, 632774963563716931774664595015305442618259349709554692274387053101787845212287886056157750805232035852649528668386247511739813587509163322546473094066120237978313443907471605340125579981684139444925654936440922180201022282520162141356399229686057656818707588911500140422659288373413105256734710961399529595942018893455641904399235756435981703044392135094965956503350263209273475, 1256, 55456),
+  (555, 3043949649464434847643151256211038692537936814012617475691249200559369057447772462090244783150375701042870257368252483618918760431381507988620484321673214264763580826033555593310233245632125218462997401863853687595331080748847568970074817270793220693095663843560500798336518919681166840871772162300252908085377879576469191582952018342825811451813881468590887859717522954528550793, 1258, 13676),
+  (556, 14642850937546074782358184225581083131182479553414378134878471774578509606022140228818816613223181036410951829604779887452059540414543915717553732039314673539583798625427360535628813656085382752765204182358380204733648968677741526943074007847177906637101865091877294918094883555852778799612645804528875521235903216960688862346482653441903155305305324012507184955890409155481515655, 1260, 22070),
+  (557, 70439103227912685841727463960620811148409389748072086362244576022894585811447410262038526827529906977616450334083274381657252926575042675895387355161741462130581027865284231731554517209442795532751109365189393396105317989808816509626344215433432461058631833492037517641857267878537180329059783599005430390481043481508513881647633219878563353508882393237918810813718430884402384555, 1262, 40757)
+]
+private theorem certChunk_6_ok : certChunk_6.all checkRow = true := by
+  dsimp -iota only [certChunk_6, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def certChunk_7 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (558, 338845712813357464767777787137574099562025431385426529509564805236179733351094223957706129628029034275560628199796547859207101692101939296274519916791190272592153439361033898878783332723440836048969047720562071858594710657204785896508539650945751956696752449454723826929776461624221985892134960298492370112433522843482470405189229704620535641724112805752944630239527378446025812550, 1265, 20616),
+  (559, 1630009637125737515933857440282335750958314782367956405346351850754642864151344496413040379221932781013575714666535299093744513436984525382066707614233947030381424077260293658060617454419298184531006018029093828784627337011531830654020380509372355089319887717672262519900488591689107731117189360382767781065769246886712928820722093869979281098691186632793710293030518563982380642016, 1267, 11618),
+  (560, 7841124490148901037853543642156661444596176710891135958264264728278980007660509350709426000528366334018240265591142354717954790119578560440927940512710032360623386096915320453565795202783905705659729889758960641554421071831865984624561805214497920981308266679844715610123327991335345917889983466221247556209716452292740581987468014379483642722331281369916144562845107646860829879419, 1269, 49889),
+  (561, 37719552001194763781788399807665909304043870047879867439719378709209734285995668806915779310849729775288453790876143241849098631367235902609303146618926770127304187585499732483268553754263093357148048922193315093781237405385402185522158165393274754171454838394816090538263640610220101269388445542703092943449918603454132271806461568776960606491228708795078358402461944684329827955665, 1271, 5917),
+  (562, 181449051721893776114790973843911766010635037924446064295485546815812839784327523169504803852979099974712451154085979199720092710464727427643589731327188387085611619338102595595466302265263747469737556928404269001677979844570430975928039825775321958849195721760130136957569318374977526695095839319160716656500550811406987113718611822694199556895726568389618334509596276144094659739328, 1274, 46392),
+  (563, 872856559105782203226728892764966460208961979426571805286743041360248053766842667671407436692856478001055254171109624450391449111030348612376895290452829161918747170080682741610692996640504294615877707419756711838383527113330377769240567995036522314623413201270175786132036514668950271884615660909888919303242756803613896965113475195912781228248111539806095574726641882223315319501307, 1276, 50506),
+  (564, 4198856734405611840152006804366203300000752284379495889109807612268386465482989298986210730707095965418886775498218826624132772506478198680433994067223931347658402972970301169461845698364575384814760444268003709775468137884033907136039189212071647526740557408549457371663724283578235870453057180194684073993343706806815583428928276213121407201532984668499230826869937356870662720125105, 1278, 19657),
+  (565, 20198505346772236801763966319941479604886063646703888429865171079078502978190684871815092238203187697682665354381417759507369304136069722243675910456562142913619979405055825624317376561414824320445991937280428600200654182922596585818161847533612723751955011728189779881981136627117605897011916016770339013451909152787305073564498397944813974217839874339764117771925970123972764941885764, 1280, 3859)
+]
+private theorem certChunk_7_ok : certChunk_7.all checkRow = true := by
+  dsimp -iota only [certChunk_7, checkRow, evalLogNatOk, evalLogNat, maskInfo, maskInfoAux, logStepTable, log2Lo, log2Hi, piLo, piHi, cLo, cHi,
+    logStepLo_1, logStepHi_1, logStepLo_2, logStepHi_2, logStepLo_3, logStepHi_3,
+    logStepLo_4, logStepHi_4, logStepLo_5, logStepHi_5, logStepLo_6, logStepHi_6,
+    logStepLo_7, logStepHi_7, logStepLo_8, logStepHi_8, logStepLo_9, logStepHi_9,
+    logStepLo_10, logStepHi_10, logStepLo_11, logStepHi_11, logStepLo_12, logStepHi_12,
+    logStepLo_13, logStepHi_13, logStepLo_14, logStepHi_14, logStepLo_15, logStepHi_15,
+    logStepLo_16, logStepHi_16, logLoop, S]
+  decide +kernel
+
+private def allCertRows : List (ℕ × ℕ × ℕ × ℕ) := certChunk_0 ++ certChunk_1 ++ certChunk_2 ++ certChunk_3 ++ certChunk_4 ++ certChunk_5 ++ certChunk_6 ++ certChunk_7
+
+private theorem allCertRows_ok : allCertRows.all checkRow = true := by
+  unfold allCertRows
+  simp only [List.all_append, Bool.and_eq_true, certChunk_0_ok, certChunk_1_ok, certChunk_2_ok, certChunk_3_ok, certChunk_4_ok, certChunk_5_ok, certChunk_6_ok, certChunk_7_ok, and_self]
+
+private theorem certTable_covers :
+    ∀ k : ℕ, 453 ≤ k → k ≤ 565 → ∃ row ∈ allCertRows, row.1 = k := by
+  have h : allCertRows.map Prod.fst = List.range' 453 113 := by
+    dsimp only [allCertRows, certChunk_0, certChunk_1, certChunk_2, certChunk_3, certChunk_4, certChunk_5, certChunk_6, certChunk_7]
+    decide +kernel
+  intro k hk1 hk2
+  have hk_mem : k ∈ List.range' 453 113 := List.mem_range'.mpr ⟨k - 453, by omega, by omega⟩
+  rw [← h] at hk_mem
+  exact List.mem_map.mp hk_mem
+
+private lemma log_plus_inv_sq_mono {a b : ℝ} (ha : 1 ≤ a) (hab : a ≤ b) :
+    Real.log (a + 1 / 2) + 1 / (3 * a ^ 2) ≤ Real.log (b + 1 / 2) + 1 / (3 * b ^ 2) := by
+  let f (x : ℝ) := Real.log (x + 1 / 2) + 1 / (3 * x ^ 2)
+  let g (x : ℝ) := 1 / (x + 1 / 2) - 2 / (3 * x ^ 3)
+  have hd : ∀ x ∈ Set.Ici (1 : ℝ), HasDerivAt f (g x) x := by
+    intro x hx
+    have hx1 : (1 : ℝ) ≤ x := hx
+    have hx0 : x ≠ 0 := by linarith
+    have hhalf : x + 1 / 2 ≠ 0 := by linarith
+    have h1 : HasDerivAt (fun z : ℝ => Real.log (z + 1 / 2)) (1 / (x + 1 / 2)) x := by
+      simpa using ((hasDerivAt_id x).add_const (1 / 2 : ℝ)).log hhalf
+    have h2 : HasDerivAt (fun z : ℝ => 1 / (3 * z ^ 2)) (-(2 / (3 * x ^ 3))) x := by
+      have hden : HasDerivAt (fun z : ℝ => 3 * z ^ 2) (6 * x) x := by
+        convert (hasDerivAt_pow 2 x).const_mul (3 : ℝ) using 1 <;> first | rfl | skip
+        norm_num; ring
+      convert (hasDerivAt_const x (1 : ℝ)).div hden (by positivity : 3 * x ^ 2 ≠ 0) using 1 <;> first | rfl | skip
+      field_simp [hx0]; ring
+    convert h1.add h2 using 1 <;> rfl
+  have hg : ∀ x ∈ Set.Ici (1 : ℝ), 0 ≤ g x := by
+    intro x hx; have hx1 : (1 : ℝ) ≤ x := hx; dsimp only [g]
+    rw [sub_nonneg, div_le_div_iff₀ (by positivity) (by positivity)]
+    have hx3 : x ^ 3 ≥ x := by nlinarith [sq_nonneg x]
+    nlinarith
+  exact monotoneOn_of_hasDerivWithinAt_nonneg (convex_Ici (1 : ℝ))
+    (fun x hx => (hd x hx).continuousAt.continuousWithinAt)
+    (fun x hx => (hd x (interior_subset hx)).hasDerivWithinAt)
+    (fun x hx => hg x (interior_subset hx))
+    ha (ha.trans hab) hab
+
+theorem exclude_window_1280 :
+    OMA.R_Arxiv_2607_05739_tan_arctan_sum_not_integer_R2_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1.H1 := by
+  intro k hk1 hk2
+  dsimp only
+  intro hn1024 _hodd hseptic
+  let d : ℝ → ℝ := fun y => Real.log (1 + y / 2) - Real.log (1 - y / 2) - Real.arctan y
+  let c : ℝ := -Real.log (1 / 2) - ∑' r : ℕ, d (1 / ((r : ℝ) + 1))
+  let t : ℝ := Real.exp ((k : ℝ) * (Real.pi / 2) - c)
+  let n : ℕ := ⌊t⌋₊
+  change 2 ^ 1024 ≤ n at hn1024
+  change |t - ((n : ℝ) + 1 / 2 + 5 / (24 * ((n : ℝ) + 1 / 2)) -
+    89 / (1152 * ((n : ℝ) + 1 / 2) ^ 3) +
+    43265 / (580608 * ((n : ℝ) + 1 / 2) ^ 5))| < 1 / (n : ℝ) ^ 7 at hseptic
+  have hn_100 : (100 : ℝ) ≤ (n : ℝ) := by
+    have h100 : 100 ≤ 2 ^ 1024 := by
+      calc 100 ≤ 2 ^ 7 := by decide
+        _ ≤ 2 ^ 1024 := Nat.pow_le_pow_right (by decide) (by decide)
+    exact_mod_cast h100.trans hn1024
+  have hn_pos : (0 : ℝ) < (n : ℝ) := by linarith
+  have hhalf_pos : (0 : ℝ) < (n : ℝ) + 1 / 2 := by linarith
+  obtain ⟨hs_lo, hs_hi⟩ := abs_lt.mp hseptic
+  have hn2 : (10000 : ℝ) ≤ (n : ℝ) ^ 2 := by nlinarith only [hn_100]
+  have hn4 : (10000 : ℝ) ≤ (n : ℝ) ^ 4 := by
+    have h4 : (n : ℝ) ^ 4 = (n : ℝ) ^ 2 * (n : ℝ) ^ 2 := by ring
+    nlinarith only [hn2, h4]
+  have hn6 : (10000 : ℝ) ≤ (n : ℝ) ^ 6 := by
+    have h6 : (n : ℝ) ^ 6 = (n : ℝ) ^ 2 * (n : ℝ) ^ 4 := by ring
+    nlinarith only [hn2, hn4, h6]
+  have hn7_eq : (n : ℝ) ^ 7 = (n : ℝ) * (n : ℝ) ^ 6 := by ring
+  have hu2 : (10000 : ℝ) ≤ ((n : ℝ) + 1 / 2) ^ 2 := by nlinarith only [hn_100]
+  have htlo : (n : ℝ) + 1 / 2 < t := by
+    have h89 : 89 / (1152 * ((n : ℝ) + 1 / 2) ^ 3) < 1 / (24 * ((n : ℝ) + 1 / 2)) := by
+      rw [div_lt_div_iff₀ (by positivity) (by positivity)]
+      have h3 : ((n : ℝ) + 1 / 2) ^ 3 = ((n : ℝ) + 1 / 2) * ((n : ℝ) + 1 / 2) ^ 2 := by ring
+      nlinarith only [hhalf_pos, hu2, h3]
+    have h7 : 1 / (n : ℝ) ^ 7 < 1 / (24 * ((n : ℝ) + 1 / 2)) := by
+      rw [div_lt_div_iff₀ (by positivity) (by positivity)]
+      nlinarith only [hn_100, hn6, hn7_eq]
+    have hpos5 : (0 : ℝ) ≤ 43265 / (580608 * ((n : ℝ) + 1 / 2) ^ 5) := by positivity
+    have hsum : 1 / (24 * ((n : ℝ) + 1 / 2)) + 1 / (24 * ((n : ℝ) + 1 / 2)) <
+        5 / (24 * ((n : ℝ) + 1 / 2)) := by
+      have : (0 : ℝ) < 24 * ((n : ℝ) + 1 / 2) := by positivity
+      field_simp; linarith
+    linarith only [hs_lo, h89, h7, hpos5, hsum]
+  have hthi : t < (n : ℝ) + 1 / 2 + 1 / (3 * (n : ℝ)) := by
+    have h5lt3 : 43265 / (580608 * ((n : ℝ) + 1 / 2) ^ 5) ≤ 89 / (1152 * ((n : ℝ) + 1 / 2) ^ 3) := by
+      rw [div_le_div_iff₀ (by positivity) (by positivity)]
+      have h5 : ((n : ℝ) + 1 / 2) ^ 5 = ((n : ℝ) + 1 / 2) ^ 3 * ((n : ℝ) + 1 / 2) ^ 2 := by ring
+      nlinarith only [hu2, h5, pow_pos hhalf_pos 3]
+    have ha : 5 / (24 * ((n : ℝ) + 1 / 2)) ≤ 5 / (24 * (n : ℝ)) := by gcongr; linarith
+    have hb : 1 / (n : ℝ) ^ 7 < 1 / (8 * (n : ℝ)) := by
+      rw [div_lt_div_iff₀ (by positivity) (by positivity)]
+      nlinarith only [hn_100, hn6, hn7_eq]
+    have hsum : 5 / (24 * (n : ℝ)) + 1 / (8 * (n : ℝ)) = 1 / (3 * (n : ℝ)) := by field_simp; ring
+    linarith only [hs_hi, h5lt3, ha, hb, hsum]
+  have hlogt : Real.log t = (k : ℝ) * (Real.pi / 2) - c := Real.log_exp _
+  have hlo : Real.log ((n : ℝ) + 1 / 2) < (k : ℝ) * (Real.pi / 2) - c := by
+    rw [← hlogt]
+    exact Real.log_lt_log hhalf_pos htlo
+  have hhi : (k : ℝ) * (Real.pi / 2) - c < Real.log ((n : ℝ) + 1 / 2) + 1 / (3 * (n : ℝ) ^ 2) := by
+    rw [← hlogt]
+    have ht_div : t / ((n : ℝ) + 1 / 2) < 1 + 1 / (3 * (n : ℝ) ^ 2) := by
+      rw [div_lt_iff₀ hhalf_pos]
+      have h1 : ((n : ℝ) + 1 / 2) * (1 + 1 / (3 * (n : ℝ) ^ 2)) =
+          (n : ℝ) + 1 / 2 + 1 / (3 * (n : ℝ)) + 1 / (6 * (n : ℝ) ^ 2) := by field_simp; ring
+      linarith only [hthi, h1, show (0 : ℝ) < 1 / (6 * (n : ℝ) ^ 2) by positivity]
+    have hdiv_pos : (0 : ℝ) < t / ((n : ℝ) + 1 / 2) := div_pos (Real.exp_pos _) hhalf_pos
+    have hld := Real.log_le_sub_one_of_pos hdiv_pos
+    rw [Real.log_div (Real.exp_pos _).ne' hhalf_pos.ne'] at hld
+    linarith only [hld, ht_div]
+  obtain ⟨row, hmem, hk_eq⟩ := certTable_covers k hk1 hk2
+  subst hk_eq
+  have hrow := List.all_eq_true.mp allCertRows_ok row hmem
+  unfold checkRow at hrow; dsimp only at hrow
+  set l := row.2.1
+  set e := row.2.2.1
+  set mask := row.2.2.2
+  have hcond : evalLogNatOk (2 * l + 1) e mask = true := by
+    by_contra h
+    have hf : evalLogNatOk (2 * l + 1) e mask = false := by
+      cases h1 : evalLogNatOk (2 * l + 1) e mask <;> simp_all
+    rw [hf] at hrow
+    simp at hrow
+  rw [if_pos hcond] at hrow
+  rcases hel : evalLogNat (2 * l + 1) e mask with ⟨lv1, lv2⟩
+  rw [hel] at hrow
+  dsimp only at hrow
+  rcases of_decide_eq_true hrow with ⟨hl1, hleftI, hrightI⟩
+  obtain ⟨hl1_lo, hl1_hi⟩ := evalLogNat_spec (2 * l + 1) e mask hcond
+  rw [hel] at hl1_lo hl1_hi
+  dsimp only at hl1_lo hl1_hi
+  obtain ⟨h2lo, h2hi⟩ := log2_bounds
+  obtain ⟨hpi_lo, hpi_hi⟩ := pi_bounds
+  obtain ⟨hc_lo, hc_hi⟩ := phaseConst_bounds
+  change (cLo : ℝ) ≤ (S : ℝ) * c at hc_lo
+  change (S : ℝ) * c ≤ (cHi : ℝ) at hc_hi
+  have hlog_l_eq : Real.log ((l : ℝ) + 1 / 2) = Real.log ((2 * l + 1 : ℕ) : ℝ) - Real.log 2 := by
+    have h1 : (l : ℝ) + 1 / 2 = ((2 * l + 1 : ℕ) : ℝ) / 2 := by push_cast; ring
+    rw [h1, Real.log_div (by positivity) (by norm_num)]
+  have hlog_l_hi : (S : ℝ) * Real.log ((l : ℝ) + 1 / 2) ≤
+      ((lv2 - (log2Lo : ℤ) : ℤ) : ℝ) := by
+    rw [hlog_l_eq, mul_sub, Int.cast_sub, Int.cast_natCast]
+    linarith only [hl1_hi, h2lo]
+  have hlog_step : (2 : ℝ) / ((2 * l + 3 : ℕ) : ℝ) ≤
+      Real.log (((l + 1 : ℕ) : ℝ) + 1 / 2) - Real.log ((l : ℝ) + 1 / 2) := by
+    have h1 : (((l + 1 : ℕ) : ℝ) + 1 / 2) / ((l : ℝ) + 1 / 2) =
+        ((2 * l + 3 : ℕ) : ℝ) / ((2 * l + 1 : ℕ) : ℝ) := by
+      push_cast; field_simp; ring
+    have hpos : (0 : ℝ) < ((2 * l + 3 : ℕ) : ℝ) / ((2 * l + 1 : ℕ) : ℝ) := by positivity
+    have hlog := Real.one_sub_inv_le_log_of_pos hpos
+    rw [← h1, Real.log_div (by positivity) (by positivity), h1] at hlog
+    have hsub : 1 - (((2 * l + 3 : ℕ) : ℝ) / ((2 * l + 1 : ℕ) : ℝ))⁻¹ =
+        (2 : ℝ) / ((2 * l + 3 : ℕ) : ℝ) := by
+      push_cast; field_simp; ring
+    linarith
+  have hstep_nat : ((2 * S / (2 * l + 3) : ℕ) : ℝ) ≤ (S : ℝ) * ((2 : ℝ) / ((2 * l + 3 : ℕ) : ℝ)) := by
+    have h := nat_div_le_real (2 * S) (2 * l + 3) (by omega)
+    rw [Nat.cast_mul, Nat.cast_ofNat] at h
+    linarith only [h, show (2 : ℝ) * (S : ℝ) / ((2 * l + 3 : ℕ) : ℝ) = (S : ℝ) * ((2 : ℝ) / ((2 * l + 3 : ℕ) : ℝ)) by ring]
+  have hlog_r_lo : (((lv1 - (log2Hi : ℤ) + ((2 * S / (2 * l + 3) : ℕ) : ℤ)) : ℤ) : ℝ) ≤
+      (S : ℝ) * Real.log (((l + 1 : ℕ) : ℝ) + 1 / 2) := by
+    have hsc_nn : (0 : ℝ) ≤ (S : ℝ) := by positivity
+    have hmul_step := mul_le_mul_of_nonneg_left hlog_step hsc_nn
+    rw [mul_sub] at hmul_step
+    have hlog_l_lo : (((lv1 - (log2Hi : ℤ)) : ℤ) : ℝ) ≤ (S : ℝ) * Real.log ((l : ℝ) + 1 / 2) := by
+      rw [hlog_l_eq, mul_sub, Int.cast_sub, Int.cast_natCast]
+      linarith only [hl1_lo, h2hi]
+    simp only [Int.cast_add, Int.cast_sub, Int.cast_natCast] at hlog_l_lo ⊢
+    linarith only [hlog_l_lo, hstep_nat, hmul_step]
+  have hsc_pos : (0 : ℝ) < (S : ℝ) := by unfold S; positivity
+  by_cases hnl : n ≤ l
+  · have hn1 : (1 : ℝ) ≤ (n : ℝ) := by linarith only [hn_100]
+    have hnlR : (n : ℝ) ≤ (l : ℝ) := by exact_mod_cast hnl
+    have hmono := log_plus_inv_sq_mono hn1 hnlR
+    have heps : (S : ℝ) * (1 / (3 * (l : ℝ) ^ 2)) ≤ ((S / (3 * l * l) + 1 : ℕ) : ℝ) := by
+      have hden_pos : (0 : ℝ) < 3 * (l : ℝ) ^ 2 := by
+        have : (1 : ℝ) ≤ l := by exact_mod_cast hl1
+        positivity
+      rw [mul_one_div, div_le_iff₀ hden_pos]
+      have hl_pos : 0 < l := by omega
+      have hnat : S ≤ (S / (3 * l * l) + 1) * (3 * l * l) := by
+        rw [Nat.add_one_mul]; exact (Nat.lt_div_mul_add (by positivity : 0 < 3 * l * l)).le
+      have hnatR : (S : ℝ) ≤ ((S / (3 * l * l) + 1 : ℕ) : ℝ) * (3 * (l : ℝ) * (l : ℝ)) := by
+        exact_mod_cast hnat
+      linarith [show (3 : ℝ) * (l : ℝ) ^ 2 = 3 * (l : ℝ) * (l : ℝ) by ring]
+    have hleftR : 2 * (((lv2 - (log2Lo : ℤ) : ℤ) : ℝ) +
+        ((S / (3 * l * l) + 1 : ℕ) : ℝ) + (cHi : ℝ)) < (row.1 : ℝ) * (piLo : ℝ) := by
+      have h := (Int.cast_lt (R := ℝ)).mpr hleftI
+      simpa only [Int.cast_mul, Int.cast_add, Int.cast_sub, Int.cast_natCast, Int.cast_ofNat] using h
+    have hmul_hi := mul_lt_mul_of_pos_left hhi hsc_pos
+    have hmul_mono := mul_le_mul_of_nonneg_left hmono hsc_pos.le
+    have hk_nn : (0 : ℝ) ≤ (row.1 : ℝ) := Nat.cast_nonneg _
+    have hkpi := mul_le_mul_of_nonneg_left hpi_lo hk_nn
+    linarith only [hleftR, hlog_l_hi, heps, hc_hi, hmul_hi, hmul_mono, hkpi]
+  · have hnr : l + 1 ≤ n := by omega
+    have hnrR : ((l + 1 : ℕ) : ℝ) + 1 / 2 ≤ (n : ℝ) + 1 / 2 := by
+      have : ((l + 1 : ℕ) : ℝ) ≤ (n : ℝ) := by exact_mod_cast hnr
+      linarith
+    have hlog_mono : Real.log (((l + 1 : ℕ) : ℝ) + 1 / 2) ≤ Real.log ((n : ℝ) + 1 / 2) :=
+      Real.log_le_log (by positivity) hnrR
+    have hrightR : (row.1 : ℝ) * (piHi : ℝ) <
+        2 * ((((lv1 - (log2Hi : ℤ) + ((2 * S / (2 * l + 3) : ℕ) : ℤ)) : ℤ) : ℝ) + (cLo : ℝ)) := by
+      have h := (Int.cast_lt (R := ℝ)).mpr hrightI
+      simpa only [Int.cast_mul, Int.cast_add, Int.cast_sub, Int.cast_natCast, Int.cast_ofNat] using h
+    have hmul_lo := mul_lt_mul_of_pos_left hlo hsc_pos
+    have hmul_mono := mul_le_mul_of_nonneg_left hlog_mono hsc_pos.le
+    have hk_nn : (0 : ℝ) ≤ (row.1 : ℝ) := Nat.cast_nonneg _
+    have hkpi := mul_le_mul_of_nonneg_left hpi_hi hk_nn
+    linarith only [hrightR, hlog_r_lo, hc_lo, hmul_lo, hmul_mono, hkpi]
+
+end OMA.P_Arxiv_2607_05739_tan_arctan_sum_not_integer_R2_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1_H1
+
+theorem OMA.solution : OMA.R_Arxiv_2607_05739_tan_arctan_sum_not_integer_R2_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1.H1 :=
+  OMA.P_Arxiv_2607_05739_tan_arctan_sum_not_integer_R2_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1_H1.exclude_window_1280
+

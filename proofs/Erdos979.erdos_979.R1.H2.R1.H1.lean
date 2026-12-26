@@ -21,8 +21,7 @@ theorem OMA.solution : OMA.R_Erdos979_erdos_979_R1_H2_R1.H1 := by
   obtain ⟨n, hn, T, hT, hP⟩ := h (m + 1) N
   refine ⟨n, ?_⟩
   rw [iSup_pos hn]
-  have hsub : (↑T : Set (Multiset ℕ)) ⊆ solutionSet n 3 := fun P hP' => hP P hP'
   calc (m : ℕ∞) < ((m + 1 : ℕ) : ℕ∞) := by exact_mod_cast Nat.lt_succ_self m
     _ ≤ (T.card : ℕ∞) := by exact_mod_cast hT
     _ = (↑T : Set (Multiset ℕ)).encard := (Set.encard_coe_eq_coe_finsetCard T).symm
-    _ ≤ _ := Set.encard_le_encard hsub
+    _ ≤ _ := Set.encard_le_encard fun P hP' => hP P hP'

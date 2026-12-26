@@ -10,5 +10,4 @@ theorem OMA.solution : OMA.R_oeis_a307542_R1.H1 := by
   refine ⟨⟨31637, by norm_num⟩, 293, ⟨⟨by norm_num, by norm_num⟩, ?_⟩, by norm_num⟩
   rintro q ⟨hq, hq'⟩
   by_contra h
-  push_neg at h
-  interval_cases q <;> first | (norm_num at hq; done) | (norm_num at hq'; done)
+  interval_cases q <;> norm_num at *

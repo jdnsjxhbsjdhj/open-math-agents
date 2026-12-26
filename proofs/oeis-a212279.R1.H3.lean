@@ -31,10 +31,7 @@ set_option maxRecDepth 12000 in
 set_option maxHeartbeats 2000000 in
 theorem OMA.solution : OMA.R_oeis_a212279_R1.H3 := by
   change 2213 ≤ Nat.nth (fun p : ℕ => p.Prime ∧ p % 4 = 1) 159
-  have hpred : (fun p : ℕ => p.Prime ∧ p % 4 = 1) = (fun p : ℕ => p % 4 = 1 ∧ p.Prime) :=
-    funext fun _ => propext and_comm
-  rw [hpred]
   letI : DecidablePred Nat.Prime := prime_check
-  have hcount : Nat.count (fun p : ℕ => p % 4 = 1 ∧ p.Prime) 2213 = 159 := by decide
-  have hprime : 2213 % 4 = 1 ∧ Nat.Prime 2213 := by decide
+  have hcount : Nat.count (fun p : ℕ => p.Prime ∧ p % 4 = 1) 2213 = 159 := by decide
+  have hprime : Nat.Prime 2213 ∧ 2213 % 4 = 1 := by decide
   rw [← hcount, Nat.nth_count hprime]

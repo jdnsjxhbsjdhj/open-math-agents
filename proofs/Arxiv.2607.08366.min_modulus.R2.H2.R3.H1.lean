@@ -8,56 +8,46 @@ a disjoint block of `2^(c-1)` points in the corresponding fiber.
 -/
 
 -- Credit: @DTitovAI
+-- The weighted-sum replacement in normalizedSubsetEq
+-- follows https://github.com/lefttosolve2/open-math-agents/pull/285784 by @L-account0.
 
 open Finset Arxiv.«2607.08366»
 
-private theorem normalizedSubsetEq {N : ℕ} {A : Finset (ZMod N)}
-    (valid : IsValidMod A) {a : ZMod N} (ha : a ∈ A)
-    {S T : Finset (ZMod N)} (hS : S ⊆ A.erase a) (hT : T ⊆ A.erase a)
-    (hle : S.card ≤ T.card)
-    (hsum : (∑ x ∈ S, (x - a)) = ∑ x ∈ T, (x - a)) : S = T := by
+private theorem normalizedSubsetEq {N : ℕ} {A : Finset (ZMod N)} (valid : IsValidMod A)
+    {a : ZMod N} (ha : a ∈ A) {S T : Finset (ZMod N)}
+    (hs : S ⊆ A.erase a) (ht : T ⊆ A.erase a) (le : S.card ≤ T.card)
+    (eq : ∑ x ∈ S, (x - a) = ∑ x ∈ T, (x - a)) : S = T := by
   classical
-  have hSA : S ⊆ A := hS.trans (erase_subset _ _)
-  have hTA : T ⊆ A := hT.trans (erase_subset _ _)
-  let f (x : ZMod N) : ℕ :=
-    (if x ∉ T then 1 else 0) + (if x ∈ S then 1 else 0) +
-      (if x = a then T.card - S.card else 0)
-  have hdiff : A.filter (fun x ↦ x ∉ T) = A \ T := by
-    ext x; simp
-  have hkeep : A.filter (fun x ↦ x ∈ S) = S := by
-    ext x
-    exact mem_filter.trans ⟨fun h ↦ h.2, fun hx ↦ ⟨hSA hx, hx⟩⟩
-  have hpivot : A.filter (fun x ↦ x = a) = {a} := by
-    ext x
-    simp only [mem_filter, mem_singleton]
-    exact ⟨And.right, fun h ↦ ⟨h.symm ▸ ha, h⟩⟩
-  have hcount : ∑ x ∈ A, f x = A.card := by
-    simp only [f, sum_add_distrib]
-    rw [← sum_filter, ← sum_filter, ← sum_filter, hdiff, hkeep, hpivot]
-    simp only [sum_const, Nat.nsmul_eq_mul, mul_one, one_mul, card_singleton, card_sdiff_of_subset hTA]
-    have hTAcard := Finset.card_le_card hTA
+  have s := hs.trans (erase_subset _ _)
+  have t := ht.trans (erase_subset _ _)
+  let m (x : ZMod N) := (if x ∉ T then 1 else 0) + (if x ∈ S then 1 else 0) +
+    (if x = a then T.card - S.card else 0)
+  have total {G : Type} [AddCommMonoid G] (f : ZMod N → G) :
+      ∑ x ∈ A, m x • f x =
+        (∑ x ∈ A \ T, f x) + (∑ x ∈ S, f x) + (T.card - S.card) • f a := by
+    have keep : A.filter (· ∈ S) = S := by ext x; simp; grind
+    have rest : A.filter (· ∉ T) = A \ T := by ext x; simp
+    simp only [m, add_smul, ite_smul, one_smul, zero_smul, sum_add_distrib]
+    rw [← sum_filter, ← sum_filter, rest, keep, sum_ite_eq']
+    simp [ha]
+  have size : ∑ x ∈ A, m x = A.card := by
+    have h := total (fun _ => (1 : ℕ))
+    simp [card_sdiff_of_subset t] at h
+    have := card_le_card t
     omega
-  have habalance : (∑ x ∈ S, x) + ((T.card - S.card : ℕ) : ZMod N) * a =
-      ∑ x ∈ T, x := by
-    simp only [sum_sub_distrib, sum_const, nsmul_eq_mul] at hsum
-    rw [Nat.cast_sub hle]
-    linear_combination hsum
-  have hweight : ∑ x ∈ A, (f x : ZMod N) * x = ∑ x ∈ A, x := by
-    simp only [f, Nat.cast_add, add_mul, sum_add_distrib]
-    simp_rw [apply_ite ((↑) : ℕ → ZMod N), ite_mul, Nat.cast_zero, Nat.cast_one,
-      one_mul, zero_mul]
-    rw [← sum_filter, ← sum_filter, ← sum_filter, hdiff, hkeep, hpivot, sum_singleton,
-      add_assoc, habalance, sum_sdiff hTA]
+  have weight : ∑ x ∈ A, (m x : ZMod N) * x = ∑ x ∈ A, x := by
+    simp_rw [← nsmul_eq_mul]
+    rw [total (fun x => x), add_assoc, ← sum_sdiff t (f := fun x => x)]
+    simp only [sum_sub_distrib, sum_const, nsmul_eq_mul] at eq
+    rw [nsmul_eq_mul, Nat.cast_sub le]
+    linear_combination eq
+  have h := valid m size weight
   ext x
-  constructor
-  · intro hxS
-    by_contra hxT
-    have hx := valid f hcount hweight x (hSA hxS)
-    simp [f, hxS, hxT, (mem_erase.mp (hS hxS)).1] at hx
-  · intro hxT
-    by_contra hxS
-    have hx := valid f hcount hweight x (hTA hxT)
-    simp [f, hxS, hxT, (mem_erase.mp (hT hxT)).1] at hx
+  by_cases hx : x ∈ A.erase a
+  · have one := h x (mem_erase.mp hx).2
+    simp only [m, if_neg (mem_erase.mp hx).1] at one
+    grind
+  · exact iff_of_false (mt (@hs x) hx) (mt (@ht x) hx)
 
 private theorem normalizedSubsetsInjective {N : ℕ} {A : Finset (ZMod N)}
     (valid : IsValidMod A) {a : ZMod N} (ha : a ∈ A) :

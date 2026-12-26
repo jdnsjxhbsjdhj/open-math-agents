@@ -5,13 +5,12 @@ open Filter Asymptotics
 
 theorem OMA.solution : OMA.R_Green9_green_9_iii_R1.H1 := by
   rintro ⟨k, C, N₀, hk, hb⟩
-  have hkR : (0 : ℝ) < k := by exact_mod_cast hk
   refine ⟨1 / (k : ℝ), by positivity, ?_⟩
   refine Asymptotics.IsBigO.of_bound (C : ℝ) ?_
   rw [eventually_atTop]
   refine ⟨N₀, fun n hn => ?_⟩
-  set r : ℕ := (Finset.univ : Finset (𝔽₅ n)).maxAPFreeCard 4 with hr
-  set Y : ℝ := (5 : ℝ) ^ n with hY
+  set r := (Finset.univ : Finset (𝔽₅ n)).maxAPFreeCard 4
+  set Y := (5 : ℝ) ^ n with hY
   have hYp : 0 < Y := by positivity
   have hb' : (r : ℝ) ^ k * Y ≤ (C : ℝ) ^ k * Y ^ k := by
     rw [hY]; exact_mod_cast hb n hn
@@ -21,7 +20,7 @@ theorem OMA.solution : OMA.R_Green9_green_9_iii_R1.H1 := by
     nth_rewrite 2 [← Real.rpow_one Y]
     rw [← Real.rpow_add hYp, ← Real.rpow_natCast Y k]
     congr 1
-    rw [ha]; field_simp; try ring
+    rw [ha]; field_simp; ring
   have hroot : (r : ℝ) ≤ (C : ℝ) * Y ^ a := by
     by_contra h
     push_neg at h

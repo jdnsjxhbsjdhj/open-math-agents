@@ -24,17 +24,16 @@ private def carries (p : ℕ) : ℕ :=
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R1.H1 := by
   intro k _ hk
-  have initial := Dvd.intro_left _ (Nat.descFactorial_mul_descFactorial (n := witness)
-    (by omega : k + 1 ≤ 17))
-  refine ⟨witness, initial.trans ?_⟩
-  have covered : witness.descFactorial 17 ∣ primes.lcm (fun p => p ^ carries p) := by
+  refine ⟨witness, (Dvd.intro_left _ (Nat.descFactorial_mul_descFactorial
+    (n := witness) (by omega : k + 1 ≤ 17))).trans ?_⟩
+  have c : witness.descFactorial 17 ∣ primes.lcm (fun p => p ^ carries p) := by
     decide +kernel
-  have prime : ∀ p ∈ primes, p.Prime := by norm_num [primes]
-  refine covered.trans (lcm_dvd ?_)
+  have P : ∀ p ∈ primes, p.Prime := by norm_num [primes]
+  refine c.trans (lcm_dvd ?_)
   intro p hp
-  have hpPrime := prime p hp
-  have hlog : Nat.log p (witness + witness) < 56 :=
-    (Nat.log_anti_left (by decide : 1 < 2) hpPrime.two_le).trans_lt (by decide +kernel)
-  apply (hpPrime.pow_dvd_iff_le_factorization (Nat.centralBinom_ne_zero witness)).2
+  have q := P p hp
+  have h : Nat.log p (witness + witness) < 56 :=
+    (Nat.log_anti_left (by decide : 1 < 2) q.two_le).trans_lt (by decide +kernel)
+  apply (q.pow_dvd_iff_le_factorization (Nat.centralBinom_ne_zero witness)).2
   rw [Nat.centralBinom_eq_two_mul_choose, two_mul,
-    Nat.factorization_choose' hpPrime hlog, carries]
+    Nat.factorization_choose' q h, carries]

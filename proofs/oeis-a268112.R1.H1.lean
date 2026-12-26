@@ -67,9 +67,8 @@ theorem OMA.solution : OMA.R_oeis_a268112_R1.H1 := by
     · intro m hm
       obtain ⟨hm1, hmk⟩ := Finset.mem_Icc.mp hm
       refine Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨?_, ?_⟩, dvd_mul_right p m⟩
-      · exact Nat.le_mul_of_pos_left m hp.pos |>.trans' hm1
-      · calc p * m ≤ p * (k / p) := Nat.mul_le_mul_left p hmk
-          _ ≤ k := Nat.mul_div_le k p
+      · exact (Nat.le_mul_of_pos_left m hp.pos).trans' hm1
+      · exact (Nat.mul_le_mul_left p hmk).trans (Nat.mul_div_le k p)
     · intro m₁ _ m₂ _ hEq
       exact Nat.eq_of_mul_eq_mul_left hp.pos hEq
     · intro i hi
@@ -77,10 +76,10 @@ theorem OMA.solution : OMA.R_oeis_a268112_R1.H1 := by
       obtain ⟨h1, hk⟩ := Finset.mem_Icc.mp hIcc
       have hm1 : 1 ≤ m := by
         by_contra h0
-        have hm0 : m = 0 := by omega
-        subst hm0; simp at h1
-      have hmk : m ≤ k / p := (Nat.le_div_iff_mul_le hp.pos).mpr (by rwa [mul_comm])
-      exact ⟨m, Finset.mem_Icc.mpr ⟨hm1, hmk⟩, rfl⟩
+        have : m = 0 := by omega
+        subst this
+        simp at h1
+      exact ⟨m, Finset.mem_Icc.mpr ⟨hm1, (Nat.le_div_iff_mul_le hp.pos).mpr (by rwa [mul_comm])⟩, rfl⟩
     · intro m _
       push_cast
       ring
@@ -88,31 +87,17 @@ theorem OMA.solution : OMA.R_oeis_a268112_R1.H1 := by
   have hq_den : ¬ p ∣ q.den := not_dvd_den_sum hp sNdiv fun i hi => by
     obtain ⟨hIcc, hnd⟩ := Finset.mem_filter.mp hi
     exact ⟨(Finset.mem_Icc.mp hIcc).1, hnd⟩
-  have hEqQ : H k = ((1 : ℚ) / p) * H (k / p) + q := by
-    rw [hsplit, hdiv_eq]
-  -- Clear denominators into ℤ
+  have hEqQ : H k = ((1 : ℚ) / p) * H (k / p) + q := by rw [hsplit, hdiv_eq]
   have hp0 : (p : ℚ) ≠ 0 := by exact_mod_cast hp.ne_zero
-  have hd1 : ((H k).den : ℚ) ≠ 0 := by exact_mod_cast (H k).den_nz
-  have hd2 : ((H (k / p)).den : ℚ) ≠ 0 := by exact_mod_cast (H (k / p)).den_nz
-  have hd3 : (q.den : ℚ) ≠ 0 := by exact_mod_cast q.den_nz
-  have hZ_in_Q :
-      ((H k).num * (p : ℤ) * ((H (k / p)).den : ℤ) * (q.den : ℤ) : ℚ) =
-        (((H k).den : ℤ) * (q.den : ℤ) * (H (k / p)).num +
-          ((H k).den : ℤ) * (p : ℤ) * ((H (k / p)).den : ℤ) * q.num : ℚ) := by
-    have h1 := congrArg (fun x : ℚ => x * ((H k).den : ℚ) * (p : ℚ) * ((H (k / p)).den : ℚ) * (q.den : ℚ)) hEqQ
-    have hr1 : H k = ((H k).num : ℚ) / ((H k).den : ℚ) := (Rat.num_div_den (H k)).symm
-    have hr2 : H (k / p) = ((H (k / p)).num : ℚ) / ((H (k / p)).den : ℚ) :=
-      (Rat.num_div_den (H (k / p))).symm
-    have hr3 : q = (q.num : ℚ) / (q.den : ℚ) := (Rat.num_div_den q).symm
-    rw [hr1, hr2, hr3] at h1
-    push_cast
-    field_simp [hp0, hd1, hd2, hd3] at h1
-    linarith
-  have hZ :
-      (H k).num * (p : ℤ) * ((H (k / p)).den : ℤ) * (q.den : ℤ) =
-        ((H k).den : ℤ) * (q.den : ℤ) * (H (k / p)).num +
-          ((H k).den : ℤ) * (p : ℤ) * ((H (k / p)).den : ℤ) * q.num := by
-    exact_mod_cast hZ_in_Q
+  have hZ : (H k).num * (p : ℤ) * ((H (k / p)).den : ℤ) * (q.den : ℤ) =
+      ((H k).den : ℤ) * (q.den : ℤ) * (H (k / p)).num +
+        ((H k).den : ℤ) * (p : ℤ) * ((H (k / p)).den : ℤ) * q.num := by
+    rw [(Rat.num_div_den (H k)).symm, (Rat.num_div_den (H (k / p))).symm,
+      (Rat.num_div_den q).symm] at hEqQ
+    field_simp [hp0, (H k).den_nz, (H (k / p)).den_nz, q.den_nz] at hEqQ
+    push_cast at hEqQ ⊢
+    ring_nf at hEqQ ⊢
+    exact_mod_cast hEqQ
   have hdvd_prod : (p : ℤ) ∣ ((H k).den : ℤ) * (q.den : ℤ) * (H (k / p)).num := by
     have h_lhs : (p : ℤ) ∣ (H k).num * (p : ℤ) * ((H (k / p)).den : ℤ) * (q.den : ℤ) :=
       ⟨(H k).num * ((H (k / p)).den : ℤ) * (q.den : ℤ), by ring⟩
@@ -128,8 +113,7 @@ theorem OMA.solution : OMA.R_oeis_a268112_R1.H1 := by
     intro h
     have hnat : p ∣ (H k).den := Int.natCast_dvd_natCast.mp h
     have hnum_nat : p ∣ (H k).num.natAbs := Int.natCast_dvd.mp hdvd
-    have hcop := (H k).reduced
-    exact hp.not_dvd_one (hcop.gcd_eq_one ▸ Nat.dvd_gcd hnum_nat hnat)
+    exact hp.not_dvd_one ((H k).reduced.gcd_eq_one ▸ Nat.dvd_gcd hnum_nat hnat)
   have hnd_q : ¬ (p : ℤ) ∣ (q.den : ℤ) := fun h => hq_den (Int.natCast_dvd_natCast.mp h)
   rcases hpZ.dvd_or_dvd hdvd_prod with h12 | h3
   · rcases hpZ.dvd_or_dvd h12 with h1 | h2

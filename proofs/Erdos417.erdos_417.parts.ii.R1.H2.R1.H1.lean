@@ -16,19 +16,14 @@ theorem OMA.solution : OMA.R_Erdos417_erdos_417_parts_ii_R1_H2_R1.H1 := by
   rw [Metric.tendsto_atTop]
   intro ε hε
   obtain ⟨m, hm⟩ := exists_nat_one_div_lt hε
-  obtain ⟨N, hN1, hN⟩ := h (m + 1) (by omega)
+  obtain ⟨N, _, hN⟩ := h (m + 1) (by omega)
   refine ⟨N, fun x hx => ?_⟩
   have hx0 : (0 : ℝ) ≤ x := le_trans (by positivity) hx
   have hnN : N ≤ ⌊x⌋₊ := Nat.le_floor hx
   have key := hN ⌊x⌋₊ hnN
   have hD : D x = ↑((Finset.Icc 1 ⌊x⌋₊).image totient) := by
     ext k
-    simp only [D, Set.mem_image, Set.mem_setOf_eq, Finset.coe_image, Finset.coe_Icc, Set.mem_Icc]
-    constructor
-    · rintro ⟨a, ⟨h1, h2⟩, rfl⟩
-      exact ⟨a, ⟨h1, Nat.le_floor h2⟩, rfl⟩
-    · rintro ⟨a, ⟨h1, h2⟩, rfl⟩
-      exact ⟨a, ⟨h1, (Nat.le_floor_iff hx0).mp h2⟩, rfl⟩
+    simp [D, Nat.le_floor_iff hx0]
   have hsub : V x \ W x ⊆ ↑(((Finset.range (⌊x⌋₊ + 1)).filter (fun k => k ∈ range totient)) \
       ((Finset.Icc 1 (2 * ⌊x⌋₊)).image totient)) := by
     intro k hk

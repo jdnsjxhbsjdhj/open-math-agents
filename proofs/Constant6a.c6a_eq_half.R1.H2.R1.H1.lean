@@ -28,51 +28,48 @@ private lemma biUnion_mem_of_union_closed {A : Finset (Finset ℕ)}
 
 theorem OMA.solution : OMA.R_Constant6a_c6a_eq_half_R1_H2_R1.H1 := by
   intro A hAne hEmpty hcard hclosed
-  have hAne_empty : A.Nonempty := ⟨∅, hEmpty⟩
-  have hUmem : A.biUnion id ∈ A :=
-    biUnion_mem_of_union_closed hclosed A (Finset.Subset.refl A) hAne_empty
-  by_cases hle2 : A.card ≤ 2
-  · have hex : ∃ S ∈ A, S ≠ ∅ := by
-      by_contra hnone
+  have hU : A.biUnion id ∈ A :=
+    biUnion_mem_of_union_closed hclosed A (Finset.Subset.refl A) ⟨∅, hEmpty⟩
+  by_cases hle : A.card ≤ 2
+  · have ⟨S, hS, hSne⟩ : ∃ S ∈ A, S ≠ ∅ := by
+      by_contra h
       apply hAne
       ext X
       simp only [Finset.mem_singleton]
       constructor
       · intro hX
-        by_contra hXne
-        exact hnone ⟨X, hX, hXne⟩
+        by_contra hne
+        exact h ⟨X, hX, hne⟩
       · rintro rfl
         exact hEmpty
-    rcases hex with ⟨S, hSA, hSne⟩
-    rcases Finset.nonempty_iff_ne_empty.mpr hSne with ⟨i, hiS⟩
+    obtain ⟨i, hi⟩ := Finset.nonempty_iff_ne_empty.mpr hSne
     refine ⟨i, ?_⟩
-    have h1 : 1 ≤ (A.filter fun x => i ∈ x).card :=
-      Finset.card_pos.mpr ⟨S, Finset.mem_filter.mpr ⟨hSA, hiS⟩⟩
+    have hpos : 1 ≤ (A.filter fun x => i ∈ x).card :=
+      Finset.card_pos.mpr ⟨S, Finset.mem_filter.mpr ⟨hS, hi⟩⟩
     omega
-  · have hge3 : 3 ≤ A.card := by omega
-    set B := (A.erase ∅).erase (A.biUnion id)
-    have hBne : B.Nonempty := by
-      have hcard1 : A.card - 1 ≤ (A.erase ∅).card := by
+  · have hBne : ((A.erase ∅).erase (A.biUnion id)).Nonempty := by
+      apply Finset.card_pos.mp
+      have h1 : A.card - 1 ≤ (A.erase ∅).card := by
         rw [Finset.card_erase_of_mem hEmpty]
-      have hcard2 : (A.erase ∅).card - 1 ≤ B.card := Finset.pred_card_le_card_erase
-      have hpos : 0 < B.card := by omega
-      exact Finset.card_pos.mp hpos
-    rcases hBne with ⟨S, hSB⟩
-    have hSneU : S ≠ A.biUnion id := Finset.ne_of_mem_erase hSB
-    have hSe : S ∈ A.erase ∅ := Finset.mem_of_mem_erase hSB
-    have hSneEmpty : S ≠ ∅ := Finset.ne_of_mem_erase hSe
-    have hSA : S ∈ A := Finset.mem_of_mem_erase hSe
-    rcases Finset.nonempty_iff_ne_empty.mpr hSneEmpty with ⟨i, hiS⟩
-    have hiU : i ∈ A.biUnion id := Finset.mem_biUnion.mpr ⟨S, hSA, hiS⟩
+      have h2 : (A.erase ∅).card - 1 ≤ ((A.erase ∅).erase (A.biUnion id)).card :=
+        Finset.pred_card_le_card_erase
+      omega
+    obtain ⟨S, hS⟩ := hBne
+    have hSU : S ≠ A.biUnion id := Finset.ne_of_mem_erase hS
+    have hS' := Finset.mem_of_mem_erase hS
+    have hS0 : S ≠ ∅ := Finset.ne_of_mem_erase hS'
+    have hSA := Finset.mem_of_mem_erase hS'
+    obtain ⟨i, hi⟩ := Finset.nonempty_iff_ne_empty.mpr hS0
+    have hUi : i ∈ A.biUnion id := Finset.mem_biUnion.mpr ⟨S, hSA, hi⟩
     refine ⟨i, ?_⟩
     have hsub : ({S, A.biUnion id} : Finset (Finset ℕ)) ⊆ A.filter fun x => i ∈ x := by
       intro X hX
       simp only [Finset.mem_insert, Finset.mem_singleton] at hX
       rcases hX with rfl | rfl
-      · exact Finset.mem_filter.mpr ⟨hSA, hiS⟩
-      · exact Finset.mem_filter.mpr ⟨hUmem, hiU⟩
+      · exact Finset.mem_filter.mpr ⟨hSA, hi⟩
+      · exact Finset.mem_filter.mpr ⟨hU, hUi⟩
     have h2 : 2 ≤ (A.filter fun x => i ∈ x).card := by
       calc
-        2 = ({S, A.biUnion id} : Finset (Finset ℕ)).card := (Finset.card_pair hSneU).symm
-        _ ≤ (A.filter fun x => i ∈ x).card := Finset.card_le_card hsub
+        2 = ({S, A.biUnion id} : Finset (Finset ℕ)).card := (Finset.card_pair hSU).symm
+        _ ≤ _ := Finset.card_le_card hsub
     omega

@@ -61,20 +61,11 @@ private lemma checkAll_ok : checkBlock checkQ 341 8 = true := by decide +kernel
 
 theorem OMA.solution : OMA.R_CollatzConjecture_collatz_conjecture_R1_H2_R1_H3_R2_H3_R1_H3_R1_H3_R1.H1 := by
   intro n hlo hhi h1024 _
-  have hq : checkQ (n / 1024) = true :=
-    checkBlock_sound 8 341 (n / 1024) checkAll_ok (by omega) (by omega)
-  have hr := List.all_eq_true.mp hq (n % 1024) h1024
-  have hdiv : 1024 * (n / 1024) + n % 1024 = n := Nat.div_add_mod n 1024
+  have hr := List.all_eq_true.mp
+    (checkBlock_sound 8 341 (n / 1024) checkAll_ok (by omega) (by omega))
+    (n % 1024) h1024
   dsimp only at hr
-  rw [hdiv] at hr
-  have h1 : Nat.blt n 350000 = false := by
-    cases hc : Nat.blt n 350000
-    · rfl
-    · have := Nat.blt_eq.mp hc; omega
-  have h2 : Nat.ble 600000 n = false := by
-    cases hc : Nat.ble 600000 n
-    · rfl
-    · have := Nat.ble_eq.mp hc; omega
-  rw [h1, h2] at hr
-  simp only [Bool.false_or, Bool.false_eq_true, ↓reduceIte] at hr
-  exact dropsBelow_sound n 290 n hr
+  rw [Nat.div_add_mod n 1024] at hr
+  exact dropsBelow_sound n 290 n (by
+    simpa [Nat.blt_eq, Nat.ble_eq, show ¬ n < 350000 by omega,
+      show ¬ 600000 ≤ n by omega] using hr)

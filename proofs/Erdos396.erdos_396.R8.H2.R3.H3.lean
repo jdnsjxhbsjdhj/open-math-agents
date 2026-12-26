@@ -6,10 +6,8 @@ open Finset
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R8_H2_R3.H3 := by
   intro k n p hp hkn
   constructor
-  · have hdesc_eq : Nat.descFactorial n (k + 1) = (k + 1).factorial * Nat.choose n (k + 1) :=
-      Nat.descFactorial_eq_factorial_mul_choose n (k + 1)
-    have hch_ne : Nat.choose n (k + 1) ≠ 0 := (Nat.choose_pos (by omega)).ne'
-    rw [hdesc_eq, Nat.factorization_mul (Nat.factorial_ne_zero _) hch_ne]
+  · rw [Nat.descFactorial_eq_factorial_mul_choose n (k + 1),
+      Nat.factorization_mul (Nat.factorial_ne_zero _) ((Nat.choose_pos (by omega)).ne')]
     rfl
   · intro h2kp m hle
     have hkp : k + 1 < p := by have := hp.two_le; omega

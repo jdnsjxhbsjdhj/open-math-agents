@@ -66,16 +66,13 @@ end OMA.Rank33
 open OMA.Rank33 Equiv.Perm in
 theorem OMA.solution : type_of% @Arxiv.«2605.12342».conjecture_1.variants.rank_3_3 := by
   intro u v
-  rcases s u with hue | huo <;> rcases s v with hve | hvo
+  rcases s u with hu | hu <;> rcases s v with hv | hv
   · obtain ⟨b, hb⟩ := X
-    refine P F u v hue hve ⟨b, m.mpr (hb.1.trans hb.2.symm)⟩ ?_
+    apply P F u v hu hv ⟨b, m.mpr (hb.1.trans hb.2.symm)⟩
     intro he
-    have he' : E b := he
-    exact (by decide : (1 : ℤˣ) ≠ -1) (he'.1.symm.trans hb.1)
-  · exact K v.val u.val hvo hue u v (by simp [t]) (by simp [t])
-  · exact K u.val v.val huo hve u v (by simp [t]) (by simp [t])
+    exact (by decide : (1 : ℤˣ) ≠ -1) (he.1.symm.trans hb.1)
+  · apply K _ _ hv hu <;> simp [t]
+  · apply K _ _ hu hv <;> simp [t]
   · have ha : E (u.val * v.val) := by
-      simp [E, Equiv.Perm.sign_mul, huo.1, huo.2, hvo.1, hvo.2]
-    have h : u.val * (u.val * v.val) = v.val := by
-      rw [← mul_assoc, q _ huo, one_mul]
-    exact K u.val (u.val * v.val) huo ha u v (by simp [t]) (by simp [t, h])
+      simp [E, Equiv.Perm.sign_mul, hu.1, hu.2, hv.1, hv.2]
+    apply K u.val (u.val * v.val) hu ha <;> simp [t, ← mul_assoc, q _ hu]

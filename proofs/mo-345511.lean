@@ -1,32 +1,11 @@
 import OMAStatements.S_mo_345511
-import Mathlib
+-- The kernel of the action is open because it is the preimage of {id} under the continuous map G → (X → X)
+-- into a finite, hence discrete, function space. Two stages are refined by their intersection.
 open OMA.S_mo_345511
- theorem OMA.solution : type_of% @OMA.S_mo_345511.main := by
-  intro G X _ _ _ _ _ _ _ _ _ x
-  let ρ := MulAction.toPermHom G X
-  have hopen : IsOpen (ρ.ker : Set G) := by
-    have he : (ρ.ker : Set G) = ⋂ y : X, {g : G | g • y = y} := by
-      ext g
-      simp only [Set.mem_iInter, Set.mem_setOf_eq, SetLike.mem_coe, MonoidHom.mem_ker]
-      exact Equiv.ext_iff
-    rw [he]
-    apply isOpen_iInter_of_finite
-    intro y
-    exact (isOpen_discrete ({y} : Set X)).preimage (continuous_id.smul continuous_const)
-  let S : Stage G := ⟨ρ.ker, inferInstance, hopen, Finite.of_injective _ (QuotientGroup.kerLift_injective ρ)⟩
-  constructor
-  · refine ⟨S, ⟨⟨fun q => QuotientGroup.kerLift ρ q x, ?_, ?_⟩⟩⟩
-    · simp [S, ρ]
-    · intro g a
-      simp [S, ρ, mul_smul]
-  · intro A B f h
-    let N := A.N ⊓ B.N
-    haveI := A.normal
-    haveI := B.normal
-    haveI : Finite (G ⧸ A.N) := A.finite
-    haveI : Finite (G ⧸ B.N) := B.finite
-    haveI : A.N.FiniteIndex := Subgroup.finiteIndex_of_finite_quotient
-    haveI : B.N.FiniteIndex := Subgroup.finiteIndex_of_finite_quotient
-    refine ⟨⟨N, inferInstance, A.opened.inter B.opened, inferInstance⟩, inf_le_left, inf_le_right, ?_⟩
-    intro a
-    simpa [mul_one, f.property.1, h.property.1] using (f.property.2 a 1).trans ((congrArg (a • ·) (f.property.1.trans h.property.1.symm)).trans (h.property.2 a 1).symm)
+theorem OMA.solution : type_of% @OMA.S_mo_345511.main :=
+  fun G X _ _ _ _ _ _ _ _ _ x ↦ ⟨⟨⟨(MulAction.toPermHom G X).ker, inferInstance, by
+    convert (isOpen_discrete {id}).preimage (f := (· • · : G → X → X)) (by fun_prop)
+    ext; simp [funext_iff, Equiv.ext_iff], inferInstance⟩, (QuotientGroup.kerLift _ · x), one_smul _ _, (mul_smul · · _)⟩,
+    fun ⟨S, _, s, _⟩ ⟨T, _, t, _⟩ f h ↦ ⟨⟨S ⊓ T, inferInstance, s.inter t, by
+      have := @Subgroup.finiteIndex_of_finite_quotient G
+      infer_instance⟩, by simp, by simp, fun a ↦ by rw [← mul_one a, f.2.2, h.2.2, f.2.1, h.2.1]⟩⟩

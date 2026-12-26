@@ -55,19 +55,11 @@ end OMA.A347865H1
 theorem OMA.solution : OMA.R_oeis_a347865_R1.H1 := by
   intro p hp hmod
   have := Fact.mk hp
-  have hp2 : p ≠ 2 := by
-    rintro rfl
-    omega
+  have hp2 : p ≠ 2 := by omega
   obtain ⟨r, hr⟩ := (ZMod.exists_sq_eq_neg_two_iff hp2).mpr hmod
   obtain ⟨x, y, hnz, hx, hy, k, hk⟩ := OMA.A347865H1.thue p r hr.symm
   have hpos : 0 < x ^ 2 + 2 * y ^ 2 := by
-    rcases hnz with h | h
-    · have := pow_pos (abs_pos.mpr h) 2
-      rw [sq_abs] at this
-      nlinarith [sq_nonneg y]
-    · have := pow_pos (abs_pos.mpr h) 2
-      rw [sq_abs] at this
-      nlinarith [sq_nonneg x]
+    rcases hnz with h | h <;> positivity
   have hp0 : (0 : ℤ) < p := by exact_mod_cast hp.pos
   have hk1 : 0 < k := by
     by_contra hk0

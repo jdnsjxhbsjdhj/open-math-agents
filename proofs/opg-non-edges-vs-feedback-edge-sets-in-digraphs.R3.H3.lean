@@ -8,9 +8,7 @@ open OMA.S_opg_non_edges_vs_feedback_edge_sets_in_digraphs
   OMA.R_opg_non_edges_vs_feedback_edge_sets_in_digraphs_R3 in
 theorem OMA.solution : OMA.R_opg_non_edges_vs_feedback_edge_sets_in_digraphs_R3.H3 := by
   intro V _ _ G _ hcyc hzero
-  refine ⟨∅, ?_, ?_, by simp⟩
-  · intro p hp
-    exact absurd hp (Finset.notMem_empty p)
-  · intro m c hc
-    apply tournament_acyclic G hcyc hzero m c
-    exact ⟨hc.1, hc.2.1, fun i => (hc.2.2 i).1⟩
+  refine ⟨∅, by simp, ?_, by simp⟩
+  intro m c hc
+  exact tournament_acyclic G hcyc hzero m c
+    ⟨hc.1, hc.2.1, fun i => (hc.2.2 i).1⟩

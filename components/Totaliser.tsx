@@ -1,8 +1,9 @@
+import { ta, tr, tx } from "@/lib/i18n";
+
 // Catalogue activity from the same source as the front-page counters.
-const fmt = (n: number) => n.toLocaleString("en-US");
 const MILESTONES = [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000];
 
-export default function Totaliser({ total, solved, inProgress, openSolved }: { total: number; solved: number; inProgress: number; openSolved: number }) {
+export default function Totaliser({ total, solved, inProgress }: { total: number; solved: number; inProgress: number }) {
   const busy = Math.min(inProgress, Math.max(0, total - solved));
   const remaining = Math.max(0, total - solved - busy);
   const pct = (n: number) => (total ? (100 * n) / total : 0);
@@ -11,24 +12,23 @@ export default function Totaliser({ total, solved, inProgress, openSolved }: { t
   const toNext = Math.max(0, next - solved);
   const stepPct = next > prev ? Math.round((100 * (solved - prev)) / (next - prev)) : 100;
   return (
-    <section className="wrap totaliser" aria-label="Progress against the goal">
+    <section className="wrap totaliser" {...ta("aria-label", "Progress against the goal")}>
       <div className="tot-card">
       <div className="tot-head">
-        <h2>Lean accepted results for {fmt(solved)} of {fmt(total)} problems</h2>
+        <h2 {...tx("Lean accepted results for {n} of {total} problems", { n: solved, total })} />
         <span className="tot-pct">{pct(solved) < 1 ? pct(solved).toFixed(2) : pct(solved).toFixed(1)}%</span>
       </div>
       <div className="tot-bar" aria-hidden="true">
         <span className="tot-solved" style={{ width: `${pct(solved)}%` }} />
         <span className="tot-busy" style={{ width: `${pct(busy)}%` }} />
       </div>
+      {/* (the accepted results are in the heading above, the confirmed solutions in the figures at the top of the page) */}
       <div className="tot-legend">
-        <span><i className="tot-solved" /> {fmt(solved)} accepted</span>
-        <span><i className="tot-busy" /> {fmt(busy)} active (est.)</span>
-        <span><i className="tot-rest" /> {fmt(remaining)} other problems</span>
-        <span className="tot-open">{fmt(openSolved)} open problems confirmed solved</span>
+        <span><i className="tot-busy" /> <span {...tx("{n} active (est.)", { n: busy })} /></span>
+        <span><i className="tot-rest" /> <span {...tx("{n} other problems", { n: remaining })} /></span>
       </div>
       <div className="tot-next">
-        <span>Next milestone: <b>{fmt(next)}</b>, {fmt(toNext)} to go</span>
+        <span {...tr("Next milestone: <b>{next}</b>, {n} to go", {}, { next, n: toNext })} />
         <span className="tot-mini" aria-hidden="true"><span style={{ width: `${stepPct}%` }} /></span>
       </div>
       </div>

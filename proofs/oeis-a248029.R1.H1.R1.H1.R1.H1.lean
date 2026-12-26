@@ -3,8 +3,6 @@ import Mathlib
 -- Step oeis-a248029.R1.H1.R1.H1.R1.H1
 -- Credit: @lennyRug
 theorem OMA.solution : OMA.R_oeis_a248029_R1_H1_R1_H1_R1.H1 := by
-  show ∀ n : ℕ, 1 < n → Odd n → Odd (∑ d ∈ n.divisors, d) →
-    ∀ p ∈ n.primeFactors, Even (n.factorization p)
   intro n hn hodd hs p hp
   have hpp := Nat.prime_of_mem_primeFactors hp
   have hpn := Nat.dvd_of_mem_primeFactors hp

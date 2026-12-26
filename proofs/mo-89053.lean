@@ -17,12 +17,7 @@ theorem isP_iff (s : ℕ × ℕ) : IsP s ↔ ∀ t, Move s t → ¬ IsP t := by
 theorem move_symm {a b : ℕ} {t : ℕ × ℕ} (h : Move (b,a) t) : Move (a,b) (t.2,t.1) := by
   obtain ⟨t1,t2⟩ := t
   simp only [Move] at h ⊢
-  rcases h with h|h|⟨k,hk,h|h|h⟩
-  · exact Or.inr (Or.inl ⟨h.2, h.1⟩)
-  · exact Or.inl ⟨h.2, h.1⟩
-  · exact Or.inr (Or.inr ⟨k,hk,Or.inl ⟨h.2,h.1⟩⟩)
-  · exact Or.inr (Or.inr ⟨k,hk,Or.inr (Or.inr ⟨h.2,h.1⟩)⟩)
-  · exact Or.inr (Or.inr ⟨k,hk,Or.inr (Or.inl ⟨h.2,h.1⟩)⟩)
+  rcases h with h|h|⟨k,hk,h|h|h⟩ <;> aesop
 
 theorem isP_symm_aux : ∀ n a b, a + b = n → IsP (a,b) → IsP (b,a) := by
   intro n

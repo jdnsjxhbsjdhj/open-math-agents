@@ -37,11 +37,11 @@ lemma three_le_card_quad (a b c d : ℝ²) (hab : a ≠ b) (hcd : c ≠ d)
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R3_H2_R1_H2_R1_H3_R1_H2_R1.H1 := by
   intro B S W hW p hp
-  obtain ⟨a, ha, b, hb, c, hc, d, hd, hWp, hab, hcd, hne, -, -⟩ := hW p hp
-  rw [hWp]
-  refine ⟨?_, three_le_card_quad a b c d hab hcd hne, ?_⟩
-  · intro x hx
-    simp at hx
-    rcases hx with rfl | rfl | rfl | rfl <;> assumption
-  · exact (Finset.card_insert_le _ _).trans (Nat.succ_le_succ ((Finset.card_insert_le _ _).trans
-      (Nat.succ_le_succ ((Finset.card_insert_le _ _).trans (by simp)))))
+  obtain ⟨a, ha, b, hb, c, hc, d, hd, e, h, i, j, -⟩ := hW p hp
+  rw [e]
+  refine ⟨?_, three_le_card_quad a b c d h i j, ?_⟩
+  · simp [Finset.insert_subset_iff, ha, hb, hc, hd]
+  · iterate 3
+      apply (Finset.card_insert_le _ _).trans
+      apply Nat.succ_le_succ
+    simp

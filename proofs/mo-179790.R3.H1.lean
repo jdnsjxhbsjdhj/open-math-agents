@@ -72,52 +72,38 @@ theorem OMA.solution : OMA.R_mo_179790_R3.H1 := by
   by_contra hNoLUB
   let A : Set P := {x : P | x ∉ upperBounds s}
   let B : Set P := upperBounds s
+  have hnot_upper (x : P) (hx : x ∉ upperBounds s) : ∃ y ∈ s, ¬ y ≤ x := by
+    by_contra hall
+    apply hx
+    intro y hy
+    by_contra h
+    exact hall ⟨y, hy, h⟩
+  have hstrict {x y : P} (h : ¬ y ≤ x) : x < y := by
+    rcases hTot.total x y with hxy | hyx
+    · exact lt_of_le_of_ne hxy (fun e => h (e ▸ le_rfl))
+    · exact False.elim (h hyx)
   have hAB : ∀ a ∈ A, ∀ b ∈ B, a < b := by
     intro a ha b hb
-    have hnot : ∃ y ∈ s, ¬ (y ≤ a) := by
-      by_contra hall
-      apply ha
-      intro y hy
-      by_contra hya
-      exact hall ⟨y, hy, hya⟩
-    obtain ⟨y, hys, hya⟩ := hnot
-    have hay : a < y := by
-      rcases hTot.total a y with hay | hya'
-      · exact lt_of_le_of_ne hay (fun h => hya (h ▸ le_rfl))
-      · exact False.elim (hya hya')
-    exact lt_of_lt_of_le hay (hb hys)
+    obtain ⟨y, hys, hya⟩ := hnot_upper a ha
+    exact lt_of_lt_of_le (hstrict hya) (hb hys)
   have hA_no_max : ∀ a : A, ∃ a' : A, a < a' := by
     intro ⟨a, ha⟩
-    have hnot : ∃ y ∈ s, ¬ (y ≤ a) := by
-      by_contra hall
-      apply ha
-      intro y hy
-      by_contra hya
-      exact hall ⟨y, hy, hya⟩
-    obtain ⟨y, hys, hya⟩ := hnot
-    have hay : a < y := by
-      rcases hTot.total a y with hay | hya'
-      · exact lt_of_le_of_ne hay (fun h => hya (h ▸ le_rfl))
-      · exact False.elim (hya hya')
+    obtain ⟨y, hys, hya⟩ := hnot_upper a ha
     have hyA : y ∈ A := by
       intro hyB
       apply hNoLUB
       exact ⟨y, hyB, fun z hz => hz hys⟩
-    exact ⟨⟨y, hyA⟩, hay⟩
+    exact ⟨⟨y, hyA⟩, hstrict hya⟩
   have hB_no_min : ∀ b : B, ∃ b' : B, b' < b := by
     intro ⟨b, hb⟩
-    have hnot : ∃ b' ∈ upperBounds s, ¬ (b ≤ b') := by
+    have hnot : ∃ b' ∈ upperBounds s, ¬ b ≤ b' := by
       by_contra hall
       apply hNoLUB
       refine ⟨b, hb, fun b' hb' => ?_⟩
       by_contra hbb'
       exact hall ⟨b', hb', hbb'⟩
     obtain ⟨b', hb'B, hbb'⟩ := hnot
-    have hb'b : b' < b := by
-      rcases hTot.total b' b with hb'b | hbb''
-      · exact lt_of_le_of_ne hb'b (fun h => hbb' (h ▸ le_rfl))
-      · exact False.elim (hbb' hbb'')
-    exact ⟨⟨b', hb'B⟩, hb'b⟩
+    exact ⟨⟨b', hb'B⟩, hstrict hbb'⟩
   have hTotA : ∀ a₁ a₂ : A, a₁ ≤ a₂ ∨ a₂ ≤ a₁ := fun a₁ a₂ => hTot.total a₁.1 a₂.1
   have hTotB : ∀ b₁ b₂ : B, b₁ ≤ b₂ ∨ b₂ ≤ b₁ := fun b₁ b₂ => hTot.total b₁.1 b₂.1
   obtain ⟨fA, hfA⟩ := exists_strict_inc_monotone_of_no_max hTotA hA_no_max

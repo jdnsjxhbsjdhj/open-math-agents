@@ -18,25 +18,21 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R40_H2_R3_H1_R1_H
       (Real.summable_one_div_nat_pow.mpr (by norm_num : 1 < 2))).mul_left _
   refine Summable.of_nonneg_of_le (fun j => (Real.exp_pos _).le) (fun j => ?_) hs
   have hx1 : (1 : ℝ) ≤ ((j + 1 : ℕ) : ℝ) := by push_cast; linarith [(Nat.cast_nonneg j : (0 : ℝ) ≤ j)]
-  have hx0 : (0 : ℝ) < ((j + 1 : ℕ) : ℝ) := by linarith
   have hy : 0 ≤ c * ((j + 1 : ℕ) : ℝ) ^ ε := by positivity
   have h1 := Real.pow_div_factorial_le_exp _ hy n
   have h2 : ((j + 1 : ℕ) : ℝ) ^ (2 : ℝ) ≤ ((j + 1 : ℕ) : ℝ) ^ ((n : ℝ) * ε) :=
     Real.rpow_le_rpow_of_exponent_le hx1 hnε
   have h3 : (((j + 1 : ℕ) : ℝ) ^ ε) ^ n = ((j + 1 : ℕ) : ℝ) ^ ((n : ℝ) * ε) := by
-    rw [← Real.rpow_natCast, ← Real.rpow_mul hx0.le, mul_comm]
+    rw [← Real.rpow_natCast, ← Real.rpow_mul (by positivity), mul_comm]
   have h4 : ((j + 1 : ℕ) : ℝ) ^ (2 : ℝ) = ((j + 1 : ℕ) : ℝ) ^ (2 : ℕ) := by
     exact Real.rpow_two _
-  have hc' : 0 < c ^ n := by positivity
-  have hf : (0 : ℝ) < n.factorial := by exact_mod_cast Nat.factorial_pos n
-  have hpos : 0 < (c * ((j + 1 : ℕ) : ℝ) ^ ε) ^ n / n.factorial := by positivity
   rw [neg_mul, Real.exp_neg]
   calc (Real.exp (c * ((j + 1 : ℕ) : ℝ) ^ ε))⁻¹
-      ≤ ((c * ((j + 1 : ℕ) : ℝ) ^ ε) ^ n / n.factorial)⁻¹ := inv_anti₀ hpos h1
+      ≤ ((c * ((j + 1 : ℕ) : ℝ) ^ ε) ^ n / n.factorial)⁻¹ := inv_anti₀ (by positivity) h1
     _ = n.factorial / (c ^ n * ((j + 1 : ℕ) : ℝ) ^ ((n : ℝ) * ε)) := by
         rw [mul_pow, h3, inv_div]
     _ ≤ n.factorial / (c ^ n * ((j + 1 : ℕ) : ℝ) ^ (2 : ℕ)) := by
-        apply div_le_div_of_nonneg_left hf.le (by positivity)
-        exact mul_le_mul_of_nonneg_left (h4 ▸ h2) hc'.le
+        apply div_le_div_of_nonneg_left (by exact_mod_cast (Nat.factorial_pos n).le) (by positivity)
+        exact mul_le_mul_of_nonneg_left (h4 ▸ h2) (by positivity)
     _ = ((n.factorial : ℝ) / c ^ n) * (1 / ((j + 1 : ℕ) : ℝ) ^ 2) := by
         field_simp

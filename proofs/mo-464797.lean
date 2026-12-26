@@ -1,23 +1,22 @@
 import OMAStatements.S_mo_464797
 
-/-!
-# Counterexample to orthogonal decomposition of L^2(ℝ, 𝒮)
+-- Credit: @CydeWeys, original Lean proof in #110186.
+-- Source: https://mathoverflow.net/a/466059 by an_ordinary_mathematician.
 
-Disproves `OMA.S_mo_464797.main` following https://mathoverflow.net/questions/464797.
-Construct an orthonormal basis `{e_n}_{n ≥ 0}` of `L^2(ℝ)` extending `{1_{[k, k+1)}}_{k ≥ 0}`,
-and define `G(λ) = 1_{[1, 2]}(λ) · rankOne(e_0^λ, e_1^λ)`. Then `G ≠ 0`, while for every `n ≥ 0`
-and `F ∈ H_n`, `⟪G(λ), F(λ)⟫_{HS} = f(λ) ⟪e_n^λ, e_1^λ⟫ ⟪e_0^λ, e_n^λ⟫ = 0` a.e., so
-`⟪G, F⟫ = 0` and hence `G ∉ closure (⨆ n, H_n)`.
+/-!
+# The scaled diagonal projections do not span the operator-valued L² space
+
+As in the source answer, test against an off-diagonal rank-one operator at each
+nonzero parameter. This pointwise orthogonality passes to L² limits along an
+almost everywhere convergent subsequence. It suffices to test density on the
+countably many constant matrix units restricted to [1, 2], so no measurability
+of the varying off-diagonal operator is needed.
 -/
 
 noncomputable section
 
 open MeasureTheory Complex Filter OMA.S_mo_464797
 open scoped InnerProductSpace ENNReal Topology
-
-private lemma hsOp_ext {e : HilbertBasis ℕ ℂ L2R} {S T : HSOp e} (h : S.toCLM = T.toCLM) :
-    S = T := by
-  cases S; cases T; simp only at h; subst h; rfl
 
 private lemma inner_HSOp_eq (e : HilbertBasis ℕ ℂ L2R) (S T : HSOp e) :
     inner ℂ S T = ∑' n : ℕ, inner ℂ (S.toCLM (e n)) (T.toCLM (e n)) := rfl
@@ -104,34 +103,6 @@ private lemma inner_rankOneOp (e : HilbertBasis ℕ ℂ L2R) (x₁ y₁ x₂ y�
     ring
   rw [h, tsum_mul_right, e.tsum_inner_mul_inner]
 
-private lemma norm_rankOneOp (e : HilbertBasis ℕ ℂ L2R) (x y : L2R) :
-    ‖rankOneOp e x y‖ = ‖y‖ * ‖x‖ := by
-  have hre (z : L2R) : (inner ℂ z z).re = ‖z‖ ^ 2 := by
-    simpa using (InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ) z).symm
-  have him (z : L2R) : (inner ℂ z z).im = 0 := by
-    have hc := Complex.ext_iff.mp (inner_conj_symm (𝕜 := ℂ) z z)
-    simp only [Complex.conj_im] at hc
-    linarith
-  have hsq : ‖rankOneOp e x y‖ ^ 2 = (‖y‖ * ‖x‖) ^ 2 := by
-    have h1 : ‖rankOneOp e x y‖ ^ 2 = (inner ℂ (rankOneOp e x y) (rankOneOp e x y)).re :=
-      InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ) (rankOneOp e x y)
-    rw [h1, inner_rankOneOp, Complex.mul_re, hre y, hre x, him y, him x]
-    ring
-  exact (sq_eq_sq₀ (norm_nonneg _) (mul_nonneg (norm_nonneg _) (norm_nonneg _))).mp hsq
-
-private lemma rankOneOp_sub (e : HilbertBasis ℕ ℂ L2R) (x₁ y₁ x₂ y₂ : L2R) :
-    rankOneOp e x₁ y₁ - rankOneOp e x₂ y₂ =
-      rankOneOp e (x₁ - x₂) y₁ + rankOneOp e x₂ (y₁ - y₂) := by
-  refine hsOp_ext (ContinuousLinearMap.ext fun z => ?_)
-  have hl : (rankOneOp e x₁ y₁ - rankOneOp e x₂ y₂).toCLM z =
-      InnerProductSpace.rankOne ℂ x₁ y₁ z - InnerProductSpace.rankOne ℂ x₂ y₂ z := by
-    rw [sub_eq_add_neg, sub_eq_add_neg]; rfl
-  have hr : (rankOneOp e (x₁ - x₂) y₁ + rankOneOp e x₂ (y₁ - y₂)).toCLM z =
-      InnerProductSpace.rankOne ℂ (x₁ - x₂) y₁ z + InnerProductSpace.rankOne ℂ x₂ (y₁ - y₂) z := rfl
-  rw [hl, hr]
-  simp only [InnerProductSpace.rankOne_apply, inner_sub_left, smul_sub, sub_smul]
-  abel
-
 private lemma l2_secondCountable : SecondCountableTopology L2R := by
   have : Fact (1 ≤ (2 : ℝ≥0∞)) := ⟨by norm_num⟩
   have : Fact ((2 : ℝ≥0∞) ≠ ⊤) := ⟨by norm_num⟩
@@ -177,20 +148,7 @@ private lemma orthonormal_unitIco :
         Real.volume_Ico]
       have hsub : ((m + 1 : ℕ) : ℝ) - (m : ℝ) = 1 := by push_cast; ring
       rw [hsub, ENNReal.ofReal_one, ENNReal.toReal_one, Real.one_rpow, one_mul]
-    have hsq : (inner ℂ (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ))
-        (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ))).re = 1 := by
-      have hnsq : ‖icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ)‖ ^ 2 =
-          (inner ℂ (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ))
-            (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ))).re :=
-        InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ) _
-      rw [← hnsq, hnorm, one_pow]
-    have him : (inner ℂ (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ))
-        (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ))).im = 0 := by
-      have hc := Complex.ext_iff.mp (inner_conj_symm (𝕜 := ℂ)
-        (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ)) (icoLp (m : ℝ) ((m + 1 : ℕ) : ℝ)))
-      simp only [Complex.conj_im] at hc
-      linarith
-    exact Complex.ext hsq him
+    exact inner_self_eq_one_of_norm_eq_one hnorm
   · rw [L2.inner_def]
     refine integral_eq_zero_of_ae ?_
     filter_upwards [indicatorConstLp_coeFn (p := 2) (μ := volume)
@@ -214,291 +172,105 @@ private lemma orthonormal_unitIco :
       rw [Set.indicator_of_notMem hx2, inner_zero_right]
     · rw [Set.indicator_of_notMem hx1, inner_zero_left]
 
-private lemma scaleVec_icoLp {lam : ℝ} (hlam : 0 < lam) (a b : ℝ) :
-    scaleVec lam (icoLp a b) = (Real.sqrt lam : ℂ) • icoLp (a / lam) (b / lam) := by
-  unfold scaleVec
-  rw [dif_neg hlam.ne']
-  apply Lp.ext
-  refine (MemLp.coeFn_toLp _).trans ?_
-  refine EventuallyEq.trans ?_ (Lp.coeFn_smul _ _).symm
-  have hq : Measure.QuasiMeasurePreserving (fun x : ℝ => lam * x) volume volume :=
-    ⟨measurable_const_mul lam, by rw [map_mul_left_vol hlam.ne']; exact Measure.smul_absolutelyContinuous⟩
-  have hae1 : (fun x : ℝ => (icoLp a b) (lam * x)) =ᵐ[volume]
-      fun x => (Set.Ico a b).indicator (fun _ => (1 : ℂ)) (lam * x) :=
-    hq.ae indicatorConstLp_coeFn
-  have hae2 : (icoLp (a / lam) (b / lam) : ℝ → ℂ) =ᵐ[volume]
-      (Set.Ico (a / lam) (b / lam)).indicator (fun _ => (1 : ℂ)) :=
-    indicatorConstLp_coeFn
-  filter_upwards [hae1, hae2] with x hx1 hx2
-  show ((Real.sqrt |lam| : ℝ) : ℂ) * (icoLp a b) (lam * x) =
-    (Real.sqrt lam : ℂ) * (icoLp (a / lam) (b / lam)) x
-  rw [hx1, hx2, abs_of_pos hlam]
-  have heq : lam * x ∈ Set.Ico a b ↔ x ∈ Set.Ico (a / lam) (b / lam) := by
-    simp only [Set.mem_Ico, div_le_iff₀ hlam, lt_div_iff₀ hlam, mul_comm x lam]
-  by_cases hx : x ∈ Set.Ico (a / lam) (b / lam)
-  · rw [Set.indicator_of_mem (heq.mpr hx), Set.indicator_of_mem hx]
-  · rw [Set.indicator_of_notMem (mt heq.mp hx), Set.indicator_of_notMem hx]
-
-private lemma norm_sub_icoLp_le (a₁ b₁ a₂ b₂ : ℝ) :
-    ‖icoLp a₁ b₁ - icoLp a₂ b₂‖ ≤ Real.sqrt (|a₁ - a₂| + |b₁ - b₂|) := by
-  let s : Set ℝ := Set.Ico (min a₁ a₂) (max a₁ a₂) ∪ Set.Ico (min b₁ b₂) (max b₁ b₂)
-  have hs : MeasurableSet s := measurableSet_Ico.union measurableSet_Ico
-  have hvol : volume s ≤ ENNReal.ofReal (|a₁ - a₂| + |b₁ - b₂|) := by
-    calc
-      volume s ≤ volume (Set.Ico (min a₁ a₂) (max a₁ a₂)) +
-          volume (Set.Ico (min b₁ b₂) (max b₁ b₂)) := measure_union_le _ _
-      _ = ENNReal.ofReal (max a₁ a₂ - min a₁ a₂) + ENNReal.ofReal (max b₁ b₂ - min b₁ b₂) := by
-          rw [Real.volume_Ico, Real.volume_Ico]
-      _ = ENNReal.ofReal |a₁ - a₂| + ENNReal.ofReal |b₁ - b₂| := by
-          have hmax (u v : ℝ) : max u v - min u v = |u - v| := by
-            rcases le_total u v with huv | huv
-            · rw [max_eq_right huv, min_eq_left huv, abs_of_nonpos (sub_nonpos.mpr huv), neg_sub]
-            · rw [max_eq_left huv, min_eq_right huv, abs_of_nonneg (sub_nonneg.mpr huv)]
-          rw [hmax a₁ a₂, hmax b₁ b₂]
-      _ = ENNReal.ofReal (|a₁ - a₂| + |b₁ - b₂|) :=
-          (ENNReal.ofReal_add (abs_nonneg _) (abs_nonneg _)).symm
-  have hsfin : volume s < ⊤ := hvol.trans_lt ENNReal.ofReal_lt_top
-  let maj : L2R := indicatorConstLp 2 hs hsfin.ne (1 : ℂ)
-  have hmono : ∀ᵐ x ∂volume, ‖(icoLp a₁ b₁ - icoLp a₂ b₂ : L2R) x‖ ≤ ‖maj x‖ := by
-    filter_upwards [Lp.coeFn_sub (icoLp a₁ b₁) (icoLp a₂ b₂),
-      indicatorConstLp_coeFn (p := 2) (μ := volume) (s := Set.Ico a₁ b₁)
-        (hs := measurableSet_Ico) (hμs := by rw [Real.volume_Ico]; simp) (c := (1 : ℂ)),
-      indicatorConstLp_coeFn (p := 2) (μ := volume) (s := Set.Ico a₂ b₂)
-        (hs := measurableSet_Ico) (hμs := by rw [Real.volume_Ico]; simp) (c := (1 : ℂ)),
-      indicatorConstLp_coeFn (p := 2) (μ := volume) (s := s)
-        (hs := hs) (hμs := hsfin.ne) (c := (1 : ℂ))] with
-      x hsub h1 h2 hm
-    rw [hsub, Pi.sub_apply]
-    dsimp only [icoLp, maj] at h1 h2 hm ⊢
-    rw [h1, h2, hm]
-    by_cases hxs : x ∈ s
-    · rw [Set.indicator_of_mem hxs, norm_one]
-      by_cases hA : x ∈ Set.Ico a₁ b₁ <;> by_cases hB : x ∈ Set.Ico a₂ b₂ <;>
-        simp [Set.indicator_of_mem, Set.indicator_of_notMem, hA, hB]
-    · have hA : x ∉ Set.Ico (min a₁ a₂) (max a₁ a₂) := fun h => hxs (Or.inl h)
-      have hB : x ∉ Set.Ico (min b₁ b₂) (max b₁ b₂) := fun h => hxs (Or.inr h)
-      have ha_iff : a₁ ≤ x ↔ a₂ ≤ x := by
-        simp only [Set.mem_Ico, not_and_or, not_le, not_lt, lt_min_iff, max_le_iff] at hA
-        rcases hA with ⟨h1', h2'⟩ | ⟨h1', h2'⟩ <;> constructor <;> intro <;> linarith
-      have hb_iff : x < b₁ ↔ x < b₂ := by
-        simp only [Set.mem_Ico, not_and_or, not_le, not_lt, lt_min_iff, max_le_iff] at hB
-        rcases hB with ⟨h1', h2'⟩ | ⟨h1', h2'⟩ <;> constructor <;> intro <;> linarith
-      have hab : x ∈ Set.Ico a₁ b₁ ↔ x ∈ Set.Ico a₂ b₂ :=
-        ⟨fun h => ⟨ha_iff.mp h.1, hb_iff.mp h.2⟩, fun h => ⟨ha_iff.mpr h.1, hb_iff.mpr h.2⟩⟩
-      by_cases hA1 : x ∈ Set.Ico a₁ b₁
-      · rw [Set.indicator_of_mem hA1, Set.indicator_of_mem (hab.mp hA1), sub_self, norm_zero]
-        exact norm_nonneg _
-      · rw [Set.indicator_of_notMem hA1, Set.indicator_of_notMem (mt hab.mpr hA1), sub_self,
-          norm_zero]
-        exact norm_nonneg _
-  have hle : ‖icoLp a₁ b₁ - icoLp a₂ b₂‖ ≤ ‖maj‖ := by
-    rw [Lp.norm_def, Lp.norm_def]
-    exact ENNReal.toReal_mono (Lp.memLp maj).eLpNorm_ne_top (eLpNorm_mono_ae hmono)
-  have hmaj : ‖maj‖ ≤ Real.sqrt (|a₁ - a₂| + |b₁ - b₂|) := by
-    rw [norm_indicatorConstLp (by norm_num) (by norm_num), norm_one, one_mul, Measure.real_def]
-    have hp : (1 : ℝ) / ENNReal.toReal 2 = 1 / 2 := by norm_num
-    rw [hp, Real.sqrt_eq_rpow]
-    exact Real.rpow_le_rpow ENNReal.toReal_nonneg
-      (ENNReal.toReal_le_of_le_ofReal (by positivity) hvol) (by norm_num)
-  exact hle.trans hmaj
-
-private lemma continuousOn_scaleVec_icoLp (a b : ℝ) :
-    ContinuousOn (fun lam : ℝ => scaleVec lam (icoLp a b)) (Set.Icc 1 2) := by
-  have hIco : ContinuousOn (fun lam : ℝ => icoLp (a / lam) (b / lam)) (Set.Icc 1 2) := by
-    rw [Metric.continuousOn_iff]
-    intro l₀ hl₀ ε hε
-    have hl0_ne : l₀ ≠ 0 := by linarith [hl₀.1]
-    have hca : ContinuousAt (fun lam : ℝ => a / lam) l₀ :=
-      continuousAt_const.div continuousAt_id hl0_ne
-    have hcb : ContinuousAt (fun lam : ℝ => b / lam) l₀ :=
-      continuousAt_const.div continuousAt_id hl0_ne
-    have hlim : Tendsto (fun lam : ℝ => |a / lam - a / l₀| + |b / lam - b / l₀|)
-        (𝓝 l₀) (𝓝 (|a / l₀ - a / l₀| + |b / l₀ - b / l₀|)) :=
-      ((hca.sub continuousAt_const).abs).add ((hcb.sub continuousAt_const).abs)
-    simp only [sub_self, abs_zero, add_zero] at hlim
-    obtain ⟨δ, hδ, hball⟩ := Metric.tendsto_nhds_nhds.mp hlim (ε ^ 2) (sq_pos_of_pos hε)
-    refine ⟨δ, hδ, fun lam _ hdist => ?_⟩
-    have hbound := norm_sub_icoLp_le (a / lam) (b / lam) (a / l₀) (b / l₀)
-    have hlt : |a / lam - a / l₀| + |b / lam - b / l₀| < ε ^ 2 := by
-      have hb := hball hdist
-      rw [Real.dist_eq, sub_zero, abs_of_nonneg (add_nonneg (abs_nonneg _) (abs_nonneg _))] at hb
-      exact hb
-    calc
-      dist (icoLp (a / lam) (b / lam)) (icoLp (a / l₀) (b / l₀))
-        = ‖icoLp (a / lam) (b / lam) - icoLp (a / l₀) (b / l₀)‖ := dist_eq_norm _ _
-      _ ≤ Real.sqrt (|a / lam - a / l₀| + |b / lam - b / l₀|) := hbound
-      _ < Real.sqrt (ε ^ 2) := Real.sqrt_lt_sqrt (add_nonneg (abs_nonneg _) (abs_nonneg _)) hlt
-      _ = ε := Real.sqrt_sq hε.le
-  have hsmul : ContinuousOn
-      (fun lam : ℝ => (Real.sqrt lam : ℂ) • icoLp (a / lam) (b / lam)) (Set.Icc 1 2) :=
-    (Continuous.continuousOn (Complex.continuous_ofReal.comp Real.continuous_sqrt)).smul hIco
-  refine hsmul.congr (fun lam hlam => ?_)
-  exact scaleVec_icoLp (by linarith [hlam.1]) a b
-
-private lemma continuousOn_rankOneOp (e : HilbertBasis ℕ ℂ L2R) {x y : ℝ → L2R}
-    {s : Set ℝ} (hx : ContinuousOn x s) (hy : ContinuousOn y s) :
-    ContinuousOn (fun lam : ℝ => rankOneOp e (x lam) (y lam)) s := by
-  rw [Metric.continuousOn_iff]
-  intro l₀ hl₀ ε hε
-  obtain ⟨δx, hδx, hbx⟩ := Metric.continuousOn_iff.mp hx l₀ hl₀
-    (ε / (2 * (‖y l₀‖ + 1))) (div_pos hε (by positivity))
-  obtain ⟨δy, hδy, hby⟩ := Metric.continuousOn_iff.mp hy l₀ hl₀
-    (min (1 / 2) (ε / (2 * (‖x l₀‖ + 1)))) (lt_min (by norm_num) (div_pos hε (by positivity)))
-  refine ⟨min δx δy, lt_min hδx hδy, fun lam hlam hdist => ?_⟩
-  have hdx := hbx lam hlam (hdist.trans_le (min_le_left _ _))
-  have hdy := hby lam hlam (hdist.trans_le (min_le_right _ _))
-  rw [dist_eq_norm] at hdx hdy
-  have hyle : ‖y lam‖ ≤ ‖y l₀‖ + 1 := by
-    have h1 := norm_le_norm_add_norm_sub' (y lam) (y l₀)
-    linarith [hdy.le, min_le_left (1 / 2 : ℝ) (ε / (2 * (‖x l₀‖ + 1)))]
-  calc
-    dist (rankOneOp e (x lam) (y lam)) (rankOneOp e (x l₀) (y l₀))
-      = ‖rankOneOp e (x lam) (y lam) - rankOneOp e (x l₀) (y l₀)‖ := dist_eq_norm _ _
-    _ = ‖rankOneOp e (x lam - x l₀) (y lam) + rankOneOp e (x l₀) (y lam - y l₀)‖ := by
-        rw [rankOneOp_sub]
-    _ ≤ ‖rankOneOp e (x lam - x l₀) (y lam)‖ + ‖rankOneOp e (x l₀) (y lam - y l₀)‖ :=
-        norm_add_le _ _
-    _ = ‖y lam‖ * ‖x lam - x l₀‖ + ‖y lam - y l₀‖ * ‖x l₀‖ := by
-        rw [norm_rankOneOp, norm_rankOneOp]
-    _ ≤ (‖y l₀‖ + 1) * ‖x lam - x l₀‖ + ‖y lam - y l₀‖ * (‖x l₀‖ + 1) := by
-        gcongr; linarith
-    _ < (‖y l₀‖ + 1) * (ε / (2 * (‖y l₀‖ + 1))) +
-          (ε / (2 * (‖x l₀‖ + 1))) * (‖x l₀‖ + 1) := by
-        refine add_lt_add ?_ ?_
-        · exact mul_lt_mul_of_pos_left hdx (by positivity)
-        · exact mul_lt_mul_of_pos_right (hdy.trans_le (min_le_right _ _)) (by positivity)
-    _ = ε := by field_simp; ring
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_464797.main) := by
-  intro hmain
+-- The statement quantifies over bases indexed by ℕ. Extend the indicators
+-- only to certify existence. The argument below works for any such basis.
+private lemma exists_basis : Nonempty (HilbertBasis ℕ ℂ L2R) := by
   let u : ℕ → L2R := fun n => icoLp (n : ℝ) ((n + 1 : ℕ) : ℝ)
   have hu : Orthonormal ℂ u := orthonormal_unitIco
-  have hu_inj : Function.Injective u := fun i j hij => by
-    by_contra hne
-    have h2 : inner ℂ (u i) (u j) = 0 := hu.2 hne
-    rw [hij] at h2
-    have hsq : ‖u j‖ ^ 2 = (inner ℂ (u j) (u j)).re := by
-      simpa using InnerProductSpace.norm_sq_eq_re_inner (𝕜 := ℂ) (u j)
-    rw [h2, Complex.zero_re, hu.1 j, one_pow] at hsq
-    norm_num at hsq
-  have hsu : Orthonormal ℂ ((↑) : Set.range u → L2R) := by
-    refine ⟨?_, ?_⟩
-    · rintro ⟨_, n, rfl⟩; exact hu.1 n
-    · rintro ⟨_, m, rfl⟩ ⟨_, n, rfl⟩ hne
-      refine hu.2 (fun h => hne ?_)
-      exact Subtype.ext (congrArg u h)
-  obtain ⟨w, b, hsub, hcoe⟩ := Orthonormal.exists_hilbertBasis_extension hsu
+  have hu_inj := hu.linearIndependent.injective
+  obtain ⟨w, b, hsub, -⟩ := Orthonormal.exists_hilbertBasis_extension hu.toSubtypeRange
   have : SecondCountableTopology L2R := l2_secondCountable
   have hw_count : Countable w := orthonormal_countable b.orthonormal
   have hw_inf : Infinite w :=
     ((Set.infinite_range_of_injective hu_inj).mono hsub).to_subtype
-  let σ₀ : ℕ ≃ w :=
+  let σ : ℕ ≃ w :=
     (@Denumerable.eqv w (@Denumerable.ofEncodableOfInfinite w (Encodable.ofCountable w) hw_inf)).symm
-  let w0 : w := ⟨u 0, hsub ⟨0, rfl⟩⟩
-  let w1 : w := ⟨u 1, hsub ⟨1, rfl⟩⟩
-  have hw01 : w0 ≠ w1 := by
-    intro h
-    have h01 : u 0 = u 1 := congrArg Subtype.val h
-    exact absurd (hu_inj h01) (by decide)
-  let σ₁ : ℕ ≃ w := (Equiv.swap 0 (σ₀.symm w0)).trans σ₀
-  have hσ1_0 : σ₁ 0 = w0 := by simp [σ₁]
-  have hne0 : σ₁.symm w1 ≠ 0 := by
-    intro h
-    have h1 := congrArg σ₁ h
-    rw [Equiv.apply_symm_apply, hσ1_0] at h1
-    exact hw01 h1.symm
-  let σ : ℕ ≃ w := (Equiv.swap 1 (σ₁.symm w1)).trans σ₁
-  have hσ0 : σ 0 = w0 := by
-    have hsw : Equiv.swap 1 (σ₁.symm w1) 0 = 0 :=
-      Equiv.swap_apply_of_ne_of_ne (by decide) hne0.symm
-    simp [σ, hsw, hσ1_0]
-  have hσ1 : σ 1 = w1 := by simp [σ]
   have hv_ortho : Orthonormal ℂ (fun n : ℕ => b (σ n)) := b.orthonormal.comp _ σ.injective
   have hv_span : ⊤ ≤ (Submodule.span ℂ (Set.range (fun n : ℕ => b (σ n)))).topologicalClosure := by
     have hr : Set.range (fun n : ℕ => b (σ n)) = Set.range b :=
       Set.ext fun x => ⟨fun ⟨n, hn⟩ => ⟨σ n, hn⟩, fun ⟨y, hy⟩ => ⟨σ.symm y, by simpa using hy⟩⟩
     rw [hr, b.dense_span]
-  let e : HilbertBasis ℕ ℂ L2R := HilbertBasis.mk hv_ortho hv_span
-  have he0 : e 0 = u 0 := by
-    change HilbertBasis.mk hv_ortho hv_span 0 = u 0
-    rw [HilbertBasis.coe_mk, hσ0, hcoe]
-  have he1 : e 1 = u 1 := by
-    change HilbertBasis.mk hv_ortho hv_span 1 = u 1
-    rw [HilbertBasis.coe_mk, hσ1, hcoe]
-  let gFun : ℝ → HSOp e :=
-    (Set.Icc (1 : ℝ) 2).indicator (fun lam => rankOneOp e (scaleVec lam (e 0)) (scaleVec lam (e 1)))
-  have hg_cont : ContinuousOn (fun lam : ℝ => rankOneOp e (scaleVec lam (e 0)) (scaleVec lam (e 1)))
-      (Set.Icc 1 2) := by
-    refine continuousOn_rankOneOp e ?_ ?_
-    · have hu0 : u 0 = icoLp 0 1 := by simp [u]
-      rw [he0, hu0]
-      exact continuousOn_scaleVec_icoLp 0 1
-    · have hu1 : u 1 = icoLp 1 2 := by simp [u]; norm_num
-      rw [he1, hu1]
-      exact continuousOn_scaleVec_icoLp 1 2
-  have hg_meas : AEStronglyMeasurable gFun volume :=
-    (aestronglyMeasurable_indicator_iff measurableSet_Icc).mpr
-      (hg_cont.aestronglyMeasurable measurableSet_Icc)
-  have hg_norm : ∀ lam : ℝ, lam ∈ Set.Icc (1 : ℝ) 2 → ‖gFun lam‖ = 1 := fun lam hlam => by
-    have hne : lam ≠ 0 := by linarith [hlam.1]
-    simp only [gFun, Set.indicator_of_mem hlam, norm_rankOneOp, norm_scaleVec hne,
-      e.orthonormal.1 0, e.orthonormal.1 1, mul_one]
-  let maj : L2R :=
-    indicatorConstLp 2 (measurableSet_Icc : MeasurableSet (Set.Icc (1 : ℝ) 2))
-      (by rw [Real.volume_Icc]; simp) (1 : ℂ)
-  have hg_mem : MemLp gFun 2 volume := by
-    refine ⟨hg_meas, (eLpNorm_mono_ae ?_).trans_lt (Lp.memLp maj).eLpNorm_lt_top⟩
-    filter_upwards [indicatorConstLp_coeFn (p := 2) (μ := volume)
-      (hs := (measurableSet_Icc : MeasurableSet (Set.Icc (1 : ℝ) 2)))
-      (hμs := by rw [Real.volume_Icc]; simp) (c := (1 : ℂ))] with lam hlam
-    rw [hlam]
-    by_cases hm : lam ∈ Set.Icc (1 : ℝ) 2
-    · rw [hg_norm lam hm, Set.indicator_of_mem hm, norm_one]
-    · simp [gFun, Set.indicator_of_notMem hm]
-  let G : Lp (HSOp e) 2 (volume : Measure ℝ) := hg_mem.toLp gFun
-  have hG_ne : G ≠ 0 := by
-    intro hG0
-    have hae : gFun =ᵐ[volume] 0 := by
-      refine (MemLp.coeFn_toLp hg_mem).symm.trans ?_
-      have hG0' : hg_mem.toLp gFun = 0 := hG0
-      rw [hG0']
-      exact Lp.coeFn_zero (HSOp e) 2 volume
-    have hvol0 : volume {lam : ℝ | gFun lam ≠ 0} = 0 := ae_iff.mp hae
-    have hsub_icc : Set.Icc (1 : ℝ) 2 ⊆ {lam : ℝ | gFun lam ≠ 0} := fun lam hlam => by
-      intro h0
-      have hn := hg_norm lam hlam
-      rw [h0, norm_zero] at hn
-      norm_num at hn
-    have hle : volume (Set.Icc (1 : ℝ) 2) ≤ 0 := (measure_mono hsub_icc).trans hvol0.le
-    rw [Real.volume_Icc] at hle
-    norm_num at hle
-  have hortho : ∀ n : ℕ, HSubspace e n ≤ LinearMap.ker (innerSL ℂ G).toLinearMap := by
-    intro n F hF
-    rcases hF with ⟨f, hf⟩
-    change inner ℂ G F = 0
-    rw [L2.inner_def]
-    refine integral_eq_zero_of_ae ?_
-    filter_upwards [MemLp.coeFn_toLp hg_mem, hf] with lam hGlam hFlam
-    change inner ℂ ((hg_mem.toLp gFun : Lp (HSOp e) 2 volume) lam) (F lam) = 0
-    rw [hGlam, hFlam]
-    by_cases hm : lam ∈ Set.Icc (1 : ℝ) 2
-    · have hne : lam ≠ 0 := by linarith [hm.1]
-      simp only [gFun, Set.indicator_of_mem hm, projOp, inner_smul_right,
-        inner_rankOneOp, inner_scaleVec hne]
-      have h0 : inner ℂ (e n) (e 1) * inner ℂ (e 0) (e n) = 0 := by
-        by_cases hn : n = 0
-        · subst hn; rw [e.orthonormal.2 (by decide), zero_mul]
-        · rw [e.orthonormal.2 (Ne.symm hn), mul_zero]
-      rw [h0, mul_zero]
-    · simp [gFun, Set.indicator_of_notMem hm]
-  have hker_le : (⨆ n : ℕ, HSubspace e n).topologicalClosure ≤
-      LinearMap.ker (innerSL ℂ G).toLinearMap := by
-    apply Submodule.topologicalClosure_minimal
-    · exact iSup_le hortho
-    · exact isClosed_eq (innerSL ℂ G).continuous continuous_const
-  have hG_mem : G ∈ (⨆ n : ℕ, HSubspace e n).topologicalClosure := by
-    rw [hmain e]; trivial
-  have hGG : inner ℂ G G = 0 := hker_le hG_mem
-  exact hG_ne (inner_self_eq_zero.mp hGG)
+  exact ⟨HilbertBasis.mk hv_ortho hv_span⟩
+
+private def testOp (e : HilbertBasis ℕ ℂ L2R) (t : ℝ) : HSOp e :=
+  rankOneOp e (scaleVec t (e 0)) (scaleVec t (e 1))
+
+private lemma test_span (e : HilbertBasis ℕ ℂ L2R)
+    (F : Lp (HSOp e) 2 (volume : Measure ℝ)) (hF : F ∈ ⨆ n, HSubspace e n) :
+    ∀ᵐ t ∂volume, t ≠ 0 → inner ℂ (testOp e t) (F t) = 0 := by
+  refine Submodule.iSup_induction (HSubspace e)
+    (motive := fun G => ∀ᵐ t ∂volume, t ≠ 0 → inner ℂ (testOp e t) (G t) = 0)
+    hF ?_ ?_ ?_
+  · rintro n G ⟨f, hf⟩
+    filter_upwards [hf] with t ht
+    intro hne
+    simp only [ht, testOp, projOp, inner_smul_right, inner_rankOneOp, inner_scaleVec hne]
+    by_cases hn : n = 0
+    · subst n
+      rw [e.orthonormal.2 (by decide : (0 : ℕ) ≠ 1), zero_mul, mul_zero]
+    · rw [e.orthonormal.2 (Ne.symm hn), mul_zero, mul_zero]
+  · filter_upwards [Lp.coeFn_zero (HSOp e) 2 volume] with t ht
+    intro _
+    rw [ht, Pi.zero_apply, inner_zero_right]
+  · intro G H hg hh
+    filter_upwards [hg, hh, Lp.coeFn_add G H] with t ht hu hsum
+    intro hne
+    rw [hsum, Pi.add_apply, inner_add_right, ht hne, hu hne, add_zero]
+
+private lemma test_closure (e : HilbertBasis ℕ ℂ L2R)
+    (hd : (⨆ n, HSubspace e n).topologicalClosure = ⊤)
+    (F : Lp (HSOp e) 2 (volume : Measure ℝ)) :
+    ∀ᵐ t ∂volume, t ≠ 0 → inner ℂ (testOp e t) (F t) = 0 := by
+  obtain ⟨g, hg, hlim⟩ := mem_closure_iff_seq_limit.mp
+    ((Submodule.dense_iff_topologicalClosure_eq_top.mpr hd) F)
+  obtain ⟨φ, -, hφ⟩ := (tendstoInMeasure_of_tendsto_Lp hlim).exists_seq_tendsto_ae
+  have hall : ∀ᵐ t ∂volume, ∀ n : ℕ, t ≠ 0 → inner ℂ (testOp e t) (g n t) = 0 :=
+    ae_all_iff.mpr fun n => test_span e (g n) (hg n)
+  filter_upwards [hall, hφ] with t ht hconv
+  intro hne
+  have hinner : Tendsto (fun n => inner ℂ (testOp e t) (g (φ n) t))
+      atTop (𝓝 (inner ℂ (testOp e t) (F t))) :=
+    tendsto_const_nhds.inner hconv
+  exact tendsto_nhds_unique hinner (tendsto_const_nhds.congr'
+    (Eventually.of_forall fun n => (ht (φ n) hne).symm))
+
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_464797.main) := by
+  intro hmain
+  obtain ⟨e⟩ := exists_basis
+  let I := Set.Icc (1 : ℝ) 2
+  have hI : volume I ≠ ⊤ := by simp [I, Real.volume_Icc]
+  have hpos : volume I ≠ 0 := by norm_num [I, Real.volume_Icc]
+  -- A single parameter in I works for every matrix unit by countability.
+  have heach (i j : ℕ) : ∀ᵐ t ∂volume, t ∈ I →
+      inner ℂ (testOp e t) (rankOneOp e (e i) (e j)) = 0 := by
+    let A := rankOneOp e (e i) (e j)
+    have hg := test_closure e (hmain e) (indicatorConstLp 2 measurableSet_Icc hI A)
+    filter_upwards [hg, indicatorConstLp_coeFn_mem (p := 2) (hs := measurableSet_Icc)
+      (hμs := hI) (c := A)] with t hz ht
+    intro htI
+    have hne : t ≠ 0 := ne_of_gt (lt_of_lt_of_le zero_lt_one htI.1)
+    have h := hz hne
+    rw [ht htI] at h
+    exact h
+  have hall : ∀ᵐ t ∂volume, ∀ i j : ℕ, t ∈ I →
+      inner ℂ (testOp e t) (rankOneOp e (e i) (e j)) = 0 :=
+    ae_all_iff.mpr fun i => ae_all_iff.mpr (heach i)
+  obtain ⟨t, ht, hz⟩ := ((frequently_ae_mem_iff.mpr hpos).and_eventually hall).exists
+  have hne : t ≠ 0 := ne_of_gt (lt_of_lt_of_le zero_lt_one ht.1)
+  -- Both scaled unit vectors have a nonzero coordinate by Parseval.
+  have pick (k : ℕ) : ∃ i : ℕ, inner ℂ (scaleVec t (e k)) (e i) *
+      inner ℂ (e i) (scaleVec t (e k)) ≠ 0 := by
+    by_contra! hzero
+    have hnorm : ‖scaleVec t (e k)‖ = 1 := (norm_scaleVec hne _).trans (e.orthonormal.1 k)
+    have h := e.tsum_inner_mul_inner (scaleVec t (e k)) (scaleVec t (e k))
+    rw [inner_self_eq_one_of_norm_eq_one hnorm] at h
+    exact zero_ne_one (by simpa only [hzero, tsum_zero] using h : (0 : ℂ) = 1)
+  obtain ⟨i, hi⟩ := pick 0
+  obtain ⟨j, hj⟩ := pick 1
+  have h := hz i j ht
+  rw [testOp, inner_rankOneOp] at h
+  rcases mul_eq_zero.mp h with h | h
+  · exact hj (by rw [h, mul_zero])
+  · exact hi (by rw [h, zero_mul])
 
 end

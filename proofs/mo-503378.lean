@@ -1,2043 +1,734 @@
 import OMAStatements.S_mo_503378
-
+import Mathlib
 open OMA.S_mo_503378
+namespace Sol
+noncomputable section
+variable {A B : Cat} {G : Grp} {D : GCat G}
 
-/-!
-# Proof of MathOverflow 503378: Equivariant Barratt-Priddy-Quillen Theorem
+lemma hc {X Y U V : A.Obj} (p : X = U) (q : Y = V) {f : A.Hom X Y} {k : A.Hom U V} :
+    homCast p q f = k ↔ HEq f k := by
+  cases p
+  cases q
+  exact heq_iff_eq.symm
 
-All helper definitions and lemmas are `private` and proved constructively without
-`Classical.choice`.
--/
+lemma castH {X Y U V : A.Obj} (p : X = U) (q : Y = V) (f : A.Hom X Y) :
+    HEq (homCast p q f) f := by cases p; cases q; rfl
 
-namespace OMA.P_mo_503378
+lemma injH {C : Cat} {T : C.Obj → C.Obj → Type} (v : ∀ {x y}, C.Hom x y → T x y)
+    (inj : ∀ {x y}, Function.Injective (@v x y))
+    {x y u w : C.Obj} (p : x = u) (q : y = w)
+    {f : C.Hom x y} {k : C.Hom u w} (h : HEq (v f) (v k)) : HEq f k := by
+  cases p; cases q; exact heq_of_eq (inj (eq_of_heq h))
 
-/-! ### Part 0: Basic Group and `homCast` Helpers -/
+lemma fe {F H : OMA.S_mo_503378.Functor A B}
+    (p : ∀ x, F.obj x = H.obj x) (q : ∀ {x y} (f : A.Hom x y), HEq (F.map f) (H.map f)) :
+    F = H := by
+  have e := funext p
+  cases F; cases H; dsimp at e; cases e
+  congr; funext x y f; exact eq_of_heq (q f)
 
-private theorem grp_inv_one (G : Grp) : G.inv G.one = G.one := by
-  have h := G.mul_one (G.inv G.one)
-  rw [G.inv_mul] at h
-  exact h.symm
+def ni {F H : OMA.S_mo_503378.Functor A B} (e : F = H) : NatIso F H := by
+  subst H
+  let t : NatTrans F F := ⟨fun x => B.id _, fun f => by rw [B.comp_id, B.id_comp]⟩
+  exact ⟨t,t,fun _ => B.id_comp _,fun _ => B.id_comp _⟩
 
-private theorem grp_inv_mul (G : Grp) (g h : G.Carrier) :
-    G.inv (G.mul g h) = G.mul (G.inv h) (G.inv g) := by
-  have h1 : G.mul (G.inv (G.mul g h)) (G.mul g h) = G.one := G.inv_mul (G.mul g h)
-  have h2 := congrArg (fun z => G.mul z (G.mul (G.inv h) (G.inv g))) h1
-  rw [G.one_mul, G.mul_assoc, G.mul_assoc g h, ← G.mul_assoc h (G.inv h) (G.inv g),
-      G.mul_inv, G.one_mul, G.mul_inv, G.mul_one] at h2
-  exact h2
+structure Strict (A B : Cat) where
+  f : OMA.S_mo_503378.Functor A B
+  r : OMA.S_mo_503378.Functor B A
+  l : r.comp f = .id A
+  h : f.comp r = .id B
 
-private theorem homCast_rfl {C : Cat} {X Y : C.Obj} (f : C.Hom X Y) :
-    homCast rfl rfl f = f := rfl
+def Strict.eqv (s : Strict A B) : CatEquiv A B :=
+  ⟨s.f,s.r,ni s.l.symm,ni s.h⟩
 
-private theorem homCast_trans {C : Cat} {X1 X2 X3 Y1 Y2 Y3 : C.Obj}
-    (hx1 : X1 = X2) (hx2 : X2 = X3) (hy1 : Y1 = Y2) (hy2 : Y2 = Y3) (f : C.Hom X1 Y1) :
-    homCast hx2 hy2 (homCast hx1 hy1 f) = homCast (hx1.trans hx2) (hy1.trans hy2) f := by
-  cases hx1; cases hx2; cases hy1; cases hy2; rfl
+def Strict.chain {E : Cat} (s : Strict A B) (t : Strict B E) : Strict A E :=
+  ⟨t.f.comp s.f,s.r.comp t.r,by
+    change s.r.comp ((t.r.comp t.f).comp s.f) = _
+    rw [t.l]; exact s.l,by
+    change t.f.comp ((s.f.comp s.r).comp t.r) = _
+    rw [s.h]; exact t.h⟩
 
-private theorem homCast_comp {C : Cat} {X X' Y Y' Z Z' : C.Obj}
-    (hx : X = X') (hy : Y = Y') (hz : Z = Z') (g : C.Hom Y Z) (f : C.Hom X Y) :
-    homCast hx hz (C.comp g f) = C.comp (homCast hy hz g) (homCast hx hy f) := by
-  cases hx; cases hy; cases hz; rfl
+lemma actH (g : G.Carrier) {x y u v : D.cat.Obj} (p : x = u) (q : y = v)
+    {f : D.cat.Hom x y} {k : D.cat.Hom u v} (h : HEq f k) :
+    HEq (D.actHom g f) (D.actHom g k) := by
+  cases p; cases q; cases eq_of_heq h; rfl
 
-private theorem homCast_id {C : Cat} {X Y : C.Obj} (h : X = Y) :
-    homCast h h (C.id X) = C.id Y := by
-  cases h; rfl
+lemma mulH (g h : G.Carrier) {x y : D.cat.Obj} (f : D.cat.Hom x y) :
+    HEq (D.actHom (G.mul g h) f) (D.actHom g (D.actHom h f)) :=
+  (hc _ _).mp (D.act_mul_hom g h f)
 
-private theorem homCast_actHom {G : Grp} {C : GCat G} (g : G.Carrier)
-    {X X' Y Y' : C.cat.Obj} (hx : X = X') (hy : Y = Y') (f : C.cat.Hom X Y) :
-    C.actHom g (homCast hx hy f) =
-      homCast (congrArg (C.actObj g) hx) (congrArg (C.actObj g) hy) (C.actHom g f) := by
-  cases hx; cases hy; rfl
+lemma cp {x y z a b c : A.Obj} (p : x = a) (q : y = b) (r : z = c)
+    {f : A.Hom y z} {k : A.Hom b c} {u : A.Hom x y} {v : A.Hom a b}
+    (h : HEq f k) (i : HEq u v) : HEq (A.comp f u) (A.comp k v) := by
+  cases p; cases q; cases r; cases eq_of_heq h; cases eq_of_heq i; rfl
+section
 
-private theorem homCast_eq_iff {C : Cat} {X X' Y Y' : C.Obj}
-    (hx : X = X') (hy : Y = Y') (f : C.Hom X Y) (g : C.Hom X' Y') :
-    homCast hx hy f = g ↔ f = homCast hx.symm hy.symm g := by
-  cases hx; cases hy; exact Iff.rfl
+variable (S : FinGSet G) (D : GCat G)
+abbrev M := FixedCat (MapCat S D) (allSubgroup G)
+abbrev E := EquivMapCat S D
+variable {S D}
 
-private theorem homCast_homCast_id_r {C : Cat} {A A1 A2 B1 B2 : C.Obj}
-    (h1 : A = A1) (h2 : A = A2) (h3 : A1 = B1) (h4 : A2 = B2) (h5 : B1 = B2) :
-    homCast h3 h4 (homCast h1 h2 (C.id A)) = homCast rfl h5 (C.id B1) := by
-  cases h1; cases h2; cases h3; cases h4; rfl
+lemma point {X Y U V : Fin S.n → D.cat.Obj} (p : X = U) (q : Y = V)
+    {f : ∀ i, D.cat.Hom (X i) (Y i)} {k : ∀ i, D.cat.Hom (U i) (V i)} :
+    HEq f k ↔ ∀ i, HEq (f i) (k i) := by
+  cases p; cases q; simp only [heq_iff_eq, funext_iff]
 
-private theorem homCast_homCast_id_l {C : Cat} {A A1 A2 B1 B2 : C.Obj}
-    (h1 : A = A1) (h2 : A = A2) (h3 : A1 = B1) (h4 : A2 = B2) (h5 : B2 = B1) :
-    homCast h3 h4 (homCast h1 h2 (C.id A)) = homCast h5 rfl (C.id B2) := by
-  cases h1; cases h2; cases h3; cases h4; rfl
+lemma idx {X Y : Fin S.n → D.cat.Obj} (f : ∀ i, D.cat.Hom (X i) (Y i))
+    {i j} (e : i = j) : HEq (f i) (f j) := by cases e; rfl
 
-private def catEquiv_trans {C D E : Cat} (e1 : CatEquiv C D) (e2 : CatEquiv D E) :
-    CatEquiv C E where
-  toFun := Functor.comp e2.toFun e1.toFun
-  invFun := Functor.comp e1.invFun e2.invFun
-  unitIso := {
-    hom := {
-      app := fun X => C.comp (e1.invFun.map (e2.unitIso.hom.app (e1.toFun.obj X))) (e1.unitIso.hom.app X)
-      natural := fun {X Y} f => by
-        have h1 := e1.unitIso.hom.natural f
-        have h2 := e2.unitIso.hom.natural (e1.toFun.map f)
-        dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-        rw [← C.comp_assoc, ← e1.invFun.map_comp, h2, e1.invFun.map_comp,
-            C.comp_assoc, h1, ← C.comp_assoc]
-    }
-    inv := {
-      app := fun X => C.comp (e1.unitIso.inv.app X) (e1.invFun.map (e2.unitIso.inv.app (e1.toFun.obj X)))
-      natural := fun {X Y} f => by
-        have h1 := e1.unitIso.inv.natural f
-        have h2 := e2.unitIso.inv.natural (e1.toFun.map f)
-        dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-        rw [← C.comp_assoc, h1, C.comp_assoc, ← e1.invFun.map_comp,
-            h2, e1.invFun.map_comp, ← C.comp_assoc]
-    }
-    inv_hom := fun X => by
-      have h1 := e1.unitIso.inv_hom X
-      have h2 := e2.unitIso.inv_hom (e1.toFun.obj X)
-      dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-      have ha1 := C.comp_assoc (e1.unitIso.inv.app X)
-        (e1.invFun.map (e2.unitIso.inv.app (e1.toFun.obj X)))
-        (C.comp (e1.invFun.map (e2.unitIso.hom.app (e1.toFun.obj X))) (e1.unitIso.hom.app X))
-      have ha2 := C.comp_assoc
-        (e1.invFun.map (e2.unitIso.inv.app (e1.toFun.obj X)))
-        (e1.invFun.map (e2.unitIso.hom.app (e1.toFun.obj X)))
-        (e1.unitIso.hom.app X)
-      dsimp [Functor.id, Functor.comp] at ha1 ha2
-      rw [ha1, ← ha2, ← e1.invFun.map_comp, h2, e1.invFun.map_id, C.id_comp, h1]
-    hom_inv := fun X => by
-      have h1 := e1.unitIso.hom_inv X
-      have h2 := e2.unitIso.hom_inv (e1.toFun.obj X)
-      dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-      have ha1 := C.comp_assoc
-        (e1.invFun.map (e2.unitIso.hom.app (e1.toFun.obj X)))
-        (e1.unitIso.hom.app X)
-        (C.comp (e1.unitIso.inv.app X) (e1.invFun.map (e2.unitIso.inv.app (e1.toFun.obj X))))
-      have ha2 := C.comp_assoc
-        (e1.unitIso.hom.app X)
-        (e1.unitIso.inv.app X)
-        (e1.invFun.map (e2.unitIso.inv.app (e1.toFun.obj X)))
-      dsimp [Functor.id, Functor.comp] at ha1 ha2
-      rw [ha1, ← ha2, h1, C.id_comp, ← e1.invFun.map_comp, h2, e1.invFun.map_id]
-  }
-  counitIso := {
-    hom := {
-      app := fun Y => E.comp (e2.counitIso.hom.app Y) (e2.toFun.map (e1.counitIso.hom.app (e2.invFun.obj Y)))
-      natural := fun {X Y} f => by
-        have h1 := e1.counitIso.hom.natural (e2.invFun.map f)
-        have h2 := e2.counitIso.hom.natural f
-        dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-        rw [← E.comp_assoc, h2, E.comp_assoc, ← e2.toFun.map_comp,
-            h1, e2.toFun.map_comp, ← E.comp_assoc]
-    }
-    inv := {
-      app := fun Y => E.comp (e2.toFun.map (e1.counitIso.inv.app (e2.invFun.obj Y))) (e2.counitIso.inv.app Y)
-      natural := fun {X Y} f => by
-        have h1 := e1.counitIso.inv.natural (e2.invFun.map f)
-        have h2 := e2.counitIso.inv.natural f
-        dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-        rw [← E.comp_assoc, ← e2.toFun.map_comp, h1, e2.toFun.map_comp,
-            E.comp_assoc, h2, ← E.comp_assoc]
-    }
-    inv_hom := fun Y => by
-      have h1 := e1.counitIso.inv_hom (e2.invFun.obj Y)
-      have h2 := e2.counitIso.inv_hom Y
-      dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-      have ha1 := E.comp_assoc
-        (e2.toFun.map (e1.counitIso.inv.app (e2.invFun.obj Y)))
-        (e2.counitIso.inv.app Y)
-        (E.comp (e2.counitIso.hom.app Y) (e2.toFun.map (e1.counitIso.hom.app (e2.invFun.obj Y))))
-      have ha2 := E.comp_assoc
-        (e2.counitIso.inv.app Y)
-        (e2.counitIso.hom.app Y)
-        (e2.toFun.map (e1.counitIso.hom.app (e2.invFun.obj Y)))
-      dsimp [Functor.id, Functor.comp] at ha1 ha2
-      rw [ha1, ← ha2, h2, E.id_comp, ← e2.toFun.map_comp, h1, e2.toFun.map_id]
-    hom_inv := fun Y => by
-      have h1 := e1.counitIso.hom_inv (e2.invFun.obj Y)
-      have h2 := e2.counitIso.hom_inv Y
-      dsimp [Functor.id, Functor.comp] at h1 h2 ⊢
-      have ha1 := E.comp_assoc
-        (e2.counitIso.hom.app Y)
-        (e2.toFun.map (e1.counitIso.hom.app (e2.invFun.obj Y)))
-        (E.comp (e2.toFun.map (e1.counitIso.inv.app (e2.invFun.obj Y))) (e2.counitIso.inv.app Y))
-      have ha2 := E.comp_assoc
-        (e2.toFun.map (e1.counitIso.hom.app (e2.invFun.obj Y)))
-        (e2.toFun.map (e1.counitIso.inv.app (e2.invFun.obj Y)))
-        (e2.counitIso.inv.app Y)
-      dsimp [Functor.id, Functor.comp] at ha1 ha2
-      rw [ha1, ← ha2, ← e2.toFun.map_comp, h1, e2.toFun.map_id, E.id_comp, h2]
-  }
+variable (S D)
+def mf : OMA.S_mo_503378.Functor (M S D) (E S D) where
+  obj X := ⟨X.1,fun g i => by
+    have e : S.act (G.inv g) (S.act g i) = i := by rw [← S.act_mul,G.inv_mul,S.act_one]
+    exact (congrArg (fun j => D.actObj g (X.1 j)) e.symm).trans
+      (congrFun (X.2 g trivial) (S.act g i))⟩
+  map {X Y} f := ⟨f.1,fun g i => by
+    apply (hc _ _).mpr
+    have e : i = S.act (G.inv g) (S.act g i) := by rw [← S.act_mul,G.inv_mul,S.act_one]
+    exact (actH g (congrArg X.1 e) (congrArg Y.1 e) (idx (D:=D) (S:=S) f.1 e)).trans
+      ((point (D:=D) (S:=S) (X.2 g trivial) (Y.2 g trivial)).mp
+        ((hc _ _).mp (f.2 g trivial)) (S.act g i))⟩
+  map_id _ := rfl
+  map_comp _ _ := rfl
 
-/-! ### Part 1: Shimakawa Fixed-Point Equivalence `Cat(EG, C)^G ≃ PseudoFixedCat G C` -/
+def mr : OMA.S_mo_503378.Functor (E S D) (M S D) where
+  obj X := ⟨X.1,fun g _ => funext fun i => by
+    exact (X.2 g (S.act (G.inv g) i)).trans (congrArg X.1 (by
+      rw [← S.act_mul,G.mul_inv,S.act_one]))⟩
+  map {X Y} f := ⟨f.1,fun g _ => by
+    apply (hc _ _).mpr
+    refine (point (D:=D) (S:=S) ?_ ?_).mpr ?_
+    · funext i
+      exact (X.2 g (S.act (G.inv g) i)).trans (congrArg X.1 (by
+        rw [← S.act_mul,G.mul_inv,S.act_one]))
+    · funext i
+      exact (Y.2 g (S.act (G.inv g) i)).trans (congrArg Y.1 (by
+        rw [← S.act_mul,G.mul_inv,S.act_one]))
+    · intro i
+      exact ((hc _ _).mp (f.2 g (S.act (G.inv g) i))).trans
+        (idx (D:=D) (S:=S) f.1 (by rw [← S.act_mul,G.mul_inv,S.act_one]))⟩
+  map_id _ := rfl
+  map_comp _ _ := rfl
 
-private theorem fixedShimakawa_obj_eq {G : Grp} {C : GCat G}
-    (F : (FixedCat (ShimakawaCat G C) (allSubgroup G)).Obj) (g : G.Carrier) :
-    C.actObj g (F.1.obj G.one) = F.1.obj g := by
-  have h := congrArg (fun (K : Functor (EG G) C.cat) => K.obj g) (F.2 g trivial)
-  dsimp [ShimakawaCat] at h
-  rw [G.inv_mul] at h
-  exact h
+def maps : Strict (M S D) (E S D) := ⟨mf S D,mr S D,rfl,rfl⟩
 
-private theorem fixedShimakawa_map_eq {G : Grp} {C : GCat G}
-    (F : (FixedCat (ShimakawaCat G C) (allSubgroup G)).Obj) (g x y : G.Carrier) :
-    homCast (by
-        have h := congrArg (fun (K : Functor (EG G) C.cat) => K.obj (G.mul g x)) (F.2 g trivial)
-        dsimp [ShimakawaCat] at h
-        rw [← G.mul_assoc, G.inv_mul, G.one_mul] at h
-        exact h)
-      (by
-        have h := congrArg (fun (K : Functor (EG G) C.cat) => K.obj (G.mul g y)) (F.2 g trivial)
-        dsimp [ShimakawaCat] at h
-        rw [← G.mul_assoc, G.inv_mul, G.one_mul] at h
-        exact h)
-      (C.actHom g (F.1.map (X := x) (Y := y) PUnit.unit)) =
-    F.1.map (X := G.mul g x) (Y := G.mul g y) PUnit.unit := by
-  have hF := F.2 g trivial
-  have hgen : ∀ (A B : Functor (EG G) C.cat) (he : A = B) (u v : G.Carrier),
-      homCast (congrArg (fun K => K.obj u) he) (congrArg (fun K => K.obj v) he)
-        (A.map (X := u) (Y := v) PUnit.unit) = B.map (X := u) (Y := v) PUnit.unit := by
-    rintro _ _ rfl _ _; rfl
-  have hstep := hgen _ _ hF (G.mul g x) (G.mul g y)
-  dsimp [ShimakawaCat] at hstep
-  have hcast : ∀ (x' y' : G.Carrier) (_ : x' = x) (_ : y' = y)
-      (h1 : C.actObj g (F.1.obj x') = F.1.obj (G.mul g x))
-      (h2 : C.actObj g (F.1.obj y') = F.1.obj (G.mul g y))
-      (h1' : C.actObj g (F.1.obj x) = F.1.obj (G.mul g x))
-      (h2' : C.actObj g (F.1.obj y) = F.1.obj (G.mul g y)),
-      homCast h1 h2 (C.actHom g (F.1.map (X := x') (Y := y') PUnit.unit)) =
-      homCast h1' h2' (C.actHom g (F.1.map (X := x) (Y := y) PUnit.unit)) := by
-    rintro _ _ rfl rfl _ _ _ _; rfl
-  rw [← hstep]
-  exact (hcast _ _ (by rw [← G.mul_assoc, G.inv_mul, G.one_mul])
-    (by rw [← G.mul_assoc, G.inv_mul, G.one_mul]) _ _ _ _).symm
+variable (o : Fin S.n) (w : TransitiveWitness S o)
+abbrev K := FixedCat D (stabilizer S o)
 
-private theorem fixedShimakawa_hom_eq {G : Grp} {C : GCat G}
-    {F1 F2 : (FixedCat (ShimakawaCat G C) (allSubgroup G)).Obj}
-    (η : (FixedCat (ShimakawaCat G C) (allSubgroup G)).Hom F1 F2) (g : G.Carrier) :
-    homCast (fixedShimakawa_obj_eq F1 g) (fixedShimakawa_obj_eq F2 g)
-      (C.actHom g (η.1.app G.one)) = η.1.app g := by
-  have hη := η.2 g trivial
-  have hgen : ∀ (A1 B1 A2 B2 : Functor (EG G) C.cat) (h1 : A1 = B1) (h2 : A2 = B2)
-      (α : NatTrans A1 A2) (β : NatTrans B1 B2),
-      homCast (C := FunCatEG G C.cat) h1 h2 α = β →
-      ∀ x, homCast (congrArg (fun K => K.obj x) h1) (congrArg (fun K => K.obj x) h2)
-        (α.app x) = β.app x := by
-    rintro _ _ _ _ rfl rfl _ _ rfl _; rfl
-  have hstep := hgen _ _ _ _ (F1.2 g trivial) (F2.2 g trivial)
-    ((ShimakawaCat G C).actHom g η.1) η.1 hη g
-  dsimp [ShimakawaCat] at hstep
-  have hcast : ∀ (x' : G.Carrier) (hx : x' = G.one)
-      (h1 : C.actObj g (F1.1.obj x') = F1.1.obj g)
-      (h2 : C.actObj g (F2.1.obj x') = F2.1.obj g),
-      homCast h1 h2 (C.actHom g (η.1.app x')) =
-      homCast (by rw [← hx]; exact h1) (by rw [← hx]; exact h2) (C.actHom g (η.1.app G.one)) := by
-    rintro _ rfl _ _; rfl
-  rw [← hstep]
-  exact (hcast _ (G.inv_mul g) _ _).symm
+def ev : OMA.S_mo_503378.Functor (E S D) (K S D o) where
+  obj X := ⟨X.1 o,fun g h => (X.2 g o).trans (congrArg X.1 h)⟩
+  map f := ⟨f.1 o,fun g h => (hc _ _).mpr (((hc _ _).mp (f.2 g o)).trans
+    (idx (D:=D) (S:=S) f.1 h))⟩
+  map_id _ := rfl
+  map_comp _ _ := rfl
 
-private def shimakawaToPseudoObj {G : Grp} {C : GCat G}
-    (F : (FixedCat (ShimakawaCat G C) (allSubgroup G)).Obj) : PseudoFixedObj G C where
-  obj := F.1.obj G.one
-  iso := fun g => {
-    hom := homCast (fixedShimakawa_obj_eq F g).symm rfl
-      (F.1.map (X := g) (Y := G.one) PUnit.unit)
-    inv := homCast rfl (fixedShimakawa_obj_eq F g).symm
-      (F.1.map (X := G.one) (Y := g) PUnit.unit)
-    inv_hom := by
-      rw [← homCast_comp]
-      have h := F.1.map_comp (X := g) (Y := G.one) (Z := g) PUnit.unit PUnit.unit
-      dsimp [EG] at h
-      rw [← h]
-      have hid := F.1.map_id g
-      dsimp [EG] at hid
-      rw [hid, homCast_id]
-    hom_inv := by
-      rw [← homCast_comp]
-      have h := F.1.map_comp (X := G.one) (Y := g) (Z := G.one) PUnit.unit PUnit.unit
-      dsimp [EG] at h
-      rw [← h]
-      have hid := F.1.map_id G.one
-      dsimp [EG] at hid
-      rw [hid]
-      rfl
-  }
-  cocycle_one := by
-    dsimp
-    have hid := F.1.map_id G.one
-    dsimp [EG] at hid
-    rw [hid]
-  cocycle_mul := fun g h => by
-    dsimp
-    have h1 := fixedShimakawa_map_eq F g h G.one
-    have h2 : C.actHom g (homCast (fixedShimakawa_obj_eq F h).symm rfl
-        (F.1.map (X := h) (Y := G.one) PUnit.unit)) =
-      homCast (congrArg (C.actObj g) (fixedShimakawa_obj_eq F h).symm) rfl
-        (C.actHom g (F.1.map (X := h) (Y := G.one) PUnit.unit)) :=
-      homCast_actHom g (fixedShimakawa_obj_eq F h).symm rfl _
-    rw [h2]
-    have h3 : homCast (congrArg (C.actObj g) (fixedShimakawa_obj_eq F h).symm) rfl
-        (C.actHom g (F.1.map (X := h) (Y := G.one) PUnit.unit)) =
-      homCast (by rw [← fixedShimakawa_obj_eq F (G.mul g h), C.act_mul_obj])
-        (fixedShimakawa_obj_eq F g).symm
-        (F.1.map (X := G.mul g h) (Y := g) PUnit.unit) := by
-      have hfin : ∀ (u : G.Carrier) (hu : u = g)
-          (e1 : C.actObj g (F.1.obj h) = F.1.obj (G.mul g h))
-          (e2 : C.actObj g (F.1.obj G.one) = F.1.obj u),
-          homCast e1 e2 (C.actHom g (F.1.map (X := h) (Y := G.one) PUnit.unit)) =
-            F.1.map (X := G.mul g h) (Y := u) PUnit.unit →
-          homCast (congrArg (C.actObj g) (fixedShimakawa_obj_eq F h).symm) rfl
-            (C.actHom g (F.1.map (X := h) (Y := G.one) PUnit.unit)) =
-          homCast (by rw [← fixedShimakawa_obj_eq F (G.mul g h), C.act_mul_obj])
-            (fixedShimakawa_obj_eq F g).symm
-            (F.1.map (X := G.mul g h) (Y := g) PUnit.unit) := by
-        intro u hu e1 e2 heq
-        subst hu
-        have hstep := (homCast_eq_iff e1 e2 _ _).mp heq
-        rw [hstep, homCast_trans]
-      exact hfin (G.mul g G.one) (G.mul_one g) _ _ h1
-    rw [h3]
-    have h4 : C.cat.comp
-        (homCast (by rw [← fixedShimakawa_obj_eq F (G.mul g h), C.act_mul_obj])
-          (fixedShimakawa_obj_eq F g).symm (F.1.map (X := G.mul g h) (Y := g) PUnit.unit))
-        (homCast (C.act_mul_obj g h (F.1.obj G.one)).symm rfl
-          (C.cat.id (C.actObj g (C.actObj h (F.1.obj G.one))))) =
-      homCast (fixedShimakawa_obj_eq F (G.mul g h)).symm (fixedShimakawa_obj_eq F g).symm
-        (F.1.map (X := G.mul g h) (Y := g) PUnit.unit) := by
-      have hgen3 : ∀ {A B D E E' : C.cat.Obj} (h1 : A = B) (h2 : B = D) (h3 : E = E')
-          (f : C.cat.Hom A E),
-          C.cat.comp (homCast (h1.trans h2) h3 f) (homCast h2.symm rfl (C.cat.id D)) =
-            homCast h1 h3 f := by
-        rintro _ _ _ _ _ rfl rfl rfl f; exact C.cat.comp_id f
-      exact hgen3 (fixedShimakawa_obj_eq F (G.mul g h)).symm (C.act_mul_obj g h (F.1.obj G.one))
-        (fixedShimakawa_obj_eq F g).symm (F.1.map (X := G.mul g h) (Y := g) PUnit.unit)
-    rw [h4, ← homCast_comp]
-    have hcomp := F.1.map_comp (X := G.mul g h) (Y := g) (Z := G.one) PUnit.unit PUnit.unit
-    dsimp [EG] at hcomp
-    rw [← hcomp]
+variable {S D o}
+lemma orbit (X : (K S D o).Obj) {a b : G.Carrier} (e : S.act a o = S.act b o) :
+    D.actObj a X.1 = D.actObj b X.1 := by
+  have h : (stabilizer S o).mem (G.mul (G.inv b) a) := by
+    change S.act _ o = o
+    rw [S.act_mul,e,← S.act_mul,G.inv_mul,S.act_one]
+  have k := D.act_mul_obj b _ X.1 |>.trans (congrArg (D.actObj b) (X.2 _ h))
+  rwa [← G.mul_assoc,G.mul_inv,G.one_mul] at k
 
-private def shimakawaToPseudo (G : Grp) (C : GCat G) :
-    Functor (FixedCat (ShimakawaCat G C) (allSubgroup G)) (PseudoFixedCat G C) where
-  obj := shimakawaToPseudoObj
-  map := fun {F1 F2} η => ⟨η.1.app G.one, fun g => by
-    dsimp [shimakawaToPseudoObj]
-    have hnat := η.1.natural (X := g) (Y := G.one) PUnit.unit
-    have hhom := fixedShimakawa_hom_eq η g
-    have hstep : ∀ {A A' B B' : C.cat.Obj} (hA : A = A') (hB : B = B')
-        (f1 : C.cat.Hom A' (F1.1.obj G.one)) (f2 : C.cat.Hom B' (F2.1.obj G.one))
-        (k : C.cat.Hom (F1.1.obj G.one) (F2.1.obj G.one))
-        (m1 : C.cat.Hom A B) (m2 : C.cat.Hom A' B'),
-        homCast hA hB m1 = m2 →
-        C.cat.comp k f1 = C.cat.comp f2 m2 →
-        C.cat.comp k (homCast hA.symm rfl f1) = C.cat.comp (homCast hB.symm rfl f2) m1 := by
-      rintro _ _ _ _ rfl rfl _ _ _ _ _ rfl heq; exact heq
-    exact hstep (fixedShimakawa_obj_eq F1 g) (fixedShimakawa_obj_eq F2 g)
-      (F1.1.map PUnit.unit) (F2.1.map PUnit.unit) (η.1.app G.one)
-      (C.actHom g (η.1.app G.one)) (η.1.app g) hhom hnat.symm⟩
-  map_id := fun _ => Subtype.ext rfl
-  map_comp := fun _ _ => Subtype.ext rfl
+lemma orbitH {X Y : (K S D o).Obj} (f : (K S D o).Hom X Y)
+    {a b : G.Carrier} (e : S.act a o = S.act b o) :
+    HEq (D.actHom a f.1) (D.actHom b f.1) := by
+  have h : (stabilizer S o).mem (G.mul (G.inv b) a) := by
+    change S.act _ o = o
+    rw [S.act_mul,e,← S.act_mul,G.inv_mul,S.act_one]
+  have k := (mulH (D:=D) b _ f.1).trans
+    (actH b (X.2 _ h) (Y.2 _ h) ((hc _ _).mp (f.2 _ h)))
+  rwa [← G.mul_assoc,G.mul_inv,G.one_mul] at k
 
-private theorem pseudo_actHom_cocycle {G : Grp} {C : GCat G} (X : PseudoFixedObj G C)
-    (g h : G.Carrier) :
-    C.actHom g (X.iso h).hom =
-      C.cat.comp (X.iso g).inv
-        (C.cat.comp (X.iso (G.mul g h)).hom
-          (homCast (C.act_mul_obj g h X.obj) rfl (C.cat.id (C.actObj (G.mul g h) X.obj)))) := by
-  have h1 := congrArg (C.cat.comp (X.iso g).inv) (X.cocycle_mul g h)
-  rw [← C.cat.comp_assoc (X.iso g).inv (X.iso g).hom, (X.iso g).inv_hom, C.cat.id_comp] at h1
-  have h2 := congrArg (fun u => C.cat.comp u
-    (homCast (C.act_mul_obj g h X.obj) rfl (C.cat.id (C.actObj (G.mul g h) X.obj)))) h1
-  rw [C.cat.comp_assoc (C.actHom g (X.iso h).hom)] at h2
-  have hid : C.cat.comp
-      (homCast (C.act_mul_obj g h X.obj).symm rfl (C.cat.id (C.actObj g (C.actObj h X.obj))))
-      (homCast (C.act_mul_obj g h X.obj) rfl (C.cat.id (C.actObj (G.mul g h) X.obj))) =
-    C.cat.id (C.actObj g (C.actObj h X.obj)) := by
-    have hgen : ∀ {A B : C.cat.Obj} (e : A = B),
-        C.cat.comp (homCast e.symm rfl (C.cat.id B)) (homCast e rfl (C.cat.id A)) = C.cat.id B := by
-      rintro _ _ rfl; exact C.cat.id_comp _
-    exact hgen (C.act_mul_obj g h X.obj)
-  rw [hid, C.cat.comp_id, C.cat.comp_assoc] at h2
-  exact h2.symm
+variable (D)
+def extend (w : TransitiveWitness S o) : OMA.S_mo_503378.Functor (K S D o) (E S D) where
+  obj X := ⟨fun i => D.actObj (w.reach i).1 X.1,fun g i =>
+    (D.act_mul_obj _ _ _).symm.trans (orbit X (by rw [S.act_mul,(w.reach i).2,(w.reach _).2]))⟩
+  map f := ⟨fun i => D.actHom (w.reach i).1 f.1,fun g i =>
+    (hc _ _).mpr ((mulH (D:=D) g _ f.1).symm.trans
+      (orbitH f (by rw [S.act_mul,(w.reach i).2,(w.reach _).2])))⟩
+  map_id X := Subtype.ext (funext fun i => D.act_id _ _)
+  map_comp g f := Subtype.ext (funext fun i => D.act_comp _ _ _)
 
-private theorem pseudo_actHom_cocycle_inv {G : Grp} {C : GCat G} (X : PseudoFixedObj G C)
-    (g h : G.Carrier) :
-    C.actHom g (X.iso h).inv =
-      C.cat.comp
-        (homCast rfl (C.act_mul_obj g h X.obj) (C.cat.id (C.actObj (G.mul g h) X.obj)))
-        (C.cat.comp (X.iso (G.mul g h)).inv (X.iso g).hom) := by
-  have hleft : C.cat.comp (C.actHom g (X.iso h).hom)
-      (C.cat.comp
-        (homCast rfl (C.act_mul_obj g h X.obj) (C.cat.id (C.actObj (G.mul g h) X.obj)))
-        (C.cat.comp (X.iso (G.mul g h)).inv (X.iso g).hom)) =
-      C.cat.id (C.actObj g X.obj) := by
-    rw [pseudo_actHom_cocycle X g h, C.cat.comp_assoc (X.iso g).inv,
-        C.cat.comp_assoc (X.iso (G.mul g h)).hom]
-    have hid : C.cat.comp
-        (homCast (C.act_mul_obj g h X.obj) rfl (C.cat.id (C.actObj (G.mul g h) X.obj)))
-        (homCast rfl (C.act_mul_obj g h X.obj) (C.cat.id (C.actObj (G.mul g h) X.obj))) =
-        C.cat.id (C.actObj (G.mul g h) X.obj) := by
-      have hgen : ∀ {A B : C.cat.Obj} (e : A = B),
-          C.cat.comp (homCast e rfl (C.cat.id A)) (homCast rfl e (C.cat.id A)) = C.cat.id A := by
-        rintro _ _ rfl; exact C.cat.id_comp _
-      exact hgen (C.act_mul_obj g h X.obj)
-    rw [← C.cat.comp_assoc (homCast (C.act_mul_obj g h X.obj) rfl _), hid, C.cat.id_comp,
-        ← C.cat.comp_assoc (X.iso (G.mul g h)).hom, (X.iso (G.mul g h)).hom_inv, C.cat.id_comp,
-        (X.iso g).inv_hom]
-  have hinv_cancel := congrArg (C.cat.comp (C.actHom g (X.iso h).inv)) hleft
-  rw [C.cat.comp_id, ← C.cat.comp_assoc, ← C.act_comp, (X.iso h).inv_hom, C.act_id, C.cat.id_comp] at hinv_cancel
-  exact hinv_cancel.symm
+def transitive (w : TransitiveWitness S o) : Strict (E S D) (K S D o) := by
+  refine ⟨ev S D o,extend D w,?_,?_⟩
+  · have p (X : (E S D).Obj) : (extend D w).obj ((ev S D o).obj X) = X :=
+      Subtype.ext (funext fun i => (X.2 _ o).trans (congrArg X.1 (w.reach i).2))
+    refine fe p fun {X Y} f => ?_
+    exact injH (C:=E S D) (T:=fun x y => ∀ i, D.cat.Hom (x.1 i) (y.1 i))
+      (fun a => a.1) (fun h => Subtype.ext h) (p X) (p Y)
+      ((point (D:=D) (S:=S) (congrArg Subtype.val (p X)) (congrArg Subtype.val (p Y))).mpr
+        fun i => ((hc _ _).mp (f.2 _ o)).trans (idx (S:=S) (D:=D) f.1 (w.reach i).2))
+  · have p (X : (K S D o).Obj) : (ev S D o).obj ((extend D w).obj X) = X :=
+      Subtype.ext (X.2 _ (w.reach o).2)
+    refine fe p fun {X Y} f => ?_
+    exact injH (C:=K S D o) (T:=fun x y => D.cat.Hom x.1 y.1)
+      (fun a => a.1) (fun h => Subtype.ext h) (p X) (p Y)
+      ((hc _ _).mp (f.2 _ (w.reach o).2))
+end
 
-private def pseudoToShimakawaObj {G : Grp} {C : GCat G} (X : PseudoFixedObj G C) :
-    (FixedCat (ShimakawaCat G C) (allSubgroup G)).Obj :=
-  ⟨{
-    obj := fun g => C.actObj g X.obj
-    map := fun {x y} _ => C.cat.comp (X.iso y).inv (X.iso x).hom
-    map_id := fun x => (X.iso x).inv_hom
-    map_comp := fun {x y z} _ _ => by
-      rw [C.cat.comp_assoc, ← C.cat.comp_assoc (X.iso y).hom (X.iso y).inv,
-          (X.iso y).hom_inv, C.cat.id_comp]
-  }, fun g _ => by
-    have hobj : (fun x : (EG G).Obj => C.actObj g (C.actObj (G.mul (G.inv g) x) X.obj)) =
-        (fun x : (EG G).Obj => C.actObj x X.obj) := by
-      have h1 : ∀ z : G.Carrier, C.actObj g (C.actObj (G.mul (G.inv g) z) X.obj) = C.actObj z X.obj :=
-        fun z => by rw [← C.act_mul_obj, ← G.mul_assoc, G.mul_inv, G.one_mul]
-      funext x; exact h1 x
-    have heq_f : ∀ (g1 g2 : Functor (EG G) C.cat) (he : g1.obj = g2.obj),
-        (∀ x y u, homCast (congrFun he x) (congrFun he y) (g1.map u) = g2.map u) → g1 = g2 := by
-      intro g1 g2 he hm; cases g1; cases g2; dsimp at he hm; cases he
-      congr; funext x y u; exact hm x y u
-    refine heq_f _ _ hobj fun x y _ => ?_
-    dsimp [ShimakawaCat]
-    rw [C.act_comp, pseudo_actHom_cocycle_inv, pseudo_actHom_cocycle]
-    have hgx : G.mul g (G.mul (G.inv g) x) = x := by
-      have : ∀ z : G.Carrier, G.mul g (G.mul (G.inv g) z) = z := fun z => by
-        rw [← G.mul_assoc, G.mul_inv, G.one_mul]
-      exact this x
-    have hgy : G.mul g (G.mul (G.inv g) y) = y := by
-      have : ∀ z : G.Carrier, G.mul g (G.mul (G.inv g) z) = z := fun z => by
-        rw [← G.mul_assoc, G.mul_inv, G.one_mul]
-      exact this y
-    have hmid : C.cat.comp
-        (C.cat.comp (homCast rfl (C.act_mul_obj g (G.mul (G.inv g) y) X.obj) (C.cat.id _))
-          (C.cat.comp (X.iso (G.mul g (G.mul (G.inv g) y))).inv (X.iso g).hom))
-        (C.cat.comp (X.iso g).inv
-          (C.cat.comp (X.iso (G.mul g (G.mul (G.inv g) x))).hom
-            (homCast (C.act_mul_obj g (G.mul (G.inv g) x) X.obj) rfl (C.cat.id _)))) =
-        homCast (C.act_mul_obj g (G.mul (G.inv g) x) X.obj)
-          (C.act_mul_obj g (G.mul (G.inv g) y) X.obj)
-          (C.cat.comp (X.iso (G.mul g (G.mul (G.inv g) y))).inv
-            (X.iso (G.mul g (G.mul (G.inv g) x))).hom) := by
-      rw [C.cat.comp_assoc (homCast _ _ _), C.cat.comp_assoc (X.iso _).inv,
-          ← C.cat.comp_assoc (X.iso g).hom (X.iso g).inv, (X.iso g).hom_inv, C.cat.id_comp,
-          ← C.cat.comp_assoc (X.iso _).inv]
-      have hgen : ∀ {A A' B B' : C.cat.Obj} (hA : A = A') (hB : B = B') (f : C.cat.Hom A B),
-          C.cat.comp (homCast rfl hB (C.cat.id B))
-            (C.cat.comp f (homCast hA rfl (C.cat.id A))) = homCast hA hB f := by
-        rintro _ _ _ _ rfl rfl f; rw [homCast_rfl, homCast_rfl, C.cat.comp_id, C.cat.id_comp]; rfl
-      exact hgen (C.act_mul_obj g (G.mul (G.inv g) x) X.obj)
-        (C.act_mul_obj g (G.mul (G.inv g) y) X.obj) _
-    rw [hmid]
-    have hfin : ∀ (u v : G.Carrier) (hu : u = x) (hv : v = y)
-        (e1 : C.actObj g (C.actObj (G.mul (G.inv g) x) X.obj) = C.actObj x X.obj)
-        (e2 : C.actObj g (C.actObj (G.mul (G.inv g) y) X.obj) = C.actObj y X.obj)
-        (c1 : C.actObj u X.obj = C.actObj g (C.actObj (G.mul (G.inv g) x) X.obj))
-        (c2 : C.actObj v X.obj = C.actObj g (C.actObj (G.mul (G.inv g) y) X.obj)),
-        homCast e1 e2 (homCast c1 c2 (C.cat.comp (X.iso v).inv (X.iso u).hom)) =
-          C.cat.comp (X.iso y).inv (X.iso x).hom := by
-      rintro _ _ rfl rfl e1 e2 c1 c2
-      rw [homCast_trans]; rfl
-    exact hfin _ _ hgx hgy _ _ _ _⟩
 
-private def pseudoToShimakawa (G : Grp) (C : GCat G) :
-    Functor (PseudoFixedCat G C) (FixedCat (ShimakawaCat G C) (allSubgroup G)) where
-  obj := pseudoToShimakawaObj
-  map := fun {X Y} f =>
-    ⟨{
-      app := fun g => C.actHom g f.1
-      natural := fun {x y} _ => by
-        dsimp [pseudoToShimakawaObj]
-        have hf_inv : ∀ g, C.cat.comp (Y.iso g).inv f.1 = C.cat.comp (C.actHom g f.1) (X.iso g).inv := by
-          intro g
-          have h1 := congrArg (fun u => C.cat.comp (Y.iso g).inv (C.cat.comp u (X.iso g).inv)) (f.2 g)
-          rw [C.cat.comp_assoc f.1, (X.iso g).hom_inv, C.cat.comp_id,
-              C.cat.comp_assoc (Y.iso g).hom, ← C.cat.comp_assoc (Y.iso g).inv (Y.iso g).hom,
-              (Y.iso g).inv_hom, C.cat.id_comp] at h1
-          exact h1
-        rw [C.cat.comp_assoc, ← f.2 x, ← C.cat.comp_assoc, hf_inv y, C.cat.comp_assoc]
-    }, fun g _ => by
-      have hnt : ∀ (A B A' B' : Functor (EG G) C.cat) (hA : A = A') (hB : B = B')
-          (α : NatTrans A B) (β : NatTrans A' B'),
-          (∀ x, homCast (congrArg (fun K => K.obj x) hA) (congrArg (fun K => K.obj x) hB)
-            (α.app x) = β.app x) →
-          homCast (C := FunCatEG G C.cat) hA hB α = β := by
-        rintro _ _ _ _ rfl rfl ⟨_, _⟩ ⟨_, _⟩ happ; congr; funext x; exact happ x
-      apply hnt
-      intro x
-      dsimp [ShimakawaCat, pseudoToShimakawaObj]
-      rw [← C.act_mul_hom g (G.mul (G.inv g) x) f.1]
-      have hgx : G.mul g (G.mul (G.inv g) x) = x := by
-        have : ∀ z : G.Carrier, G.mul g (G.mul (G.inv g) z) = z := fun z => by
-          rw [← G.mul_assoc, G.mul_inv, G.one_mul]
-        exact this x
-      have hfin : ∀ (u : G.Carrier) (hu : u = x)
-          (e1 : C.actObj g (C.actObj (G.mul (G.inv g) x) X.obj) = C.actObj x X.obj)
-          (e2 : C.actObj g (C.actObj (G.mul (G.inv g) x) Y.obj) = C.actObj x Y.obj)
-          (c1 : C.actObj u X.obj = C.actObj g (C.actObj (G.mul (G.inv g) x) X.obj))
-          (c2 : C.actObj u Y.obj = C.actObj g (C.actObj (G.mul (G.inv g) x) Y.obj)),
-          homCast e1 e2 (homCast c1 c2 (C.actHom u f.1)) = C.actHom x f.1 := by
-        rintro _ rfl e1 e2 c1 c2; rw [homCast_trans]; rfl
-      exact hfin _ hgx _ _ _ _⟩
-  map_id := fun X => by
-    apply Subtype.ext; dsimp [FixedCat, FunCatEG, pseudoToShimakawaObj]
-    congr; funext g; exact C.act_id g X.obj
-  map_comp := fun {X Y Z} β α => by
-    apply Subtype.ext; dsimp [FixedCat, FunCatEG, pseudoToShimakawaObj]
-    congr; funext g; exact C.act_comp g β.1 α.1
+abbrev P (D : GCat G) := PseudoFixedCat G D
+abbrev L (D : GCat G) := FixedCat (ShimakawaCat G D) (allSubgroup G)
+abbrev F (D : GCat G) := OMA.S_mo_503378.Functor (EG G) D.cat
 
-private def part1_shimakawa_equiv (G : Grp) (C : GCat G) :
-    CatEquiv (FixedCat (ShimakawaCat G C) (allSubgroup G)) (PseudoFixedCat G C) where
-  toFun := shimakawaToPseudo G C
-  invFun := pseudoToShimakawa G C
-  unitIso := {
-    hom := {
-      app := fun F =>
-        ⟨{
-          app := fun g => homCast rfl (fixedShimakawa_obj_eq F g).symm (C.cat.id (F.1.obj g))
-          natural := fun {x y} u => by
-            cases u
-            dsimp [Functor.id, Functor.comp, shimakawaToPseudo, pseudoToShimakawa,
-              shimakawaToPseudoObj, pseudoToShimakawaObj]
-            have hgen : ∀ {A A' B B' : C.cat.Obj} (hA : A = A') (hB : B = B')
-                (f1 : C.cat.Hom A' (F.1.obj G.one)) (f2 : C.cat.Hom (F.1.obj G.one) B'),
-                C.cat.comp (C.cat.comp (homCast rfl hB.symm f2) (homCast hA.symm rfl f1))
-                  (homCast rfl hA.symm (C.cat.id A')) =
-                C.cat.comp (homCast rfl hB.symm (C.cat.id B')) (C.cat.comp f2 f1) := by
-              rintro _ _ _ _ rfl rfl f1 f2; dsimp [homCast]; rw [C.cat.comp_id, C.cat.id_comp]
-            rw [hgen (fixedShimakawa_obj_eq F x) (fixedShimakawa_obj_eq F y)]
-            have hcomp := F.1.map_comp (X := x) (Y := G.one) (Z := y) PUnit.unit PUnit.unit
-            dsimp [EG] at hcomp
-            rw [← hcomp]
-        }, fun g _ => by
-          have hnt : ∀ (A B A' B' : Functor (EG G) C.cat) (hA : A = A') (hB : B = B')
-              (α : NatTrans A B) (β : NatTrans A' B'),
-              (∀ x, homCast (congrArg (fun K => K.obj x) hA) (congrArg (fun K => K.obj x) hB)
-                (α.app x) = β.app x) →
-              homCast (C := FunCatEG G C.cat) hA hB α = β := by
-            rintro _ _ _ _ rfl rfl ⟨_, _⟩ ⟨_, _⟩ happ; congr; funext x; exact happ x
-          apply hnt
-          intro x
-          dsimp [ShimakawaCat, Functor.id, Functor.comp, shimakawaToPseudo, pseudoToShimakawa,
-            shimakawaToPseudoObj, pseudoToShimakawaObj]
-          rw [homCast_actHom (C := C) g rfl (fixedShimakawa_obj_eq F (G.mul (G.inv g) x)).symm,
-              C.act_id]
-          exact homCast_homCast_id_r _ _ _ _ _⟩
-      natural := fun {F1 F2} η => by
-        apply Subtype.ext
-        have hnt : ∀ {A B : Functor (EG G) C.cat} (α β : NatTrans A B),
-            (∀ g, α.app g = β.app g) → α = β := by
-          rintro _ _ ⟨_, _⟩ ⟨_, _⟩ h; congr; funext g; exact h g
-        apply hnt; intro g
-        dsimp [FixedCat, FunCatEG, Functor.id, Functor.comp,
-          shimakawaToPseudo, pseudoToShimakawa, shimakawaToPseudoObj, pseudoToShimakawaObj]
-        have hhom := fixedShimakawa_hom_eq η g
-        have hstep : ∀ {A A' B B' : C.cat.Obj} (hA : A = A') (hB : B = B')
-            (m1 : C.cat.Hom A B) (m2 : C.cat.Hom A' B'),
-            homCast hA hB m1 = m2 →
-            C.cat.comp m1 (homCast rfl hA.symm (C.cat.id A')) =
-              C.cat.comp (homCast rfl hB.symm (C.cat.id B')) m2 := by
-          rintro _ _ _ _ rfl rfl _ _ rfl; dsimp [homCast]; rw [C.cat.comp_id, C.cat.id_comp]
-        exact hstep (fixedShimakawa_obj_eq F1 g) (fixedShimakawa_obj_eq F2 g)
-          (C.actHom g (η.1.app G.one)) (η.1.app g) hhom
-    }
-    inv := {
-      app := fun F =>
-        ⟨{
-          app := fun g => homCast (fixedShimakawa_obj_eq F g).symm rfl (C.cat.id (F.1.obj g))
-          natural := fun {x y} u => by
-            cases u
-            dsimp [Functor.id, Functor.comp, shimakawaToPseudo, pseudoToShimakawa,
-              shimakawaToPseudoObj, pseudoToShimakawaObj]
-            have hcomp := F.1.map_comp (X := x) (Y := G.one) (Z := y) PUnit.unit PUnit.unit
-            dsimp [EG] at hcomp
-            have hgen : ∀ {A A' B B' : C.cat.Obj} (hA : A = A') (hB : B = B')
-                (f1 : C.cat.Hom A' (F.1.obj G.one)) (f2 : C.cat.Hom (F.1.obj G.one) B'),
-                C.cat.comp (C.cat.comp f2 f1) (homCast hA.symm rfl (C.cat.id A')) =
-                C.cat.comp (homCast hB.symm rfl (C.cat.id B'))
-                  (C.cat.comp (homCast rfl hB.symm f2) (homCast hA.symm rfl f1)) := by
-              rintro _ _ _ _ rfl rfl f1 f2; dsimp [homCast]; rw [C.cat.comp_id, C.cat.id_comp]
-            rw [hcomp]
-            exact hgen (fixedShimakawa_obj_eq F x) (fixedShimakawa_obj_eq F y) _ _
-        }, fun g _ => by
-          have hnt : ∀ (A B A' B' : Functor (EG G) C.cat) (hA : A = A') (hB : B = B')
-              (α : NatTrans A B) (β : NatTrans A' B'),
-              (∀ x, homCast (congrArg (fun K => K.obj x) hA) (congrArg (fun K => K.obj x) hB)
-                (α.app x) = β.app x) →
-              homCast (C := FunCatEG G C.cat) hA hB α = β := by
-            rintro _ _ _ _ rfl rfl ⟨_, _⟩ ⟨_, _⟩ happ; congr; funext x; exact happ x
-          apply hnt
-          intro x
-          dsimp [ShimakawaCat, Functor.id, Functor.comp, shimakawaToPseudo, pseudoToShimakawa,
-            shimakawaToPseudoObj, pseudoToShimakawaObj]
-          rw [homCast_actHom (C := C) g (fixedShimakawa_obj_eq F (G.mul (G.inv g) x)).symm rfl,
-              C.act_id]
-          exact homCast_homCast_id_l _ _ _ _ _⟩
-      natural := fun {F1 F2} η => by
-        apply Subtype.ext
-        have hnt : ∀ {A B : Functor (EG G) C.cat} (α β : NatTrans A B),
-            (∀ g, α.app g = β.app g) → α = β := by
-          rintro _ _ ⟨_, _⟩ ⟨_, _⟩ h; congr; funext g; exact h g
-        apply hnt; intro g
-        dsimp [FixedCat, FunCatEG, Functor.id, Functor.comp,
-          shimakawaToPseudo, pseudoToShimakawa, shimakawaToPseudoObj, pseudoToShimakawaObj]
-        have hhom := fixedShimakawa_hom_eq η g
-        have hstep : ∀ {A A' B B' : C.cat.Obj} (hA : A = A') (hB : B = B')
-            (m1 : C.cat.Hom A B) (m2 : C.cat.Hom A' B'),
-            homCast hA hB m1 = m2 →
-            C.cat.comp m2 (homCast hA.symm rfl (C.cat.id A')) =
-              C.cat.comp (homCast hB.symm rfl (C.cat.id B')) m1 := by
-          rintro _ _ _ _ rfl rfl _ _ rfl; dsimp [homCast]; rw [C.cat.comp_id, C.cat.id_comp]
-        exact hstep (fixedShimakawa_obj_eq F1 g) (fixedShimakawa_obj_eq F2 g)
-          (C.actHom g (η.1.app G.one)) (η.1.app g) hhom
-    }
-    inv_hom := fun F => by
-      apply Subtype.ext
-      have hnt : ∀ {A B : Functor (EG G) C.cat} (α β : NatTrans A B),
-          (∀ g, α.app g = β.app g) → α = β := by
-        rintro _ _ ⟨_, _⟩ ⟨_, _⟩ h; congr; funext g; exact h g
-      apply hnt; intro g
-      dsimp [FixedCat, ShimakawaCat, FunCatEG]
-      have hgen : ∀ {A B : C.cat.Obj} (e : A = B),
-          C.cat.comp (homCast e.symm rfl (C.cat.id B)) (homCast rfl e.symm (C.cat.id B)) = C.cat.id B := by
-        rintro _ _ rfl; exact C.cat.id_comp _
-      exact hgen (fixedShimakawa_obj_eq F g)
-    hom_inv := fun F => by
-      apply Subtype.ext
-      have hnt : ∀ {A B : Functor (EG G) C.cat} (α β : NatTrans A B),
-          (∀ g, α.app g = β.app g) → α = β := by
-        rintro _ _ ⟨_, _⟩ ⟨_, _⟩ h; congr; funext g; exact h g
-      apply hnt; intro g
-      dsimp [FixedCat, ShimakawaCat, FunCatEG, Functor.comp, shimakawaToPseudo,
-        pseudoToShimakawa, shimakawaToPseudoObj, pseudoToShimakawaObj]
-      have hgen : ∀ {A B : C.cat.Obj} (e : A = B),
-          C.cat.comp (homCast rfl e.symm (C.cat.id B)) (homCast e.symm rfl (C.cat.id B)) = C.cat.id A := by
-        rintro _ _ rfl; exact C.cat.id_comp _
-      exact hgen (fixedShimakawa_obj_eq F g)
-  }
-  counitIso := {
-    hom := {
-      app := fun X => ⟨(X.iso G.one).hom, fun g => by
-        dsimp [Functor.id, Functor.comp, shimakawaToPseudo, pseudoToShimakawa,
-          shimakawaToPseudoObj, pseudoToShimakawaObj]
-        have hstep : C.cat.comp (X.iso G.one).hom
-            (homCast (fixedShimakawa_obj_eq (pseudoToShimakawaObj X) g).symm rfl
-              (C.cat.comp (X.iso G.one).inv (X.iso g).hom)) =
-            C.cat.comp (X.iso g).hom (C.actHom g (X.iso G.one).hom) := by
-          rw [X.cocycle_one, homCast_actHom (C := C) g (C.act_one_obj X.obj).symm rfl, C.act_id]
-          have hkey : C.cat.comp (X.iso G.one).hom (X.iso G.one).inv = C.cat.id X.obj :=
-            (X.iso G.one).hom_inv
-          have hfin : ∀ {A : C.cat.Obj} (e1 : A = C.actObj g X.obj)
-              (f : C.cat.Hom (C.actObj g X.obj) X.obj) (u : C.cat.Hom X.obj (C.actObj G.one X.obj)),
-              C.cat.comp (X.iso G.one).hom u = C.cat.id X.obj →
-              C.cat.comp (X.iso G.one).hom (homCast e1.symm rfl (C.cat.comp u f)) =
-                C.cat.comp f (homCast e1.symm rfl (C.cat.id (C.actObj g X.obj))) := by
-            rintro _ rfl f u hu
-            dsimp [homCast]; rw [C.cat.comp_id, ← C.cat.comp_assoc, hu, C.cat.id_comp]
-          rw [← X.cocycle_one]
-          exact hfin (congrArg (C.actObj g) (C.act_one_obj X.obj))
-            (X.iso g).hom (X.iso G.one).inv hkey
-        exact hstep⟩
-      natural := fun {X Y} f => by
-        apply Subtype.ext; dsimp [PseudoFixedCat, Functor.id, Functor.comp,
-          shimakawaToPseudo, pseudoToShimakawa, shimakawaToPseudoObj, pseudoToShimakawaObj]
-        exact (f.2 G.one)
-    }
-    inv := {
-      app := fun X => ⟨(X.iso G.one).inv, fun g => by
-        dsimp [Functor.id, Functor.comp, shimakawaToPseudo, pseudoToShimakawa,
-          shimakawaToPseudoObj, pseudoToShimakawaObj]
-        have hstep : C.cat.comp (X.iso G.one).inv (X.iso g).hom =
-            C.cat.comp (homCast (fixedShimakawa_obj_eq (pseudoToShimakawaObj X) g).symm rfl
-              (C.cat.comp (X.iso G.one).inv (X.iso g).hom)) (C.actHom g (X.iso G.one).inv) := by
-          have h1 : (X.iso G.one).inv = homCast rfl (C.act_one_obj X.obj).symm (C.cat.id X.obj) := by
-            have h := congrArg (C.cat.comp (homCast rfl (C.act_one_obj X.obj).symm (C.cat.id X.obj)))
-              (X.iso G.one).hom_inv
-            rw [C.cat.comp_id, ← C.cat.comp_assoc, X.cocycle_one] at h
-            have hid : C.cat.comp (homCast rfl (C.act_one_obj X.obj).symm (C.cat.id X.obj))
-                (homCast (C.act_one_obj X.obj).symm rfl (C.cat.id X.obj)) =
-                C.cat.id (C.actObj G.one X.obj) := by
-              have hgen : ∀ {A B : C.cat.Obj} (e : A = B),
-                  C.cat.comp (homCast rfl e.symm (C.cat.id B)) (homCast e.symm rfl (C.cat.id B)) =
-                    C.cat.id A := by
-                rintro _ _ rfl; exact C.cat.id_comp _
-              exact hgen (C.act_one_obj X.obj)
-            rw [hid, C.cat.id_comp] at h
-            exact h
-          have hact : C.actHom g (X.iso G.one).inv =
-              homCast rfl (congrArg (C.actObj g) (C.act_one_obj X.obj).symm)
-                (C.cat.id (C.actObj g X.obj)) := by
-            rw [h1, homCast_actHom (C := C) g rfl (C.act_one_obj X.obj).symm, C.act_id]
-          have hfin : ∀ {A B : C.cat.Obj} (e : A = B) (u : C.cat.Hom B (C.actObj G.one X.obj)),
-              u = C.cat.comp (homCast e.symm rfl u) (homCast rfl e.symm (C.cat.id B)) := by
-            rintro _ _ rfl u; dsimp [homCast]; rw [C.cat.comp_id]
-          exact (hfin (congrArg (C.actObj g) (C.act_one_obj X.obj))
-            (C.cat.comp (X.iso G.one).inv (X.iso g).hom)).trans (congrArg (C.cat.comp _) hact.symm)
-        exact hstep⟩
-      natural := fun {X Y} f => by
-        apply Subtype.ext; dsimp [PseudoFixedCat, Functor.id, Functor.comp,
-          shimakawaToPseudo, pseudoToShimakawa, shimakawaToPseudoObj, pseudoToShimakawaObj]
-        have h := congrArg (fun u => C.cat.comp (Y.iso G.one).inv (C.cat.comp u (X.iso G.one).inv))
-          (f.2 G.one)
-        rw [C.cat.comp_assoc f.1, (X.iso G.one).hom_inv, C.cat.comp_id,
-            C.cat.comp_assoc (Y.iso G.one).hom,
-            ← C.cat.comp_assoc (Y.iso G.one).inv (Y.iso G.one).hom, (Y.iso G.one).inv_hom,
-            C.cat.id_comp] at h
-        exact h.symm
-    }
-    inv_hom := fun X => Subtype.ext (X.iso G.one).inv_hom
-    hom_inv := fun X => Subtype.ext (X.iso G.one).hom_inv
-  }
+def ar (X : F D) (x y : G.Carrier) := X.map (X:=x) (Y:=y) PUnit.unit
 
-/-! ### Part 2: Equivariant Segal Equivalence `(Map(S, D))^G ≃ Map_G(S, D)` -/
+lemma path (X : F D) (x y z : G.Carrier) :
+    D.cat.comp (ar X y z) (ar X x y) = ar X x z :=
+  (X.map_comp (X:=x) (Y:=y) (Z:=z) PUnit.unit PUnit.unit).symm
 
-private theorem fixedMap_to_equiv_obj {G : Grp} {S : FinGSet G} {D : GCat G}
-    (X : (FixedCat (MapCat S D) (allSubgroup G)).Obj) (g : G.Carrier) (i : Fin S.n) :
-    D.actObj g (X.1 i) = X.1 (S.act g i) := by
-  have h := congrFun (X.2 g trivial) (S.act g i)
-  dsimp [MapCat] at h
-  rw [← S.act_mul, G.inv_mul, S.act_one] at h
-  exact h
+lemma shift (X : (L D).Obj) (g x : G.Carrier) :
+    D.actObj g (X.1.obj x) = X.1.obj (G.mul g x) := by
+  have e : x = G.mul (G.inv g) (G.mul g x) := by rw [← G.mul_assoc,G.inv_mul,G.one_mul]
+  exact (congrArg (fun i => D.actObj g (X.1.obj i)) e).trans
+    (congrArg (fun Z : F D => Z.obj (G.mul g x)) (X.2 g trivial))
 
-private theorem equiv_to_fixedMap_obj {G : Grp} {S : FinGSet G} {D : GCat G}
-    (X : (EquivMapCat S D).Obj) (g : G.Carrier) :
-    (MapCat S D).actObj g X.1 = X.1 := by
-  funext i
-  dsimp [MapCat]
-  rw [X.2 g (S.act (G.inv g) i), ← S.act_mul, G.mul_inv, S.act_one]
+lemma shiftAr (X : (L D).Obj) (g x y : G.Carrier) :
+    HEq (D.actHom g (ar X.1 x y)) (ar X.1 (G.mul g x) (G.mul g y)) := by
+  have aux (Z : F D) (h : Z = X.1) : HEq (ar Z (G.mul g x) (G.mul g y))
+      (ar X.1 (G.mul g x) (G.mul g y)) := by cases h; rfl
+  refine HEq.trans ?_ (aux _ (X.2 g trivial))
+  change HEq _ (D.actHom g (ar X.1 (G.mul (G.inv g) (G.mul g x)) (G.mul (G.inv g) (G.mul g y))))
+  rw [← G.mul_assoc,← G.mul_assoc,G.inv_mul,G.one_mul,G.one_mul]
 
-private def part2_segal_equiv (G : Grp) (S : FinGSet G) (D : GCat G) :
-    CatEquiv (FixedCat (MapCat S D) (allSubgroup G)) (EquivMapCat S D) where
-  toFun := {
-    obj := fun X => ⟨X.1, fixedMap_to_equiv_obj X⟩
-    map := fun {X Y} f => ⟨f.1, fun g i => by
-      have hf := f.2 g trivial
-      have hgen : ∀ (A B : Fin S.n → D.cat.Obj) (hA : A = X.1) (hB : B = Y.1)
-          (α : ∀ k, D.cat.Hom (A k) (B k)),
-          homCast (C := ProdCat S.n D.cat) hA hB α = f.1 →
-          ∀ k, homCast (congrFun hA k) (congrFun hB k) (α k) = f.1 k := by
-        rintro _ _ rfl rfl _ rfl _; rfl
-      have hstep := hgen _ _ (X.2 g trivial) (Y.2 g trivial) ((MapCat S D).actHom g f.1) hf (S.act g i)
-      dsimp [MapCat] at hstep
-      have hcast : ∀ (j : Fin S.n) (_ : j = i)
-          (e1 : D.actObj g (X.1 j) = X.1 (S.act g i))
-          (e2 : D.actObj g (Y.1 j) = Y.1 (S.act g i))
-          (e1' : D.actObj g (X.1 i) = X.1 (S.act g i))
-          (e2' : D.actObj g (Y.1 i) = Y.1 (S.act g i)),
-          homCast e1 e2 (D.actHom g (f.1 j)) =
-          homCast e1' e2' (D.actHom g (f.1 i)) := by
-        rintro _ rfl _ _ _ _; rfl
-      rw [← hstep]
-      exact (hcast _ (by rw [← S.act_mul, G.inv_mul, S.act_one]) _ _ _ _).symm⟩
-    map_id := fun _ => Subtype.ext rfl
-    map_comp := fun _ _ => Subtype.ext rfl
-  }
-  invFun := {
-    obj := fun X => ⟨X.1, fun g _ => equiv_to_fixedMap_obj X g⟩
-    map := fun {X Y} f => ⟨f.1, fun g _ => by
-      have hCast : ∀ (A B : Fin S.n → D.cat.Obj) (hA : A = X.1) (hB : B = Y.1)
-          (α : ∀ k, D.cat.Hom (A k) (B k)),
-          (∀ k, homCast (congrFun hA k) (congrFun hB k) (α k) = f.1 k) →
-          homCast (C := ProdCat S.n D.cat) hA hB α = f.1 := by
-        rintro _ _ rfl rfl α hα; funext k; exact hα k
-      apply hCast
-      intro k
-      dsimp [MapCat]
-      have hf := f.2 g (S.act (G.inv g) k)
-      have hk : S.act g (S.act (G.inv g) k) = k := by rw [← S.act_mul, G.mul_inv, S.act_one]
-      have hfin : ∀ (j : Fin S.n) (_ : j = k)
-          (e1 : D.actObj g (X.1 (S.act (G.inv g) k)) = X.1 j)
-          (e2 : D.actObj g (Y.1 (S.act (G.inv g) k)) = Y.1 j)
-          (e1' : D.actObj g (X.1 (S.act (G.inv g) k)) = X.1 k)
-          (e2' : D.actObj g (Y.1 (S.act (G.inv g) k)) = Y.1 k),
-          homCast e1 e2 (D.actHom g (f.1 (S.act (G.inv g) k))) = f.1 j →
-          homCast e1' e2' (D.actHom g (f.1 (S.act (G.inv g) k))) = f.1 k := by
-        rintro _ rfl _ _ _ _ heq; exact heq
-      exact hfin _ hk _ _ _ _ hf⟩
-    map_id := fun _ => Subtype.ext rfl
-    map_comp := fun _ _ => Subtype.ext rfl
-  }
-  unitIso := {
-    hom := { app := fun X => (FixedCat (MapCat S D) (allSubgroup G)).id X,
-             natural := fun _ => by
-               apply Subtype.ext; funext i; dsimp [FixedCat, MapCat, ProdCat, Functor.id, Functor.comp]
-               rw [D.cat.id_comp, D.cat.comp_id] }
-    inv := { app := fun X => (FixedCat (MapCat S D) (allSubgroup G)).id X,
-             natural := fun _ => by
-               apply Subtype.ext; funext i; dsimp [FixedCat, MapCat, ProdCat, Functor.id, Functor.comp]
-               rw [D.cat.id_comp, D.cat.comp_id] }
-    inv_hom := fun X => (FixedCat (MapCat S D) (allSubgroup G)).id_comp _
-    hom_inv := fun X => (FixedCat (MapCat S D) (allSubgroup G)).id_comp _
-  }
-  counitIso := {
-    hom := { app := fun X => (EquivMapCat S D).id X,
-             natural := fun _ => by
-               apply Subtype.ext; funext i; dsimp [EquivMapCat, Functor.id, Functor.comp]
-               rw [D.cat.id_comp, D.cat.comp_id] }
-    inv := { app := fun X => (EquivMapCat S D).id X,
-             natural := fun _ => by
-               apply Subtype.ext; funext i; dsimp [EquivMapCat, Functor.id, Functor.comp]
-               rw [D.cat.id_comp, D.cat.comp_id] }
-    inv_hom := fun X => (EquivMapCat S D).id_comp _
-    hom_inv := fun X => (EquivMapCat S D).id_comp _
-  }
+lemma shiftApp {X Y : (L D).Obj} (f : (L D).Hom X Y) (g x : G.Carrier) :
+    HEq (D.actHom g (f.1.app x)) (f.1.app (G.mul g x)) := by
+  have aux {U V : F D} (p : U = X.1) (q : V = Y.1) (a : NatTrans U V)
+      (h : HEq a f.1) : HEq (a.app (G.mul g x)) (f.1.app (G.mul g x)) := by
+    cases p; cases q; cases eq_of_heq h; rfl
+  refine HEq.trans ?_ (aux (X.2 g trivial) (Y.2 g trivial) _ ((hc _ _).mp (f.2 g trivial)))
+  change HEq _ (D.actHom g (f.1.app (G.mul (G.inv g) (G.mul g x))))
+  rw [← G.mul_assoc,G.inv_mul,G.one_mul]
 
-/-! ### Part 3: Orbit Splitting `Map_G(S, D) ≃ D^K` for Transitive `S` -/
+lemma origin (X : (L D).Obj) (g : G.Carrier) :
+    D.actObj g (X.1.obj G.one) = X.1.obj g :=
+  (shift X g _).trans (congrArg X.1.obj (G.mul_one g))
 
-private theorem orbit_stab_mem {G : Grp} (S : FinGSet G) (s0 : Fin S.n)
-    (tw : TransitiveWitness S s0) (g : G.Carrier) (i : Fin S.n) :
-    (stabilizer S s0).mem (G.mul (G.inv (tw.reach (S.act g i)).1) (G.mul g (tw.reach i).1)) := by
-  dsimp [stabilizer]
-  rw [S.act_mul, S.act_mul, (tw.reach i).2]
-  have h := congrArg (S.act (G.inv (tw.reach (S.act g i)).1)) (tw.reach (S.act g i)).2
-  rw [← S.act_mul, G.inv_mul, S.act_one] at h
-  exact h.symm
+def back {a b c : A.Obj} (e : c = a) (i : CatIso A a b) : CatIso A c b := e.symm ▸ i
 
-private theorem orbit_obj_equiv {G : Grp} (S : FinGSet G) (s0 : Fin S.n)
-    (tw : TransitiveWitness S s0) (D : GCat G)
-    (Y : (FixedCat D (stabilizer S s0)).Obj) (g : G.Carrier) (i : Fin S.n) :
-    D.actObj g (D.actObj (tw.reach i).1 Y.1) = D.actObj (tw.reach (S.act g i)).1 Y.1 := by
-  have hk := Y.2 _ (orbit_stab_mem S s0 tw g i)
-  rw [← D.act_mul_obj]
-  have hmul : G.mul g (tw.reach i).1 =
-      G.mul (tw.reach (S.act g i)).1 (G.mul (G.inv (tw.reach (S.act g i)).1) (G.mul g (tw.reach i).1)) := by
-    rw [← G.mul_assoc, G.mul_inv, G.one_mul]
-  rw [hmul, D.act_mul_obj, hk]
+lemma backH {a b c : A.Obj} (e : c = a) (i : CatIso A a b) :
+    HEq (back e i).hom i.hom := by cases e; rfl
 
-private theorem orbit_equiv_reach {G : Grp} (S : FinGSet G) (s0 : Fin S.n)
-    (tw : TransitiveWitness S s0) (D : GCat G)
-    (X : (EquivMapCat S D).Obj) (i : Fin S.n) :
-    D.actObj (tw.reach i).1 (X.1 s0) = X.1 i := by
-  rw [X.2 (tw.reach i).1 s0, (tw.reach i).2]
+def phi (X : (L D).Obj) (g : G.Carrier) :=
+  back (origin X g) (CatIso.mk (C:=D.cat) (ar X.1 g G.one) (ar X.1 G.one g)
+    ((path X.1 _ _ _).trans (X.1.map_id g)) ((path X.1 _ _ _).trans (X.1.map_id G.one)))
 
-private def part3_orbit_splitting (G : Grp) (S : FinGSet G) (s0 : Fin S.n)
-    (tw : TransitiveWitness S s0) (D : GCat G) :
-    CatEquiv (EquivMapCat S D) (FixedCat D (stabilizer S s0)) where
-  toFun := {
-    obj := fun X => ⟨X.1 s0, fun h hh => by rw [X.2 h s0, hh]⟩
-    map := fun {X Y} f => ⟨f.1 s0, fun h hh => by
-      have hf := f.2 h s0
-      have hfin : ∀ (j : Fin S.n) (_ : j = s0)
-          (e1 : D.actObj h (X.1 s0) = X.1 j) (e2 : D.actObj h (Y.1 s0) = Y.1 j)
-          (e1' : D.actObj h (X.1 s0) = X.1 s0) (e2' : D.actObj h (Y.1 s0) = Y.1 s0),
-          homCast e1 e2 (D.actHom h (f.1 s0)) = f.1 j →
-          homCast e1' e2' (D.actHom h (f.1 s0)) = f.1 s0 := by
-        rintro _ rfl _ _ _ _ heq; exact heq
-      exact hfin (S.act h s0) hh _ _ _ _ hf⟩
-    map_id := fun _ => Subtype.ext rfl
-    map_comp := fun _ _ => Subtype.ext rfl
-  }
-  invFun := {
-    obj := fun Y => ⟨fun i => D.actObj (tw.reach i).1 Y.1, orbit_obj_equiv S s0 tw D Y⟩
-    map := fun {Y1 Y2} f => ⟨fun i => D.actHom (tw.reach i).1 f.1, fun g i => by
-      let r1 := (tw.reach i).1
-      let r2 := (tw.reach (S.act g i)).1
-      let k := G.mul (G.inv r2) (G.mul g r1)
-      have hk : (stabilizer S s0).mem k := orbit_stab_mem S s0 tw g i
-      have hf := f.2 k hk
-      have hmul : G.mul g r1 = G.mul r2 k := by
-        dsimp [k]; rw [← G.mul_assoc, G.mul_inv, G.one_mul]
-      have hstep1 : D.actHom g (D.actHom r1 f.1) =
-          homCast (D.act_mul_obj g r1 Y1.1) (D.act_mul_obj g r1 Y2.1) (D.actHom (G.mul g r1) f.1) :=
-        (D.act_mul_hom g r1 f.1).symm
-      rw [hstep1, homCast_trans]
-      have hstep2 : ∀ (u : G.Carrier) (_ : u = G.mul r2 k)
-          (e1 : D.actObj u Y1.1 = D.actObj r2 Y1.1)
-          (e2 : D.actObj u Y2.1 = D.actObj r2 Y2.1),
-          homCast e1 e2 (D.actHom u f.1) = D.actHom r2 f.1 := by
-        rintro _ rfl e1 e2
-        have h3 := D.act_mul_hom r2 k f.1
-        have h4 : D.actHom r2 (D.actHom k f.1) =
-            homCast (congrArg (D.actObj r2) (Y1.2 k hk)).symm
-              (congrArg (D.actObj r2) (Y2.2 k hk)).symm (D.actHom r2 f.1) := by
-          have h4' := congrArg (D.actHom r2) hf
-          rw [homCast_actHom (C := D) r2 (Y1.2 k hk) (Y2.2 k hk)] at h4'
-          exact (homCast_eq_iff _ _ _ _).mp h4'
-        have h5 := (homCast_eq_iff (D.act_mul_obj r2 k Y1.1) (D.act_mul_obj r2 k Y2.1) _ _).mp h3
-        rw [h5, h4, homCast_trans, homCast_trans]
-        rfl
-      exact hstep2 (G.mul g r1) hmul _ _⟩
-    map_id := fun Y => Subtype.ext (funext fun i => D.act_id (tw.reach i).1 Y.1)
-    map_comp := fun β α => Subtype.ext (funext fun i => D.act_comp (tw.reach i).1 β.1 α.1)
-  }
-  unitIso := {
-    hom := {
-      app := fun X => ⟨fun i => homCast rfl (orbit_equiv_reach S s0 tw D X i).symm
-          (D.cat.id (X.1 i)), fun g i => by
-        dsimp [Functor.id, Functor.comp]
-        rw [homCast_actHom (C := D) g rfl (orbit_equiv_reach S s0 tw D X i).symm, D.act_id]
-        exact homCast_homCast_id_r _ _ _ _ _⟩
-      natural := fun {X Y} f => by
-        apply Subtype.ext; funext i
-        dsimp [EquivMapCat, Functor.id, Functor.comp]
-        have hfi : homCast (orbit_equiv_reach S s0 tw D X i) (orbit_equiv_reach S s0 tw D Y i)
-            (D.actHom (tw.reach i).1 (f.1 s0)) = f.1 i := by
-          have h0 := f.2 (tw.reach i).1 s0
-          have hfin : ∀ (j : Fin S.n) (_ : j = i)
-              (e1 : D.actObj (tw.reach i).1 (X.1 s0) = X.1 j)
-              (e2 : D.actObj (tw.reach i).1 (Y.1 s0) = Y.1 j)
-              (e1' : D.actObj (tw.reach i).1 (X.1 s0) = X.1 i)
-              (e2' : D.actObj (tw.reach i).1 (Y.1 s0) = Y.1 i),
-              homCast e1 e2 (D.actHom (tw.reach i).1 (f.1 s0)) = f.1 j →
-              homCast e1' e2' (D.actHom (tw.reach i).1 (f.1 s0)) = f.1 i := by
-            rintro _ rfl _ _ _ _ heq; exact heq
-          exact hfin _ (tw.reach i).2 _ _ _ _ h0
-        have hstep : ∀ {A A' B B' : D.cat.Obj} (e1 : A = A') (e2 : B = B')
-            (m1 : D.cat.Hom A B) (m2 : D.cat.Hom A' B'),
-            homCast e1 e2 m1 = m2 →
-            D.cat.comp m1 (homCast rfl e1.symm (D.cat.id A')) =
-            D.cat.comp (homCast rfl e2.symm (D.cat.id B')) m2 := by
-          rintro _ _ _ _ rfl rfl _ _ rfl; dsimp [homCast]; rw [D.cat.comp_id, D.cat.id_comp]
-        exact hstep (orbit_equiv_reach S s0 tw D X i) (orbit_equiv_reach S s0 tw D Y i) _ _ hfi
-    }
-    inv := {
-      app := fun X => ⟨fun i => homCast (orbit_equiv_reach S s0 tw D X i).symm rfl
-          (D.cat.id (X.1 i)), fun g i => by
-        dsimp [Functor.id, Functor.comp]
-        rw [homCast_actHom (C := D) g (orbit_equiv_reach S s0 tw D X i).symm rfl, D.act_id]
-        exact homCast_homCast_id_l _ _ _ _ _⟩
-      natural := fun {X Y} f => by
-        apply Subtype.ext; funext i
-        dsimp [EquivMapCat, Functor.id, Functor.comp]
-        have hfi : homCast (orbit_equiv_reach S s0 tw D X i) (orbit_equiv_reach S s0 tw D Y i)
-            (D.actHom (tw.reach i).1 (f.1 s0)) = f.1 i := by
-          have h0 := f.2 (tw.reach i).1 s0
-          have hfin : ∀ (j : Fin S.n) (_ : j = i)
-              (e1 : D.actObj (tw.reach i).1 (X.1 s0) = X.1 j)
-              (e2 : D.actObj (tw.reach i).1 (Y.1 s0) = Y.1 j)
-              (e1' : D.actObj (tw.reach i).1 (X.1 s0) = X.1 i)
-              (e2' : D.actObj (tw.reach i).1 (Y.1 s0) = Y.1 i),
-              homCast e1 e2 (D.actHom (tw.reach i).1 (f.1 s0)) = f.1 j →
-              homCast e1' e2' (D.actHom (tw.reach i).1 (f.1 s0)) = f.1 i := by
-            rintro _ rfl _ _ _ _ heq; exact heq
-          exact hfin _ (tw.reach i).2 _ _ _ _ h0
-        have hstep : ∀ {A A' B B' : D.cat.Obj} (e1 : A = A') (e2 : B = B')
-            (m1 : D.cat.Hom A B) (m2 : D.cat.Hom A' B'),
-            homCast e1 e2 m1 = m2 →
-            D.cat.comp m2 (homCast e1.symm rfl (D.cat.id A')) =
-            D.cat.comp (homCast e2.symm rfl (D.cat.id B')) m1 := by
-          rintro _ _ _ _ rfl rfl _ _ rfl; dsimp [homCast]; rw [D.cat.comp_id, D.cat.id_comp]
-        exact hstep (orbit_equiv_reach S s0 tw D X i) (orbit_equiv_reach S s0 tw D Y i) _ _ hfi
-    }
-    inv_hom := fun X => by
-      apply Subtype.ext; funext i; dsimp [EquivMapCat]
-      have hgen : ∀ {A B : D.cat.Obj} (e : A = B),
-          D.cat.comp (homCast e.symm rfl (D.cat.id B)) (homCast rfl e.symm (D.cat.id B)) = D.cat.id B := by
-        rintro _ _ rfl; exact D.cat.id_comp _
-      exact hgen (orbit_equiv_reach S s0 tw D X i)
-    hom_inv := fun X => by
-      apply Subtype.ext; funext i; dsimp [EquivMapCat, Functor.comp]
-      have hgen : ∀ {A B : D.cat.Obj} (e : A = B),
-          D.cat.comp (homCast rfl e.symm (D.cat.id B)) (homCast e.symm rfl (D.cat.id B)) = D.cat.id A := by
-        rintro _ _ rfl; exact D.cat.id_comp _
-      exact hgen (orbit_equiv_reach S s0 tw D X i)
-  }
-  counitIso := {
-    hom := {
-      app := fun Y => ⟨homCast (Y.2 (tw.reach s0).1 (tw.reach s0).2).symm rfl (D.cat.id Y.1),
-        fun h _ => by
-          dsimp [Functor.id, Functor.comp]
-          rw [homCast_actHom (C := D) h (Y.2 (tw.reach s0).1 (tw.reach s0).2).symm rfl, D.act_id]
-          exact homCast_homCast_id_l _ _ _ _ _⟩
-      natural := fun {Y1 Y2} f => by
-        apply Subtype.ext; dsimp [FixedCat, Functor.id, Functor.comp]
-        have hf := f.2 (tw.reach s0).1 (tw.reach s0).2
-        have hstep : ∀ {A B : D.cat.Obj} (e1 : A = Y1.1) (e2 : B = Y2.1)
-            (m : D.cat.Hom A B),
-            homCast e1 e2 m = f.1 →
-            D.cat.comp f.1 (homCast e1.symm rfl (D.cat.id Y1.1)) =
-            D.cat.comp (homCast e2.symm rfl (D.cat.id Y2.1)) m := by
-          rintro _ _ rfl rfl _ rfl; rw [homCast_rfl, homCast_rfl, D.cat.comp_id, D.cat.id_comp]
-        exact hstep (Y1.2 _ (tw.reach s0).2) (Y2.2 _ (tw.reach s0).2) _ hf
-    }
-    inv := {
-      app := fun Y => ⟨homCast rfl (Y.2 (tw.reach s0).1 (tw.reach s0).2).symm (D.cat.id Y.1),
-        fun h _ => by
-          dsimp [Functor.id, Functor.comp]
-          rw [homCast_actHom (C := D) h rfl (Y.2 (tw.reach s0).1 (tw.reach s0).2).symm, D.act_id]
-          exact homCast_homCast_id_r _ _ _ _ _⟩
-      natural := fun {Y1 Y2} f => by
-        apply Subtype.ext; dsimp [FixedCat, Functor.id, Functor.comp]
-        have hf := f.2 (tw.reach s0).1 (tw.reach s0).2
-        have hstep : ∀ {A B : D.cat.Obj} (e1 : A = Y1.1) (e2 : B = Y2.1)
-            (m : D.cat.Hom A B),
-            homCast e1 e2 m = f.1 →
-            D.cat.comp m (homCast rfl e1.symm (D.cat.id Y1.1)) =
-            D.cat.comp (homCast rfl e2.symm (D.cat.id Y2.1)) f.1 := by
-          rintro _ _ rfl rfl _ rfl; rw [homCast_rfl, homCast_rfl, D.cat.comp_id, D.cat.id_comp]
-        exact hstep (Y1.2 _ (tw.reach s0).2) (Y2.2 _ (tw.reach s0).2) _ hf
-    }
-    inv_hom := fun Y => by
-      apply Subtype.ext; dsimp [FixedCat, Functor.comp]
-      have hgen : ∀ {A B : D.cat.Obj} (e : A = B),
-          D.cat.comp (homCast rfl e.symm (D.cat.id B)) (homCast e.symm rfl (D.cat.id B)) = D.cat.id A := by
-        rintro _ _ rfl; exact D.cat.id_comp _
-      exact hgen (Y.2 (tw.reach s0).1 (tw.reach s0).2)
-    hom_inv := fun Y => by
-      apply Subtype.ext; dsimp [FixedCat, Functor.id]
-      have hgen : ∀ {A B : D.cat.Obj} (e : A = B),
-          D.cat.comp (homCast e.symm rfl (D.cat.id B)) (homCast rfl e.symm (D.cat.id B)) = D.cat.id B := by
-        rintro _ _ rfl; exact D.cat.id_comp _
-      exact hgen (Y.2 (tw.reach s0).1 (tw.reach s0).2)
-  }
+lemma ph (X : (L D).Obj) (g : G.Carrier) : HEq (phi X g).hom (ar X.1 g G.one) :=
+  backH _ _
 
-/-! ### Part 4: `Cat(EG, FinSetIso)^G ≃ FinGSetCat G` -/
+lemma dropId {a b c : A.Obj} (e : a = b) (f : A.Hom b c) :
+    HEq (A.comp f (homCast e.symm rfl (A.id b))) f := by
+  cases e; exact heq_of_eq (A.comp_id f)
 
-private def pseudoFinToFinGSet (G : Grp) :
-    CatEquiv (PseudoFixedCat G (trivialGCat G FinSetIso)) (FinGSetCat G) where
-  toFun := {
-    obj := fun X => {
-      n := X.obj
-      act := fun g i => (X.iso g).hom.toFun i
-      act_one := fun i => congrFun (congrArg Bijection.toFun X.cocycle_one) i
-      act_mul := fun g h i => by
-        have hm := X.cocycle_mul g h
-        dsimp [trivialGCat, FinSetIso, homCast] at hm
-        exact congrFun (congrArg Bijection.toFun hm) i
-    }
-    map := fun {X Y} f => ⟨f.1, fun g i =>
-      congrFun (congrArg Bijection.toFun (f.2 g)) i⟩
-    map_id := fun _ => Subtype.ext rfl
-    map_comp := fun _ _ => Subtype.ext rfl
-  }
-  invFun := {
-    obj := fun X => {
-      obj := X.n
-      iso := fun g => {
-        hom := {
-          toFun := X.act g
-          invFun := X.act (G.inv g)
-          left_inv := fun i => by
-            have h := X.act_mul (G.inv g) g i; rw [G.inv_mul] at h; exact h.symm.trans (X.act_one i)
-          right_inv := fun i => by
-            have h := X.act_mul g (G.inv g) i; rw [G.mul_inv] at h; exact h.symm.trans (X.act_one i)
-        }
-        inv := {
-          toFun := X.act (G.inv g)
-          invFun := X.act g
-          left_inv := fun i => by
-            have h := X.act_mul g (G.inv g) i; rw [G.mul_inv] at h; exact h.symm.trans (X.act_one i)
-          right_inv := fun i => by
-            have h := X.act_mul (G.inv g) g i; rw [G.inv_mul] at h; exact h.symm.trans (X.act_one i)
-        }
-        inv_hom := by
-          dsimp [trivialGCat, FinSetIso]
-          have h1 : ∀ a b : Bijection (Fin X.n) (Fin X.n),
-              a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-            rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-          apply h1
-          · funext i; dsimp [id]
-            have h := X.act_mul (G.inv g) g i; rw [G.inv_mul] at h; exact h.symm.trans (X.act_one i)
-          · funext i; dsimp [id]
-            have h := X.act_mul (G.inv g) g i; rw [G.inv_mul] at h; exact h.symm.trans (X.act_one i)
-        hom_inv := by
-          dsimp [trivialGCat, FinSetIso]
-          have h1 : ∀ a b : Bijection (Fin X.n) (Fin X.n),
-              a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-            rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-          apply h1
-          · funext i; dsimp [id]
-            have h := X.act_mul g (G.inv g) i; rw [G.mul_inv] at h; exact h.symm.trans (X.act_one i)
-          · funext i; dsimp [id]
-            have h := X.act_mul g (G.inv g) i; rw [G.mul_inv] at h; exact h.symm.trans (X.act_one i)
-      }
-      cocycle_one := by
-        dsimp [trivialGCat, FinSetIso, homCast]
-        have h1 : ∀ a b : Bijection (Fin X.n) (Fin X.n),
-            a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-          rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-        apply h1 <;> (funext i; dsimp [id])
-        · exact X.act_one i
-        · rw [grp_inv_one, X.act_one]
-      cocycle_mul := fun g h => by
-        dsimp [trivialGCat, FinSetIso, homCast]
-        have h1 : ∀ a b : Bijection (Fin X.n) (Fin X.n),
-            a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-          rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-        apply h1 <;> (funext i; dsimp [id])
-        · exact X.act_mul g h i
-        · rw [grp_inv_mul, X.act_mul]
-    }
-    map := fun {X Y} f => ⟨f.1, fun g => by
-      dsimp [trivialGCat, FinSetIso]
-      have h1 : ∀ a b : Bijection (Fin X.n) (Fin Y.n),
-          a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-        rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-      apply h1
-      · funext i; exact f.2 g i
-      · funext j
-        have h := congrArg (fun u => f.1.invFun (Y.act (G.inv g) u)) (f.1.right_inv j)
-        have h2 := f.2 g (X.act (G.inv g) (f.1.invFun j))
-        rw [← X.act_mul, G.mul_inv, X.act_one, f.1.right_inv] at h2
-        have h3 := congrArg (Y.act (G.inv g)) h2
-        rw [← Y.act_mul, G.inv_mul, Y.act_one] at h3
-        have h4 := congrArg f.1.invFun h3
-        rw [f.1.left_inv] at h4
-        exact h4.symm⟩
-    map_id := fun _ => Subtype.ext rfl
-    map_comp := fun _ _ => Subtype.ext rfl
-  }
-  unitIso := {
-    hom := {
-      app := fun X => ⟨FinSetIso.id X.obj, fun g => by
-        dsimp [trivialGCat, FinSetIso, Functor.id, Functor.comp]
-        have h1 : ∀ a b : Bijection (Fin X.obj) (Fin X.obj),
-            a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-          rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-        apply h1
-        · funext i; rfl
-        · funext i; dsimp [id]
-          have hm := congrFun (congrArg Bijection.toFun (X.cocycle_mul (G.inv g) g))
-            ((X.iso g).hom.invFun i)
-          dsimp [trivialGCat, FinSetIso, homCast] at hm
-          rw [G.inv_mul, (X.iso g).hom.right_inv] at hm
-          have h1' := congrFun (congrArg Bijection.toFun X.cocycle_one) ((X.iso g).hom.invFun i)
-          dsimp [trivialGCat, FinSetIso, homCast, id] at h1'
-          rw [h1'] at hm
-          exact hm⟩
-      natural := fun _ => Subtype.ext rfl
-    }
-    inv := {
-      app := fun X => ⟨FinSetIso.id X.obj, fun g => by
-        dsimp [trivialGCat, FinSetIso, Functor.id, Functor.comp]
-        have h1 : ∀ a b : Bijection (Fin X.obj) (Fin X.obj),
-            a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-          rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-        apply h1
-        · funext i; rfl
-        · funext i; dsimp [id]
-          have hm := congrFun (congrArg Bijection.toFun (X.cocycle_mul (G.inv g) g))
-            ((X.iso g).hom.invFun i)
-          dsimp [trivialGCat, FinSetIso, homCast] at hm
-          rw [G.inv_mul, (X.iso g).hom.right_inv] at hm
-          have h1' := congrFun (congrArg Bijection.toFun X.cocycle_one) ((X.iso g).hom.invFun i)
-          dsimp [trivialGCat, FinSetIso, homCast, id] at h1'
-          rw [h1'] at hm
-          exact hm.symm⟩
-      natural := fun _ => Subtype.ext rfl
-    }
-    inv_hom := fun _ => Subtype.ext rfl
-    hom_inv := fun _ => Subtype.ext rfl
-  }
-  counitIso := {
-    hom := { app := fun X => (FinGSetCat G).id X, natural := fun _ => Subtype.ext rfl }
-    inv := { app := fun X => (FinGSetCat G).id X, natural := fun _ => Subtype.ext rfl }
-    inv_hom := fun _ => Subtype.ext rfl
-    hom_inv := fun _ => Subtype.ext rfl
-  }
+def evalObj (X : (L D).Obj) : PseudoFixedObj G D where
+  obj := X.1.obj G.one
+  iso := phi X
+  cocycle_one := eq_of_heq ((ph X _).trans ((heq_of_eq (X.1.map_id G.one)).trans
+    (castH _ _ _).symm))
+  cocycle_mul g h := by
+    have a := (actH g (origin X h) rfl (ph X h)).trans (shiftAr X g h G.one)
+    rw [G.mul_one] at a
+    exact eq_of_heq ((ph X _).trans ((heq_of_eq (path X.1 (G.mul g h) g G.one).symm).trans
+      (cp (origin X _) (origin X g) rfl (ph X g)
+        ((dropId (D.act_mul_obj g h _) _).trans a)).symm))
 
-private def part4_shimakawa_finset_equiv (G : Grp) :
-    CatEquiv (FixedCat (ShimakawaCat G (trivialGCat G FinSetIso)) (allSubgroup G)) (FinGSetCat G) :=
-  catEquiv_trans (part1_shimakawa_equiv G (trivialGCat G FinSetIso)) (pseudoFinToFinGSet G)
+def evalF (D : GCat G) : OMA.S_mo_503378.Functor (L D) (P D) where
+  obj := evalObj
+  map {X Y} f := ⟨f.1.app G.one,fun g => by
+    have h := shiftApp f g G.one
+    rw [G.mul_one] at h
+    exact eq_of_heq ((cp (origin X g) rfl rfl (HEq.rfl) (ph X g)).trans
+      ((heq_of_eq (f.1.natural (X:=g) (Y:=G.one) PUnit.unit).symm).trans
+        (cp (origin X g) (origin Y g) rfl (ph Y g) h).symm))⟩
+  map_id _ := rfl
+  map_comp _ _ := rfl
 
-/-! ### Part 5: Universal Property of Grothendieck Group Completion `K_0(M)` -/
+lemma cancel {a b c d : A.Obj} (e : a = b) (i : CatIso A c d)
+    {f : A.Hom a c} {k : A.Hom b c} (h : HEq (A.comp i.hom f) (A.comp i.hom k)) :
+    HEq f k := by
+  cases e
+  have t := congrArg (A.comp i.inv) (eq_of_heq h)
+  erw [← A.comp_assoc,← A.comp_assoc,i.inv_hom,A.id_comp,A.id_comp] at t
+  exact heq_of_eq t
 
-private theorem ab_add_zero (A : AbGrp) (a : A.Carrier) : A.add a A.zero = a := by
-  rw [A.add_comm, A.zero_add]
+def frame (X : PseudoFixedObj G D) : F D where
+  obj x := D.actObj x X.obj
+  map {x y} _ := D.cat.comp (X.iso y).inv (X.iso x).hom
+  map_id x := (X.iso x).inv_hom
+  map_comp {x y z} _ _ := by
+    erw [D.cat.comp_assoc,← D.cat.comp_assoc (X.iso y).hom,(X.iso y).hom_inv,D.cat.id_comp]
 
-private theorem ab_add_neg (A : AbGrp) (a : A.Carrier) : A.add a (A.neg a) = A.zero := by
-  rw [A.add_comm, A.neg_add]
+lemma law (X : PseudoFixedObj G D) (g x : G.Carrier) :
+    HEq (X.iso (G.mul g x)).hom (D.cat.comp (X.iso g).hom (D.actHom g (X.iso x).hom)) :=
+  (heq_of_eq (X.cocycle_mul g x)).trans
+    (cp (D.act_mul_obj g x _) rfl rfl HEq.rfl (dropId (D.act_mul_obj g x _) _))
 
-private theorem ab_neg_zero (A : AbGrp) : A.neg A.zero = A.zero := by
-  have h := A.neg_add A.zero
-  rw [ab_add_zero] at h
-  exact h
+lemma triangle (X : PseudoFixedObj G D) (x y : G.Carrier) :
+    D.cat.comp (X.iso y).hom (ar (frame X) x y) = (X.iso x).hom := by
+  change D.cat.comp _ (D.cat.comp (X.iso y).inv _) = _
+  erw [← D.cat.comp_assoc,(X.iso y).hom_inv,D.cat.id_comp]
 
-private theorem ab_neg_add (A : AbGrp) (a b : A.Carrier) :
-    A.neg (A.add a b) = A.add (A.neg a) (A.neg b) := by
-  have h : A.add (A.add (A.neg a) (A.neg b)) (A.add a b) = A.zero := by
-    rw [A.add_assoc (A.neg a), ← A.add_assoc (A.neg b) a b, A.add_comm (A.neg b) a,
-        A.add_assoc a (A.neg b) b, A.neg_add, ab_add_zero, A.neg_add]
-  have h2 := congrArg (fun z => A.add z (A.neg (A.add a b))) h
-  rw [A.zero_add, A.add_assoc, ab_add_neg, ab_add_zero] at h2
-  exact h2.symm
+lemma frameH (X : PseudoFixedObj G D) (g x y : G.Carrier) :
+    HEq (ar (frame X) (G.mul g x) (G.mul g y)) (D.actHom g (ar (frame X) x y)) := by
+  have h := cp (D.act_mul_obj g x X.obj).symm (D.act_mul_obj g y X.obj).symm rfl
+    (law X g y).symm (castH (D.act_mul_obj g x X.obj) (D.act_mul_obj g y X.obj)
+      (ar (frame X) (G.mul g x) (G.mul g y)))
+  erw [triangle] at h
+  have k := h.trans (law X g x)
+  erw [D.cat.comp_assoc,← triangle X x y, D.act_comp] at k
+  have t := cancel rfl (X.iso g) k
+  have u := congrArg (D.cat.comp (D.actHom g (X.iso y).inv)) (eq_of_heq t)
+  erw [← D.cat.comp_assoc,← D.cat.comp_assoc,← D.act_comp,(X.iso y).inv_hom,
+    D.act_id,D.cat.id_comp,D.cat.id_comp] at u
+  exact (castH _ _ _).symm.trans (heq_of_eq u)
 
-private theorem ab_hom_neg {A B : AbGrp} (g : AbGrpHom A B) (a : A.Carrier) :
-    g.toFun (A.neg a) = B.neg (g.toFun a) := by
-  have h : B.add (g.toFun (A.neg a)) (g.toFun a) = B.zero := by
-    rw [← g.map_add, A.neg_add, g.map_zero]
-  have h2 := congrArg (fun z => B.add z (B.neg (g.toFun a))) h
-  rw [B.zero_add, B.add_assoc, ab_add_neg, ab_add_zero] at h2
-  exact h2
+lemma undo (G : Grp) (g x : G.Carrier) : G.mul g (G.mul (G.inv g) x) = x := by
+  erw [← G.mul_assoc,G.mul_inv,G.one_mul]
 
-private theorem ab_cancel_right (A : AbGrp) {a b c : A.Carrier}
-    (h : A.add a c = A.add b c) : a = b := by
-  have h2 := congrArg (fun z => A.add z (A.neg c)) h
-  rw [A.add_assoc, A.add_assoc, ab_add_neg, ab_add_zero, ab_add_zero] at h2
-  exact h2
+def liftObj (X : PseudoFixedObj G D) : (L D).Obj :=
+  ⟨frame X, fun g _ => by
+    apply fe
+    · intro x
+      exact (D.act_mul_obj g (G.mul (G.inv g) x) _).symm.trans
+        (congrArg (fun z => D.actObj z X.obj) (undo G g x))
+    · intro x y u
+      cases u
+      have h := frameH X g (G.mul (G.inv g) x) (G.mul (G.inv g) y)
+      erw [undo,undo] at h
+      exact h.symm⟩
 
-private theorem part5_groth_univ (M : CommMon) (A : AbGrp) (f : MonHom M A.toCommMon) :
-    ∃ g : AbGrpHom (GrothGrp M) A,
-      (∀ x, g.toFun ((grothMap M).toFun x) = f.toFun x) ∧
-      ∀ g' : AbGrpHom (GrothGrp M) A,
-        (∀ x, g'.toFun ((grothMap M).toFun x) = f.toFun x) → g' = g := by
-  let g : AbGrpHom (GrothGrp M) A := {
-    toFun := Quot.lift (fun p => A.add (f.toFun p.1) (A.neg (f.toFun p.2)))
-      (fun p q ⟨e, he⟩ => by
-        have h1 := congrArg f.toFun he
-        rw [f.map_add, f.map_add, f.map_add, f.map_add] at h1
-        dsimp [AbGrp.toCommMon] at h1
-        have h2 := ab_cancel_right A h1
-        have h3 := congrArg (fun z => A.add z (A.add (A.neg (f.toFun p.2)) (A.neg (f.toFun q.2)))) h2
-        have hcan : ∀ x y z w : A.Carrier,
-            A.add (A.add x y) (A.add (A.neg z) (A.neg y)) = A.add x (A.neg z) := by
-          intro x y z _
-          rw [A.add_assoc x, A.add_comm (A.neg z) (A.neg y), ← A.add_assoc y, ab_add_neg, A.zero_add]
-        have hcan2 : ∀ x y z : A.Carrier,
-            A.add (A.add x y) (A.add (A.neg y) (A.neg z)) = A.add x (A.neg z) := by
-          intro x y z
-          rw [A.add_assoc x, ← A.add_assoc y, ab_add_neg, A.zero_add]
-        have hl := hcan (f.toFun p.1) (f.toFun q.2) (f.toFun p.2) (f.toFun q.2)
-        have hr := hcan2 (f.toFun q.1) (f.toFun p.2) (f.toFun q.2)
-        rw [hl, hr] at h3
-        exact h3)
-    map_zero := by
-      dsimp [GrothGrp]
-      rw [f.map_zero]; dsimp [AbGrp.toCommMon]; rw [ab_neg_zero, A.zero_add]
-    map_add := fun a b => by
-      induction a using Quot.ind with | _ p =>
-      induction b using Quot.ind with | _ q =>
-      dsimp [GrothGrp, quotLift2]
-      rw [f.map_add, f.map_add]; dsimp [AbGrp.toCommMon]; rw [ab_neg_add]
-      have hrearr : ∀ a1 a2 b1 b2 : A.Carrier,
-          A.add (A.add a1 a2) (A.add b1 b2) = A.add (A.add a1 b1) (A.add a2 b2) := by
-        intro a1 a2 b1 b2
-        rw [A.add_assoc a1, ← A.add_assoc a2 b1 b2, A.add_comm a2 b1, A.add_assoc b1 a2 b2, ← A.add_assoc a1]
-      exact hrearr (f.toFun p.1) (f.toFun q.1) (A.neg (f.toFun p.2)) (A.neg (f.toFun q.2))
-  }
-  refine ⟨g, fun x => ?_, fun g' hg' => ?_⟩
-  · dsimp [g, grothMap]
-    rw [f.map_zero]; dsimp [AbGrp.toCommMon]; rw [ab_neg_zero, ab_add_zero]
-  · cases g' with | mk tf mz ma =>
-    dsimp at hg'
-    congr
-    funext a
-    induction a using Quot.ind with | _ p =>
-    have hsplit : Quot.mk (GrothRel M) p =
-        (GrothGrp M).add ((grothMap M).toFun p.1) ((GrothGrp M).neg ((grothMap M).toFun p.2)) := by
-      dsimp [GrothGrp, grothMap, quotLift2]
-      rw [M.zero_add, M.add_comm p.1 M.zero, M.zero_add]
-    have hma := ma ((grothMap M).toFun p.1) ((GrothGrp M).neg ((grothMap M).toFun p.2))
-    have hneg := ab_hom_neg (⟨tf, mz, ma⟩ : AbGrpHom (GrothGrp M) A) ((grothMap M).toFun p.2)
-    dsimp at hneg
-    have hlhs : tf (Quot.mk (GrothRel M) p) = A.add (f.toFun p.1) (A.neg (f.toFun p.2)) := by
-      rw [hsplit, hma, hneg, hg' p.1, hg' p.2]
-    exact hlhs
+lemma ntH {X Y U V : F D} (p : X = U) (q : Y = V)
+    {f : NatTrans X Y} {k : NatTrans U V} (h : ∀ i, HEq (f.app i) (k.app i)) :
+    HEq f k := by
+  cases p; cases q; cases f; cases k
+  apply heq_of_eq; congr; funext i; exact eq_of_heq (h i)
 
-/-! ### Part 6: Concrete Burnside Ring `A(C_2) ≅ Z x Z` vs Naive `K_0(FinSetIso^{C_2}) ≅ Z` -/
+def liftF (D : GCat G) : OMA.S_mo_503378.Functor (P D) (L D) where
+  obj := liftObj
+  map {X Y} f := ⟨⟨fun x => D.actHom x f.1,by
+    intro x y u
+    apply eq_of_heq
+    apply cancel rfl (Y.iso y)
+    apply heq_of_eq
+    change D.cat.comp _ (D.cat.comp (ar (frame Y) x y) _) =
+      D.cat.comp _ (D.cat.comp _ (ar (frame X) x y))
+    erw [← D.cat.comp_assoc,triangle,← f.2,← D.cat.comp_assoc (Y.iso y).hom,
+      ← f.2,D.cat.comp_assoc,triangle]; rfl⟩,fun g _ => by
+        apply (hc _ _).mpr
+        apply ntH ((liftObj X).2 g trivial) ((liftObj Y).2 g trivial)
+        intro i
+        have h := mulH (D:=D) g (G.mul (G.inv g) i) f.1
+        erw [undo] at h
+        exact h.symm⟩
+  map_id X := Subtype.ext (eq_of_heq (ntH rfl rfl fun i => heq_of_eq (D.act_id i X.obj)))
+  map_comp g f := Subtype.ext (eq_of_heq (ntH rfl rfl fun i => heq_of_eq (D.act_comp i g.1 f.1)))
 
-private theorem c2_involution (X : FinGSet c2Grp) (i : Fin X.n) :
-    X.act true (X.act true i) = i := by
-  have h := X.act_mul true true i
-  exact h.symm.trans (X.act_one i)
+lemma isoExt {x y : A.Obj} {i j : CatIso A x y} (h : i.hom = j.hom) : i = j := by
+  have k : i.inv = j.inv := by
+    calc
+      _ = A.comp i.inv (A.comp j.hom j.inv) := by rw [j.hom_inv,A.comp_id]
+      _ = _ := by rw [← h,← A.comp_assoc,i.inv_hom,A.id_comp]
+  cases i; cases j; dsimp at h k; cases h; cases k; rfl
 
-private def countPred {n : Nat} (P : Fin n → Bool) : Nat :=
-  (List.finRange n).countP P
+lemma pe {X Y : PseudoFixedObj G D} (p : X.obj = Y.obj)
+    (q : ∀ g, HEq (X.iso g).hom (Y.iso g).hom) : X = Y := by
+  cases X; cases Y; dsimp at p; cases p
+  congr; funext g; exact isoExt (eq_of_heq (q g))
 
-private def fixedCount (X : FinGSet c2Grp) : Nat :=
-  countPred (fun i : Fin X.n => decide (X.act true i = i))
+lemma roundP (X : PseudoFixedObj G D) : evalObj (liftObj X) = X := by
+  refine pe (D.act_one_obj _) fun g => (ph (liftObj X) g).trans ?_
+  have h := (heq_of_eq X.cocycle_one).trans (castH _ _ _)
+  have k := cp rfl (D.act_one_obj _) rfl h (castH rfl (D.act_one_obj X.obj) (ar (frame X) g G.one)).symm
+  erw [triangle,D.cat.id_comp] at k
+  exact (castH _ _ _).symm.trans k.symm
 
-private def freeCount (X : FinGSet c2Grp) : Nat :=
-  countPred (fun i : Fin X.n => decide (i.val < (X.act true i).val))
+lemma roundL (X : (L D).Obj) : liftObj (evalObj X) = X := by
+  apply Subtype.ext
+  refine fe (fun x => origin X x) fun {x y} u => ?_
+  cases u
+  have k := cp (origin X x) (origin X y) rfl (ph X y)
+    (castH (origin X x) (origin X y) (ar (frame (evalObj X)) x y)).symm
+  have t := (heq_of_eq (triangle (evalObj X) x y))
+  have h := k.symm.trans (t.trans (ph X x))
+  have j := cancel rfl (CatIso.mk (C:=D.cat) (ar X.1 y G.one) (ar X.1 G.one y)
+    ((path X.1 _ _ _).trans (X.1.map_id y)) ((path X.1 _ _ _).trans (X.1.map_id G.one)))
+    (h.trans (heq_of_eq (path X.1 x y G.one).symm))
+  exact (hc _ _).mp (eq_of_heq j)
 
-private def lowerCount (X : FinGSet c2Grp) : Nat :=
-  countPred (fun i : Fin X.n => decide ((X.act true i).val < i.val))
-
-private theorem list_countP_filter_len {α : Type 0} (l : List α) (P : α → Bool) :
-    l.countP P = (l.filter P).length := by
-  induction l with
-  | nil => rfl
-  | cons x xs ih =>
-    cases h : P x <;> simp [List.filter, h, ih]
-
-private theorem list_filter_true {α : Type 0} (l : List α) :
-    l.filter (fun _ => true) = l := by
-  induction l with
-  | nil => rfl
-  | cons x xs ih => simp [List.filter, ih]
-
-private theorem countP_bij {a b : Nat} (e : Bijection (Fin a) (Fin b))
-    (P : Fin a → Bool) (Q : Fin b → Bool) (hPQ : ∀ i, P i = Q (e.toFun i)) :
-    countPred P = countPred Q := by
-  have hnodup : ∀ {α : Type 0} (l : List α), l.Nodup → ∀ (p : α → Bool), (l.filter p).Nodup := by
-    intro α l hl p
-    induction l with
-    | nil => exact List.nodup_nil
-    | cons x xs ih =>
-      rw [List.nodup_cons] at hl
-      cases hp : p x
-      · simp [List.filter, hp]; exact ih hl.2
-      · simp only [List.filter, hp, List.nodup_cons]
-        exact ⟨fun hmem => hl.1 (List.mem_filter.mp hmem).1, ih hl.2⟩
-  have hle : ∀ {α β : Type 0} (l1 : List α) (l2 : List β) (f : α → β),
-      l1.Nodup → (∀ x y, f x = f y → x = y) → (∀ x ∈ l1, f x ∈ l2) → l1.length ≤ l2.length := by
-    intro α β l1 l2 f hnd hinj hsub
-    induction l1 generalizing l2 with
-    | nil => exact Nat.zero_le _
-    | cons x xs ih =>
-      rw [List.nodup_cons] at hnd
-      have hx : f x ∈ l2 := hsub x (List.mem_cons_self ..)
-      have hsplit : ∃ l2a l2b, l2 = l2a ++ f x :: l2b := List.append_of_mem hx
-      obtain ⟨l2a, l2b, rfl⟩ := hsplit
-      have hxs : ∀ y ∈ xs, f y ∈ l2a ++ l2b := by
-        intro y hy
-        have hmem := hsub y (List.mem_cons_of_mem x hy)
-        rw [List.mem_append, List.mem_cons] at hmem
-        rw [List.mem_append]
-        rcases hmem with h1 | h2 | h3
-        · exact Or.inl h1
-        · exact absurd (hinj y x h2) (fun heq => hnd.1 (heq ▸ hy))
-        · exact Or.inr h3
-      have hlen := ih (l2a ++ l2b) hnd.2 hxs
-      simp only [List.length_cons, List.length_append] at hlen ⊢
-      omega
-  dsimp [countPred]
-  rw [list_countP_filter_len, list_countP_filter_len]
-  apply Nat.le_antisymm
-  · refine hle _ _ e.toFun (hnodup _ (List.nodup_finRange a) P)
-      (fun x y h => by have := congrArg e.invFun h; rw [e.left_inv, e.left_inv] at this; exact this) ?_
-    intro x hx
-    rw [List.mem_filter] at hx ⊢
-    exact ⟨List.mem_finRange _, by rw [← hPQ x]; exact hx.2⟩
-  · refine hle _ _ e.invFun (hnodup _ (List.nodup_finRange b) Q)
-      (fun x y h => by have := congrArg e.toFun h; rw [e.right_inv, e.right_inv] at this; exact this) ?_
-    intro y hy
-    rw [List.mem_filter] at hy ⊢
-    exact ⟨List.mem_finRange _, by rw [hPQ (e.invFun y), e.right_inv]; exact hy.2⟩
-
-private theorem c2_card_decomp (X : FinGSet c2Grp) :
-    X.n = fixedCount X + 2 * freeCount X := by
-  have hpart : ∀ (l : List (Fin X.n)),
-      l.length =
-        l.countP (fun i => decide (X.act true i = i)) +
-        l.countP (fun i => decide (i.val < (X.act true i).val)) +
-        l.countP (fun i => decide ((X.act true i).val < i.val)) := by
-    intro l
-    induction l with
-    | nil => rfl
-    | cons x xs ih =>
-      simp only [List.length_cons, List.countP_cons]
-      have htri : (X.act true x).val < x.val ∨ (X.act true x).val = x.val ∨ x.val < (X.act true x).val := by omega
-      rcases htri with hlt | heq | hgt
-      · have h1 : decide (X.act true x = x) = false := decide_eq_false (fun h => by have := congrArg Fin.val h; omega)
-        have h2 : decide (x.val < (X.act true x).val) = false := decide_eq_false (by omega)
-        have h3 : decide ((X.act true x).val < x.val) = true := decide_eq_true hlt
-        simp [h1, h2, h3]; omega
-      · have h1 : decide (X.act true x = x) = true := decide_eq_true (Fin.ext heq)
-        have h2 : decide (x.val < (X.act true x).val) = false := decide_eq_false (by omega)
-        have h3 : decide ((X.act true x).val < x.val) = false := decide_eq_false (by omega)
-        simp [h1, h2, h3]; omega
-      · have h1 : decide (X.act true x = x) = false := decide_eq_false (fun h => by have := congrArg Fin.val h; omega)
-        have h2 : decide (x.val < (X.act true x).val) = true := decide_eq_true hgt
-        have h3 : decide ((X.act true x).val < x.val) = false := decide_eq_false (by omega)
-        simp [h1, h2, h3]; omega
-  have htot := hpart (List.finRange X.n)
-  rw [List.length_finRange] at htot
-  have hfree_eq : freeCount X = lowerCount X := by
-    refine countP_bij ⟨X.act true, X.act true, c2_involution X, c2_involution X⟩ _ _ ?_
+def shim (D : GCat G) : Strict (L D) (P D) := by
+  refine ⟨evalF D,liftF D,fe roundL ?_,fe roundP ?_⟩
+  · intro X Y f
+    refine injH (C:=L D) (T:=fun x y => NatTrans x.1 y.1) (fun a => a.1)
+      (fun h => Subtype.ext h) (roundL X) (roundL Y) ?_
+    apply ntH (congrArg Subtype.val (roundL X)) (congrArg Subtype.val (roundL Y))
     intro i
-    rw [c2_involution X i]
-  dsimp [fixedCount, freeCount, lowerCount, countPred] at hfree_eq ⊢
-  omega
+    have h := shiftApp f i G.one
+    erw [G.mul_one] at h
+    exact h
+  · intro X Y f
+    exact injH (C:=P D) (T:=fun x y => D.cat.Hom x.obj y.obj) (fun a => a.1)
+      (fun h => Subtype.ext h) (roundP X) (roundP Y) ((hc _ _).mp (D.act_one_hom f.1))
 
-private theorem fixedCount_iso {X Y : FinGSet c2Grp} (iso : CatIso (FinGSetCat c2Grp) X Y) :
-    fixedCount X = fixedCount Y := by
-  refine countP_bij iso.hom.1 _ _ fun i => ?_
-  by_cases h : X.act true i = i
-  · have hy : Y.act true (iso.hom.1.toFun i) = iso.hom.1.toFun i := by
-      rw [← iso.hom.2 true i, h]
-    simp [h, hy]
-  · have hy : Y.act true (iso.hom.1.toFun i) ≠ iso.hom.1.toFun i := by
-      intro heq
-      rw [← iso.hom.2 true i] at heq
-      have h2 := congrArg iso.hom.1.invFun heq
-      rw [iso.hom.1.left_inv, iso.hom.1.left_inv] at h2
-      exact h h2
-    simp [h, hy]
+lemma be {α β : Type} {a b : Bijection α β} (h : ∀ i, a.toFun i = b.toFun i) : a = b := by
+  have k : a.invFun = b.invFun := by
+    funext j
+    exact (b.left_inv _).symm.trans (congrArg b.invFun ((h _).symm.trans (a.right_inv j)))
+  have l := funext h
+  cases a; cases b; dsimp at k l; cases k; cases l; rfl
 
-private theorem freeCount_iso {X Y : FinGSet c2Grp} (iso : CatIso (FinGSetCat c2Grp) X Y) :
-    freeCount X = freeCount Y := by
-  have hlen : X.n = Y.n := by
-    have h1 := countP_bij iso.hom.1 (fun _ => true) (fun _ => true) (fun _ => rfl)
-    dsimp [countPred] at h1
-    rw [list_countP_filter_len, list_countP_filter_len, list_filter_true, list_filter_true,
-        List.length_finRange, List.length_finRange] at h1
-    exact h1
-  have hfx := fixedCount_iso iso
-  have hx := c2_card_decomp X
-  have hy := c2_card_decomp Y
-  omega
+abbrev T (G : Grp) := trivialGCat G FinSetIso
 
-private def canonC2Set (f p : Nat) : FinGSet c2Grp where
-  n := f + 2 * p
-  act := fun g i =>
-    match g with
-    | true =>
-      if h : i.val < f then i
-      else if h2 : (i.val - f) % 2 = 0 then ⟨i.val + 1, by omega⟩
-      else ⟨i.val - 1, by omega⟩
-    | false => i
-  act_one := fun _ => rfl
-  act_mul := fun g h i => by
-    cases g <;> cases h
-    · rfl
-    · rfl
-    · rfl
-    · apply Fin.ext
-      dsimp [c2Grp, xor]
-      by_cases hf : i.val < f
-      · simp [hf]
-      · by_cases hp : (i.val - f) % 2 = 0
-        · have h1 : ¬ (i.val + 1 < f) := by omega
-          have h2 : ¬ ((i.val + 1 - f) % 2 = 0) := by omega
-          simp [hf, hp, h1, h2]
-        · have h1 : ¬ (i.val - 1 < f) := by omega
-          have h2 : (i.val - 1 - f) % 2 = 0 := by omega
-          simp [hf, hp, h1, h2]; omega
+def toSet (X : PseudoFixedObj G (T G)) : FinGSet G where
+  n := X.obj
+  act g := (X.iso g).hom.toFun
+  act_one i := congrArg (fun b : Bijection (Fin X.obj) (Fin X.obj) => b.toFun i) X.cocycle_one
+  act_mul g h i := congrArg (fun b : Bijection (Fin X.obj) (Fin X.obj) => b.toFun i)
+    (X.cocycle_mul g h)
 
-private def finFindIdx {α : Type 0} [DecidableEq α] (l : List α) (x : α) (hx : x ∈ l) :
-    { k : Nat // ∃ hk : k < l.length, l[k]'hk = x } :=
-  match l with
-  | [] => absurd hx (List.not_mem_nil)
-  | y :: ys =>
-    if h : x = y then
-      ⟨0, ⟨Nat.zero_lt_succ _, by simp [h]⟩⟩
-    else
-      let r := finFindIdx ys x (by
-        rcases List.mem_cons.mp hx with rfl | hmem
-        · exact absurd rfl h
-        · exact hmem)
-      ⟨r.1 + 1, ⟨Nat.succ_lt_succ r.2.1, r.2.2⟩⟩
+def perm (X : FinGSet G) (g : G.Carrier) : Bijection (Fin X.n) (Fin X.n) :=
+  ⟨X.act g,X.act (G.inv g),fun i => by rw [← X.act_mul,G.inv_mul,X.act_one],
+    fun i => by rw [← X.act_mul,G.mul_inv,X.act_one]⟩
 
-private theorem finFindIdx_getElem {α : Type 0} [DecidableEq α] (l : List α) (hnd : l.Nodup)
-    (k : Nat) (hk : k < l.length) :
-    (finFindIdx l (l[k]'hk) (List.getElem_mem hk)).1 = k := by
-  induction l generalizing k with
-  | nil => exact absurd hk (Nat.not_lt_zero k)
-  | cons y ys ih =>
-    rw [List.nodup_cons] at hnd
-    cases k with
-    | zero => simp [finFindIdx]
-    | succ k' =>
-      have hne : (y :: ys)[k' + 1]'hk ≠ y := by
-        intro heq
-        have hmem : ys[k']'(Nat.lt_of_succ_lt_succ hk) ∈ ys := List.getElem_mem _
-        exact hnd.1 (heq ▸ hmem)
-      simp only [finFindIdx, hne, dite_false]
-      exact congrArg Nat.succ (ih hnd.2 k' (Nat.lt_of_succ_lt_succ hk))
+def ofSet (X : FinGSet G) : PseudoFixedObj G (T G) where
+  obj := X.n
+  iso g := ⟨perm X g,perm X (G.inv g),be (perm X g).left_inv,be (perm X g).right_inv⟩
+  cocycle_one := be X.act_one
+  cocycle_mul g h := be (X.act_mul g h)
 
-private def c2CanonIso (X : FinGSet c2Grp) :
-    CatIso (FinGSetCat c2Grp) X (canonC2Set (fixedCount X) (freeCount X)) := by
-  let Lf := (List.finRange X.n).filter (fun i => decide (X.act true i = i))
-  let Lp := (List.finRange X.n).filter (fun i => decide (i.val < (X.act true i).val))
-  have hLf_len : Lf.length = fixedCount X := by
-    dsimp [Lf, fixedCount, countPred]; rw [list_countP_filter_len]
-  have hLp_len : Lp.length = freeCount X := by
-    dsimp [Lp, freeCount, countPred]; rw [list_countP_filter_len]
-  have hnd : ∀ (l : List (Fin X.n)) (p : Fin X.n → Bool), l.Nodup → (l.filter p).Nodup := by
-    intro l p hl
-    induction l with
-    | nil => exact List.nodup_nil
-    | cons x xs ih =>
-      rw [List.nodup_cons] at hl
-      cases hp : p x
-      · simp [List.filter, hp]; exact ih hl.2
-      · simp only [List.filter, hp, List.nodup_cons]
-        exact ⟨fun hm => hl.1 (List.mem_filter.mp hm).1, ih hl.2⟩
-  have hLf_nd : Lf.Nodup := hnd _ _ (List.nodup_finRange X.n)
-  have hLp_nd : Lp.Nodup := hnd _ _ (List.nodup_finRange X.n)
-  have hLf_fix : ∀ k (hk : k < Lf.length), X.act true (Lf[k]'hk) = Lf[k]'hk := fun k hk => by
-    have hm := List.mem_filter.mp (List.getElem_mem hk)
-    exact of_decide_eq_true hm.2
-  have hLp_lt : ∀ k (hk : k < Lp.length), (Lp[k]'hk).val < (X.act true (Lp[k]'hk)).val := fun k hk => by
-    have hm := List.mem_filter.mp (List.getElem_mem hk)
-    exact of_decide_eq_true hm.2
-  have hcn : (canonC2Set (fixedCount X) (freeCount X)).n = fixedCount X + 2 * freeCount X := rfl
-  let fwd : Fin X.n → Fin (canonC2Set (fixedCount X) (freeCount X)).n := fun i =>
-    if h1 : X.act true i = i then
-      let r := finFindIdx Lf i (List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true h1⟩)
-      ⟨r.1, by have := r.2.1; omega⟩
-    else if h2 : i.val < (X.act true i).val then
-      let r := finFindIdx Lp i (List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true h2⟩)
-      ⟨fixedCount X + 2 * r.1, by have := r.2.1; omega⟩
-    else
-      have h3 : (X.act true i).val < i.val := by
-        have hne : (X.act true i).val ≠ i.val := fun hv => h1 (Fin.ext hv)
-        omega
-      let r := finFindIdx Lp (X.act true i) (List.mem_filter.mpr ⟨List.mem_finRange _,
-        decide_eq_true (by rw [c2_involution X i]; exact h3)⟩)
-      ⟨fixedCount X + 2 * r.1 + 1, by have := r.2.1; omega⟩
-  let bwd : Fin (canonC2Set (fixedCount X) (freeCount X)).n → Fin X.n := fun j =>
-    if h1 : j.val < fixedCount X then
-      Lf[j.val]'(by omega)
-    else if (j.val - fixedCount X) % 2 = 0 then
-      Lp[(j.val - fixedCount X) / 2]'(by have := j.isLt; omega)
-    else
-      X.act true (Lp[(j.val - fixedCount X) / 2]'(by have := j.isLt; omega))
-  have hli : ∀ i, bwd (fwd i) = i := fun i => by
-    by_cases h1 : X.act true i = i
-    · let r := finFindIdx Lf i (List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true h1⟩)
-      have hfi : fwd i = ⟨r.1, by have := r.2.1; omega⟩ := by dsimp [fwd]; rw [dif_pos h1]
-      rw [hfi]; dsimp [bwd]
-      have hr : r.1 < fixedCount X := by have := r.2.1; omega
-      rw [dif_pos hr]
-      exact r.2.2
-    · by_cases h2 : i.val < (X.act true i).val
-      · let r := finFindIdx Lp i (List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true h2⟩)
-        have hfi : fwd i = ⟨fixedCount X + 2 * r.1, by have := r.2.1; omega⟩ := by
-          dsimp [fwd]; rw [dif_neg h1, dif_pos h2]
-        rw [hfi]; dsimp [bwd]
-        have hlt : ¬ (fixedCount X + 2 * r.1 < fixedCount X) := by omega
-        have hmod : (fixedCount X + 2 * r.1 - fixedCount X) % 2 = 0 := by omega
-        rw [dif_neg hlt, if_pos hmod]
-        have hdiv : (fixedCount X + 2 * r.1 - fixedCount X) / 2 = r.1 := by omega
-        simp only [hdiv]
-        exact r.2.2
-      · have h3 : (X.act true i).val < i.val := by
-          have hne : (X.act true i).val ≠ i.val := fun hv => h1 (Fin.ext hv)
-          omega
-        let r := finFindIdx Lp (X.act true i) (List.mem_filter.mpr ⟨List.mem_finRange _,
-          decide_eq_true (by rw [c2_involution X i]; exact h3)⟩)
-        have hfi : fwd i = ⟨fixedCount X + 2 * r.1 + 1, by have := r.2.1; omega⟩ := by
-          dsimp [fwd]; rw [dif_neg h1, dif_neg h2]
-        rw [hfi]; dsimp [bwd]
-        have hlt : ¬ (fixedCount X + 2 * r.1 + 1 < fixedCount X) := by omega
-        have hmod : ¬ ((fixedCount X + 2 * r.1 + 1 - fixedCount X) % 2 = 0) := by omega
-        rw [dif_neg hlt, if_neg hmod]
-        have hdiv : (fixedCount X + 2 * r.1 + 1 - fixedCount X) / 2 = r.1 := by omega
-        simp only [hdiv]
-        rw [r.2.2, c2_involution X i]
-  have hri : ∀ j, fwd (bwd j) = j := fun j => by
-    have hjlt : j.val < fixedCount X + 2 * freeCount X := by have := j.isLt; omega
-    by_cases h1 : j.val < fixedCount X
-    · have hbj : bwd j = Lf[j.val]'(by omega) := by dsimp [bwd]; rw [dif_pos h1]
-      rw [hbj]; dsimp [fwd]
-      have hfix := hLf_fix j.val (by omega)
-      rw [dif_pos hfix]
-      apply Fin.ext
-      exact finFindIdx_getElem Lf hLf_nd j.val (by omega)
-    · by_cases h2 : (j.val - fixedCount X) % 2 = 0
-      · have hbj : bwd j = Lp[(j.val - fixedCount X) / 2]'(by omega) := by
-          dsimp [bwd]; rw [dif_neg h1, if_pos h2]
-        rw [hbj]; dsimp [fwd]
-        have hlt := hLp_lt ((j.val - fixedCount X) / 2) (by omega)
-        have hne : X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega)) ≠
-            Lp[(j.val - fixedCount X) / 2]'(by omega) := fun heq => by
-          have := congrArg Fin.val heq; omega
-        rw [dif_neg hne, dif_pos hlt]
-        apply Fin.ext; dsimp
-        have hidx := finFindIdx_getElem Lp hLp_nd ((j.val - fixedCount X) / 2) (by omega)
-        rw [hidx]; omega
-      · have hbj : bwd j = X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega)) := by
-          dsimp [bwd]; rw [dif_neg h1, if_neg h2]
-        rw [hbj]; dsimp [fwd]
-        have hlt := hLp_lt ((j.val - fixedCount X) / 2) (by omega)
-        have hinv := c2_involution X (Lp[(j.val - fixedCount X) / 2]'(by omega))
-        have hne : X.act true (X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega))) ≠
-            X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega)) := by
-          rw [hinv]; intro heq; have := congrArg Fin.val heq; omega
-        have hnlt : ¬ ((X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega))).val <
-            (X.act true (X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega)))).val) := by
-          rw [hinv]; omega
-        rw [dif_neg hne, dif_neg hnlt]
-        apply Fin.ext; dsimp
-        have hidx : ∀ (hmem : X.act true (X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega))) ∈ Lp),
-            (finFindIdx Lp (X.act true (X.act true (Lp[(j.val - fixedCount X) / 2]'(by omega)))) hmem).1 =
-            (j.val - fixedCount X) / 2 := fun hmem => by
-          have hgen : ∀ (x : Fin X.n) (_ : x = Lp[(j.val - fixedCount X) / 2]'(by omega))
-              (hm : x ∈ Lp), (finFindIdx Lp x hm).1 = (j.val - fixedCount X) / 2 := by
-            rintro _ rfl _; exact finFindIdx_getElem Lp hLp_nd ((j.val - fixedCount X) / 2) (by omega)
-          exact hgen _ hinv hmem
-        rw [hidx]; omega
-  have hequiv : ∀ g i, fwd (X.act g i) = (canonC2Set (fixedCount X) (freeCount X)).act g (fwd i) := by
-    intro g i
-    cases g
-    · exact congrArg fwd (X.act_one i)
-    · by_cases h1 : X.act true i = i
-      · let r := finFindIdx Lf i (List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true h1⟩)
-        have hfi : fwd i = ⟨r.1, by have := r.2.1; omega⟩ := by dsimp [fwd]; rw [dif_pos h1]
-        rw [h1, hfi]; dsimp [canonC2Set]
-        have hr : r.1 < fixedCount X := by have := r.2.1; omega
-        rw [dif_pos hr]
-      · have h1' : X.act true (X.act true i) ≠ X.act true i := by
-          rw [c2_involution X i]; exact fun h => h1 h.symm
-        by_cases h2 : i.val < (X.act true i).val
-        · have h2' : ¬ ((X.act true i).val < (X.act true (X.act true i)).val) := by
-            rw [c2_involution X i]; omega
-          let r := finFindIdx Lp i (List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true h2⟩)
-          have hfi : fwd i = ⟨fixedCount X + 2 * r.1, by have := r.2.1; omega⟩ := by
-            dsimp [fwd]; rw [dif_neg h1, dif_pos h2]
-          rw [hfi]; dsimp [fwd, canonC2Set]
-          rw [dif_neg h1', dif_neg h2']
-          have hlt : ¬ (fixedCount X + 2 * r.1 < fixedCount X) := by omega
-          have hmod : (fixedCount X + 2 * r.1 - fixedCount X) % 2 = 0 := by omega
-          rw [dif_neg hlt, dif_pos hmod]
-          apply Fin.ext; dsimp
-          have hgen : ∀ (x : Fin X.n) (_ : x = i) (hm1 : x ∈ Lp) (hm2 : i ∈ Lp),
-              (finFindIdx Lp x hm1).1 = (finFindIdx Lp i hm2).1 := by
-            rintro _ rfl _ _; rfl
-          rw [hgen _ (c2_involution X i)]
-        · have h3 : (X.act true i).val < i.val := by
-            have hne : (X.act true i).val ≠ i.val := fun hv => h1 (Fin.ext hv)
-            omega
-          have h2' : (X.act true i).val < (X.act true (X.act true i)).val := by
-            rw [c2_involution X i]; exact h3
-          let r := finFindIdx Lp (X.act true i) (List.mem_filter.mpr ⟨List.mem_finRange _,
-            decide_eq_true (by rw [c2_involution X i]; exact h3)⟩)
-          have hfi : fwd i = ⟨fixedCount X + 2 * r.1 + 1, by have := r.2.1; omega⟩ := by
-            dsimp [fwd]; rw [dif_neg h1, dif_neg h2]
-          rw [hfi]; dsimp [fwd, canonC2Set]
-          rw [dif_neg h1', dif_pos h2']
-          have hlt : ¬ (fixedCount X + 2 * r.1 + 1 < fixedCount X) := by omega
-          have hmod : ¬ ((fixedCount X + 2 * r.1 + 1 - fixedCount X) % 2 = 0) := by omega
-          rw [dif_neg hlt, dif_neg hmod]
-  have hequiv_inv : ∀ g j, bwd ((canonC2Set (fixedCount X) (freeCount X)).act g j) = X.act g (bwd j) := by
-    intro g j
-    have h := congrArg bwd (hequiv g (bwd j))
-    rw [hli, hri] at h
-    exact h.symm
+def sets (G : Grp) : Strict (P (T G)) (FinGSetCat G) := by
+  let f : OMA.S_mo_503378.Functor (P (T G)) (FinGSetCat G) :=
+    ⟨toSet,fun {X Y} a => ⟨a.1,fun g i =>
+      congrArg (fun b : Bijection (Fin X.obj) (Fin Y.obj) => b.toFun i) (a.2 g)⟩,
+      fun _ => rfl,fun _ _ => rfl⟩
+  let r : OMA.S_mo_503378.Functor (FinGSetCat G) (P (T G)) :=
+    ⟨ofSet,fun a => ⟨a.1,fun g => be (a.2 g)⟩,fun _ => rfl,fun _ _ => rfl⟩
+  have p (X : (P (T G)).Obj) : r.obj (f.obj X) = X :=
+    pe rfl fun g => heq_of_eq (be fun _ => rfl)
+  refine ⟨f,r,fe p ?_,rfl⟩
+  intro X Y a
+  exact injH (C:=P (T G)) (T:=fun x y => FinSetIso.Hom x.obj y.obj) (fun b => b.1)
+    (fun h => Subtype.ext h) (p X) (p Y) HEq.rfl
+
+abbrev group (A : AbGrp) : AddCommGroup A.Carrier := by
+  letI : Add A.Carrier := ⟨A.add⟩
+  letI : Zero A.Carrier := ⟨A.zero⟩
+  letI : Neg A.Carrier := ⟨A.neg⟩
   exact {
-    hom := ⟨⟨fwd, bwd, hli, hri⟩, hequiv⟩
-    inv := ⟨⟨bwd, fwd, hri, hli⟩, hequiv_inv⟩
-    inv_hom := by
-      apply Subtype.ext
-      have h1 : ∀ a b : Bijection (Fin X.n) (Fin X.n),
-          a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-        rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-      apply h1 <;> (funext i; exact hli i)
-    hom_inv := by
-      apply Subtype.ext
-      have h1 : ∀ a b : Bijection (Fin (canonC2Set (fixedCount X) (freeCount X)).n) (Fin (canonC2Set (fixedCount X) (freeCount X)).n),
-          a.toFun = b.toFun → a.invFun = b.invFun → a = b := by
-        rintro ⟨_, _, _, _⟩ ⟨_, _, _, _⟩ rfl rfl; rfl
-      apply h1 <;> (funext j; exact hri j)
-  }
+  add := A.add
+  zero := A.zero
+  neg := A.neg
+  add_assoc := A.add_assoc
+  zero_add := A.zero_add
+  add_zero a := (A.add_comm _ _).trans (A.zero_add a)
+  neg_add_cancel := A.neg_add
+  add_comm := A.add_comm
+  nsmul := nsmulRec
+  zsmul := zsmulRec }
 
-private theorem fixedCount_sum (X Y : FinGSet c2Grp) :
-    fixedCount (finGSetSum X Y) = fixedCount X + fixedCount Y := by
-  have hsum : ∀ (a b : Nat) (P : Fin (a + b) → Bool),
-      countPred P =
-        countPred (fun i : Fin a => P ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)⟩) +
-        countPred (fun j : Fin b => P ⟨a + j.val, Nat.add_lt_add_left j.isLt a⟩) := by
-    intro a b P
-    dsimp [countPred]
-    have hsplit : List.finRange (a + b) =
-        (List.finRange a).map (fun i => ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)⟩) ++
-        (List.finRange b).map (fun j => ⟨a + j.val, Nat.add_lt_add_left j.isLt a⟩) := by
-      apply List.ext_getElem
-      · simp
-      · intro k h1 h2
-        apply Fin.ext
-        by_cases hk : k < a
-        · rw [List.getElem_append_left (by simp; exact hk)]
-          simp
-        · rw [List.getElem_append_right (by simp; omega)]
-          simp; omega
-    rw [hsplit, List.countP_append, List.countP_map, List.countP_map]
-    rfl
-  let actS : Fin (X.n + Y.n) → Fin (X.n + Y.n) := (finGSetSum X Y).act true
-  have h0 := hsum X.n Y.n (fun i : Fin (X.n + Y.n) => decide (actS i = i))
-  change countPred (fun i : Fin (X.n + Y.n) => decide (actS i = i)) =
-    countPred (fun i : Fin X.n => decide (X.act true i = i)) +
-    countPred (fun j : Fin Y.n => decide (Y.act true j = j))
-  rw [h0]
-  congr 1
-  · congr 1; funext i
-    have hact : actS ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)⟩ =
-        ⟨(X.act true i).val, Nat.lt_of_lt_of_le (X.act true i).isLt (Nat.le_add_right _ _)⟩ := by
-      dsimp [actS, finGSetSum]; rw [dif_pos i.isLt]
-    by_cases h : X.act true i = i
-    · have h1 : actS ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)⟩ =
-          ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)⟩ := by
-        rw [hact]; exact Fin.ext (congrArg (Fin.val (n := X.n)) h)
-      simp [h, h1]
-    · have h1 : actS ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)⟩ ≠
-          ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_add_right _ _)⟩ := by
-        rw [hact]; intro heq; exact h (Fin.ext (congrArg (Fin.val (n := X.n + Y.n)) heq))
-      simp [h, h1]
-  · congr 1; funext j
-    have hact : actS ⟨X.n + j.val, Nat.add_lt_add_left j.isLt X.n⟩ =
-        ⟨X.n + (Y.act true j).val, Nat.add_lt_add_left (Y.act true j).isLt X.n⟩ := by
-      apply Fin.ext
-      dsimp [actS, finGSetSum]
-      have hj : ¬ (X.n + j.val < X.n) := by omega
-      rw [dif_neg hj]; dsimp
-      have hsub : (⟨X.n + j.val - X.n, by omega⟩ : Fin Y.n) = j := Fin.ext (by dsimp; omega)
-      exact congrArg (fun v : Fin Y.n => X.n + (Y.act true v).val) hsub
-    by_cases h : Y.act true j = j
-    · have h1 : actS ⟨X.n + j.val, Nat.add_lt_add_left j.isLt X.n⟩ =
-          ⟨X.n + j.val, Nat.add_lt_add_left j.isLt X.n⟩ := by
-        rw [hact]; exact Fin.ext (congrArg (fun v : Fin Y.n => X.n + v.val) h)
-      simp [h, h1]
-    · have h1 : actS ⟨X.n + j.val, Nat.add_lt_add_left j.isLt X.n⟩ ≠
-          ⟨X.n + j.val, Nat.add_lt_add_left j.isLt X.n⟩ := by
-        rw [hact]; intro heq
-        have hv := congrArg (Fin.val (n := X.n + Y.n)) heq
-        dsimp at hv
-        exact h (Fin.ext (by omega))
-      simp [h, h1]
+section
+variable {N : CommMon} {R : AbGrp} (f : MonHom N R.toCommMon)
+local instance inst (R : AbGrp) : AddCommGroup R.Carrier := group R
+local instance instM (R : AbGrp) : AddCommGroup R.toCommMon.Carrier := group R
 
-private theorem freeCount_sum (X Y : FinGSet c2Grp) :
-    freeCount (finGSetSum X Y) = freeCount X + freeCount Y := by
-  have h1 := c2_card_decomp (finGSetSum X Y)
-  have hn : (finGSetSum X Y).n = X.n + Y.n := rfl
-  rw [hn] at h1
-  have h2 := c2_card_decomp X
-  have h3 := c2_card_decomp Y
-  have hfx := fixedCount_sum X Y
-  omega
+lemma fa (x y : N.Carrier) : f.toFun (N.add x y) = f.toFun x + f.toFun y := f.map_add x y
+lemma fz : f.toFun N.zero = 0 := f.map_zero
 
-private theorem fixedCount_canon (f p : Nat) : fixedCount (canonC2Set f p) = f := by
-  dsimp [fixedCount, countPred, canonC2Set]
-  rw [list_countP_filter_len]
-  have hfilt : (List.finRange (f + 2 * p)).filter (fun i =>
-      decide ((if h : i.val < f then i
-        else if h2 : (i.val - f) % 2 = 0 then ⟨i.val + 1, by omega⟩
-        else ⟨i.val - 1, by omega⟩) = i)) =
-      (List.finRange f).map (fun i => ⟨i.val, by omega⟩) := by
-    have hsplit : List.finRange (f + 2 * p) =
-        (List.finRange f).map (fun i => ⟨i.val, by omega⟩) ++
-        (List.finRange (2 * p)).map (fun j => ⟨f + j.val, by omega⟩) := by
-      apply List.ext_getElem
-      · simp
-      · intro k h1 h2; apply Fin.ext
-        by_cases hk : k < f
-        · rw [List.getElem_append_left (by simp; exact hk)]; simp
-        · rw [List.getElem_append_right (by simp; omega)]; simp; omega
-    rw [hsplit, List.filter_append]
-    have hleft : ((List.finRange f).map (fun i => (⟨i.val, by omega⟩ : Fin (f + 2 * p)))).filter
-        (fun i => decide ((if h : i.val < f then i
-          else if h2 : (i.val - f) % 2 = 0 then ⟨i.val + 1, by omega⟩
-          else ⟨i.val - 1, by omega⟩) = i)) =
-        (List.finRange f).map (fun i => ⟨i.val, by omega⟩) := by
-      rw [List.filter_eq_self]
-      intro x hx
-      obtain ⟨i, _, rfl⟩ := List.mem_map.mp hx
-      simp [i.isLt]
-    have hright : ((List.finRange (2 * p)).map (fun j => (⟨f + j.val, by omega⟩ : Fin (f + 2 * p)))).filter
-        (fun i => decide ((if h : i.val < f then i
-          else if h2 : (i.val - f) % 2 = 0 then ⟨i.val + 1, by omega⟩
-          else ⟨i.val - 1, by omega⟩) = i)) = [] := by
-      rw [List.filter_eq_nil_iff]
-      intro x hx
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hx
-      have hnf : ¬ (f + j.val < f) := by omega
-      by_cases hp : (f + j.val - f) % 2 = 0
-      · simp only [hnf, dite_false, hp, dite_true, decide_eq_true_eq]
-        intro h; have := congrArg Fin.val h; dsimp at this; omega
-      · simp only [hnf, dite_false, hp, dite_false, decide_eq_true_eq]
-        intro h; have := congrArg Fin.val h; dsimp at this; omega
-    rw [hleft, hright, List.append_nil]
-  rw [hfilt, List.length_map, List.length_finRange]
-
-private theorem freeCount_canon (f p : Nat) : freeCount (canonC2Set f p) = p := by
-  have h1 := c2_card_decomp (canonC2Set f p)
-  have hn : (canonC2Set f p).n = f + 2 * p := rfl
-  rw [hn] at h1
-  have h2 := fixedCount_canon f p
-  omega
-
-private def burnside_c2_iso : AbGrpIso (GrothGrp (burnsideMon c2Grp)) intProdAbGrp := by
-  let fMon : MonHom (burnsideMon c2Grp) intProdAbGrp.toCommMon := {
-    toFun := Quot.lift (fun X => (Int.ofNat (fixedCount X), Int.ofNat (freeCount X)))
-      (fun _ _ ⟨iso⟩ => Prod.ext (congrArg Int.ofNat (fixedCount_iso iso))
-        (congrArg Int.ofNat (freeCount_iso iso)))
-    map_zero := by
-      dsimp [burnsideMon, finGSetEmpty, fixedCount, freeCount, countPred, intProdAbGrp, AbGrp.toCommMon]
-      rfl
-    map_add := fun a b => by
-      induction a using Quot.ind with | _ X =>
-      induction b using Quot.ind with | _ Y =>
-      dsimp [burnsideMon, quotLift2, intProdAbGrp, AbGrp.toCommMon]
-      have hfx := fixedCount_sum X Y
-      have hfr := freeCount_sum X Y
-      rw [hfx, hfr]
-      apply Prod.ext <;> omega
-  }
-  let hom : AbGrpHom (GrothGrp (burnsideMon c2Grp)) intProdAbGrp := {
-    toFun := Quot.lift (fun p => intProdAbGrp.add (fMon.toFun p.1) (intProdAbGrp.neg (fMon.toFun p.2)))
-      (fun p q ⟨e, he⟩ => by
-        have h1 := congrArg fMon.toFun he
-        rw [fMon.map_add, fMon.map_add, fMon.map_add, fMon.map_add] at h1
-        have h2 := ab_cancel_right intProdAbGrp h1
-        dsimp [intProdAbGrp, AbGrp.toCommMon] at h2 ⊢
-        have hx := congrArg Prod.fst h2
-        have hy := congrArg Prod.snd h2
-        apply Prod.ext <;> omega)
-    map_zero := by
-      dsimp [GrothGrp, intProdAbGrp]; rw [fMon.map_zero]; rfl
-    map_add := fun a b => by
-      induction a using Quot.ind with | _ p =>
-      induction b using Quot.ind with | _ q =>
-      dsimp [GrothGrp, quotLift2, intProdAbGrp]
-      rw [fMon.map_add, fMon.map_add]
-      dsimp [AbGrp.toCommMon, intProdAbGrp]
-      apply Prod.ext <;> omega
-  }
-  let invElem : Int × Int → (GrothGrp (burnsideMon c2Grp)).Carrier := fun z =>
-    let pf := match z.1 with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)
-    let pp := match z.2 with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)
-    Quot.mk (GrothRel (burnsideMon c2Grp))
-      (Quot.mk _ (canonC2Set pf.1 pp.1), Quot.mk _ (canonC2Set pf.2 pp.2))
-  have hcanon_eq : ∀ (X : FinGSet c2Grp),
-      Quot.mk (fun A B => Nonempty (CatIso (FinGSetCat c2Grp) A B)) X =
-      Quot.mk _ (canonC2Set (fixedCount X) (freeCount X)) :=
-    fun X => Quot.sound ⟨c2CanonIso X⟩
-  have hcanon_add : ∀ f1 p1 f2 p2,
-      (burnsideMon c2Grp).add (Quot.mk _ (canonC2Set f1 p1)) (Quot.mk _ (canonC2Set f2 p2)) =
-      Quot.mk _ (canonC2Set (f1 + f2) (p1 + p2)) := by
-    intro f1 p1 f2 p2
-    dsimp [burnsideMon, quotLift2]
-    rw [hcanon_eq (finGSetSum (canonC2Set f1 p1) (canonC2Set f2 p2)),
-        fixedCount_sum, freeCount_sum, fixedCount_canon, fixedCount_canon,
-        freeCount_canon, freeCount_canon]
-  have hinv_hom : ∀ a, invElem (hom.toFun a) = a := by
-    intro a
+def lift : AbGrpHom (GrothGrp N) R where
+  toFun := Quot.lift (fun p => f.toFun p.1 - f.toFun p.2) (by
+    rintro ⟨x,y⟩ ⟨u,v⟩ ⟨e,h⟩
+    have k := congrArg f.toFun h
+    simp only [fa,add_left_inj] at k
+    exact sub_eq_sub_iff_add_eq_add.mpr k)
+  map_zero := sub_self _
+  map_add a b := by
     induction a using Quot.ind with | _ p =>
-    obtain ⟨q1, q2⟩ := p
-    induction q1 using Quot.ind with | _ X =>
-    induction q2 using Quot.ind with | _ Y =>
-    dsimp [hom, fMon, invElem, intProdAbGrp]
-    have hX : Quot.mk (fun A B => Nonempty (CatIso (FinGSetCat c2Grp) A B)) X =
-        Quot.mk _ (canonC2Set (fixedCount X) (freeCount X)) := hcanon_eq X
-    have hY : Quot.mk (fun A B => Nonempty (CatIso (FinGSetCat c2Grp) A B)) Y =
-        Quot.mk _ (canonC2Set (fixedCount Y) (freeCount Y)) := hcanon_eq Y
-    let fx := fixedCount X
-    let px := freeCount X
-    let fy := fixedCount Y
-    let py := freeCount Y
-    rw [hX, hY]
+    induction b using Quot.ind with | _ q =>
+    change f.toFun (N.add p.1 q.1) - f.toFun (N.add p.2 q.2) =
+      (f.toFun p.1 - f.toFun p.2) + (f.toFun q.1 - f.toFun q.2)
+    rw [fa,fa]; abel
+
+lemma uniqueLift : ∃ g : AbGrpHom (GrothGrp N) R,
+    (∀ x, g.toFun ((grothMap N).toFun x) = f.toFun x) ∧
+    ∀ k : AbGrpHom (GrothGrp N) R,
+      (∀ x, k.toFun ((grothMap N).toFun x) = f.toFun x) → k = g := by
+  refine ⟨lift f,fun x => show f.toFun x - f.toFun N.zero = _ by rw [fz,sub_zero],?_⟩
+  intro k hk
+  suffices k.toFun = (lift f).toFun by
+    cases k; unfold lift at this ⊢; dsimp at this; cases this; rfl
+  funext a
+  induction a using Quot.ind with | _ p =>
+  have e : (GrothGrp N).add (Quot.mk (GrothRel N) p) ((grothMap N).toFun p.2) =
+      (grothMap N).toFun p.1 := by
     apply Quot.sound
-    refine ⟨(burnsideMon c2Grp).zero, ?_⟩
-    rw [(burnsideMon c2Grp).add_comm _ (burnsideMon c2Grp).zero, (burnsideMon c2Grp).zero_add,
-        (burnsideMon c2Grp).add_comm _ (burnsideMon c2Grp).zero, (burnsideMon c2Grp).zero_add]
-    have hsplit_int : ∀ (a b : Nat),
-        (match (Int.ofNat a + -Int.ofNat b) with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).1 + b =
-        a + (match (Int.ofNat a + -Int.ofNat b) with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).2 := by
-      intro a b
-      cases h : (Int.ofNat a + -Int.ofNat b) with
-      | ofNat k =>
-        have heq : (a : Int) + -(b : Int) = (k : Int) := h
-        dsimp; omega
-      | negSucc k =>
-        have heq : (a : Int) + -(b : Int) = -((k : Int) + 1) := by rw [← Int.negSucc_eq]; exact h
-        dsimp; omega
-    have h1 := hsplit_int fx fy
-    have h2 := hsplit_int px py
-    have hadd1 := hcanon_add
-      (match Int.ofNat fx + -Int.ofNat fy with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).1
-      (match Int.ofNat px + -Int.ofNat py with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).1
-      fy py
-    have hadd2 := hcanon_add fx px
-      (match Int.ofNat fx + -Int.ofNat fy with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).2
-      (match Int.ofNat px + -Int.ofNat py with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).2
-    dsimp only [fx, px, fy, py] at h1 h2 hadd1 hadd2
-    have hmid : Quot.mk (fun A B => Nonempty (CatIso (FinGSetCat c2Grp) A B))
-        (canonC2Set
-          ((match Int.ofNat (fixedCount X) + -Int.ofNat (fixedCount Y) with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).1 + fixedCount Y)
-          ((match Int.ofNat (freeCount X) + -Int.ofNat (freeCount Y) with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).1 + freeCount Y)) =
-      Quot.mk (fun A B => Nonempty (CatIso (FinGSetCat c2Grp) A B))
-        (canonC2Set
-          (fixedCount X + (match Int.ofNat (fixedCount X) + -Int.ofNat (fixedCount Y) with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).2)
-          (freeCount X + (match Int.ofNat (freeCount X) + -Int.ofNat (freeCount Y) with | Int.ofNat k => (k, 0) | Int.negSucc k => (0, k + 1)).2)) := by
-      rw [h1, h2]
-    exact hadd1.trans (hmid.trans hadd2.symm)
-  have hhom_inv : ∀ z, hom.toFun (invElem z) = z := by
-    intro ⟨z1, z2⟩
-    dsimp [hom, fMon, invElem, intProdAbGrp]
-    rw [fixedCount_canon, freeCount_canon, fixedCount_canon, freeCount_canon]
-    cases z1 <;> cases z2 <;> (apply Prod.ext <;> dsimp <;> omega)
-  let inv : AbGrpHom intProdAbGrp (GrothGrp (burnsideMon c2Grp)) := {
-    toFun := invElem
-    map_zero := by
-      have h := congrArg invElem hom.map_zero
-      rw [hinv_hom] at h; exact h.symm
-    map_add := fun x y => by
-      have h : hom.toFun (invElem (intProdAbGrp.add x y)) =
-          hom.toFun ((GrothGrp (burnsideMon c2Grp)).add (invElem x) (invElem y)) := by
-        have h1 := hhom_inv (intProdAbGrp.add x y)
-        have h2 := hhom_inv x
-        have h3 := hhom_inv y
-        rw [h1, hom.map_add, h2, h3]
-      have h2 := congrArg invElem h
-      rw [hinv_hom, hinv_hom] at h2
-      exact h2
-  }
-  exact ⟨hom, inv, hinv_hom, hhom_inv⟩
+    refine ⟨N.zero,?_⟩
+    change N.add (N.add (N.add p.1 p.2) N.zero) N.zero =
+      N.add (N.add p.1 (N.add p.2 N.zero)) N.zero
+    rw [N.add_assoc p.1 p.2]
+  apply eq_sub_iff_add_eq.mpr
+  rw [← hk,← hk]
+  exact (k.map_add _ _).symm.trans (congrArg k.toFun e)
 
-private def naive_c2_iso : AbGrpIso (GrothGrp (naiveFinMon c2Grp)) intAbGrp := by
-  have finCardEq : ∀ {a b : Nat}, Bijection (Fin a) (Fin b) → a = b := fun {a b} e => by
-    have h1 := countP_bij e (fun _ => true) (fun _ => true) (fun _ => rfl)
-    dsimp [countPred] at h1
-    rw [list_countP_filter_len, list_countP_filter_len, list_filter_true, list_filter_true,
-        List.length_finRange, List.length_finRange] at h1
-    exact h1
-  let fMon : MonHom (naiveFinMon c2Grp) intAbGrp.toCommMon := {
-    toFun := Quot.lift (fun X => Int.ofNat X.1)
-      (fun _ _ ⟨iso⟩ => congrArg Int.ofNat (finCardEq iso.hom.1))
-    map_zero := rfl
-    map_add := fun a b => by
-      induction a using Quot.ind with | _ X =>
-      induction b using Quot.ind with | _ Y =>
-      dsimp [naiveFinMon, quotLift2, intAbGrp, AbGrp.toCommMon]
-      rfl
-  }
-  let toI : intAbGrp.toCommMon.Carrier → Int := fun x => x
-  let hom : AbGrpHom (GrothGrp (naiveFinMon c2Grp)) intAbGrp := {
-    toFun := Quot.lift (fun p => toI (fMon.toFun p.1) + -toI (fMon.toFun p.2))
-      (fun p q ⟨e, he⟩ => by
-        have h1 := congrArg fMon.toFun he
-        rw [fMon.map_add, fMon.map_add, fMon.map_add, fMon.map_add] at h1
-        dsimp [toI, intAbGrp, AbGrp.toCommMon] at h1 ⊢
-        omega)
-    map_zero := by dsimp [GrothGrp, intAbGrp]; rw [fMon.map_zero]; rfl
-    map_add := fun a b => by
+def complete (inj : Function.Injective f.toFun)
+    (sur : ∀ z : R.Carrier, ∃ x y, R.add z (f.toFun y) = f.toFun x) :
+    AbGrpIso (GrothGrp N) R := by
+  have bi : Function.Bijective (lift f).toFun := by
+    constructor
+    · intro a b
       induction a using Quot.ind with | _ p =>
       induction b using Quot.ind with | _ q =>
-      dsimp [GrothGrp, quotLift2, intAbGrp]
-      rw [fMon.map_add, fMon.map_add]
-      dsimp [toI, AbGrp.toCommMon, intAbGrp]
-      omega
-  }
-  let mkNat : Nat → (naiveFinMon c2Grp).Carrier := fun n => Quot.mk _ ⟨n, fun _ _ => rfl⟩
-  let invElem : Int → (GrothGrp (naiveFinMon c2Grp)).Carrier := fun z =>
-    match z with
-    | Int.ofNat k => Quot.mk (GrothRel (naiveFinMon c2Grp)) (mkNat k, mkNat 0)
-    | Int.negSucc k => Quot.mk (GrothRel (naiveFinMon c2Grp)) (mkNat 0, mkNat (k + 1))
-  have hinv_hom : ∀ a, invElem (hom.toFun a) = a := by
-    intro a
-    induction a using Quot.ind with | _ p =>
-    obtain ⟨q1, q2⟩ := p
-    induction q1 using Quot.ind with | _ X =>
-    induction q2 using Quot.ind with | _ Y =>
-    dsimp [hom, fMon, toI, invElem, intAbGrp]
-    let nx : Nat := X.1
-    let ny : Nat := Y.1
-    change (match Int.ofNat nx + -Int.ofNat ny with
-      | Int.ofNat k => Quot.mk (GrothRel (naiveFinMon c2Grp)) (mkNat k, mkNat 0)
-      | Int.negSucc k => Quot.mk (GrothRel (naiveFinMon c2Grp)) (mkNat 0, mkNat (k + 1))) = _
-    cases h : (Int.ofNat nx + -Int.ofNat ny) with
-    | ofNat k =>
-      have heq : (nx : Int) + -(ny : Int) = (k : Int) := h
+      intro e
+      change f.toFun p.1 - f.toFun p.2 = f.toFun q.1 - f.toFun q.2 at e
       apply Quot.sound
-      refine ⟨mkNat 0, ?_⟩
-      dsimp [naiveFinMon, quotLift2, mkNat]
-      congr 1; apply Subtype.ext; change k + ny + 0 = nx + 0 + 0; omega
-    | negSucc k =>
-      have heq : (nx : Int) + -(ny : Int) = -((k : Int) + 1) := by
-        rw [← Int.negSucc_eq]; exact h
-      apply Quot.sound
-      refine ⟨mkNat 0, ?_⟩
-      dsimp [naiveFinMon, quotLift2, mkNat]
-      congr 1; apply Subtype.ext; change 0 + ny + 0 = nx + (k + 1) + 0; omega
-  have hhom_inv : ∀ z, hom.toFun (invElem z) = z := by
-    intro z; cases z <;> (dsimp [hom, fMon, toI, invElem, mkNat, intAbGrp]; omega)
-  let inv : AbGrpHom intAbGrp (GrothGrp (naiveFinMon c2Grp)) := {
-    toFun := invElem
-    map_zero := by
-      have h := congrArg invElem hom.map_zero
-      rw [hinv_hom] at h; exact h.symm
-    map_add := fun x y => by
-      have h : hom.toFun (invElem (intAbGrp.add x y)) =
-          hom.toFun ((GrothGrp (naiveFinMon c2Grp)).add (invElem x) (invElem y)) := by
-        have h1 := hhom_inv (intAbGrp.add x y)
-        have h2 := hhom_inv x
-        have h3 := hhom_inv y
-        rw [h1, hom.map_add, h2, h3]
-      have h2 := congrArg invElem h
-      rw [hinv_hom, hinv_hom] at h2
-      exact h2
-  }
-  exact ⟨hom, inv, hinv_hom, hhom_inv⟩
+      refine ⟨N.zero,congrArg (fun z => N.add z N.zero) (inj ?_)⟩
+      rw [fa,fa,sub_eq_sub_iff_add_eq_add.mp e]
+    · intro z
+      obtain ⟨x,y,h⟩ := sur z
+      exact ⟨Quot.mk (GrothRel N) (x,y),(eq_sub_iff_add_eq.mpr h).symm⟩
+  let e := Equiv.ofBijective _ bi
+  exact ⟨lift f,⟨e.symm, e.injective ((e.apply_symm_apply _).trans (lift f).map_zero.symm),
+    fun a b => e.injective ((e.apply_symm_apply _).trans (((lift f).map_add _ _).trans
+      (congrArg₂ R.add (e.apply_symm_apply a) (e.apply_symm_apply b))).symm)⟩,
+    e.symm_apply_apply,e.apply_symm_apply⟩
+end
 
-private def asInt (x : intAbGrp.Carrier) : Int := x
+abbrev C2 := FinGSet c2Grp
+abbrev flip (X : C2) := X.act true
+lemma twice (X : C2) (i : Fin X.n) : flip X (flip X i) = i :=
+  (X.act_mul true true i).symm.trans (X.act_one i)
 
-private theorem abGrpHom_smul_nat (f : AbGrpHom intProdAbGrp intAbGrp) (v : Int × Int) (n : Nat) :
-    asInt (f.toFun (Int.ofNat n * v.1, Int.ofNat n * v.2)) = Int.ofNat n * asInt (f.toFun v) := by
+abbrev Fix (X : C2) := {i : Fin X.n // flip X i = i}
+abbrev Rep (X : C2) := {i : Fin X.n // i < flip X i}
+abbrev Model (X : C2) := Fix X ⊕ Rep X × Bool
+
+def decode (X : C2) : Model X → Fin X.n
+  | .inl i => i.1
+  | .inr (i,false) => i.1
+  | .inr (i,true) => flip X i.1
+
+def encode (X : C2) (i : Fin X.n) : Model X :=
+  if h : flip X i = i then .inl ⟨i,h⟩
+  else if k : i < flip X i then .inr (⟨i,k⟩,false)
+  else .inr (⟨flip X i,by rw [twice]; exact lt_of_le_of_ne (le_of_not_gt k) h⟩,true)
+
+def model (X : C2) : Model X ≃ Fin X.n where
+  toFun := decode X
+  invFun := encode X
+  left_inv := by
+    rintro (i|⟨i,_|_⟩)
+    · simp [decode,encode,i.2]
+    · simp [decode,encode,i.2.ne',i.2]
+    · simp [decode,encode,twice,i.2.ne,not_lt.mpr i.2.le]
+  right_inv i := by
+    unfold encode
+    split
+    · rfl
+    split
+    · rfl
+    exact twice X i
+
+abbrev count (X : C2) := Fintype.card (Fix X)
+abbrev pairs (X : C2) := Fintype.card (Rep X)
+lemma size (X : C2) : count X + pairs X * 2 = X.n := by
+  simpa [Model,count,pairs] using Fintype.card_congr (model X)
+
+def cls (X : C2) : (burnsideMon c2Grp).Carrier := Quot.mk _ X
+
+lemma isoClass (X Y : C2) (e : Fin X.n ≃ Fin Y.n)
+    (h : ∀ i, e (flip X i) = flip Y (e i)) : cls X = cls Y := by
+  have k (g : c2Grp.Carrier) (i : Fin X.n) : e (X.act g i) = Y.act g (e i) := by
+    change Bool at g
+    cases g
+    · exact (congrArg e (X.act_one i)).trans (Y.act_one _).symm
+    exact h i
+  apply Quot.sound
+  exact ⟨⟨⟨⟨e,e.symm,e.left_inv,e.right_inv⟩,k⟩,
+    ⟨⟨e.symm,e,e.right_inv,e.left_inv⟩,fun g i => e.injective (by
+      change e (e.symm _) = e (X.act g (e.symm i))
+      rw [e.apply_symm_apply,k,e.apply_symm_apply])⟩,
+    Subtype.ext (be e.left_inv),Subtype.ext (be e.right_inv)⟩⟩
+
+def toggle {α β : Type} : α ⊕ β × Bool → α ⊕ β × Bool
+  | .inl i => .inl i
+  | .inr (i,b) => .inr (i,!b)
+
+lemma swap (X : C2) (a : Model X) : flip X (model X a) = model X (toggle a) := by
+  rcases a with i|⟨i,_|_⟩
+  · exact i.2
+  · rfl
+  · exact twice X _
+
+lemma classify (X Y : C2) (p : count X = count Y) (q : pairs X = pairs Y) :
+    cls X = cls Y := by
+  let e : Model X ≃ Model Y := Equiv.sumCongr (Fintype.equivOfCardEq p)
+    (Equiv.prodCongr (Fintype.equivOfCardEq q) (Equiv.refl Bool))
+  apply isoClass X Y ((model X).symm.trans (e.trans (model Y)))
+  intro i
+  obtain ⟨a,rfl⟩ := (model X).surjective i
+  simp only [Equiv.trans_apply,swap,Equiv.symm_apply_apply]
+  rcases a with i|⟨i,b⟩ <;> rfl
+
+lemma invariant {X Y : C2} (e : Fin X.n ≃ Fin Y.n)
+    (h : ∀ i, e (flip X i) = flip Y (e i)) : count X = count Y ∧ pairs X = pairs Y := by
+  have p : count X = count Y := Fintype.card_congr
+    (Equiv.subtypeEquiv e fun i => by rw [← h,e.injective.eq_iff])
+  have n : X.n = Y.n := by simpa using Fintype.card_congr e
+  exact ⟨p,by have := size X; have := size Y; omega⟩
+
+lemma sumCount (X Y : C2) : count (finGSetSum X Y) = count X + count Y := by
+  let e : Fin X.n ⊕ Fin Y.n ≃ Fin (finGSetSum X Y).n := finSumFinEquiv
+  let p : Fin X.n ⊕ Fin Y.n → Prop := Sum.elim (fun i => flip X i = i) (fun i => flip Y i = i)
+  have he : ∀ i, p i ↔ flip (finGSetSum X Y) (e i) = e i := by
+    rintro (i|i)
+    · change flip X i = i ↔ flip (finGSetSum X Y) (Fin.castAdd Y.n i) = Fin.castAdd Y.n i
+      simp [flip,finGSetSum,i.isLt,Fin.ext_iff]
+    · change flip Y i = i ↔ flip (finGSetSum X Y) (Fin.natAdd X.n i) = Fin.natAdd X.n i
+      simp [flip,finGSetSum,Fin.ext_iff]
+  let a : Fix X ⊕ Fix Y ≃ Fix (finGSetSum X Y) :=
+    (Equiv.subtypeSum (p:=p)).symm.trans (Equiv.subtypeEquiv e he)
+  exact (Fintype.card_congr a).symm.trans (Fintype.card_sum)
+
+abbrev BMon := burnsideMon c2Grp
+
+def marks : MonHom BMon intProdAbGrp.toCommMon where
+  toFun := Quot.lift (fun X : C2 => ((count X : ℤ),(pairs X : ℤ))) (by
+    rintro X Y ⟨i⟩
+    let b := i.hom.1
+    have h := invariant (X:=X) (Y:=Y) ⟨b.toFun,b.invFun,b.left_inv,b.right_inv⟩ (i.hom.2 true)
+    exact Prod.ext (congrArg Int.ofNat h.1) (congrArg Int.ofNat h.2))
+  map_zero := by
+    have h := size (finGSetEmpty c2Grp)
+    change _ = 0 at h
+    change ((count (finGSetEmpty c2Grp) : ℤ),(pairs (finGSetEmpty c2Grp) : ℤ)) = (0,0)
+    apply Prod.ext <;> dsimp <;> omega
+  map_add a b := by
+    induction a using Quot.ind with | _ X =>
+    induction b using Quot.ind with | _ Y =>
+    have h := size (finGSetSum X Y)
+    change _ = X.n + Y.n at h
+    have := size X
+    have := size Y
+    have := sumCount X Y
+    change ((count (finGSetSum X Y) : ℤ),(pairs (finGSetSum X Y) : ℤ)) =
+      ((count X : ℤ) + count Y,(pairs X : ℤ) + pairs Y)
+    apply Prod.ext <;> dsimp <;> omega
+
+lemma markInj : Function.Injective marks.toFun := by
+  intro a b
+  induction a using Quot.ind with | _ X =>
+  induction b using Quot.ind with | _ Y =>
+  intro h
+  change ((count X : ℤ),(pairs X : ℤ)) = ((count Y : ℤ),(pairs Y : ℤ)) at h
+  simp only [Prod.mk.injEq,Int.ofNat_inj] at h
+  exact classify X Y h.1 h.2
+
+def single : C2 := ⟨1,fun _ i => i,fun _ => rfl,fun _ _ _ => rfl⟩
+def free : C2 := ⟨2,fun g i => Bool.rec i i.rev g,fun _ => rfl,by
+  intro g h i
+  change Bool at g h
+  cases g <;> cases h <;> first | rfl | exact (Fin.rev_rev i).symm⟩
+
+lemma gen (m n : ℕ) : ∃ a, marks.toFun a = ((m : ℤ),(n : ℤ)) := by
+  have one : marks.toFun (cls single) = ((1 : ℤ),(0 : ℤ)) := by
+    change ((count single : ℤ),(pairs single : ℤ)) = _
+    have h := size single
+    change _ = 1 at h
+    apply Prod.ext <;> dsimp <;> omega
+  have two : marks.toFun (cls free) = ((0 : ℤ),(1 : ℤ)) := by
+    change ((count free : ℤ),(pairs free : ℤ)) = _
+    have h := size free
+    change _ = 2 at h
+    have k : 0 < pairs free := Fintype.card_pos_iff.mpr ⟨⟨⟨0,by decide⟩,by decide⟩⟩
+    apply Prod.ext <;> dsimp <;> omega
   induction n with
   | zero =>
-    have h0 : (Int.ofNat 0 * v.1, Int.ofNat 0 * v.2) = intProdAbGrp.zero := by
-      apply Prod.ext <;> dsimp [intProdAbGrp] <;> omega
-    rw [h0, f.map_zero]; dsimp [asInt, intAbGrp]; omega
-  | succ k ih =>
-    have hstep : (Int.ofNat (k + 1) * v.1, Int.ofNat (k + 1) * v.2) =
-        intProdAbGrp.add (Int.ofNat k * v.1, Int.ofNat k * v.2) v := by
-      apply Prod.ext <;> dsimp [intProdAbGrp] <;>
-        rw [Int.add_mul, Int.one_mul]
-    have hadd := f.map_add (Int.ofNat k * v.1, Int.ofNat k * v.2) v
-    rw [hstep, hadd]
-    dsimp [asInt, intAbGrp] at ih ⊢
-    rw [ih, Int.add_mul, Int.one_mul]
+    induction m with
+    | zero => exact ⟨_,marks.map_zero⟩
+    | succ m ih =>
+      obtain ⟨a,ha⟩ := ih
+      refine ⟨BMon.add a (cls single),(marks.map_add _ _).trans ?_⟩
+      rw [ha,one]
+      exact Prod.ext (by change (m : ℤ) + 1 = _; omega) rfl
+  | succ n ih =>
+    obtain ⟨a,ha⟩ := ih
+    refine ⟨BMon.add a (cls free),(marks.map_add _ _).trans ?_⟩
+    rw [ha,two]
+    exact Prod.ext (Int.add_zero _) (by change (n : ℤ) + 1 = _; omega)
 
-private theorem abGrpHom_smul_int (f : AbGrpHom intProdAbGrp intAbGrp) (v : Int × Int) (c : Int) :
-    asInt (f.toFun (c * v.1, c * v.2)) = c * asInt (f.toFun v) := by
-  cases c with
-  | ofNat k => exact abGrpHom_smul_nat f v k
-  | negSucc k =>
-    have hneg : (Int.negSucc k * v.1, Int.negSucc k * v.2) =
-        intProdAbGrp.neg (Int.ofNat (k + 1) * v.1, Int.ofNat (k + 1) * v.2) := by
-      apply Prod.ext <;> dsimp [intProdAbGrp]
-      · rw [Int.negSucc_eq, Int.neg_mul]
-      · rw [Int.negSucc_eq, Int.neg_mul]
-    have hnegf := ab_hom_neg f (Int.ofNat (k + 1) * v.1, Int.ofNat (k + 1) * v.2)
-    rw [hneg, hnegf]
-    have h1 := abGrpHom_smul_nat f v (k + 1)
-    dsimp [asInt, intAbGrp] at h1 ⊢
-    rw [h1, Int.negSucc_eq, Int.neg_mul]
-    rfl
+abbrev NM := naiveFinMon c2Grp
 
-private theorem not_iso_z2_z :
-    ¬ Nonempty (AbGrpIso (GrothGrp (burnsideMon c2Grp)) (GrothGrp (naiveFinMon c2Grp))) := by
+def number : MonHom NM intAbGrp.toCommMon where
+  toFun := Quot.lift (fun x => Int.ofNat x.1) (by
+    rintro x y ⟨i⟩
+    let b := i.hom.1
+    let n : ℕ := x.1
+    let m : ℕ := y.1
+    have e : Fin n ≃ Fin m := ⟨b.toFun,b.invFun,b.left_inv,b.right_inv⟩
+    have h : n = m := (Fintype.card_fin n).symm.trans ((Fintype.card_congr e).trans (Fintype.card_fin m))
+    exact congrArg Int.ofNat h)
+  map_zero := rfl
+  map_add a b := by
+    induction a using Quot.ind with | _ x =>
+    induction b using Quot.ind with | _ y =>
+    exact Int.natCast_add (x.1 : ℕ) y.1
+
+def rankOne : AbGrpIso (GrothGrp NM) intAbGrp := by
+  apply complete number
+  · intro a b
+    induction a using Quot.ind with | _ x =>
+    induction b using Quot.ind with | _ y =>
+    intro h
+    exact congrArg (Quot.mk _) (Subtype.ext (Int.ofNat_inj.mp h))
+  · intro z
+    change ℤ at z
+    refine ⟨Quot.mk _ ⟨z.toNat,fun _ _ => rfl⟩,Quot.mk _ ⟨(-z).toNat,fun _ _ => rfl⟩,?_⟩
+    change z + ((-z).toNat : ℤ) = (z.toNat : ℤ)
+    omega
+
+def rankTwo : AbGrpIso (GrothGrp BMon) intProdAbGrp := by
+  apply complete marks markInj
+  rintro ⟨a,b⟩
+  obtain ⟨x,hx⟩ := gen a.toNat b.toNat
+  obtain ⟨y,hy⟩ := gen (-a).toNat (-b).toNat
+  refine ⟨x,y,?_⟩
+  rw [hx,hy]
+  change (a + ((-a).toNat : ℤ),b + ((-b).toNat : ℤ)) = ((a.toNat : ℤ),(b.toNat : ℤ))
+  apply Prod.ext <;> dsimp <;> omega
+
+lemma distinct : ¬ Nonempty (AbGrpIso (GrothGrp BMon) (GrothGrp NM)) := by
   rintro ⟨e⟩
-  let f : AbGrpHom intProdAbGrp intAbGrp := {
-    toFun := fun x => naive_c2_iso.hom.toFun (e.hom.toFun (burnside_c2_iso.inv.toFun x))
-    map_zero := by rw [burnside_c2_iso.inv.map_zero, e.hom.map_zero, naive_c2_iso.hom.map_zero]
-    map_add := fun x y => by rw [burnside_c2_iso.inv.map_add, e.hom.map_add, naive_c2_iso.hom.map_add]
-  }
-  have hinj : ∀ x y : Int × Int, f.toFun x = f.toFun y → x = y := by
-    intro x y h
-    have h1 := congrArg naive_c2_iso.inv.toFun h
-    rw [naive_c2_iso.left_inv, naive_c2_iso.left_inv] at h1
-    have h2 := congrArg e.inv.toFun h1
-    rw [e.left_inv, e.left_inv] at h2
-    have h3 := congrArg burnside_c2_iso.hom.toFun h2
-    have hr1 := burnside_c2_iso.right_inv x
-    have hr2 := burnside_c2_iso.right_inv y
-    rw [hr1, hr2] at h3
-    exact h3
-  let a : Int := asInt (f.toFun (1, 0))
-  let b : Int := asInt (f.toFun (0, 1))
-  have hf0 : asInt (f.toFun (0, 0)) = 0 := f.map_zero
-  have hzero : f.toFun (b, -a) = f.toFun (0, 0) := by
-    have hsplit : (b, -a) = intProdAbGrp.add (b * 1, b * 0) ((-a) * 0, (-a) * 1) := by
-      apply Prod.ext <;> dsimp [intProdAbGrp] <;> omega
-    have hadd := f.map_add (b * 1, b * 0) ((-a) * 0, (-a) * 1)
-    change asInt (f.toFun (b, -a)) = asInt (f.toFun (0, 0))
-    rw [hsplit, hadd]
-    have h1 := abGrpHom_smul_int f (1, 0) b
-    have h2 := abGrpHom_smul_int f (0, 1) (-a)
-    dsimp [asInt, intAbGrp] at h1 h2 hf0 ⊢
-    rw [h1, h2, hf0]
-    change b * a + (-a) * b = 0
-    rw [Int.neg_mul, Int.mul_comm b a, Int.add_right_neg]
-  have hab := hinj (b, -a) (0, 0) hzero
-  have ha0 : a = 0 := by have := congrArg Prod.snd hab; omega
-  have h10 : f.toFun (1, 0) = f.toFun (0, 0) := by
-    change asInt (f.toFun (1, 0)) = asInt (f.toFun (0, 0))
-    rw [hf0]; exact ha0
-  have hcontr := congrArg Prod.fst (hinj (1, 0) (0, 0) h10)
-  exact absurd hcontr (by decide)
+  let f : ℤ → ℤ × ℤ := fun z => rankTwo.hom.toFun (e.inv.toFun (rankOne.inv.toFun z))
+  have add (a b : ℤ) : f (a + b) = ((f a).1 + (f b).1,(f a).2 + (f b).2) := by
+    unfold f
+    change rankTwo.hom.toFun (e.inv.toFun (rankOne.inv.toFun (intAbGrp.add a b))) = _
+    erw [rankOne.inv.map_add,e.inv.map_add,rankTwo.hom.map_add]
+    rfl
+  have sur (p : ℤ × ℤ) : ∃ z, f z = p := by
+    refine ⟨rankOne.hom.toFun (e.hom.toFun (rankTwo.inv.toFun p)),?_⟩
+    unfold f
+    erw [rankOne.left_inv,e.left_inv,rankTwo.right_inv]
+  obtain ⟨a,ha⟩ := sur (1,0)
+  obtain ⟨b,hb⟩ := sur (0,1)
+  have odd (x : ℤ) (h : (f x).1 = 1 ∨ (f x).2 = 1) : x % 2 = 1 := by
+    by_contra hn
+    have t : x = x / 2 + x / 2 := by omega
+    rw [t,add] at h
+    dsimp at h
+    omega
+  have := odd a (by rw [ha]; exact .inl rfl)
+  have := odd b (by rw [hb]; exact .inr rfl)
+  have := odd (a+b) (by rw [add,ha,hb]; exact .inl rfl)
+  omega
 
-end OMA.P_mo_503378
+end
+end Sol
+open Sol
 
-open OMA.S_mo_503378 OMA.P_mo_503378 in
 theorem OMA.solution : type_of% @OMA.S_mo_503378.main :=
-  ⟨fun G C => ⟨part1_shimakawa_equiv G C⟩,
-   fun G S D => ⟨part2_segal_equiv G S D⟩,
-   fun G S s0 tw D => ⟨part3_orbit_splitting G S s0 tw D⟩,
-   fun G => ⟨part4_shimakawa_finset_equiv G⟩,
-   part5_groth_univ,
-   ⟨⟨burnside_c2_iso⟩, ⟨naive_c2_iso⟩, not_iso_z2_z⟩⟩
+  ⟨fun _ D => ⟨(shim D).eqv⟩,
+   fun _ S D => ⟨(maps S D).eqv⟩,
+   fun _ _ _ w D => ⟨(transitive D w).eqv⟩,
+   fun G => ⟨((shim (T G)).chain (sets G)).eqv⟩,
+   fun _ _ f => uniqueLift f,
+   ⟨rankTwo⟩,⟨rankOne⟩,distinct⟩

@@ -23,32 +23,28 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R64.H1 := by
   set D_int := AffineMap.lineMap A B₀ (r / (1 + r))
   set D_ext := AffineMap.lineMap A B₀ (r / (r - 1))
   set O_r := AffineMap.lineMap D_int D_ext (1 / 2 : ℝ)
-  have hr_add : 1 + r ≠ 0 := by linarith
-  have hr_sub : r - 1 ≠ 0 := sub_ne_zero.mpr hr1
-  have hr_sq : r ^ 2 - 1 ≠ 0 := by
+  have ha : 1 + r ≠ 0 := by linarith
+  have hs : r - 1 ≠ 0 := sub_ne_zero.mpr hr1
+  have hq : r ^ 2 - 1 ≠ 0 := by
     rw [show r ^ 2 - 1 = (r - 1) * (1 + r) by ring]
-    exact mul_ne_zero hr_sub hr_add
+    exact mul_ne_zero hs ha
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · ext i
     simp only [O_r, D_int, D_ext, lineMap_coord]
     field_simp
     ring
-  · have hratio :
+  · have h :
         (r / (1 + r)) * (1 - r / (r - 1)) = -((1 - r / (1 + r)) * (r / (r - 1))) := by
       field_simp
       ring
-    simp only [D_int, D_ext, dist_left_lineMap, dist_right_lineMap,
-      Real.norm_eq_abs]
-    calc |r / (1 + r)| * dist A B₀ * (|1 - r / (r - 1)| * dist A B₀)
-        = |r / (1 + r) * (1 - r / (r - 1))| * (dist A B₀ * dist A B₀) := by rw [abs_mul]; ring
-      _ = |(1 - r / (1 + r)) * (r / (r - 1))| * (dist A B₀ * dist A B₀) := by
-          rw [hratio, abs_neg]
-      _ = |1 - r / (1 + r)| * dist A B₀ * (|r / (r - 1)| * dist A B₀) := by rw [abs_mul]; ring
+    simp only [D_int, D_ext, dist_left_lineMap, dist_right_lineMap, Real.norm_eq_abs]
+    rw [mul_mul_mul_comm, ← abs_mul, h, abs_neg, abs_mul]
+    ring
   · simp only [O_r, D_int, D_ext, lineMap_coord]
     field_simp
     ring
   · intro X
-    have hdot :
+    have hd :
         (r ^ 2 - 1) *
             ((X 0 - D_int 0) * (X 0 - D_ext 0) + (X 1 - D_int 1) * (X 1 - D_ext 1)) =
           r ^ 2 * ((X 0 - B₀ 0) ^ 2 + (X 1 - B₀ 1) ^ 2) -
@@ -56,29 +52,17 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R64.H1 := by
       simp only [D_int, D_ext, lineMap_coord]
       field_simp
       ring
-    have hcirc :
+    have hc :
         ((X 0 - O_r 0) ^ 2 + (X 1 - O_r 1) ^ 2) -
             ((D_int 0 - O_r 0) ^ 2 + (D_int 1 - O_r 1) ^ 2) =
           (X 0 - D_int 0) * (X 0 - D_ext 0) + (X 1 - D_int 1) * (X 1 - D_ext 1) := by
-      simp only [O_r, D_int, D_ext, lineMap_coord]
-      field_simp
+      simp only [O_r, lineMap_coord]
       ring
-    have hiff :
-        ((X 0 - A 0) ^ 2 + (X 1 - A 1) ^ 2 =
-            r ^ 2 * ((X 0 - B₀ 0) ^ 2 + (X 1 - B₀ 1) ^ 2)) ↔
-          (X 0 - D_int 0) * (X 0 - D_ext 0) + (X 1 - D_int 1) * (X 1 - D_ext 1) = 0 := by
-      constructor
-      · intro h
-        have hmul :
-            (r ^ 2 - 1) *
-              ((X 0 - D_int 0) * (X 0 - D_ext 0) + (X 1 - D_int 1) * (X 1 - D_ext 1)) = 0 := by
-          linarith
-        exact (mul_eq_zero.mp hmul).resolve_left hr_sq
-      · intro h
-        rw [h, mul_zero] at hdot
-        linarith
-    exact ⟨hiff, hiff.trans ⟨fun h => by linarith, fun h => by linarith⟩⟩
-  · intro L _ hA hB₀
-    have h1 : D_int ∈ L := AffineMap.lineMap_mem _ hA hB₀
-    have h2 : D_ext ∈ L := AffineMap.lineMap_mem _ hA hB₀
+    have h := (congrArg (· = (0 : ℝ)) hd).to_iff
+    simp only [mul_eq_zero, hq, false_or, sub_eq_zero] at h
+    have e := eq_comm.trans h.symm
+    exact ⟨e, e.trans (by rw [← hc, sub_eq_zero])⟩
+  · intro L _ hA hB
+    have h1 : D_int ∈ L := AffineMap.lineMap_mem _ hA hB
+    have h2 : D_ext ∈ L := AffineMap.lineMap_mem _ hA hB
     exact ⟨h1, h2, AffineMap.lineMap_mem _ h1 h2⟩

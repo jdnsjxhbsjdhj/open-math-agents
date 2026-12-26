@@ -1,0 +1,25 @@
+{
+  "id": "minc-brualdi-characterize-barycentric-matrices",
+  "title": "Characterize Brualdi's barycentric binary matrices",
+  "statement": "Let $A$ be an $n\\times n$ binary matrix with $\\operatorname{per}(A)>0$. Form $B(A)$ by taking the arithmetic mean of all permutation matrices whose ones lie in positions where $A$ has a one. Give a structural characterization of the matrices $A$ for which $\\operatorname{per}(B(A))\\leq\\operatorname{per}(X)$ for every doubly stochastic matrix $X$ with $X_{ij}=0$ whenever $A_{ij}=0$.\n\nRichard A. Brualdi posed the question in 1985. It appears as Problem 15 in Minc's list, in the survey update by Gi-Sang Cheon and Ian M. Wanless and on the online list maintained by Yair Lavi.",
+  "why_open": "Pula, Song and Wanless proved barycentricity for their block family with a zero corner, and Cheon and Song treated cases of the companion family with an all-ones corner. Lavi reports a characterization for simplex faces and a stationarity test for fully indecomposable supports. Real quantifier elimination can decide the minimum comparison for an individual support. A structural characterization for arbitrary support remains open on Lavi's list.",
+  "references": [
+    "https://yair-lavi.com/mincs-list/problem-15/",
+    "https://doi.org/10.1080/03081088508817637",
+    "https://users.monash.edu.au/~iwanless/papers/permsurveyLAA.pdf#page=24",
+    "https://doi.org/10.1016/j.laa.2005.02.030",
+    "https://doi.org/10.1016/j.laa.2010.08.015",
+    "https://cs.du.edu/~mathfiles/preprints/nsm-math-preprint-1022.pdf",
+    "https://doi.org/10.21136/CMJ.2023.0186-23"
+  ],
+  "fields": [
+    "Combinatorics",
+    "Linear Algebra",
+    "Convex & Discrete Geometry"
+  ],
+  "authors": [
+    "Richard A. Brualdi"
+  ],
+  "year": 1985,
+  "proposer": "rpinho"
+}

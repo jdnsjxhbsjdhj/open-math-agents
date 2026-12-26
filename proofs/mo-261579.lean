@@ -7,9 +7,9 @@ namespace OMA.P_mo_261579
 
 def vertex (h : ⦋1⦌ ⟶ ⦋1⦌) : DiagonalSimplex ⦋0⦌ where
   value i x _ _ := x ≫ i ≫ h
-  horizontal f i x y z := by simp [Category.assoc]
+  horizontal f i x y z := by simp
   vertical f i x y z := rfl
-  cosimplicial f i x y z := by simp [Category.assoc]
+  cosimplicial f i x y z := by simp
 
 def ev (x : diagonalRow _⦋0⦌) : ⦋1⦌ ⟶ ⦋1⦌ :=
   x.value (𝟙 _) (𝟙 _) (const ⦋0⦌ ⦋1⦌ 0) (𝟙 ⦋0⦌)
@@ -17,17 +17,15 @@ def ev (x : diagonalRow _⦋0⦌) : ⦋1⦌ ⟶ ⦋1⦌ :=
 lemma ev_pull (x : DiagonalSimplex ⦋1⦌) (f : ⦋0⦌ ⟶ ⦋1⦌) :
     ev (DiagonalSimplex.pull f x) =
       x.value (𝟙 _) (𝟙 _) (const ⦋1⦌ ⦋1⦌ 0) (𝟙 ⦋1⦌) := by
-  have h : f ≫ const ⦋1⦌ ⦋1⦌ 0 = const ⦋0⦌ ⦋1⦌ 0 := by
-    apply Hom.ext_zero_left
-    rfl
+  have h : f ≫ const ⦋1⦌ ⦋1⦌ 0 = const ⦋0⦌ ⦋1⦌ 0 :=
+    Hom.ext_zero_left _ _ rfl
   simpa only [ev, DiagonalSimplex.pull, Category.id_comp, Category.comp_id, h] using
     x.vertical f (𝟙 ⦋1⦌) (𝟙 ⦋1⦌) (const ⦋1⦌ ⦋1⦌ 0) (𝟙 ⦋1⦌)
 
 lemma ev_edge ⦃x y : diagonalRow _⦋0⦌⦄ (e : diagonalRow.Edge x y) : ev x = ev y := by
   refine (congrArg ev e.src_eq.symm).trans (?_ : ev (diagonalRow.δ 1 e.edge) = ev y)
   refine Eq.trans ?_ (congrArg ev e.tgt_eq)
-  let t : DiagonalSimplex ⦋1⦌ := e.edge
-  exact (ev_pull t (δ 1)).trans (ev_pull t (δ 0)).symm
+  exact (ev_pull e.edge (δ 1)).trans (ev_pull e.edge (δ 0)).symm
 
 def Eval : diagonalRow.π₀ → (⦋1⦌ ⟶ ⦋1⦌) :=
   SSet.π₀.lift ev ev_edge
@@ -45,15 +43,12 @@ def three (i : Fin 3) : diagonalRow.π₀ := SSet.π₀.mk (vertex (variant i))
 
 lemma three_inj : Function.Injective three := by
   intro i j h
-  have e := congrArg (label ∘ Eval) h
-  change label (ev (vertex (variant i))) = label (ev (vertex (variant j))) at e
+  have e : label (ev (vertex (variant i))) = label (ev (vertex (variant j))) := congrArg (label ∘ Eval) h
   simp only [ev, vertex, Category.id_comp, label_variant] at e
   exact Fin.ext e
 
 def pointEval : pointwiseRow.π₀ → (⦋0⦌ ⟶ ⦋1⦌) :=
-  SSet.π₀.lift (fun x => x) (by
-    intro x y e
-    exact e.src_eq.symm.trans e.tgt_eq)
+  SSet.π₀.lift id fun x y e => e.src_eq.symm.trans e.tgt_eq
 
 lemma pointEval_inj : Function.Injective pointEval := by
   intro x y h
@@ -67,11 +62,5 @@ open OMA.P_mo_261579 in
 theorem OMA.solution : type_of% @OMA.S_mo_261579.main := by
   rintro ⟨e⟩
   let f : Fin 3 → Fin 2 := fun i => (pointEval (e (three i))).toOrderHom 0
-  have hf : Function.Injective f := by
-    intro i j h
-    apply three_inj
-    apply e.injective
-    apply pointEval_inj
-    exact Hom.ext_zero_left _ _ h
-  have h := Fintype.card_le_of_injective f hf
-  simp at h
+  simpa using Fintype.card_le_of_injective f fun i j h =>
+    three_inj (e.injective (pointEval_inj (Hom.ext_zero_left _ _ h)))

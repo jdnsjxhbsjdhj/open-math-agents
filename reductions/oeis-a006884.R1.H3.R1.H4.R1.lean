@@ -1,0 +1,25 @@
+import OMAReductions.R_oeis_a006884_R1_H3_R1
+
+/-!
+Split H4 interval 65536 ≤ n at n = 66536.
+-/
+
+namespace OMA.R_oeis_a006884_R1_H3_R1_H4_R1
+
+open OMA.S_oeis_a006884
+
+def H1 : Prop :=
+  ∀ n : ℕ, 65536 ≤ n → n ≤ 66536 → n % 16 = 15 → n / 65536 % 4 = 3 →
+    (0xcffffeffffffffdffbfffedefffdfbfefeffbbe7fbffffffefeafef7ffcdffffffeedfeefb5fffd7fddbfedefbbefbfefeffffeffffdeef6effbfec7ffaefefffefbffbfefffdfdfffdffefefefdfbfffaf7ff8ffbfffffffadffaffffcfffeffffffffffbffffcfffeffef4fff8fbffffeeffcffbbffffffefdcefefaefffffffffffbfeefedecefdfffedefffffbeffefffbf6bfffffdfffbffeffffcfffffffcbdffffbfedfdffbfbfefefefefbfdffdfffe6ffcffbeeeffdeeffffeffefefffffff7feeffedfffcffcfeffbff3fffaffdefffefffffffffffef7fbcfffeffffffefffbfffededfdfdafefffcfbfdfffaffe7ffaffbffffaefefffeeefffeefffffffffffefdbfffefedeffdffbfefef7fbf7ffffeafffffffeffffcffff7bfefdffffb9fffdfdffbfefefbfef3ffbffbdfeffffcfffeeffffeadfe2bfeefffeffbdfffffffdffcdffefcfffbfbfffacbffdffff7fffffefefaffeecefee7bbfffffffbbfffdbfbeffefefbdcfaeff7feffefffbefffefffffefffeeffffffffbfffeffbefedfffeffedef8bffbffeefcfbf6fff7fffeffffdeffef4ffeffffcfdbfffbffffdffbfbfefeffeefbdfffffffefffffffeeef9ffeffebeffefffffffffffffdffcefbdbfeeefdfffbfffafdfffffedffffffffbfef7ffcfff6ffff7ffdffaffffdfeeffdefeffbcf3fffff0dfefffbffffffffefefffeefefef : ℕ).testBit (n / 16 % 4096) = true → ∃ k : ℕ, collatz^[k] n = 1
+
+def H2 : Prop :=
+  ∀ n : ℕ, 66536 < n → n % 16 = 15 → n / 65536 % 4 = 3 →
+    (0xcffffeffffffffdffbfffedefffdfbfefeffbbe7fbffffffefeafef7ffcdffffffeedfeefb5fffd7fddbfedefbbefbfefeffffeffffdeef6effbfec7ffaefefffefbffbfefffdfdfffdffefefefdfbfffaf7ff8ffbfffffffadffaffffcfffeffffffffffbffffcfffeffef4fff8fbffffeeffcffbbffffffefdcefefaefffffffffffbfeefedecefdfffedefffffbeffefffbf6bfffffdfffbffeffffcfffffffcbdffffbfedfdffbfbfefefefefbfdffdfffe6ffcffbeeeffdeeffffeffefefffffff7feeffedfffcffcfeffbff3fffaffdefffefffffffffffef7fbcfffeffffffefffbfffededfdfdafefffcfbfdfffaffe7ffaffbffffaefefffeeefffeefffffffffffefdbfffefedeffdffbfefef7fbf7ffffeafffffffeffffcffff7bfefdffffb9fffdfdffbfefefbfef3ffbffbdfeffffcfffeeffffeadfe2bfeefffeffbdfffffffdffcdffefcfffbfbfffacbffdffff7fffffefefaffeecefee7bbfffffffbbfffdbfbeffefefbdcfaeff7feffefffbefffefffffefffeeffffffffbfffeffbefedfffeffedef8bffbffeefcfbf6fff7fffeffffdeffef4ffeffffcfdbfffbffffdffbfbfefeffeefbdfffffffefffffffeeef9ffeffebeffefffffffffffffdffcefbdbfeeefdfffbfffafdfffffedffffffffbfef7ffcfff6ffff7ffdffaffffdfeeffdefeffbcf3fffff0dfefffbffffffffefefffeefefef : ℕ).testBit (n / 16 % 4096) = true → ∃ k : ℕ, collatz^[k] n = 1
+
+theorem main : H1 → H2 → OMA.R_oeis_a006884_R1_H3_R1.H4 := by
+  intro h1 h2 n hlo
+  by_cases hle : n ≤ 66536
+  · exact h1 n hlo hle
+  · exact h2 n (by omega)
+
+end OMA.R_oeis_a006884_R1_H3_R1_H4_R1

@@ -1,5 +1,8 @@
 import OMAStatements.S_mo_299643
 
+-- Credit: @connoranderson, original proof in #37162.
+-- Source: user39756, https://mathoverflow.net/questions/299643 (CC BY-SA 4.0).
+
 namespace OMA.S_mo_299643
 open MeasureTheory ProbabilityTheory Matrix Finset Set
 open scoped NNReal
@@ -38,13 +41,8 @@ private lemma lognormal_moment (k : ℕ) : moment lognormal k=Real.exp (2*(k:ℝ
 
 private lemma lognormal_gram (n : ℕ) (i j : Fin n) :
     gram lognormal n i j=Real.exp (-2*((i.val:ℝ)-j.val)^2) := by
-  have hroot (x : ℝ) : Real.sqrt (Real.exp x)=Real.exp (x/2) := by
-    apply (Real.sqrt_eq_iff_mul_self_eq (by positivity) (by positivity)).mpr
-    rw [← Real.exp_add]
-    congr 1
-    ring
   simp only [gram,lognormal_moment,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat,
-    hroot,← Real.exp_add,← Real.exp_sub]
+    ← Real.exp_half,← Real.exp_add,← Real.exp_sub]
   congr 1
   ring
 
@@ -52,96 +50,59 @@ private lemma gram_herm (μ : Measure ℝ) (n : ℕ) : (gram μ n).IsHermitian :
   ext i j
   simp [gram,Matrix.conjTranspose_apply,add_comm,mul_comm]
 
-private lemma gaussian_decay (i j : ℕ) (hij : i < j) :
-    Real.exp (-2*((i:ℝ)-j)^2)≤(1/4:ℝ)^(j-i) := by
-  let d := j-i
-  have hd : 1≤d := by omega
-  have hreal : (d:ℝ)=j-i := by exact_mod_cast Nat.cast_sub hij.le
-  have h1 : (1:ℝ)≤d := by exact_mod_cast hd
-  have h2 : 4≤Real.exp 2 := by
-    have he := Real.add_one_le_exp 1
-    rw [show (2:ℝ)=1+1 by norm_num,Real.exp_add]
-    nlinarith [Real.exp_pos 1]
-  have hq : Real.exp (-2)≤(1/4:ℝ) := by
-    rw [Real.exp_neg,one_div]
-    exact inv_anti₀ (by norm_num) h2
-  calc Real.exp (-2*((i:ℝ)-j)^2) ≤ Real.exp ((d:ℝ)*(-2)) := by
-         apply Real.exp_le_exp.mpr
-         rw [← sub_sq_comm,← hreal]
-         nlinarith
-       _ = Real.exp (-2)^d := Real.exp_nat_mul _ _
-       _ ≤ _ := pow_le_pow_left₀ (Real.exp_pos _).le hq d
-
-private lemma half_row {n : ℕ} (s : Finset (Fin n)) (f : Fin n → ℕ) (b : Fin n → ℝ)
-    (hinj : Set.InjOn f s) (hmem : ∀ j ∈ s, f j<n)
-    (hbound : ∀ j ∈ s, b j≤(1/4:ℝ)^(f j+1)) : ∑ j ∈ s,b j≤1/3 := by
-  classical
-  calc ∑ j ∈ s,b j ≤ ∑ j ∈ s,(1/4:ℝ)^(f j+1) := sum_le_sum hbound
-       _ = ∑ a ∈ s.image f,(1/4:ℝ)^(a+1) := by rw [sum_image hinj]
-       _ ≤ ∑ a ∈ range n,(1/4:ℝ)^(a+1) := by
-         apply sum_le_sum_of_subset_of_nonneg
-         · intro a ha
-           obtain ⟨j,hj,rfl⟩ := mem_image.mp ha
-           exact mem_range.mpr (hmem j hj)
-         · intros; positivity
-       _ ≤ 1/3 := by
-         simp_rw [pow_succ]
-         rw [← sum_mul,geom_sum_eq (by norm_num : (1/4:ℝ)≠1)]
-         have hgeo (x : ℝ) (hx : 0≤x) : (x-1)/(1/4-1)*(1/4) ≤ 1/3 := by
-           rw [show (1/4-1:ℝ)=-3/4 by norm_num]
-           linarith
-         exact hgeo _ (pow_nonneg (by norm_num) n)
+private lemma gaussian_decay (d : ℕ) :
+    Real.exp (-2 * (d : ℝ)^2) ≤ (1/4 : ℝ)^d := by
+  have hd : (d : ℝ) ≤ (d : ℝ)^2 := by
+    cases d with
+    | zero => norm_num
+    | succ k => push_cast; nlinarith [Nat.cast_nonneg (α := ℝ) k]
+  have hq : Real.exp (-2) ≤ (1/4 : ℝ) := by
+    rw [Real.exp_neg, one_div]
+    refine inv_anti₀ (by norm_num : (0 : ℝ) < 4) ?_
+    rw [show (2 : ℝ) = 1 + 1 by norm_num, Real.exp_add]
+    nlinarith [Real.add_one_le_exp 1, Real.exp_pos 1]
+  calc
+    _ ≤ Real.exp ((d : ℝ) * (-2)) := Real.exp_le_exp.mpr (by linarith)
+    _ = Real.exp (-2)^d := Real.exp_nat_mul _ _
+    _ ≤ _ := pow_le_pow_left₀ (Real.exp_pos _).le hq d
 
 private lemma radius {n : ℕ} (i : Fin n) :
-    ∑ j ∈ Finset.univ.erase i,‖gram lognormal n i j‖≤2/3 := by
-  classical
-  let s := Finset.univ.erase i
-  let g := fun j : Fin n => ‖gram lognormal n i j‖
-  have hlo : ∑ j ∈ s.filter (fun j => j < i),g j≤1/3 := by
-    apply half_row _ (fun j => i.val-j.val-1)
-    · intro a ha b hb he
-      have ha' := (mem_filter.mp ha).2
-      have hb' := (mem_filter.mp hb).2
-      exact Fin.ext (by dsimp at he; omega)
-    · intro j hj
-      omega
-    · intro j hj
-      have hji := (mem_filter.mp hj).2
-      have hh : i.val-j.val-1+1=i.val-j.val := by omega
-      simp only [g,lognormal_gram,Real.norm_eq_abs,abs_of_pos (Real.exp_pos _),hh]
-      rw [sub_sq_comm]
-      exact gaussian_decay _ _ hji
-  have hhi : ∑ j ∈ s.filter (fun j => ¬ j < i),g j≤1/3 := by
-    have hlt (j : Fin n) (h : j ∈ s.filter (fun j => ¬ j < i)) : i < j := by
-      obtain ⟨h1,h2⟩ := mem_filter.mp h
-      exact lt_of_le_of_ne (not_lt.mp h2) (ne_of_mem_erase h1).symm
-    apply half_row _ (fun j => j.val-i.val-1)
-    · intro a ha b hb he
-      have := hlt a ha; have := hlt b hb
-      exact Fin.ext (by dsimp at he; omega)
-    · intro j hj
-      omega
-    · intro j hj
-      have hij := hlt j hj
-      have hh : j.val-i.val-1+1=j.val-i.val := by omega
-      simp only [g,lognormal_gram,Real.norm_eq_abs,abs_of_pos (Real.exp_pos _),hh]
-      exact gaussian_decay _ _ hij
-  change ∑ j ∈ s,g j≤2/3
-  have h := sum_filter_add_sum_filter_not s (fun j => j < i) g
+    ∑ j ∈ Finset.univ.erase i, ‖gram lognormal n i j‖ ≤ 2/3 := by
+  -- Embed the entire row into the two-sided geometric series, then remove the diagonal.
+  let g (z : ℤ) := (1/4 : ℝ)^z.natAbs
+  have hq : HasSum (fun k : ℕ => (1/4 : ℝ)^k) (4/3) := by
+    rw [show (4/3 : ℝ) = (1 - 1/4)⁻¹ by norm_num]
+    exact hasSum_geometric_of_lt_one (by norm_num) (by norm_num)
+  have hg : HasSum g (4/3 + 1/3) := by
+    refine HasSum.of_nat_of_neg_add_one ?_ ?_
+    · simpa only [g, Int.natAbs_natCast] using hq
+    · rw [show (1/3 : ℝ) = 4/3 * (1/4) by norm_num]
+      simpa only [g, Int.natAbs_neg, ← Nat.cast_succ, Int.natAbs_natCast, pow_succ] using
+        hq.mul_right (1/4)
+  have hrow : ∑ j, ‖gram lognormal n i j‖ ≤ 4/3 + 1/3 := by
+    refine hasSum_le_inj (fun j : Fin n => (i.val : ℤ) - j.val) ?_ ?_ ?_
+      (hasSum_fintype (fun j => ‖gram lognormal n i j‖)) hg
+    · intro a b h
+      change (i.val : ℤ) - a.val = (i.val : ℤ) - b.val at h
+      exact Fin.ext (by omega)
+    · intro z _
+      dsimp [g]
+      positivity
+    · intro j
+      rw [lognormal_gram, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+      simpa only [g, Nat.cast_natAbs, Int.cast_abs, Int.cast_sub, Int.cast_natCast, sq_abs]
+        using gaussian_decay ((i.val : ℤ) - j.val).natAbs
+  rw [← add_sum_erase _ _ (mem_univ i)] at hrow
+  have hdiag : ‖gram lognormal n i i‖ = 1 := by simp [lognormal_gram]
   linarith
 
 private lemma lognormal_gap (n : ℕ) (i : Fin n) :
     1/3≤(gram_herm lognormal n).eigenvalues i := by
   let A := gram lognormal n
   let hA := gram_herm lognormal n
-  have hm := hA.mulVec_eigenvectorBasis i
   have he : Module.End.HasEigenvalue (Matrix.toLin' A) (hA.eigenvalues i) := by
-    apply Module.End.hasEigenvalue_of_hasEigenvector (x:=⇑(hA.eigenvectorBasis i))
-    refine ⟨Module.End.mem_eigenspace_iff.mpr hm,?_⟩
-    intro hz
-    have hh : hA.eigenvectorBasis i=0 := by ext j; exact congrFun hz j
-    have hnorm := hA.eigenvectorBasis.norm_eq_one i
-    simp [hh] at hnorm
+    rw [Module.End.hasEigenvalue_iff_mem_spectrum, Matrix.spectrum_toLin']
+    exact hA.eigenvalues_mem_spectrum_real i
   obtain ⟨j,hj⟩ := eigenvalue_mem_ball he
   rw [Metric.mem_closedBall,Real.dist_eq] at hj
   have hdiag : A j j=1 := by simp [A,lognormal_gram]
@@ -467,4 +428,3 @@ private lemma answer : type_of% @OMA.S_mo_299643.main := by
 end OMA.S_mo_299643
 open OMA.S_mo_299643 in
 theorem OMA.solution : type_of% @OMA.S_mo_299643.main := answer
-

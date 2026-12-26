@@ -14,18 +14,9 @@ theorem OMA.solution : OMA.R_wpc_local_smoothing_conjecture_R1.H2 := by
     apply Continuous.stronglyMeasurable
     unfold Function.uncurry
     fun_prop
-  constructor
-  · unfold besselPotential angularInverse
-    apply k
-    apply StronglyMeasurable.measurable
-    apply StronglyMeasurable.integral_prod_right
-    apply Measurable.stronglyMeasurable
-    unfold Function.uncurry
-    fun_prop
-  · unfold halfWaveIntegral angularInverse
-    apply k
-    apply StronglyMeasurable.measurable
-    apply StronglyMeasurable.integral_prod_right
-    apply Measurable.stronglyMeasurable
-    unfold Function.uncurry
-    fun_prop
+  constructor <;> (first | unfold besselPotential | unfold halfWaveIntegral) <;>
+    unfold angularInverse <;> apply k <;>
+      apply StronglyMeasurable.measurable <;>
+        apply StronglyMeasurable.integral_prod_right <;>
+          apply Measurable.stronglyMeasurable <;>
+            unfold Function.uncurry <;> fun_prop

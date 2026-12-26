@@ -48,20 +48,9 @@ theorem OMA.solution : OMA.R_Erdos20_erdos_20_R2_H2_R1.H1 := by
         refine ⟨e ⟨x, hsub hx⟩, ?_, ?_⟩
         · dsimp [f]; simpa using hx
         · dsimp [f]; simp
-    have hφψ : ∀ T : Finset (Fin n), φ (ψ T) = T := by
-      intro T
-      ext i
-      simp only [φ, ψ, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image]
-      constructor
-      · rintro ⟨j, hj, hji⟩
-        have : j = i := hf_inj hji
-        rwa [← this]
-      · intro hi
-        exact ⟨i, hi, rfl⟩
-    have hψ_inj : Function.Injective ψ := fun T₁ T₂ h => by
-      rw [← hφψ T₁, ← hφψ T₂, h]
     have hφ_inj : Set.InjOn φ (G : Set (Finset α)) := fun B₁ hB₁ B₂ hB₂ h => by
       rw [← hψφ B₁ (hBU B₁ hB₁), ← hψφ B₂ (hBU B₂ hB₂), h]
+    have hψ_inj : Function.Injective ψ := Finset.image_injective hf_inj
     have hψ_card : ∀ T : Finset (Fin n), (ψ T).card = T.card := fun T =>
       Finset.card_image_of_injective T hf_inj
     have hφ_card : ∀ B, B ⊆ U → (φ B).card = B.card := fun B hsub => by
@@ -84,7 +73,8 @@ theorem OMA.solution : OMA.R_Erdos20_erdos_20_R2_H2_R1.H1 := by
     have hG'_spr : ∀ T : Finset (Fin n), T.Nonempty →
         r ^ T.card * (G'.filter (fun B' => T ⊆ B')).card < G'.card := by
       intro T hT
-      have hfilt : G'.filter (fun B' => T ⊆ B') = (G.filter (fun B => ψ T ⊆ B)).image φ := by
+      have hfilt : G'.filter (fun B' => T ⊆ B') =
+          (G.filter (fun B => ψ T ⊆ B)).image φ := by
         ext B'
         simp only [G', Finset.mem_filter, Finset.mem_image]
         constructor

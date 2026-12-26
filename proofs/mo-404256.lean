@@ -1,490 +1,289 @@
 import OMAStatements.S_mo_404256
+import Mathlib.CategoryTheory.Preadditive.Biproducts
+import Mathlib.CategoryTheory.Limits.Constructions.FiniteProductsOfBinaryProducts
+import Mathlib.Logic.Equiv.Fin.Basic
+import Mathlib.Data.Finite.Sum
+import Mathlib.Data.Finite.Sigma
 
-/-
-Crux: for every C : AddCat.{u}, for all Y₁ E₁ X₁ Y₂ E₂ X₂ : C.Obj,
-and for all s₁ : ShortExactSeq C Y₁ E₁ X₁ and s₂ : ShortExactSeq C Y₂ E₂ X₂,
-there exists a ShortExactSeq C (C.biprodObj Y₁ Y₂) (C.biprodObj E₁ E₂)
-  (C.biprodObj X₁ X₂) whose injection is
-  C.comp (C.comp (C.fst Y₁ Y₂) s₁.i) (C.inl E₁ E₂) +
-  C.comp (C.comp (C.snd Y₁ Y₂) s₂.i) (C.inr E₁ E₂)
-and whose projection is
-  C.comp (C.comp (C.fst E₁ E₂) s₁.p) (C.inl X₁ X₂) +
-  C.comp (C.comp (C.snd E₁ E₂) s₂.p) (C.inr X₁ X₂).
--/
+open OMA.S_mo_404256 CategoryTheory CategoryTheory.Limits
 
-namespace OMA
-open S_mo_404256
+namespace OMA.P_mo_404256
 
-universe u w
-variable {C : AddCat.{u}}
+variable {C : AddCat}
 
-private theorem comp_zero {X Y Z : C.Obj} (f : C.Hom X Y) :
-    C.comp f (0 : C.Hom Y Z) = 0 := by
-  have h := C.comp_add f (0 : C.Hom Y Z) 0
-  rw [zero_add] at h
-  exact add_left_cancel (show C.comp f 0 + 0 = C.comp f 0 + C.comp f 0 by
-    rw [add_zero, ← h]) |>.symm
+instance cat (C : AddCat) : Category C.Obj where
+  Hom := C.Hom
+  id := C.id
+  comp := C.comp
+  id_comp := C.id_comp
+  comp_id := C.comp_id
+  assoc := C.comp_assoc
 
-private theorem zero_comp {X Y Z : C.Obj} (f : C.Hom Y Z) :
-    C.comp (0 : C.Hom X Y) f = 0 := by
-  have h := C.add_comp (0 : C.Hom X Y) 0 f
-  rw [zero_add] at h
-  exact add_left_cancel (show C.comp 0 f + 0 = C.comp 0 f + C.comp 0 f by
-    rw [add_zero, ← h]) |>.symm
+instance (C : AddCat) : Preadditive C.Obj where
+  homGroup := C.homGrp
+  add_comp _ _ _ := C.add_comp
+  comp_add _ _ _ := C.comp_add
 
-private def pair {A B Z : C.Obj} (f : C.Hom Z A) (g : C.Hom Z B) :
-    C.Hom Z (C.biprodObj A B) :=
-  C.comp f (C.inl A B) + C.comp g (C.inr A B)
+theorem zeroIsZero (C : AddCat) : IsZero C.zeroObj :=
+  (IsZero.iff_id_eq_zero _).2 (C.zero_from _ _)
 
-private def copair {A B Z : C.Obj} (f : C.Hom A Z) (g : C.Hom B Z) :
-    C.Hom (C.biprodObj A B) Z :=
-  C.comp (C.fst A B) f + C.comp (C.snd A B) g
+instance (C : AddCat) : HasZeroObject C.Obj := ⟨⟨C.zeroObj, zeroIsZero C⟩⟩
 
-private theorem pair_fst {A B Z : C.Obj} (f : C.Hom Z A) (g : C.Hom Z B) :
-    C.comp (pair f g) (C.fst A B) = f := by
-  simp only [pair, C.add_comp, C.comp_assoc, C.fst_inl, C.fst_inr, C.comp_id,
-    comp_zero, add_zero]
+def cone (X Y : C.Obj) : BinaryBicone X Y :=
+  ⟨C.biprodObj X Y, C.fst X Y, C.snd X Y, C.inl X Y, C.inr X Y,
+    C.fst_inl X Y, C.snd_inl X Y, C.fst_inr X Y, C.snd_inr X Y⟩
 
-private theorem pair_snd {A B Z : C.Obj} (f : C.Hom Z A) (g : C.Hom Z B) :
-    C.comp (pair f g) (C.snd A B) = g := by
-  simp only [pair, C.add_comp, C.comp_assoc, C.snd_inl, C.snd_inr, C.comp_id,
-    comp_zero, zero_add]
+noncomputable def bilimit (X Y : C.Obj) : (cone X Y).IsBilimit :=
+  isBinaryBilimitOfTotal _ (C.biprod_total X Y)
 
-private theorem inl_copair {A B Z : C.Obj} (f : C.Hom A Z) (g : C.Hom B Z) :
-    C.comp (C.inl A B) (copair f g) = f := by
-  simp only [copair, C.comp_add, ← C.comp_assoc, C.fst_inl, C.snd_inl, C.id_comp,
-    zero_comp, add_zero]
+instance (C : AddCat) : HasBinaryBiproducts C.Obj :=
+  ⟨fun X Y => HasBinaryBiproduct.mk ⟨cone X Y, bilimit X Y⟩⟩
 
-private theorem inr_copair {A B Z : C.Obj} (f : C.Hom A Z) (g : C.Hom B Z) :
-    C.comp (C.inr A B) (copair f g) = g := by
-  simp only [copair, C.comp_add, ← C.comp_assoc, C.fst_inr, C.snd_inr, C.id_comp,
-    zero_comp, zero_add]
+noncomputable def bp (X Y : C.Obj) : C.biprodObj X Y ≅ (X ⊞ Y) :=
+  biprod.uniqueUpToIso X Y (bilimit X Y)
 
-private theorem pair_eta {A B Z : C.Obj} (f : C.Hom Z (C.biprodObj A B)) :
-    pair (C.comp f (C.fst A B)) (C.comp f (C.snd A B)) = f := by
-  simp only [pair, C.comp_assoc, ← C.comp_add, C.biprod_total, C.comp_id]
+instance (C : AddCat) : HasFiniteBiproducts C.Obj :=
+  letI : HasFiniteProducts C.Obj := hasFiniteProducts_of_has_binary_and_terminal
+  HasFiniteBiproducts.of_hasFiniteProducts
 
-private theorem copair_eta {A B Z : C.Obj} (f : C.Hom (C.biprodObj A B) Z) :
-    copair (C.comp (C.inl A B) f) (C.comp (C.inr A B) f) = f := by
-  simp only [copair, ← C.comp_assoc, ← C.add_comp, C.biprod_total, C.id_comp]
+def toIso {X Y : C.Obj} (e : CatIso C X Y) : X ≅ Y :=
+  ⟨e.hom, e.inv, e.hom_inv, e.inv_hom⟩
 
-private theorem pair_ext {A B Z : C.Obj} {f g : C.Hom Z (C.biprodObj A B)}
-    (h₁ : C.comp f (C.fst A B) = C.comp g (C.fst A B))
-    (h₂ : C.comp f (C.snd A B) = C.comp g (C.snd A B)) : f = g := by
-  rw [← pair_eta f, h₁, h₂, pair_eta]
+def fromIso {X Y : C.Obj} (e : X ≅ Y) : CatIso C X Y :=
+  ⟨e.hom, e.inv, e.hom_inv_id, e.inv_hom_id⟩
 
-private theorem copair_ext {A B Z : C.Obj} {f g : C.Hom (C.biprodObj A B) Z}
-    (h₁ : C.comp (C.inl A B) f = C.comp (C.inl A B) g)
-    (h₂ : C.comp (C.inr A B) f = C.comp (C.inr A B) g) : f = g := by
-  rw [← copair_eta f, h₁, h₂, copair_eta]
-
-private def block {A B X Y : C.Obj} (f : C.Hom A X) (g : C.Hom B Y) :
-    C.Hom (C.biprodObj A B) (C.biprodObj X Y) :=
-  pair (C.comp (C.fst A B) f) (C.comp (C.snd A B) g)
-
-private theorem block_fst {A B X Y : C.Obj} (f : C.Hom A X) (g : C.Hom B Y) :
-    C.comp (block f g) (C.fst X Y) = C.comp (C.fst A B) f :=
-  pair_fst _ _
-
-private theorem block_snd {A B X Y : C.Obj} (f : C.Hom A X) (g : C.Hom B Y) :
-    C.comp (block f g) (C.snd X Y) = C.comp (C.snd A B) g :=
-  pair_snd _ _
-
-private theorem inl_block {A B X Y : C.Obj} (f : C.Hom A X) (g : C.Hom B Y) :
-    C.comp (C.inl A B) (block f g) = C.comp f (C.inl X Y) := by
-  unfold block pair
-  simp only [C.comp_add, ← C.comp_assoc, C.fst_inl, C.snd_inl, C.id_comp, zero_comp,
-    add_zero]
-
-private theorem inr_block {A B X Y : C.Obj} (f : C.Hom A X) (g : C.Hom B Y) :
-    C.comp (C.inr A B) (block f g) = C.comp g (C.inr X Y) := by
-  unfold block pair
-  simp only [C.comp_add, ← C.comp_assoc, C.fst_inr, C.snd_inr, C.id_comp, zero_comp,
-    zero_add]
-
-private theorem block_id (A B : C.Obj) :
-    block (C.id A) (C.id B) = C.id (C.biprodObj A B) := by
-  simp only [block, C.comp_id, pair, C.biprod_total]
-
-private theorem block_comp {A B X Y U V : C.Obj}
-    (f : C.Hom A X) (g : C.Hom B Y) (h : C.Hom X U) (k : C.Hom Y V) :
-    C.comp (block f g) (block h k) = block (C.comp f h) (C.comp g k) := by
-  apply pair_ext
-  · rw [C.comp_assoc, block_fst, ← C.comp_assoc, block_fst, C.comp_assoc, block_fst]
-  · rw [C.comp_assoc, block_snd, ← C.comp_assoc, block_snd, C.comp_assoc, block_snd]
-
-private theorem block_zero {A B X Y : C.Obj} :
-    block (0 : C.Hom A X) (0 : C.Hom B Y) = 0 := by
-  simp only [block, comp_zero, pair, zero_comp, add_zero]
-
-private theorem block_add {A B X Y : C.Obj}
-    (f f' : C.Hom A X) (g g' : C.Hom B Y) :
-    block (f + f') (g + g') = block f g + block f' g' := by
-  apply pair_ext
-  · simp only [block_fst, C.add_comp, C.comp_add]
-  · simp only [block_snd, C.add_comp, C.comp_add]
-
-private def sumSeq {Y₁ E₁ X₁ Y₂ E₂ X₂ : C.Obj}
-    (s₁ : ShortExactSeq C Y₁ E₁ X₁) (s₂ : ShortExactSeq C Y₂ E₂ X₂) :
-    ShortExactSeq C (C.biprodObj Y₁ Y₂) (C.biprodObj E₁ E₂) (C.biprodObj X₁ X₂) where
-  i := block s₁.i s₂.i
-  p := block s₁.p s₂.p
-  exact := by rw [block_comp, s₁.exact, s₂.exact, block_zero]
-  mono_i := by
-    intro Z f hf
-    have h₁ : C.comp (C.comp f (C.fst E₁ E₂)) s₁.p = 0 := by
-      rw [C.comp_assoc, ← block_fst s₁.p s₂.p, ← C.comp_assoc, hf, zero_comp]
-    have h₂ : C.comp (C.comp f (C.snd E₁ E₂)) s₂.p = 0 := by
-      rw [C.comp_assoc, ← block_snd s₁.p s₂.p, ← C.comp_assoc, hf, zero_comp]
-    obtain ⟨g₁, hg₁, hu₁⟩ := s₁.mono_i _ h₁
-    obtain ⟨g₂, hg₂, hu₂⟩ := s₂.mono_i _ h₂
-    refine ⟨pair g₁ g₂, ?_, ?_⟩
-    · apply pair_ext
-      · rw [C.comp_assoc, block_fst, ← C.comp_assoc, pair_fst, hg₁]
-      · rw [C.comp_assoc, block_snd, ← C.comp_assoc, pair_snd, hg₂]
-    · intro g hg
-      apply pair_ext
-      · rw [pair_fst]
-        apply hu₁
-        rw [C.comp_assoc, ← block_fst s₁.i s₂.i, ← C.comp_assoc, hg]
-      · rw [pair_snd]
-        apply hu₂
-        rw [C.comp_assoc, ← block_snd s₁.i s₂.i, ← C.comp_assoc, hg]
-  epi_p := by
-    intro Z f hf
-    have h₁ : C.comp s₁.i (C.comp (C.inl E₁ E₂) f) = 0 := by
-      rw [← C.comp_assoc, ← inl_block s₁.i s₂.i, C.comp_assoc, hf, comp_zero]
-    have h₂ : C.comp s₂.i (C.comp (C.inr E₁ E₂) f) = 0 := by
-      rw [← C.comp_assoc, ← inr_block s₁.i s₂.i, C.comp_assoc, hf, comp_zero]
-    obtain ⟨g₁, hg₁, hu₁⟩ := s₁.epi_p _ h₁
-    obtain ⟨g₂, hg₂, hu₂⟩ := s₂.epi_p _ h₂
-    refine ⟨copair g₁ g₂, ?_, ?_⟩
-    · apply copair_ext
-      · rw [← C.comp_assoc, inl_block, C.comp_assoc, inl_copair, hg₁]
-      · rw [← C.comp_assoc, inr_block, C.comp_assoc, inr_copair, hg₂]
-    · intro g hg
-      apply copair_ext
-      · rw [inl_copair]
-        apply hu₁
-        rw [← C.comp_assoc, ← inl_block s₁.p s₂.p, C.comp_assoc, hg]
-      · rw [inr_copair]
-        apply hu₂
-        rw [← C.comp_assoc, ← inr_block s₁.p s₂.p, C.comp_assoc, hg]
-
-private def isoRefl (X : C.Obj) : CatIso C X X :=
-  ⟨C.id X, C.id X, C.id_comp _, C.id_comp _⟩
-
-private def isoSymm {X Y : C.Obj} (e : CatIso C X Y) : CatIso C Y X :=
-  ⟨e.inv, e.hom, e.inv_hom, e.hom_inv⟩
-
-private def isoTrans {X Y Z : C.Obj} (e : CatIso C X Y) (d : CatIso C Y Z) :
-    CatIso C X Z where
-  hom := C.comp e.hom d.hom
-  inv := C.comp d.inv e.inv
-  hom_inv := by
-    rw [C.comp_assoc, ← C.comp_assoc d.hom, d.hom_inv, C.id_comp, e.hom_inv]
-  inv_hom := by
-    rw [C.comp_assoc, ← C.comp_assoc e.inv, e.inv_hom, C.id_comp, d.inv_hom]
-
-private def isoBlock {A B X Y : C.Obj} (e : CatIso C A X) (d : CatIso C B Y) :
-    CatIso C (C.biprodObj A B) (C.biprodObj X Y) where
-  hom := block e.hom d.hom
-  inv := block e.inv d.inv
-  hom_inv := by rw [block_comp, e.hom_inv, d.hom_inv, block_id]
-  inv_hom := by rw [block_comp, e.inv_hom, d.inv_hom, block_id]
-
-private def zeroIso {X : C.Obj} (h : C.id X = 0) : CatIso C X C.zeroObj where
-  hom := 0
-  inv := 0
-  hom_inv := (comp_zero _).trans h.symm
-  inv_hom := (C.zero_from _ _).trans (C.zero_from _ _).symm
-
-private theorem zero_id_of_iso {X : C.Obj} (e : CatIso C X C.zeroObj) : C.id X = 0 := by
-  rw [← e.hom_inv, C.zero_from X e.inv, comp_zero]
-
-private theorem zero_ids_of_biprod {X Y : C.Obj} (h : C.id (C.biprodObj X Y) = 0) :
-    C.id X = 0 ∧ C.id Y = 0 := by
-  constructor
-  · rw [← C.fst_inl X Y, ← C.comp_id (C.inl X Y), h, comp_zero, zero_comp]
-  · rw [← C.snd_inr X Y, ← C.comp_id (C.inr X Y), h, comp_zero, zero_comp]
-
-private def swapIso (X Y : C.Obj) : CatIso C (C.biprodObj X Y) (C.biprodObj Y X) where
-  hom := pair (C.snd X Y) (C.fst X Y)
-  inv := pair (C.snd Y X) (C.fst Y X)
-  hom_inv := by
-    apply pair_ext
-    · simp only [C.comp_assoc, pair_fst, pair_snd, C.id_comp]
-    · simp only [C.comp_assoc, pair_fst, pair_snd, C.id_comp]
-  inv_hom := by
-    apply pair_ext
-    · simp only [C.comp_assoc, pair_fst, pair_snd, C.id_comp]
-    · simp only [C.comp_assoc, pair_fst, pair_snd, C.id_comp]
-
-private def leftZeroIso (X : C.Obj) : CatIso C (C.biprodObj C.zeroObj X) X where
-  hom := C.snd C.zeroObj X
-  inv := C.inr C.zeroObj X
-  hom_inv := by
-    have h := C.biprod_total C.zeroObj X
-    rw [C.zero_to _ (C.fst C.zeroObj X), zero_comp, zero_add] at h
-    exact h
-  inv_hom := C.snd_inr C.zeroObj X
-
-private def rightZeroIso (X : C.Obj) : CatIso C (C.biprodObj X C.zeroObj) X :=
-  isoTrans (swapIso X C.zeroObj) (leftZeroIso X)
-
-private def assocIso (X Y Z : C.Obj) :
-    CatIso C (C.biprodObj (C.biprodObj X Y) Z) (C.biprodObj X (C.biprodObj Y Z)) where
-  hom := pair
-    (C.comp (C.fst (C.biprodObj X Y) Z) (C.fst X Y))
-    (pair (C.comp (C.fst (C.biprodObj X Y) Z) (C.snd X Y)) (C.snd (C.biprodObj X Y) Z))
-  inv := pair
-    (pair (C.fst X (C.biprodObj Y Z)) (C.comp (C.snd X (C.biprodObj Y Z)) (C.fst Y Z)))
-    (C.comp (C.snd X (C.biprodObj Y Z)) (C.snd Y Z))
-  hom_inv := by
-    apply pair_ext
-    · rw [C.comp_assoc, pair_fst, C.id_comp]
-      apply pair_ext
-      · rw [C.comp_assoc, pair_fst, pair_fst]
-      · rw [C.comp_assoc, pair_snd, ← C.comp_assoc, pair_snd, pair_fst]
-    · rw [C.comp_assoc, pair_snd, ← C.comp_assoc, pair_snd, pair_snd, C.id_comp]
-  inv_hom := by
-    apply pair_ext
-    · rw [C.comp_assoc, pair_fst, ← C.comp_assoc, pair_fst, pair_fst, C.id_comp]
-    · rw [C.comp_assoc, pair_snd, C.id_comp]
-      apply pair_ext
-      · rw [C.comp_assoc, pair_fst, ← C.comp_assoc, pair_fst, pair_snd]
-      · rw [C.comp_assoc, pair_snd, pair_snd]
-
-private theorem endo_map_zero (F : AddEndo C) (X Y : C.Obj) :
-    F.map (0 : C.Hom X Y) = 0 := by
-  have h := F.map_add (0 : C.Hom X Y) 0
-  rw [zero_add] at h
-  exact add_left_cancel (show F.map (0 : C.Hom X Y) + 0 = F.map 0 + F.map 0 by
-    rw [add_zero, ← h]) |>.symm
-
-private def endoIso (F : AddEndo C) {X Y : C.Obj} (e : CatIso C X Y) :
-    CatIso C (F.obj X) (F.obj Y) where
-  hom := F.map e.hom
-  inv := F.map e.inv
-  hom_inv := by rw [← F.map_comp, e.hom_inv, F.map_id]
-  inv_hom := by rw [← F.map_comp, e.inv_hom, F.map_id]
-
-private def endoZeroIso (F : AddEndo C) : CatIso C (F.obj C.zeroObj) C.zeroObj :=
-  zeroIso (by rw [← F.map_id, C.zero_from _ (C.id C.zeroObj), endo_map_zero])
-
-private def endoBiprodIso (F : AddEndo C) (X Y : C.Obj) :
-    CatIso C (F.obj (C.biprodObj X Y)) (C.biprodObj (F.obj X) (F.obj Y)) where
-  hom := pair (F.map (C.fst X Y)) (F.map (C.snd X Y))
-  inv := copair (F.map (C.inl X Y)) (F.map (C.inr X Y))
-  hom_inv := by
-    simp only [pair, C.add_comp, C.comp_assoc, inl_copair, inr_copair, ← F.map_comp,
-      ← F.map_add, C.biprod_total, F.map_id]
-  inv_hom := by
-    apply pair_ext
-    · rw [C.comp_assoc, pair_fst, C.id_comp]
-      apply copair_ext
-      · rw [← C.comp_assoc, inl_copair, ← F.map_comp, C.fst_inl, F.map_id, C.fst_inl]
-      · rw [← C.comp_assoc, inr_copair, ← F.map_comp, C.fst_inr, endo_map_zero, C.fst_inr]
-    · rw [C.comp_assoc, pair_snd, C.id_comp]
-      apply copair_ext
-      · rw [← C.comp_assoc, inl_copair, ← F.map_comp, C.snd_inl, endo_map_zero, C.snd_inl]
-      · rw [← C.comp_assoc, inr_copair, ← F.map_comp, C.snd_inr, F.map_id, C.snd_inr]
-
-private def zeroEndo (C : AddCat.{u}) : AddEndo C where
-  obj _ := C.zeroObj
-  map _ := 0
-  map_id _ := (C.zero_from _ _).symm
-  map_comp _ _ := (comp_zero _).symm
-  map_add _ _ := (zero_add _).symm
-
-private theorem zeroEndo_exact (C : AddCat.{u}) : (zeroEndo C).IsExact := by
-  intro Y E X s
-  refine ⟨{ i := 0, p := 0, exact := comp_zero _, mono_i := ?_, epi_p := ?_ }, rfl, rfl⟩
-  · intro Z f _
-    exact ⟨0, (comp_zero _).trans (C.zero_to _ f).symm, fun g _ => C.zero_to _ g⟩
-  · intro Z f _
-    exact ⟨0, (zero_comp _).trans (C.zero_from _ f).symm, fun g _ => C.zero_from _ g⟩
-
-private def idEndo (C : AddCat.{u}) : AddEndo C where
-  obj X := X
-  map f := f
-  map_id _ := rfl
-  map_comp _ _ := rfl
-  map_add _ _ := rfl
-
-private theorem idEndo_exact (C : AddCat.{u}) : (idEndo C).IsExact :=
-  fun s => ⟨s, rfl, rfl⟩
-
-private def sumEndo (F G : AddEndo C) : AddEndo C where
-  obj X := C.biprodObj (F.obj X) (G.obj X)
-  map f := block (F.map f) (G.map f)
-  map_id X := by rw [F.map_id, G.map_id, block_id]
-  map_comp f g := by rw [F.map_comp, G.map_comp, block_comp]
-  map_add f g := by rw [F.map_add, G.map_add, block_add]
-
-private theorem sumEndo_exact {F G : AddEndo C} (hF : F.IsExact) (hG : G.IsExact) :
-    (sumEndo F G).IsExact := by
-  intro Y E X s
-  obtain ⟨sF, hiF, hpF⟩ := hF s
-  obtain ⟨sG, hiG, hpG⟩ := hG s
-  refine ⟨sumSeq sF sG, ?_, ?_⟩
-  · change block sF.i sG.i = block (F.map s.i) (G.map s.i)
-    rw [hiF, hiG]
-  · change block sF.p sG.p = block (F.map s.p) (G.map s.p)
-    rw [hpF, hpG]
-
-private def repeatEndo (C : AddCat.{u}) : Nat → AddEndo C
-  | 0 => zeroEndo C
-  | n + 1 => sumEndo (repeatEndo C n) (idEndo C)
-
-private theorem repeatEndo_exact (C : AddCat.{u}) (n : Nat) : (repeatEndo C n).IsExact := by
-  induction n with
-  | zero => exact zeroEndo_exact C
-  | succ n ih => exact sumEndo_exact ih (idEndo_exact C)
-
-private def repeatAddIso (C : AddCat.{u}) (r s : Nat) (X : C.Obj) :
-    CatIso C ((repeatEndo C (r + s)).obj X)
-      (C.biprodObj ((repeatEndo C r).obj X) ((repeatEndo C s).obj X)) := by
-  induction s with
-  | zero => exact isoSymm (rightZeroIso _)
-  | succ s ih =>
-    exact isoTrans (isoBlock ih (isoRefl X))
-      (assocIso ((repeatEndo C r).obj X) ((repeatEndo C s).obj X) X)
-
-private def repeatMulIso (C : AddCat.{u}) (r s : Nat) (X : C.Obj) :
-    CatIso C ((repeatEndo C (r * s)).obj X) ((repeatEndo C r).obj ((repeatEndo C s).obj X)) := by
-  induction s with
-  | zero =>
-    rw [Nat.mul_zero]
-    exact isoSymm (endoZeroIso (repeatEndo C r))
-  | succ s ih =>
-    rw [Nat.mul_succ]
-    exact isoTrans (repeatAddIso C (r * s) r X)
-      (isoTrans (isoBlock ih (isoRefl _))
-        (isoSymm (endoBiprodIso (repeatEndo C r) ((repeatEndo C s).obj X) X)))
-
-private def natAction (C : AddCat.{u}) : SemiringCatAction Nat C where
-  act := repeatEndo C
-  act_exact := repeatEndo_exact C
-  act_biprod n X Y := ⟨endoBiprodIso (repeatEndo C n) X Y⟩
-  add_act r s X := ⟨repeatAddIso C r s X⟩
-  mul_act r s X := ⟨repeatMulIso C r s X⟩
-  one_act X := ⟨leftZeroIso X⟩
-  zero_act _ := ⟨isoRefl C.zeroObj⟩
-
-private theorem zero_of_one_add_zero {S : Type w} [Semiring S]
-    (a : SemiringCatAction S C) (s : S) (h : 1 + s = 0) (X : C.Obj) :
-    C.id X = 0 := by
-  obtain ⟨e⟩ := a.add_act 1 s X
+theorem collapse {S : Type*} [Semiring S] (A : SemiringCatAction S C)
+    {s : S} (h : 1 + s = 0) (X : C.Obj) : IsZero X := by
+  obtain ⟨e⟩ := A.add_act 1 s X
   rw [h] at e
-  obtain ⟨d⟩ := a.zero_act X
-  obtain ⟨one⟩ := a.one_act X
-  let z := isoTrans (isoSymm e) d
-  have hz := (zero_ids_of_biprod (zero_id_of_iso z)).1
-  exact zero_id_of_iso (isoTrans (isoSymm one) (zeroIso hz))
+  obtain ⟨z⟩ := A.zero_act X
+  obtain ⟨o⟩ := A.one_act X
+  have hz := (zeroIsZero C).of_iso ((bp _ _).symm ≪≫ (toIso e).symm ≪≫ toIso z)
+  exact ((biprod_isZero_iff _ _).1 hz).1.of_iso (toIso o).symm
 
-private theorem finFree_nontrivial (R : Type u) [Ring R] [Nontrivial R] :
-    IsNontrivialCat (finFreeCat R) := by
+theorem freeNonzero (R : Type*) [Ring R] [Nontrivial R] : IsNontrivialCat (finFreeCat R) := by
   refine ⟨⟨1⟩, fun h => ?_⟩
-  have hentry := congrFun (congrFun h (0 : Fin 1)) (0 : Fin 1)
-  change (if (0 : Fin 1) = 0 then (1 : R) else 0) = 0 at hentry
-  rw [if_pos (show (0 : Fin 1) = 0 from rfl)] at hentry
-  obtain ⟨a, b, hab⟩ := (inferInstance : Nontrivial R).exists_pair_ne
-  apply hab
-  calc
-    a = a * 1 := (mul_one a).symm
-    _ = 0 := by rw [hentry, mul_zero]
-    _ = b := by rw [← mul_one b, hentry, mul_zero]
+  have h' := congrFun (congrFun h (0 : Fin 1)) (0 : Fin 1)
+  change (if (0 : Fin 1) = 0 then (1 : R) else 0) = 0 at h'
+  exact (one_ne_zero : (1 : R) ≠ 0) (by simpa using h')
 
-private def isoSetoid (C : AddCat.{u}) : Setoid C.Obj where
-  r := IsoRel C
-  iseqv := ⟨fun X => ⟨isoRefl X⟩, fun ⟨e⟩ => ⟨isoSymm e⟩,
-    fun ⟨e⟩ ⟨d⟩ => ⟨isoTrans e d⟩⟩
+noncomputable abbrev copies (n : ℕ) (X : C.Obj) : C.Obj :=
+  ⨁ fun _ : Fin n => X
 
-private def classOf (X : C.Obj) : IsoClass C :=
-  Quot.mk (IsoRel C) X
+noncomputable abbrev copyMap (n : ℕ) {X Y : C.Obj} (f : X ⟶ Y) :
+    copies n X ⟶ copies n Y :=
+  biproduct.map (f := fun _ : Fin n => X) (g := fun _ : Fin n => Y) (fun _ => f)
 
-private theorem class_eq {X Y : C.Obj} (e : CatIso C X Y) : classOf X = classOf Y :=
-  Quot.sound ⟨e⟩
+noncomputable def repeatEndo (n : ℕ) : AddEndo C where
+  obj X := copies (C := C) n X
+  map f := copyMap n f
+  map_id X := by
+    change copyMap n (𝟙 X) = 𝟙 (copies n X)
+    apply biproduct.hom_ext (f := fun _ : Fin n => X)
+    intro j
+    simp
+  map_comp {X Y Z} f g := by
+    change copyMap n (f ≫ g) = copyMap n f ≫ copyMap n g
+    apply biproduct.hom_ext (f := fun _ : Fin n => Z)
+    intro j
+    simp [Category.assoc]
+  map_add {X Y} f g := by
+    change copyMap n (f + g) = copyMap n f + copyMap n g
+    apply biproduct.hom_ext (f := fun _ : Fin n => Y)
+    intro j
+    simp only [biproduct.map_π, Preadditive.add_comp]
+    exact C.comp_add _ _ _
 
-private def classAdd (C : AddCat.{u}) : IsoClass C → IsoClass C → IsoClass C :=
-  Quot.lift
-    (fun X => Quot.lift (fun Y => classOf (C.biprodObj X Y))
-      (fun _ _ ⟨e⟩ => class_eq (isoBlock (isoRefl X) e)))
-    (fun _ _ ⟨e⟩ => funext fun y =>
-      Quot.inductionOn y fun Y => class_eq (isoBlock e (isoRefl Y)))
+theorem repeatExact (n : ℕ) : (repeatEndo (C := C) n).IsExact := by
+  intro Y E X s
+  dsimp only [repeatEndo]
+  let i : Y ⟶ E := s.i
+  let p : E ⟶ X := s.p
+  have hp : i ≫ p = 0 := s.exact
+  refine ⟨⟨copyMap n i, copyMap n p, ?_, ?_, ?_⟩, rfl, rfl⟩
+  · change copyMap n i ≫ copyMap n p = 0
+    apply biproduct.hom_ext (f := fun _ : Fin n => X)
+    intro j
+    simp [Category.assoc, hp]
+  · intro Z f hf
+    change f ≫ copyMap n p = 0 at hf
+    have h (j : Fin n) : (f ≫ biproduct.π (fun _ : Fin n => E) j) ≫ p = 0 := by
+      simpa [Category.assoc] using congrArg (fun k => k ≫ biproduct.π (fun _ : Fin n => X) j) hf
+    choose g hg hu using fun j => s.mono_i _ (h j)
+    refine ⟨biproduct.lift (f := fun _ : Fin n => Y) g, ?_, ?_⟩
+    · change biproduct.lift g ≫ copyMap n i = f
+      apply biproduct.hom_ext (f := fun _ : Fin n => E)
+      intro j
+      have hj : g j ≫ i = f ≫ biproduct.π (fun _ : Fin n => E) j := hg j
+      simpa [Category.assoc] using hj
+    · intro k hk
+      change k ≫ copyMap n i = f at hk
+      apply biproduct.hom_ext (f := fun _ : Fin n => Y)
+      intro j
+      rw [biproduct.lift_π]
+      apply hu j
+      change (k ≫ biproduct.π (fun _ : Fin n => Y) j) ≫ i =
+        f ≫ biproduct.π (fun _ : Fin n => E) j
+      simpa [Category.assoc] using congrArg (fun k => k ≫ biproduct.π (fun _ : Fin n => E) j) hk
+  · intro Z f hf
+    change copyMap n i ≫ f = 0 at hf
+    have h (j : Fin n) : i ≫ biproduct.ι (fun _ : Fin n => E) j ≫ f = 0 := by
+      simpa [biproduct.ι_map_assoc] using congrArg (fun k => biproduct.ι (fun _ : Fin n => Y) j ≫ k) hf
+    choose g hg hu using fun j => s.epi_p _ (h j)
+    refine ⟨biproduct.desc (f := fun _ : Fin n => X) g, ?_, ?_⟩
+    · change copyMap n p ≫ biproduct.desc g = f
+      apply biproduct.hom_ext' (f := fun _ : Fin n => E)
+      intro j
+      have hj : p ≫ g j = biproduct.ι (fun _ : Fin n => E) j ≫ f := hg j
+      simpa [← Category.assoc] using hj
+    · intro k hk
+      change copyMap n p ≫ k = f at hk
+      apply biproduct.hom_ext' (f := fun _ : Fin n => X)
+      intro j
+      rw [biproduct.ι_desc]
+      apply hu j
+      change p ≫ biproduct.ι (fun _ : Fin n => X) j ≫ k =
+        biproduct.ι (fun _ : Fin n => E) j ≫ f
+      simpa [biproduct.ι_map_assoc] using congrArg (fun k => biproduct.ι (fun _ : Fin n => E) j ≫ k) hk
 
-private def classMap (F : AddEndo C) : IsoClass C → IsoClass C :=
-  Quot.lift (fun X => classOf (F.obj X)) (fun _ _ ⟨e⟩ => class_eq (endoIso F e))
+noncomputable def repeatBp (n : ℕ) (X Y : C.Obj) :
+    copies n (X ⊞ Y) ≅ (copies n X ⊞ copies n Y) where
+  hom := biprod.lift (biproduct.map (fun _ : Fin n => biprod.fst))
+    (biproduct.map (fun _ : Fin n => biprod.snd))
+  inv := biproduct.lift fun j : Fin n =>
+    biprod.lift (biprod.fst ≫ biproduct.π _ j) (biprod.snd ≫ biproduct.π _ j)
+  hom_inv_id := by
+    apply biproduct.hom_ext
+    intro j
+    apply biprod.hom_ext <;> simp [Category.assoc]
+  inv_hom_id := by
+    apply biprod.hom_ext <;> apply biproduct.hom_ext <;>
+      intro j <;> simp [Category.assoc]
 
-private def classSemimodule {S : Type w} [Semiring S] (a : SemiringCatAction S C) :
-    SemimoduleData S (IsoClass C) where
-  zero := classOf C.zeroObj
-  add := classAdd C
-  smul r := classMap (a.act r)
-  add_assoc := by
-    intro x y z
-    refine Quot.inductionOn x fun X => Quot.inductionOn y fun Y => Quot.inductionOn z fun Z => ?_
-    exact class_eq (assocIso X Y Z)
-  zero_add x := Quot.inductionOn x fun X => class_eq (leftZeroIso X)
-  add_zero x := Quot.inductionOn x fun X => class_eq (rightZeroIso X)
-  add_comm := by
-    intro x y
-    refine Quot.inductionOn x fun X => Quot.inductionOn y fun Y => ?_
-    exact class_eq (swapIso X Y)
-  smul_add := by
-    intro r x y
-    refine Quot.inductionOn x fun X => Quot.inductionOn y fun Y => ?_
-    obtain ⟨e⟩ := a.act_biprod r X Y
-    exact class_eq e
-  add_smul := by
-    intro r s x
-    refine Quot.inductionOn x fun X => ?_
-    obtain ⟨e⟩ := a.add_act r s X
-    exact class_eq e
-  mul_smul := by
-    intro r s x
-    refine Quot.inductionOn x fun X => ?_
-    obtain ⟨e⟩ := a.mul_act r s X
-    exact class_eq e
-  one_smul := by
-    intro x
-    refine Quot.inductionOn x fun X => ?_
-    obtain ⟨e⟩ := a.one_act X
-    exact class_eq e
-  zero_smul := by
-    intro x
-    refine Quot.inductionOn x fun X => ?_
-    obtain ⟨e⟩ := a.zero_act X
-    exact class_eq e
-  zero_sum_free := by
-    intro x y
-    refine Quot.inductionOn x fun X => Quot.inductionOn y fun Y => ?_
-    intro h
-    have h' : Quotient.mk (isoSetoid C) (C.biprodObj X Y) =
-        Quotient.mk (isoSetoid C) C.zeroObj := h
-    have hr : IsoRel C (C.biprodObj X Y) C.zeroObj := Quotient.exact h'
-    obtain ⟨e⟩ := hr
-    obtain ⟨hx, hy⟩ := zero_ids_of_biprod (zero_id_of_iso e)
-    exact ⟨class_eq (zeroIso hx), class_eq (zeroIso hy)⟩
+noncomputable def sumBp (m n : ℕ) (X : C.Obj) :
+    (⨁ fun _ : Fin m ⊕ Fin n => X) ≅ (copies m X ⊞ copies n X) where
+  hom := biprod.lift (biproduct.lift (f := fun _ : Fin m => X) fun j =>
+    biproduct.π (fun _ : Fin m ⊕ Fin n => X) (Sum.inl j))
+    (biproduct.lift (f := fun _ : Fin n => X) fun j =>
+      biproduct.π (fun _ : Fin m ⊕ Fin n => X) (Sum.inr j))
+  inv := biproduct.lift (f := fun _ : Fin m ⊕ Fin n => X) fun j =>
+    j.elim (fun k => biprod.fst ≫ biproduct.π (fun _ : Fin m => X) k)
+      (fun k => biprod.snd ≫ biproduct.π (fun _ : Fin n => X) k)
+  hom_inv_id := by apply biproduct.hom_ext; rintro (j | j) <;> simp [Category.assoc]
+  inv_hom_id := by
+    apply biprod.hom_ext
+    · apply biproduct.hom_ext (f := fun _ : Fin m => X)
+      intro j
+      simp [Category.assoc]
+    · apply biproduct.hom_ext (f := fun _ : Fin n => X)
+      intro j
+      simp [Category.assoc]
 
-end OMA
+theorem natAction (C : AddCat) : Nonempty (SemiringCatAction ℕ C) := by
+  refine ⟨⟨repeatEndo, repeatExact, ?_, ?_, ?_, ?_, ?_⟩⟩
+  · intro n X Y
+    dsimp only [repeatEndo]
+    change Nonempty (CatIso C (copies n (C.biprodObj X Y)) (C.biprodObj (copies n X) (copies n Y)))
+    exact ⟨fromIso (biproduct.mapIso (fun _ : Fin n => bp X Y) ≪≫
+      repeatBp n X Y ≪≫ (bp _ _).symm)⟩
+  · intro m n X
+    dsimp only [repeatEndo]
+    change Nonempty (CatIso C (copies (m + n) X) (C.biprodObj (copies m X) (copies n X)))
+    exact ⟨fromIso ((biproduct.whiskerEquiv finSumFinEquiv
+      (fun _ => Iso.refl X)).symm ≪≫ sumBp m n X ≪≫ (bp _ _).symm)⟩
+  · intro m n X
+    dsimp only [repeatEndo]
+    change Nonempty (CatIso C (copies (m * n) X) (copies m (copies n X)))
+    exact ⟨fromIso ((biproduct.whiskerEquiv ((Equiv.sigmaEquivProd (Fin m) (Fin n)).trans
+      finProdFinEquiv) (fun _ => Iso.refl X)).symm ≪≫
+      (biproductBiproductIso (fun _ : Fin m => Fin n) (fun _ _ => X)).symm)⟩
+  · intro X
+    dsimp only [repeatEndo]
+    change Nonempty (CatIso C (copies 1 X) X)
+    exact ⟨fromIso (biproductUniqueIso (fun _ : Fin 1 => X))⟩
+  · intro X
+    dsimp only [repeatEndo]
+    change Nonempty (CatIso C (copies 0 X) C.zeroObj)
+    apply Nonempty.intro
+    apply fromIso
+    apply IsZero.iso _ (zeroIsZero C)
+    rw [IsZero.iff_id_eq_zero]
+    apply biproduct.hom_ext
+    intro j
+    exact Fin.elim0 j
 
-open OMA OMA.S_mo_404256 in
+def isoSetoid (C : AddCat) : Setoid C.Obj :=
+  ⟨IsoRel C, fun X => ⟨fromIso (Iso.refl X)⟩,
+    fun ⟨e⟩ => ⟨fromIso (toIso e).symm⟩,
+    fun ⟨e⟩ ⟨f⟩ => ⟨fromIso (toIso e ≪≫ toIso f)⟩⟩
+
+theorem qiso {X Y : C.Obj} (e : X ≅ Y) :
+    Quot.mk (IsoRel C) X = Quot.mk (IsoRel C) Y :=
+  Quot.sound ⟨fromIso e⟩
+
+theorem decat {S : Type*} [Semiring S] (A : SemiringCatAction S C) :
+    ∃ M : SemimoduleData S (IsoClass C),
+      M.zero = Quot.mk (IsoRel C) C.zeroObj ∧
+      (∀ X Y : C.Obj, M.add (Quot.mk (IsoRel C) X) (Quot.mk (IsoRel C) Y) =
+        Quot.mk (IsoRel C) (C.biprodObj X Y)) ∧
+      (∀ (r : S) (X : C.Obj), M.smul r (Quot.mk (IsoRel C) X) =
+        Quot.mk (IsoRel C) ((A.act r).obj X)) := by
+  let q := Quot.mk (IsoRel C)
+  let plus : IsoClass C → IsoClass C → IsoClass C :=
+    Quot.lift₂ (fun X Y => q (C.biprodObj X Y))
+      (fun _ _ _ ⟨e⟩ => qiso (bp _ _ ≪≫ biprod.mapIso (Iso.refl _) (toIso e) ≪≫ (bp _ _).symm))
+      (fun _ _ _ ⟨e⟩ => qiso (bp _ _ ≪≫ biprod.mapIso (toIso e) (Iso.refl _) ≪≫ (bp _ _).symm))
+  let sm (r : S) : IsoClass C → IsoClass C := Quot.lift (fun X => q ((A.act r).obj X))
+    (fun _ _ ⟨e⟩ => Quot.sound ⟨⟨(A.act r).map e.hom, (A.act r).map e.inv,
+      by rw [← (A.act r).map_comp, e.hom_inv, (A.act r).map_id],
+      by rw [← (A.act r).map_comp, e.inv_hom, (A.act r).map_id]⟩⟩)
+  refine ⟨⟨q C.zeroObj, plus, sm, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩,
+    rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+  · rintro ⟨X⟩ ⟨Y⟩ ⟨Z⟩
+    exact qiso (bp _ _ ≪≫ biprod.mapIso (bp _ _) (Iso.refl _) ≪≫ biprod.associator X Y Z ≪≫
+      biprod.mapIso (Iso.refl _) (bp _ _).symm ≪≫ (bp _ _).symm)
+  · rintro ⟨X⟩
+    exact qiso (bp _ _ ≪≫ (isoZeroBiprod (zeroIsZero C)).symm)
+  · rintro ⟨X⟩
+    exact qiso (bp _ _ ≪≫ (isoBiprodZero (zeroIsZero C)).symm)
+  · rintro ⟨X⟩ ⟨Y⟩
+    exact qiso (bp _ _ ≪≫ biprod.braiding X Y ≪≫ (bp _ _).symm)
+  · rintro r ⟨X⟩ ⟨Y⟩
+    obtain ⟨e⟩ := A.act_biprod r X Y
+    exact Quot.sound ⟨e⟩
+  · rintro r s ⟨X⟩
+    obtain ⟨e⟩ := A.add_act r s X
+    exact Quot.sound ⟨e⟩
+  · rintro r s ⟨X⟩
+    obtain ⟨e⟩ := A.mul_act r s X
+    exact Quot.sound ⟨e⟩
+  · rintro ⟨X⟩
+    obtain ⟨e⟩ := A.one_act X
+    exact Quot.sound ⟨e⟩
+  · rintro ⟨X⟩
+    obtain ⟨e⟩ := A.zero_act X
+    exact Quot.sound ⟨e⟩
+  · rintro ⟨X⟩ ⟨Y⟩ h
+    have he : (isoSetoid C).r (C.biprodObj X Y) C.zeroObj :=
+      Quotient.exact (s := isoSetoid C) h
+    obtain ⟨e⟩ := he
+    have hz := (zeroIsZero C).of_iso ((bp X Y).symm ≪≫ toIso e)
+    obtain ⟨hx, hy⟩ := (biprod_isZero_iff X Y).1 hz
+    exact ⟨qiso (hx.iso (zeroIsZero C)), qiso (hy.iso (zeroIsZero C))⟩
+
+end OMA.P_mo_404256
+
+open OMA.P_mo_404256
+
 theorem OMA.solution : type_of% @OMA.S_mo_404256.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro R _ C a X
-    have h := zero_of_one_add_zero a (-1) (add_neg_cancel (1 : R)) X
-    exact ⟨h, ⟨zeroIso h⟩⟩
-  · intro R _ R' _ _ a
-    obtain ⟨X, hX⟩ := finFree_nontrivial R'
-    exact hX (zero_of_one_add_zero a (-1) (add_neg_cancel (1 : R)) X)
-  · intro S _ C hC a s h
-    obtain ⟨X, hX⟩ := hC
-    exact hX (zero_of_one_add_zero a s h X)
-  · intro C
-    exact ⟨natAction C⟩
-  · intro R' _ _
-    exact ⟨finFree_nontrivial R', ⟨natAction (finFreeCat R')⟩⟩
-  · intro S _ C a
-    exact ⟨classSemimodule a, rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+  refine ⟨?_, ?_, ?_, natAction, ?_, fun _ _ _ A => decat A⟩
+  · intro R _ C A X
+    have hz := collapse A (add_neg_cancel (1 : R)) X
+    exact ⟨(IsZero.iff_id_eq_zero _).1 hz, ⟨fromIso (hz.iso (zeroIsZero C))⟩⟩
+  · intro R _ T _ _ A
+    obtain ⟨X, hX⟩ := freeNonzero T
+    exact hX ((IsZero.iff_id_eq_zero _).1 (collapse A (add_neg_cancel (1 : R)) X))
+  · rintro S _ C ⟨X, hX⟩ A s h
+    exact hX ((IsZero.iff_id_eq_zero _).1 (collapse A h X))
+  · intro T _ _
+    exact ⟨freeNonzero T, natAction _⟩

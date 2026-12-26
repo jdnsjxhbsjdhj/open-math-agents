@@ -3,7 +3,7 @@ import Mathlib
 
 
 namespace Port191551
-open MeasureTheory
+open MeasureTheory Finset SchwartzMap Complex
 open scoped FourierTransform ContDiff
 
 noncomputable def b : ContDiffBump (0:ℝ) := ⟨1/8, 1/4, by norm_num, by norm_num⟩
@@ -19,7 +19,7 @@ lemma psiFun_zero (j : ℤ) (ξ : ℝ) (h : 1/4 ≤ |ξ - j|) : psiFun j ξ = 0 
 
 lemma psiFun_contDiff (j : ℤ) : ContDiff ℝ ∞ (psiFun j) := by
   have h1 : ContDiff ℝ ∞ (fun ξ : ℝ => b (ξ - j)) := b.contDiff.comp (contDiff_id.sub contDiff_const)
-  exact Complex.ofRealCLM.contDiff.comp h1
+  exact ofRealCLM.contDiff.comp h1
 
 lemma psiFun_compact (j : ℤ) : HasCompactSupport (psiFun j) := by
   apply HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall (j:ℝ) (1/4))
@@ -40,15 +40,15 @@ lemma fourier_phi (j : ℤ) : 𝓕 (phi j) = psi j := by
   unfold phi; simp
 
 lemma phi_mod (l : ℤ) (x : ℝ) :
-    phi l x = Complex.exp (2 * Real.pi * Complex.I * l * x) * phi 0 x := by
+    phi l x = exp (2 * Real.pi * I * l * x) * phi 0 x := by
   unfold phi
-  rw [SchwartzMap.fourierInv_coe, SchwartzMap.fourierInv_coe, Real.fourierInv_eq',
+  rw [fourierInv_coe, fourierInv_coe, Real.fourierInv_eq',
     Real.fourierInv_eq', ← integral_const_mul]
   conv_rhs => rw [← integral_sub_right_eq_self _ (l:ℝ)]
   congr 1
   ext v
   simp only [psi_apply, smul_eq_mul, Int.cast_zero, sub_zero]
-  rw [← mul_assoc, ← Complex.exp_add]
+  rw [← mul_assoc, ← exp_add]
   congr 2
   simp
   ring
@@ -56,10 +56,10 @@ lemma phi_mod (l : ℤ) (x : ℝ) :
 lemma phi_mul_integral (n : ℤ) :
     ∫ x, phi n x * phi 0 x = ∫ η, ((b (η - n) * b η : ℝ) : ℂ) := by
   unfold phi
-  rw [SchwartzMap.integral_fourierInv_mul_eq]
+  rw [integral_fourierInv_mul_eq]
   congr 1
   ext η
-  rw [SchwartzMap.fourierInv_coe, Real.fourierInv_eq_fourier_neg, ← SchwartzMap.fourier_coe]
+  rw [fourierInv_coe, Real.fourierInv_eq_fourier_neg, ← fourier_coe]
   simp [psi_apply, b.neg]
 
 lemma b_zero (t : ℝ) (h : 1/4 ≤ |t|) : b t = 0 := by
@@ -110,7 +110,7 @@ lemma kap_pos : 0 < kap := by
     exact Metric.measure_ball_pos _ _ (by norm_num)
   · exact bb_integrable
 
-noncomputable def e (n : ℤ) (x : ℝ) : ℂ := Complex.exp (2 * Real.pi * Complex.I * n * x)
+noncomputable def e (n : ℤ) (x : ℝ) : ℂ := exp (2 * Real.pi * I * n * x)
 
 lemma I1 (n : ℤ) : ∫ x, e n x * (phi 0 x * phi 0 x) = if n = 0 then (kap : ℂ) else 0 := by
   have : ∀ x, e n x * (phi 0 x * phi 0 x) = phi n x * phi 0 x := by
@@ -125,8 +125,8 @@ lemma I1 (n : ℤ) : ∫ x, e n x * (phi 0 x * phi 0 x) = if n = 0 then (kap : �
   · simp [b_ortho n h]
 
 lemma rs (n : ℕ) : ∃ a c : ℕ → ℂ, (∀ m, a m ^ 2 = 1) ∧ (∀ m, c m ^ 2 = 1) ∧
-    ∀ z : ℂ, ‖z‖ = 1 → ‖∑ m ∈ Finset.range (2 ^ n), a m * z ^ m‖ ^ 2 +
-      ‖∑ m ∈ Finset.range (2 ^ n), c m * z ^ m‖ ^ 2 = 2 ^ (n + 1) := by
+    ∀ z : ℂ, ‖z‖ = 1 → ‖∑ m ∈ range (2 ^ n), a m * z ^ m‖ ^ 2 +
+      ‖∑ m ∈ range (2 ^ n), c m * z ^ m‖ ^ 2 = 2 ^ (n + 1) := by
   induction n with
   | zero =>
     refine ⟨fun _ => 1, fun _ => 1, by simp, by simp, fun z hz => ?_⟩
@@ -137,59 +137,59 @@ lemma rs (n : ℕ) : ∃ a c : ℕ → ℂ, (∀ m, a m ^ 2 = 1) ∧ (∀ m, c m
       fun m => if m < 2 ^ n then a m else - c (m - 2 ^ n), ?_, ?_, fun z hz => ?_⟩
     · intro m; dsimp only; split_ifs <;> simp [ha, hc]
     · intro m; dsimp only; split_ifs <;> simp [ha, hc]
-    · have e1 : ∑ m ∈ Finset.range (2 ^ (n + 1)),
+    · have e1 : ∑ m ∈ range (2 ^ (n + 1)),
           (if m < 2 ^ n then a m else c (m - 2 ^ n)) * z ^ m =
-          (∑ m ∈ Finset.range (2 ^ n), a m * z ^ m) +
-            z ^ (2 ^ n) * ∑ m ∈ Finset.range (2 ^ n), c m * z ^ m := by
-        rw [pow_succ, mul_two, Finset.sum_range_add, Finset.mul_sum]
+          (∑ m ∈ range (2 ^ n), a m * z ^ m) +
+            z ^ (2 ^ n) * ∑ m ∈ range (2 ^ n), c m * z ^ m := by
+        rw [pow_succ, mul_two, sum_range_add, mul_sum]
         congr 1
-        · exact Finset.sum_congr rfl fun m hm => by rw [if_pos (Finset.mem_range.1 hm)]
-        · exact Finset.sum_congr rfl fun m hm => by
+        · exact sum_congr rfl fun m hm => by rw [if_pos (mem_range.1 hm)]
+        · exact sum_congr rfl fun m hm => by
             rw [if_neg (by omega), Nat.add_sub_cancel_left, pow_add]; ring
-      have e2 : ∑ m ∈ Finset.range (2 ^ (n + 1)),
+      have e2 : ∑ m ∈ range (2 ^ (n + 1)),
           (if m < 2 ^ n then a m else - c (m - 2 ^ n)) * z ^ m =
-          (∑ m ∈ Finset.range (2 ^ n), a m * z ^ m) -
-            z ^ (2 ^ n) * ∑ m ∈ Finset.range (2 ^ n), c m * z ^ m := by
-        rw [pow_succ, mul_two, Finset.sum_range_add, Finset.mul_sum, sub_eq_add_neg,
-          ← Finset.sum_neg_distrib]
+          (∑ m ∈ range (2 ^ n), a m * z ^ m) -
+            z ^ (2 ^ n) * ∑ m ∈ range (2 ^ n), c m * z ^ m := by
+        rw [pow_succ, mul_two, sum_range_add, mul_sum, sub_eq_add_neg,
+          ← sum_neg_distrib]
         congr 1
-        · exact Finset.sum_congr rfl fun m hm => by rw [if_pos (Finset.mem_range.1 hm)]
-        · exact Finset.sum_congr rfl fun m hm => by
+        · exact sum_congr rfl fun m hm => by rw [if_pos (mem_range.1 hm)]
+        · exact sum_congr rfl fun m hm => by
             rw [if_neg (by omega), Nat.add_sub_cancel_left, pow_add]; ring
       rw [e1, e2]
-      have h1 : ‖z ^ (2 ^ n) * ∑ m ∈ Finset.range (2 ^ n), c m * z ^ m‖ =
-          ‖∑ m ∈ Finset.range (2 ^ n), c m * z ^ m‖ := by
+      have h1 : ‖z ^ (2 ^ n) * ∑ m ∈ range (2 ^ n), c m * z ^ m‖ =
+          ‖∑ m ∈ range (2 ^ n), c m * z ^ m‖ := by
         rw [norm_mul, norm_pow, hz, one_pow, one_mul]
-      have := parallelogram_law_with_norm ℂ (∑ m ∈ Finset.range (2 ^ n), a m * z ^ m)
-        (z ^ (2 ^ n) * ∑ m ∈ Finset.range (2 ^ n), c m * z ^ m)
+      have := parallelogram_law_with_norm ℂ (∑ m ∈ range (2 ^ n), a m * z ^ m)
+        (z ^ (2 ^ n) * ∑ m ∈ range (2 ^ n), c m * z ^ m)
       rw [h1] at this
       rw [pow_succ 2 (n + 1), ← h z hz]
       nlinarith [this]
 
 open OMA.S_mo_191551
 
-noncomputable def fN (N : ℕ) : SchwartzMap ℝ ℂ := ∑ j ∈ Finset.range N, phi (j:ℤ)
+noncomputable def fN (N : ℕ) : SchwartzMap ℝ ℂ := ∑ j ∈ range N, phi (j:ℤ)
 
 def EE (j : ℤ) : Set ℝ := Set.Ioo ((j:ℝ) - 1/2) (j + 1/2)
 
-def SS (N : ℕ) : Finset ℤ := (Finset.range N).map Nat.castEmbedding
+def SS (N : ℕ) : Finset ℤ := (range N).map Nat.castEmbedding
 
 noncomputable def cc (N : ℕ) (a : ℕ → ℂ) (j k : ℤ) : ℂ :=
   if j ∈ SS N ∧ k ∈ SS N then a (j + k).toNat / 2 else 0
 
 lemma fourier_fN (N : ℕ) (ξ : ℝ) :
-    𝓕 (fN N : ℝ → ℂ) ξ = ∑ j ∈ Finset.range N, ((b (ξ - j) : ℝ) : ℂ) := by
-  rw [← SchwartzMap.fourier_coe]
+    𝓕 (fN N : ℝ → ℂ) ξ = ∑ j ∈ range N, ((b (ξ - j) : ℝ) : ℂ) := by
+  rw [← fourier_coe]
   unfold fN
   rw [FourierTransform.fourier_sum]
-  simp [fourier_phi, sum_apply, psi_apply]
+  simp [fourier_phi, _root_.sum_apply, psi_apply]
 
 lemma piece_fN (N i : ℕ) (hi : i < N) : piece (fN N) (EE i) = phi i := by
   unfold piece
   have key : (EE (i:ℤ)).indicator (𝓕 (fN N : ℝ → ℂ)) = (psi i : ℝ → ℂ) := by
     ext ξ
     by_cases hξ : ξ ∈ EE i
-    · rw [Set.indicator_of_mem hξ, fourier_fN, Finset.sum_eq_single i]
+    · rw [Set.indicator_of_mem hξ, fourier_fN, sum_eq_single i]
       · simp [psi_apply]
       · intro j _ hj
         have : b (ξ - j) = 0 := by
@@ -205,7 +205,7 @@ lemma piece_fN (N i : ℕ) (hi : i < N) : piece (fN N) (EE i) = phi i := by
             exact this
           linarith
         simp [this]
-      · intro h; exact absurd (Finset.mem_range.2 hi) h
+      · intro h; exact absurd (mem_range.2 hi) h
     · rw [Set.indicator_of_notMem hξ, psi_apply]
       have : b (ξ - (i:ℝ)) = 0 := by
         apply b_zero
@@ -215,56 +215,56 @@ lemma piece_fN (N i : ℕ) (hi : i < N) : piece (fN N) (EE i) = phi i := by
           rw [le_abs]; left; linarith
         · rw [le_abs]; right; push Not at h; linarith
       simp [this]
-  rw [key, ← SchwartzMap.fourierInv_coe]
+  rw [key, ← fourierInv_coe]
   rfl
 
 lemma op_fN (N : ℕ) (a : ℕ → ℂ) (x : ℝ) :
     op EE EE (cc N a) (fN N) (fN N) x =
-      ∑ j ∈ Finset.range N, ∑ k ∈ Finset.range N, a (j + k) / 2 * (phi j x * phi k x) := by
+      ∑ j ∈ range N, ∑ k ∈ range N, a (j + k) / 2 * (phi j x * phi k x) := by
   unfold op
   rw [tsum_eq_sum (s := SS N)]
-  · rw [SS, Finset.sum_map]
-    refine Finset.sum_congr rfl fun j hj => ?_
+  · rw [SS, sum_map]
+    refine sum_congr rfl fun j hj => ?_
     rw [tsum_eq_sum (s := SS N)]
-    · rw [SS, Finset.sum_map]
-      refine Finset.sum_congr rfl fun k hk => ?_
+    · rw [SS, sum_map]
+      refine sum_congr rfl fun k hk => ?_
       simp only [Nat.castEmbedding_apply]
-      rw [piece_fN N j (Finset.mem_range.1 hj), piece_fN N k (Finset.mem_range.1 hk)]
+      rw [piece_fN N j (mem_range.1 hj), piece_fN N k (mem_range.1 hk)]
       have : cc N a j k = a (j+k) / 2 := by
         unfold cc
         rw [if_pos]
         · norm_cast
-        · simp only [SS, Finset.mem_map, Finset.mem_range, Nat.castEmbedding_apply, Nat.cast_inj,
+        · simp only [SS, mem_map, mem_range, Nat.castEmbedding_apply, Nat.cast_inj,
             exists_eq_right]
-          exact ⟨Finset.mem_range.1 hj, Finset.mem_range.1 hk⟩
+          exact ⟨mem_range.1 hj, mem_range.1 hk⟩
       rw [this]; ring
     · intro k hk; simp [cc, hk]
   · intro j hj; simp [cc, hj]
 
 lemma e_add (m n : ℤ) (x : ℝ) : e (m + n) x = e m x * e n x := by
-  unfold e; rw [← Complex.exp_add]; congr 1; push_cast; ring
+  unfold e; rw [← exp_add]; congr 1; push_cast; ring
 
 lemma norm_e (n : ℤ) (x : ℝ) : ‖e n x‖ = 1 := by
   unfold e
-  rw [show (2 * Real.pi * Complex.I * n * x : ℂ) = ((2 * Real.pi * n * x : ℝ) : ℂ) * Complex.I by
+  rw [show (2 * Real.pi * I * n * x : ℂ) = ((2 * Real.pi * n * x : ℝ) : ℂ) * I by
     push_cast; ring]
-  exact Complex.norm_exp_ofReal_mul_I _
+  exact norm_exp_ofReal_mul_I _
 
 lemma integrable_term (n : ℤ) (C : ℂ) :
     Integrable (fun x => C * (e n x * (phi 0 x * phi 0 x))) := by
   have h : Integrable (fun x => phi n x * phi 0 x) :=
     (phi n).integrable.mul_bdd (phi 0).continuous.aestronglyMeasurable
-      (Filter.Eventually.of_forall (SchwartzMap.norm_le_seminorm ℝ (phi 0)))
+      (Filter.Eventually.of_forall (norm_le_seminorm ℝ (phi 0)))
   have h2 : (fun x => C * (e n x * (phi 0 x * phi 0 x))) = fun x => C * (phi n x * phi 0 x) := by
     ext x; rw [phi_mod n x]; unfold e; ring
   rw [h2]; exact h.const_mul C
 
 lemma op_fN' (N : ℕ) (a : ℕ → ℂ) (x : ℝ) :
     op EE EE (cc N a) (fN N) (fN N) x =
-      ∑ j ∈ Finset.range N, ∑ k ∈ Finset.range N,
+      ∑ j ∈ range N, ∑ k ∈ range N,
         a (j + k) / 2 * (e ((j:ℤ) + k) x * (phi 0 x * phi 0 x)) := by
   rw [op_fN]
-  refine Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun k _ => ?_
+  refine sum_congr rfl fun j _ => sum_congr rfl fun k _ => ?_
   rw [phi_mod j x, phi_mod k x, e_add]
   unfold e
   ring
@@ -274,14 +274,14 @@ lemma op_integrable (N : ℕ) (a : ℕ → ℂ) :
   simp_rw [op_fN']
   exact integrable_finsetSum _ fun j _ => integrable_finsetSum _ fun k _ => integrable_term _ _
 
-noncomputable def uu (M : ℕ) (a : ℕ → ℂ) (x : ℝ) : ℂ := ∑ m ∈ Finset.range M, a m * e (-(m:ℤ)) x
+noncomputable def uu (M : ℕ) (a : ℕ → ℂ) (x : ℝ) : ℂ := ∑ m ∈ range M, a m * e (-(m:ℤ)) x
 
 lemma uu_eq (M : ℕ) (a : ℕ → ℂ) (x : ℝ) :
-    uu M a x = ∑ m ∈ Finset.range M, a m * (e (-1) x) ^ m := by
+    uu M a x = ∑ m ∈ range M, a m * (e (-1) x) ^ m := by
   unfold uu
-  refine Finset.sum_congr rfl fun m _ => ?_
+  refine sum_congr rfl fun m _ => ?_
   unfold e
-  rw [← Complex.exp_nat_mul]
+  rw [← exp_nat_mul]
   congr 2
   push_cast
   ring
@@ -289,55 +289,55 @@ lemma uu_eq (M : ℕ) (a : ℕ → ℂ) (x : ℝ) :
 lemma int_op_u (N M : ℕ) (a : ℕ → ℂ) (ha : ∀ m, a m ^ 2 = 1) (hM : 2 * N ≤ M) :
     ∫ x, op EE EE (cc N a) (fN N) (fN N) x * uu M a x = (N:ℂ) ^ 2 * kap / 2 := by
   have h1 : ∀ x, op EE EE (cc N a) (fN N) (fN N) x * uu M a x =
-      ∑ j ∈ Finset.range N, ∑ k ∈ Finset.range N, ∑ m ∈ Finset.range M,
+      ∑ j ∈ range N, ∑ k ∈ range N, ∑ m ∈ range M,
         (a (j + k) / 2 * a m) * (e ((j:ℤ) + k - m) x * (phi 0 x * phi 0 x)) := by
     intro x
     rw [op_fN']
     unfold uu
-    rw [Finset.sum_mul]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    rw [Finset.sum_mul]
-    refine Finset.sum_congr rfl fun k _ => ?_
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl fun m _ => ?_
+    rw [sum_mul]
+    refine sum_congr rfl fun j _ => ?_
+    rw [sum_mul]
+    refine sum_congr rfl fun k _ => ?_
+    rw [mul_sum]
+    refine sum_congr rfl fun m _ => ?_
     rw [sub_eq_add_neg ((j:ℤ) + k), e_add ((j:ℤ) + k)]
     ring
   simp_rw [h1]
   rw [integral_finsetSum _ (fun j _ => integrable_finsetSum _ fun k _ =>
     integrable_finsetSum _ fun m _ => integrable_term _ _)]
-  have h2 : ∀ j ∈ Finset.range N, ∫ x, ∑ k ∈ Finset.range N, ∑ m ∈ Finset.range M,
+  have h2 : ∀ j ∈ range N, ∫ x, ∑ k ∈ range N, ∑ m ∈ range M,
         (a (j + k) / 2 * a m) * (e ((j:ℤ) + k - m) x * (phi 0 x * phi 0 x)) =
         (N:ℂ) * kap / 2 := by
     intro j hj
     rw [integral_finsetSum _ (fun k _ => integrable_finsetSum _ fun m _ => integrable_term _ _)]
-    have h3 : ∀ k ∈ Finset.range N, ∫ x, ∑ m ∈ Finset.range M,
+    have h3 : ∀ k ∈ range N, ∫ x, ∑ m ∈ range M,
         (a (j + k) / 2 * a m) * (e ((j:ℤ) + k - m) x * (phi 0 x * phi 0 x)) = (kap:ℂ) / 2 := by
       intro k hk
       rw [integral_finsetSum _ (fun m _ => integrable_term _ _)]
-      rw [Finset.sum_eq_single (j + k)]
+      rw [sum_eq_single (j + k)]
       · rw [integral_const_mul, I1, if_pos (by push_cast; ring)]
         have := ha (j + k)
         linear_combination (kap:ℂ) / 2 * this
       · intro m _ hm
         rw [integral_const_mul, I1, if_neg (by omega), mul_zero]
       · intro h
-        exact absurd (Finset.mem_range.2 (by
-          have := Finset.mem_range.1 hj; have := Finset.mem_range.1 hk; omega)) h
-    rw [Finset.sum_congr rfl h3]
+        exact absurd (mem_range.2 (by
+          have := mem_range.1 hj; have := mem_range.1 hk; omega)) h
+    rw [sum_congr rfl h3]
     simp
     ring
-  rw [Finset.sum_congr rfl h2]
+  rw [sum_congr rfl h2]
   simp
   ring
 
 lemma int_fN (N : ℕ) : ∫ x, ‖fN N x‖ ^ 2 = N * kap := by
-  rw [← SchwartzMap.integral_norm_sq_fourier]
-  have h1 : ∀ ξ, ‖𝓕 (fN N) ξ‖ ^ 2 = ∑ j ∈ Finset.range N, b (ξ - j) * b (ξ - j) := by
+  rw [← integral_norm_sq_fourier]
+  have h1 : ∀ ξ, ‖𝓕 (fN N) ξ‖ ^ 2 = ∑ j ∈ range N, b (ξ - j) * b (ξ - j) := by
     intro ξ
-    rw [SchwartzMap.fourier_coe, fourier_fN, ← Complex.ofReal_sum, Complex.norm_real,
-      Real.norm_eq_abs, sq_abs, sq, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun j hj => ?_
-    rw [Finset.mul_sum, Finset.sum_eq_single j]
+    rw [fourier_coe, fourier_fN, ← ofReal_sum, norm_real,
+      Real.norm_eq_abs, sq_abs, sq, sum_mul]
+    refine sum_congr rfl fun j hj => ?_
+    rw [mul_sum, sum_eq_single j]
     · intro l _ hl
       have := b_ortho ((l:ℤ) - j) (by omega) (ξ - j)
       rw [mul_comm]
@@ -346,12 +346,12 @@ lemma int_fN (N : ℕ) : ∫ x, ‖fN N x‖ ^ 2 = N * kap := by
       ring
     · intro h; exact absurd hj h
   simp_rw [h1]
-  rw [integral_finsetSum (f := fun (j:ℕ) (ξ:ℝ) => b (ξ - j) * b (ξ - j)) (Finset.range N)
+  rw [integral_finsetSum (f := fun (j:ℕ) (ξ:ℝ) => b (ξ - j) * b (ξ - j)) (range N)
     (fun j _ => bb_integrable.comp_sub_right (j:ℝ))]
-  have h2 : ∀ j ∈ Finset.range N, ∫ ξ, b (ξ - j) * b (ξ - j) = kap := by
+  have h2 : ∀ j ∈ range N, ∫ ξ, b (ξ - j) * b (ξ - j) = kap := by
     intro j _
     exact integral_sub_right_eq_self (fun η => b η * b η) (j:ℝ)
-  rw [Finset.sum_congr rfl h2]
+  rw [sum_congr rfl h2]
   simp
 
 lemma EE_disj : Pairwise fun i j : ℤ => Disjoint (EE i) (EE j) := by
@@ -378,7 +378,7 @@ lemma cc_bound (N : ℕ) (a : ℕ → ℂ) (ha : ∀ m, a m ^ 2 = 1) (j k : ℤ)
 
 end Port191551
 
-open Port191551 OMA.S_mo_191551 MeasureTheory
+open Port191551 OMA.S_mo_191551 MeasureTheory Finset SchwartzMap Complex
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_191551.main) := by
   rintro ⟨A, hA⟩
@@ -396,7 +396,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_191551.main) := by
     apply Real.le_sqrt_of_sq_le
     rw [uu_eq]
     have := h (e (-1) x) (norm_e _ _)
-    nlinarith [sq_nonneg ‖∑ m ∈ Finset.range (2 ^ (n + 1)), c m * e (-1) x ^ m‖]
+    nlinarith [sq_nonneg ‖∑ m ∈ range (2 ^ (n + 1)), c m * e (-1) x ^ m‖]
   have hlow : ((2:ℝ) ^ n) ^ 2 * kap / 2 ≤
       (∫ x, ‖op EE EE (cc (2 ^ n) a) (fN (2 ^ n)) (fN (2 ^ n)) x‖) * Real.sqrt (2 ^ (n + 2)) := by
     have h1 := int_op_u (2 ^ n) (2 ^ (n + 1)) a ha (by rw [pow_succ]; omega)
@@ -413,7 +413,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_191551.main) := by
     have h3 : ‖(((2 ^ n : ℕ) : ℂ)) ^ 2 * (kap : ℂ) / 2‖ = ((2:ℝ) ^ n) ^ 2 * kap / 2 := by
       have : (((2 ^ n : ℕ) : ℂ)) ^ 2 * (kap : ℂ) / 2 = (((2:ℝ) ^ n) ^ 2 * kap / 2 : ℝ) := by
         push_cast; ring
-      rw [this, Complex.norm_real, Real.norm_eq_abs,
+      rw [this, norm_real, Real.norm_eq_abs,
         abs_of_nonneg (by have := kap_pos; positivity)]
     rw [h3] at h2
     exact h2

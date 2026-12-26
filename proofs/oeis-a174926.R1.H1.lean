@@ -8,9 +8,9 @@ open OMA.S_oeis_a174926 in
 theorem OMA.solution : OMA.R_oeis_a174926_R1.H1 := by
   intro n hn
   interval_cases n
-  · exact ⟨11, by norm_num, [1, 1], [], by decide, by simp [isSquareDigit], by simp [isSquareDigit]⟩
-  · exact ⟨11, by norm_num, [1], [], by decide, by simp [isSquareDigit], by simp [isSquareDigit]⟩
-  · exact ⟨41, by norm_num, [], [1], by decide, by simp [isSquareDigit], by simp [isSquareDigit]⟩
-  · exact ⟨19, by norm_num, [1], [], by decide, by simp [isSquareDigit], by simp [isSquareDigit]⟩
-  · exact ⟨1601, by norm_num, [], [0, 1], by decide, by simp [isSquareDigit], by simp [isSquareDigit]⟩
-  · exact ⟨251, by norm_num, [], [1], by decide, by simp [isSquareDigit], by simp [isSquareDigit]⟩
+  · refine ⟨11, by norm_num, [1, 1], [], by decide, ?_, ?_⟩ <;> simp [isSquareDigit]
+  · refine ⟨11, by norm_num, [1], [], by decide, ?_, ?_⟩ <;> simp [isSquareDigit]
+  · refine ⟨41, by norm_num, [], [1], by decide, ?_, ?_⟩ <;> simp [isSquareDigit]
+  · refine ⟨19, by norm_num, [1], [], by decide, ?_, ?_⟩ <;> simp [isSquareDigit]
+  · refine ⟨1601, by norm_num, [], [0, 1], by decide, ?_, ?_⟩ <;> simp [isSquareDigit]
+  · refine ⟨251, by norm_num, [], [1], by decide, ?_, ?_⟩ <;> simp [isSquareDigit]

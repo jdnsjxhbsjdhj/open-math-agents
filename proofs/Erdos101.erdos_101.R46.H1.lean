@@ -58,22 +58,23 @@ end OMA.R46H1Proof
 
 open OMA.R46H1Proof in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R46.H1 := by
-  intro S B hB
-  refine ⟨?_, ?_⟩
-  · intro L hL p₀ p₁ p₂ p₃ h0 h1 h2 h3
-    obtain ⟨⟨a, _, b, _, _, rfl⟩, _⟩ := hB L hL
-    rw [mem_affineSpan_pair_iff_exists_lineMap_eq] at h0 h1 h2 h3
-    obtain ⟨x0, rfl⟩ := h0
-    obtain ⟨x1, rfl⟩ := h1
-    obtain ⟨x2, rfl⟩ := h2
-    obtain ⟨x3, rfl⟩ := h3
+  intro S B h
+  constructor
+  · intro L H p q r s i j k l
+    obtain ⟨⟨a, _, b, _, _, rfl⟩, _⟩ := h L H
+    rw [mem_affineSpan_pair_iff_exists_lineMap_eq] at i j k l
+    obtain ⟨x, rfl⟩ := i
+    obtain ⟨y, rfl⟩ := j
+    obtain ⟨z, rfl⟩ := k
+    obtain ⟨w, rfl⟩ := l
     simp only [dist_line]
     generalize (b 0 - a 0) ^ 2 + (b 1 - a 1) ^ 2 = D
     ring
-  · intro A B₀ C hΔ L₁ hL₁ L₂ hL₂ r₁ s₁ t₁ r₂ s₂ t₂ hD1 hE1 hF1 hD2 hE2 hF2
-    have m1 := cz (hB _ hL₁) hD1 hE1 hF1
-    have m2 := cz (hB _ hL₂) hD2 hE2 hF2
-    simp only [lm] at m1 m2
-    have e1 := menelaus _ _ _ _ _ _ r₁ s₁ t₁ hΔ m1
-    have e2 := menelaus _ _ _ _ _ _ r₂ s₂ t₂ hΔ m2
-    linear_combination (r₂ * s₂ * t₂) * e1 - ((1 - r₁) * (1 - s₁) * (1 - t₁)) * e2
+  · intro A P C d L i M j r s t u v w a b c e f g
+    have m := cz (h _ i) a b c
+    have n := cz (h _ j) e f g
+    simp only [lm] at m n
+    have E := congrArg₂ (· * ·) (menelaus _ _ _ _ _ _ _ _ _ d m)
+      (menelaus _ _ _ _ _ _ _ _ _ d n)
+    rw [neg_mul_neg] at E
+    linear_combination E

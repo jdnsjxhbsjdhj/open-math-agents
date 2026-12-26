@@ -1,0 +1,3 @@
+import OMAReductions.R_Erdos120_erdos_120_R1_H2_R1_H1_R2_H1_R1
+
+theorem OMA.solution : OMA.R_Erdos120_erdos_120_R1_H2_R1_H1_R2_H1_R1.H2 := OMA.R_Erdos120_erdos_120_R1_H2_R1_H1_R2_H1_R1.alteration

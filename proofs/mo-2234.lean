@@ -35,30 +35,13 @@ lemma RSSC : RSS X0 y0 {0} = 1 := by
   rw [oneHC]
   simp [dotProduct, Matrix.mulVec, Fin.sum_univ_three, y0]
 
-lemma Mt : (!![0, 0, 0; 0, 1, 0; 0, 0, 1] : Matrix (Fin 3) (Fin 3) ℝ)ᵀ =
-    !![0, 0, 0; 0, 1, 0; 0, 0, 1] := by
-  ext i k; fin_cases i <;> fin_cases k <;> rfl
-
 lemma Vval : V X0 y0 {0} 1 = ![0, 1/2, 0] := by
   unfold V
   simp only
-  rw [oneHC, Mt, Matrix.smul_mulVec, ← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec]
-  have e1 : (!![0, 0, 0; 0, 1, 0; 0, 0, 1] : Matrix (Fin 3) (Fin 3) ℝ) *ᵥ y0 = ![0, 1, 0] := by
-    ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three, y0]
-  have e2 : (!![0, 0, 0; 0, 1, 0; 0, 0, 1] : Matrix (Fin 3) (Fin 3) ℝ) *ᵥ ![0, 1, 0] =
-      ![0, 1, 0] := by
-    ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three]
-  have e3 : Matrix.vecMulVec (fun i => X0 i 1) (fun i => X0 i 1) *ᵥ ![0, 1, 0] =
-      ![1, 1, 0] := by
-    ext i; fin_cases i <;>
-      simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three, Matrix.vecMulVec_apply, X0]
-  have e4 : (!![0, 0, 0; 0, 1, 0; 0, 0, 1] : Matrix (Fin 3) (Fin 3) ℝ) *ᵥ ![1, 1, 0] =
-      ![0, 1, 0] := by
-    ext i; fin_cases i <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three]
-  have e5 : dotProduct (fun i => X0 i 1) (fun i => X0 i 1) = 2 := by
-    simp [dotProduct, Fin.sum_univ_three, X0]; norm_num
-  rw [e1, e2, e3, e4, e5]
-  ext i; fin_cases i <;> simp
+  rw [oneHC]
+  ext i
+  fin_cases i <;>
+    simp [Matrix.mulVec, dotProduct, Fin.sum_univ_three, X0, y0, Matrix.vecMul, Matrix.vecHead, Matrix.vecTail, Function.comp_def]; norm_num
 
 lemma RSSD : RSS X0 y0 (insert 1 {0}) = 0 ∨ RSS X0 y0 (insert 1 {0}) = 1 := by
   set D : Finset (Fin 2) := insert 1 {0} with hD

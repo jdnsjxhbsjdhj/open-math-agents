@@ -31,9 +31,7 @@ end KurepaH1
 terms `f j`, so it lies strictly between `f 0 - f 1 = 1/(m+2)` and `f 0 = 1/(m+1)`. -/
 theorem OMA.solution : OMA.R_Kurepa_kurepa_conjecture_R2.H1 := by
   intro m hm hev
-  have hm0 : (0 : ℝ) ≤ m := Nat.cast_nonneg m
   set f : ℕ → ℝ := fun j => (m.factorial : ℝ) / ((m + 1 + j).factorial : ℝ) with hf
-  have hfac : (m.factorial : ℝ) ≠ 0 := by positivity
   have hfpos : ∀ j, 0 < f j := fun j => by
     simp only [hf]
     positivity
@@ -74,7 +72,6 @@ theorem OMA.solution : OMA.R_Kurepa_kurepa_conjecture_R2.H1 := by
       ring
     rw [hfun, hval]
     exact h2
-  set T := (numDerangements m : ℝ) - (m.factorial : ℝ) * Real.exp (-1) with hTdef
   have hlim := hT.tendsto_sum_nat
   have hup := hanti.tendsto_le_alternating_series hlim 1
   have hlo := hanti.alternating_series_le_tendsto hlim 2

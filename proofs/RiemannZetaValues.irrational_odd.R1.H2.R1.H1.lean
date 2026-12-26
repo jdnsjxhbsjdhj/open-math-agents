@@ -18,15 +18,7 @@ theorem OMA.solution : OMA.R_RiemannZetaValues_irrational_odd_R1_H2_R1.H1 := by
     have hb_pos : 0 < |(b : ℝ)| := abs_pos.mpr (Int.cast_ne_zero.mpr hb)
     obtain ⟨p, q, hpos, hlt⟩ := hcrit b.natAbs
     have hbn : (b.natAbs : ℝ) = |(b : ℝ)| := by
-      rcases le_total 0 b with hb0 | hb0
-      · have h1 : ((b.natAbs : ℤ) : ℝ) = (b : ℝ) :=
-          congrArg (Int.cast (R := ℝ)) (show (b.natAbs : ℤ) = b by omega)
-        rw [Int.cast_natCast] at h1
-        rw [h1, abs_of_nonneg (by exact_mod_cast hb0)]
-      · have h1 : ((b.natAbs : ℤ) : ℝ) = ((-b : ℤ) : ℝ) :=
-          congrArg (Int.cast (R := ℝ)) (show (b.natAbs : ℤ) = -b by omega)
-        rw [Int.cast_natCast, Int.cast_neg] at h1
-        rw [h1, abs_of_nonpos (by exact_mod_cast hb0)]
+      simp
     have hdiff : (q : ℝ) * α - (p : ℝ) = ((q * a - p * b : ℤ) : ℝ) / (b : ℝ) := by
       have hb' : (b : ℝ) ≠ 0 := Int.cast_ne_zero.mpr hb
       rw [hα]

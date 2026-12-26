@@ -3,1064 +3,1132 @@ import Mathlib
 
 -- Credit: @queelius
 
-namespace OMA.Proof_mo_382335_R1_H3
+-- Port of the merged root proof `proofs/mo-382335.lean` (graph automorphism and disjoint-union lemmas).
 
 open OMA.S_mo_382335
 
-/-! ### Part A: `symCount` representation of `vertexTensorHom` and permutation invariance -/
+namespace OMA
+namespace GraphProof382335H3
 
-private def evalPair (x y : Nat → Int) (bs : List Bool) (p : List Nat) : Int :=
-  ((bs.zip p).map fun bp => spinorHom x y bp.2 bp.1).prod
+private theorem sum_flat {α β : Type} (l : List α) (f : α → List β) (g : β → Int) :
+    ((l.flatMap f).map g).sum = (l.map fun a => ((f a).map g).sum).sum := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp [ih]
 
-private def symCount (x y : Nat → Int) : List Nat → Nat → Int
-  | [], 0 => 1
-  | [], _ + 1 => 0
-  | a :: tl, 0 => ((tl.length + 1 : Nat) : Int) * x a * symCount x y tl 0
-  | a :: tl, k + 1 =>
-      ((k + 1 : Nat) : Int) * y a * symCount x y tl k +
-      ((tl.length - k : Nat) : Int) * x a * symCount x y tl (k + 1)
-
-private lemma list_sum_flatMap {α : Type} (l : List α) (g : α → List Int) :
-    (l.flatMap g).sum = (l.map fun a => (g a).sum).sum := by
+private theorem prod_mul {α : Type} (l : List α) (f g : α → Int) :
+    (l.map (fun a => f a * g a)).prod = (l.map f).prod * (l.map g).prod := by
   induction l with
   | nil => simp
-  | cons x xs ih => simp [List.flatMap_cons, List.sum_append, ih]
+  | cons a l ih => simp only [List.map_cons, List.prod_cons, ih]; ac_rfl
 
-private lemma list_sum_mul_left {α : Type} (c : Int) (l : List α) (f : α → Int) :
-    (l.map fun a => c * f a).sum = c * (l.map f).sum := by
+private theorem prod_const {α : Type} (l : List α) (c : Int) :
+    (l.map (fun _ => c)).prod = c ^ l.length := by
   induction l with
   | nil => simp
-  | cons x xs ih => simp [ih, mul_add]
+  | cons a l ih => simp [ih, pow_succ']
 
-private lemma list_sum_swap {α β : Type} (l1 : List α) (l2 : List β) (f : α → β → Int) :
-    (l1.map fun a => (l2.map fun b => f a b).sum).sum =
-    (l2.map fun b => (l1.map fun a => f a b).sum).sum := by
-  induction l1 with
+private theorem sum_swap {α β : Type} (l : List α) (m : List β) (f : α → β → Int) :
+    (l.map fun a => (m.map (f a)).sum).sum =
+    (m.map fun b => (l.map fun a => f a b).sum).sum := by
+  induction l with
   | nil =>
-    induction l2 with
-    | nil => simp
-    | cons b bs ih2 => simp [ih2]
-  | cons a as ih1 =>
-    simp only [List.map_cons, List.sum_cons, ih1]
-    clear ih1
-    induction l2 with
-    | nil => simp
-    | cons b bs ih2 =>
-      simp only [List.map_cons, List.sum_cons]
-      omega
+    induction m with
+    | nil => rfl
+    | cons b m ih => simpa using ih
+  | cons a l ih =>
+    simp only [List.map_cons, List.sum_cons, ih]
+    rw [List.sum_map_add]
 
-private lemma evalPair_cons (x y : Nat → Int) (b : Bool) (bs : List Bool) (u : Nat) (p : List Nat) :
-    evalPair x y (b :: bs) (u :: p) = spinorHom x y u b * evalPair x y bs p := by
-  simp [evalPair]
+private def addRow {α : Type} (t : Nat → α) (v : Nat) (p : α) : Nat → α :=
+  fun u => if u = v then p else t u
 
-private lemma sum_insertEverywhere (x y : Nat → Int) (a : Nat) :
-    ∀ (bs : List Bool) (p : List Nat), bs.length = p.length + 1 →
-      ((insertEverywhere a p).map (evalPair x y bs)).sum =
-        ((List.finRange bs.length).map fun i =>
-          spinorHom x y a (bs.get i) * evalPair x y (bs.eraseIdx i.1) p).sum
-  | [], p, h => by simp at h
-  | [b], [], _ => by
-    simp [insertEverywhere, evalPair, List.finRange_succ, List.finRange_zero]
-  | _ :: _ :: _, [], h => by simp at h
-  | [_], _ :: _, h => by simp at h
-  | b :: b' :: bs', u :: p', h => by
-    have hlen : (b' :: bs').length = p'.length + 1 := by simpa using h
-    have ih := sum_insertEverywhere x y a (b' :: bs') p' hlen
-    simp only [insertEverywhere, List.map_cons, List.sum_cons, List.map_map]
-    have hmap :
-        (List.map (evalPair x y (b :: b' :: bs') ∘ fun x_1 => u :: x_1) (insertEverywhere a p')).sum =
-        spinorHom x y u b * ((insertEverywhere a p').map (evalPair x y (b' :: bs'))).sum := by
-      rw [← list_sum_mul_left]
-      apply congrArg List.sum
-      apply List.map_congr_left
-      intro q _
-      exact evalPair_cons x y b (b' :: bs') u q
-    rw [hmap, ih, ← list_sum_mul_left]
-    change _ = (List.map (fun i : Fin ((b' :: bs').length + 1) =>
-      spinorHom x y a ((b :: b' :: bs').get i) * evalPair x y ((b :: b' :: bs').eraseIdx i.1) (u :: p'))
-      (List.finRange ((b' :: bs').length + 1))).sum
-    rw [List.finRange_succ, List.map_cons, List.sum_cons, List.map_map]
-    apply congrArg₂ (· + ·)
-    · simp [evalPair]
-    · apply congrArg List.sum
-      apply List.map_congr_left
-      intro j _
-      simp only [Function.comp_apply, List.get_eq_getElem, Fin.val_succ, List.getElem_cons_succ,
-        List.eraseIdx_cons_succ]
-      rw [evalPair_cons]
-      ring
+private def choices {α : Type} (D : Nat → List α) (vs : List Nat) : List (List α) :=
+  vs.foldr (fun v acc => (D v).flatMap fun p => acc.map (p :: ·)) [[]]
 
-private lemma count_true_eraseIdx (bs : List Bool) (i : Fin bs.length) :
-    (bs.eraseIdx i.1).count true =
-      if bs.get i = true then bs.count true - 1 else bs.count true := by
-  induction bs with
-  | nil => exact Fin.elim0 i
-  | cons b tl ih =>
-    cases i using Fin.cases with
-    | zero =>
-      cases b <;> simp
-    | succ j =>
-      have ihj := ih j
-      simp only [List.get_eq_getElem, Fin.val_succ, List.getElem_cons_succ,
-        List.eraseIdx_cons_succ, List.count_cons] at ihj ⊢
-      cases hb : tl[j.1]
-      · simp only [hb, Bool.false_eq_true, ↓reduceIte] at ihj ⊢
-        rw [ihj]
-      · simp only [hb, ↓reduceIte] at ihj ⊢
-        have hpos : 0 < tl.count true := List.count_pos_iff.mpr (by
-          rw [← hb]; exact List.getElem_mem j.2)
-        cases b
-        · simp [ihj]
-        · simp [ihj]; omega
+private def tables {α : Type} (D : Nat → List α) (d : Nat → α) :
+    List Nat → List (Nat → α)
+  | [] => [d]
+  | v :: vs => (D v).flatMap fun p => (tables D d vs).map fun t => addRow t v p
 
-private lemma sum_finRange_bool (bs : List Bool) (cTrue cFalse : Int) :
-    ((List.finRange bs.length).map fun i => if bs.get i then cTrue else cFalse).sum =
-      ((bs.count true : Nat) : Int) * cTrue +
-      (((bs.length - bs.count true : Nat) : Int)) * cFalse := by
-  induction bs with
-  | nil => simp
-  | cons b tl ih =>
-    change (List.map (fun i : Fin (tl.length + 1) => if (b :: tl).get i then cTrue else cFalse)
-      (List.finRange (tl.length + 1))).sum = _
-    rw [List.finRange_succ, List.map_cons, List.sum_cons, List.map_map]
-    have htail :
-        (List.map ((fun i : Fin (tl.length + 1) => if (b :: tl).get i then cTrue else cFalse) ∘ Fin.succ)
-          (List.finRange tl.length)).sum =
-        ((tl.count true : Nat) : Int) * cTrue +
-        (((tl.length - tl.count true : Nat) : Int)) * cFalse := by
-      rw [← ih]
-      rfl
-    rw [htail]
-    have hle : tl.count true ≤ tl.length := List.count_le_length
-    cases b
-    · simp only [List.get_eq_getElem, Fin.val_zero, List.getElem_cons_zero, Bool.false_eq_true,
-        ↓reduceIte, List.count_cons, List.length_cons]
-      have : tl.length + 1 - tl.count true = (tl.length - tl.count true) + 1 := by omega
-      simp [this]; ring
-    · simp only [List.get_eq_getElem, Fin.val_zero, List.getElem_cons_zero, ↓reduceIte,
-        List.count_cons, beq_self_eq_true, List.length_cons]
-      have : tl.length + 1 - (tl.count true + 1) = tl.length - tl.count true := by omega
-      simp [this]; ring
+private def tableOf {α : Type} (d : Nat → α) : List Nat → List α → Nat → α
+  | v :: vs, p :: ps => addRow (tableOf d vs ps) v p
+  | _, _ => d
 
-private lemma sum_perms_evalPair (x y : Nat → Int) :
-    ∀ (l : List Nat) (bs : List Bool), bs.length = l.length →
-      ((perms l).map (evalPair x y bs)).sum = symCount x y l (bs.count true)
-  | [], bs, h => by
-    have hbs : bs = [] := List.eq_nil_of_length_eq_zero h
-    subst hbs
-    simp [perms, evalPair, symCount]
-  | a :: tl, bs, h => by
-    simp only [perms, List.map_flatMap, list_sum_flatMap]
-    have h1 :
-        ((perms tl).map fun p => ((insertEverywhere a p).map (evalPair x y bs)).sum).sum =
-        ((perms tl).map fun p =>
-          ((List.finRange bs.length).map fun i =>
-            spinorHom x y a (bs.get i) * evalPair x y (bs.eraseIdx i.1) p).sum).sum := by
-      congr 1
-      apply List.map_congr_left
-      intro p hp
-      have hplen : p.length = tl.length := by
-        -- every p ∈ perms tl has p.length = tl.length
-        have haux : ∀ (m : List Nat) (q : List Nat), q ∈ perms m → q.length = m.length := by
-          intro m
-          induction m with
-          | nil => intro q hq; simp [perms] at hq; simp [hq]
-          | cons z zs ihz =>
-            intro q hq
-            simp only [perms, List.mem_flatMap] at hq
-            rcases hq with ⟨r, hr, hqr⟩
-            have hins : ∀ (v : Nat) (s t : List Nat), t ∈ insertEverywhere v s → t.length = s.length + 1 := by
-              intro v s
-              induction s with
-              | nil => intro t ht; simp [insertEverywhere] at ht; simp [ht]
-              | cons w ws ihw =>
-                intro t ht
-                simp only [insertEverywhere, List.mem_cons, List.mem_map] at ht
-                rcases ht with rfl | ⟨t', ht', rfl⟩
-                · simp
-                · simp [ihw t' ht']
-            rw [hins z r q hqr, ihz r hr, List.length_cons]
-        exact haux tl p hp
-      exact sum_insertEverywhere x y a bs p (by rw [h, hplen, List.length_cons])
-    rw [h1, list_sum_swap]
-    have h2 :
-        ((List.finRange bs.length).map fun i =>
-          ((perms tl).map fun p => spinorHom x y a (bs.get i) * evalPair x y (bs.eraseIdx i.1) p).sum).sum =
-        ((List.finRange bs.length).map fun i =>
-          if bs.get i then y a * symCount x y tl (bs.count true - 1)
-          else x a * symCount x y tl (bs.count true)).sum := by
-      congr 1
-      apply List.map_congr_left
-      intro i _
-      rw [list_sum_mul_left]
-      have hlen_er : (bs.eraseIdx i.1).length = tl.length := by
-        rw [List.length_eraseIdx_of_lt i.2, h, List.length_cons]; omega
-      rw [sum_perms_evalPair x y tl (bs.eraseIdx i.1) hlen_er, count_true_eraseIdx bs i]
-      cases bs.get i <;> simp [spinorHom]
-    rw [h2, sum_finRange_bool]
-    have hblen : bs.length = tl.length + 1 := by simpa using h
-    rw [hblen]
-    cases hc : bs.count true with
-    | zero =>
-      simp [symCount]; ring
-    | succ k =>
-      have hsub : tl.length + 1 - (k + 1) = tl.length - k := by omega
-      simp only [symCount, hsub, Nat.add_sub_cancel]
-      ring
+private theorem tables_eq {α : Type} (D : Nat → List α) (d : Nat → α) (vs : List Nat) :
+    tables D d vs = (choices D vs).map (tableOf d vs) := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => simp [tables, choices, ih, List.map_flatMap, List.map_map, tableOf, Function.comp_def]
 
-private lemma symCount_swap (x y : Nat → Int) (a b : Nat) (tl : List Nat) (k : Nat) :
-    symCount x y (a :: b :: tl) k = symCount x y (b :: a :: tl) k := by
-  cases k with
-  | zero => simp [symCount]; ring
-  | succ k =>
-    cases k with
-    | zero => simp [symCount]; ring
-    | succ k =>
-      simp only [symCount, List.length_cons, Nat.succ_sub_succ_eq_sub]
-      ring
+private theorem tables_congr {α β : Type} (D : Nat → List α) (R : Nat → α → β)
+    (d : Nat → α) (vs : List Nat) :
+    tables (fun v => (D v).map (R v)) (fun v => R v (d v)) vs =
+      (tables D d vs).map (fun t v => R v (t v)) := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih =>
+    simp only [tables, List.map_flatMap, List.flatMap_map, ih, List.map_map]
+    congr 1
+    funext p
+    congr 1
+    funext t u
+    simp only [Function.comp_apply, addRow]
+    split <;> simp_all
 
-private lemma symCount_perm (x y : Nat → Int) {l1 l2 : List Nat} (hp : l1.Perm l2) :
-    ∀ k : Nat, symCount x y l1 k = symCount x y l2 k := by
-  induction hp with
-  | nil => intro k; rfl
-  | cons a hp ih =>
-    intro k
-    cases k with
-    | zero => simp [symCount, hp.length_eq, ih 0]
-    | succ k => simp [symCount, hp.length_eq, ih k, ih (k + 1)]
-  | swap a b tl => intro k; exact symCount_swap x y b a tl k
-  | trans _ _ ih1 ih2 => intro k; exact (ih1 k).trans (ih2 k)
+private theorem tableOf_range' {α : Type} (d : Nat → α) (D : Nat → List α)
+    (ps : List α) (s k : Nat) (hp : ps ∈ choices D (List.range' s k))
+    (i : Nat) (hi : i < k) :
+    tableOf d (List.range' s k) ps (s + i) = ps.getD i (d (s+i)) := by
+  induction k generalizing s ps i with
+  | zero => omega
+  | succ k ih =>
+    rw [List.range'_succ] at hp ⊢
+    simp only [choices, List.foldr_cons, List.mem_flatMap, List.mem_map] at hp
+    obtain ⟨p, _, qs, hqs, rfl⟩ := hp
+    change qs ∈ choices D (List.range' (s+1) k) at hqs
+    cases i with
+    | zero => simp [tableOf, addRow]
+    | succ i =>
+      simp only [tableOf, addRow, List.getD_cons_succ]
+      rw [if_neg (by omega : s + (i+1) ≠ s)]
+      simpa only [show s + (i+1) = s+1+i by omega] using
+        ih qs (s+1) hqs i (by omega)
 
-private lemma symCount_map (x y : Nat → Int) (f : Nat → Nat) :
-    ∀ (l : List Nat) (k : Nat),
-      symCount x y (l.map f) k = symCount (fun v => x (f v)) (fun v => y (f v)) l k
-  | [], 0 => rfl
-  | [], _ + 1 => rfl
-  | a :: tl, 0 => by simp [symCount, symCount_map x y f tl 0]
-  | a :: tl, k + 1 => by simp [symCount, symCount_map x y f tl k, symCount_map x y f tl (k + 1)]
-
-private lemma vertexTensorHom_eq_symCount (edges : List (Nat × Nat)) (x y : Nat → Int)
-    (A : Nat → Nat → Bool) (v : Nat) :
-    vertexTensorHom edges x y A v =
-      symCount x y (neighbors edges v) (((neighbors edges v).map (A v)).count true) := by
-  unfold vertexTensorHom
-  dsimp only
-  set nbrs := neighbors edges v
-  have hmap :
-      (perms nbrs).map (fun p => ((nbrs.zip p).map fun jp => spinorHom x y jp.2 (A v jp.1)).prod) =
-      (perms nbrs).map (evalPair x y (nbrs.map (A v))) := by
+private theorem expand_tables {α : Type} (D : Nat → List α) (d : Nat → α)
+    (W : Nat → α → Int) (vs : List Nat) (h : vs.Nodup) :
+    ((tables D d vs).map (fun t => (vs.map fun v => W v (t v)).prod)).sum =
+      (vs.map fun v => ((D v).map (W v)).sum).prod := by
+  induction vs with
+  | nil => simp [tables]
+  | cons v vs ih =>
+    obtain ⟨hv, hs⟩ := List.nodup_cons.mp h
+    simp only [tables, sum_flat, List.map_map, Function.comp_apply, List.map_cons, List.prod_cons]
+    have hterm (p : α) (t : Nat → α) :
+        W v (addRow t v p v) * (vs.map fun u => W u (addRow t v p u)).prod =
+          W v p * (vs.map fun u => W u (t u)).prod := by
+      rw [show (vs.map fun u => W u (addRow t v p u)) =
+          (vs.map fun u => W u (t u)) from
+        List.map_congr_left fun u hu => by rw [addRow, if_neg (show u ≠ v from fun he => hv (he ▸ hu))]]
+      simp [addRow]
+    rw [← List.sum_map_mul_right]
+    congr 1
     apply List.map_congr_left
     intro p _
-    unfold evalPair
-    congr 1
-    have hzip : ∀ (l1 l2 : List Nat),
-        ((l1.map (A v)).zip l2).map (fun bp => spinorHom x y bp.2 bp.1) =
-        (l1.zip l2).map (fun jp => spinorHom x y jp.2 (A v jp.1)) := by
-      intro l1
-      induction l1 with
-      | nil => intro l2; simp
-      | cons a as ih =>
-        intro l2
-        cases l2 with
-        | nil => simp
-        | cons b bs => simp [ih]
-    exact (hzip nbrs p).symm
-  rw [hmap]
-  exact sum_perms_evalPair x y nbrs (nbrs.map (A v)) (List.length_map _)
-
-/-! ### Part B: `Fintype` half-edge assignment reformulation of `spinorIGHom` -/
-
-private def ValidEdges : List (Nat × Nat) → Prop
-  | [] => True
-  | (i, j) :: rest => i ≠ j ∧ (i, j) ∉ rest ∧ (j, i) ∉ rest ∧ ValidEdges rest
-
-private lemma validEdges_of_isValidGraph {n : Nat} {edges : List (Nat × Nat)}
-    (hv : isValidGraph n edges) : ValidEdges edges := by
-  rcases hv with ⟨hnodup, hbounds, hnoopp⟩
-  induction edges with
-  | nil => trivial
-  | cons e rest ih =>
-    rcases e with ⟨i, j⟩
-    rw [List.nodup_cons] at hnodup
-    refine ⟨(hbounds (i, j) (by simp)).2.2, hnodup.1, ?_, ?_⟩
-    · intro hmem
-      exact hnoopp (i, j) (by simp) (List.mem_cons_of_mem _ hmem)
-    · apply ih hnodup.2
-      · intro e' he'; exact hbounds e' (List.mem_cons_of_mem _ he')
-      · intro e' he' hopp
-        exact hnoopp e' (List.mem_cons_of_mem _ he') (List.mem_cons_of_mem _ hopp)
-
-private def toAssign (edges : List (Nat × Nat))
-    (g : { e : Nat × Nat // e ∈ edges } → Bool × Bool) : Nat → Nat → Bool :=
-  fun u v =>
-    if h1 : (u, v) ∈ edges then (g ⟨(u, v), h1⟩).1
-    else if h2 : (v, u) ∈ edges then (g ⟨(v, u), h2⟩).2
-    else false
-
-private lemma toAssign_edge {edges : List (Nat × Nat)} (hv : ValidEdges edges)
-    (g : { e // e ∈ edges } → Bool × Bool) (e : { e // e ∈ edges }) :
-    toAssign edges g e.1.1 e.1.2 = (g e).1 ∧ toAssign edges g e.1.2 e.1.1 = (g e).2 := by
-  have hnoopp : ∀ x ∈ edges, (x.2, x.1) ∉ edges := by
-    clear g e
-    induction edges with
-    | nil => intro x hx; cases hx
-    | cons p rest ih =>
-      rcases p with ⟨i, j⟩
-      rcases hv with ⟨hij, h1, h2, hrest⟩
-      intro x hx hopp
-      rcases List.mem_cons.mp hx with rfl | hx'
-      · rcases List.mem_cons.mp hopp with h | h
-        · exact hij (Prod.mk.inj h).1.symm
-        · exact h2 h
-      · rcases List.mem_cons.mp hopp with h | h
-        · have : x = (j, i) := by cases x; simp_all
-          rw [this] at hx'
-          exact h2 hx'
-        · exact ih hrest x hx' h
-  rcases e with ⟨⟨u, v⟩, he⟩
-  constructor
-  · simp [toAssign, he]
-  · have hvu : (v, u) ∉ edges := hnoopp (u, v) he
-    simp [toAssign, hvu, he]
-
-private lemma sum_allEdgeAssignments_eq_fintype :
-    ∀ (edges : List (Nat × Nat)), ValidEdges edges →
-    ∀ (φ : (Nat → Nat → Bool) → Int),
-      (∀ A B, (∀ e ∈ edges, A e.1 e.2 = B e.1 e.2 ∧ A e.2 e.1 = B e.2 e.1) → φ A = φ B) →
-      ((allEdgeAssignments edges).map φ).sum =
-        ∑ g : { e // e ∈ edges } → Bool × Bool, φ (toAssign edges g)
-  | [], _, φ, hdep => by
-    have huniq : Unique ({ e : Nat × Nat // e ∈ ([] : List (Nat × Nat)) } → Bool × Bool) :=
-      ⟨⟨fun x => False.elim (by cases x.2)⟩, fun f => funext fun x => False.elim (by cases x.2)⟩
-    simp only [allEdgeAssignments, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-      add_zero, Fintype.sum_unique]
-    exact hdep _ _ (fun e he => by cases he)
-  | (i, j) :: rest, ⟨hij, h1, h2, hrest⟩, φ, hdep => by
-    set e0 : { e : Nat × Nat // e ∈ (i, j) :: rest } := ⟨(i, j), by simp⟩
-    let upd (A : Nat → Nat → Bool) (ab : Bool × Bool) : Nat → Nat → Bool :=
-      fun u v => if u == i && v == j then ab.1 else if u == j && v == i then ab.2 else A u v
-    have hupd_ij : ∀ A ab, upd A ab i j = ab.1 := fun A ab => by simp [upd]
-    have hupd_ji : ∀ A ab, upd A ab j i = ab.2 := fun A ab => by
-      simp [upd, hij.symm]
-    have hupd_rest : ∀ A ab, ∀ e ∈ rest, upd A ab e.1 e.2 = A e.1 e.2 ∧ upd A ab e.2 e.1 = A e.2 e.1 := by
-      intro A ab e he
-      have ne1 : (e.1 == i && e.2 == j) = false := by
-        by_contra h
-        have h' : e.1 = i ∧ e.2 = j := by simpa using h
-        have heq : e = (i, j) := Prod.ext h'.1 h'.2
-        exact h1 (heq ▸ he)
-      have ne2 : (e.1 == j && e.2 == i) = false := by
-        by_contra h
-        have h' : e.1 = j ∧ e.2 = i := by simpa using h
-        have heq : e = (j, i) := Prod.ext h'.1 h'.2
-        exact h2 (heq ▸ he)
-      have ne3 : (e.2 == i && e.1 == j) = false := by
-        by_contra h
-        have h' : e.2 = i ∧ e.1 = j := by simpa using h
-        have heq : e = (j, i) := Prod.ext h'.2 h'.1
-        exact h2 (heq ▸ he)
-      have ne4 : (e.2 == j && e.1 == i) = false := by
-        by_contra h
-        have h' : e.2 = j ∧ e.1 = i := by simpa using h
-        have heq : e = (i, j) := Prod.ext h'.2 h'.1
-        exact h1 (heq ▸ he)
-      exact ⟨by simp only [upd, ne1, ne2, Bool.false_eq_true, ↓reduceIte],
-             by simp only [upd, ne3, ne4, Bool.false_eq_true, ↓reduceIte]⟩
-    -- Rewrite LHS as sum over ab : Bool × Bool of sum over rest
-    have hlhs :
-        ((allEdgeAssignments ((i, j) :: rest)).map φ).sum =
-        ∑ ab : Bool × Bool, ((allEdgeAssignments rest).map fun A => φ (upd A ab)).sum := by
-      simp only [allEdgeAssignments, List.map_flatMap, list_sum_flatMap, List.map_map]
-      have h4 : ∀ A,
-          (([(false, false), (false, true), (true, false), (true, true)].map fun ab =>
-            φ (upd A ab))).sum =
-          ∑ ab : Bool × Bool, φ (upd A ab) := by
-        intro A
-        simp only [Fintype.sum_prod_type, Fintype.sum_bool, List.map_cons, List.map_nil,
-          List.sum_cons, List.sum_nil]
-        ring
-      have hswap :
-          ((allEdgeAssignments rest).map fun A =>
-            (([(false, false), (false, true), (true, false), (true, true)].map fun ab =>
-              φ (upd A ab))).sum).sum =
-          ∑ ab : Bool × Bool, ((allEdgeAssignments rest).map fun A => φ (upd A ab)).sum := by
-        trans ((allEdgeAssignments rest).map fun A => ∑ ab : Bool × Bool, φ (upd A ab)).sum
-        · congr 1
-          apply List.map_congr_left
-          intro A _
-          exact h4 A
-        · have hcomm : ∀ (l : List (Nat → Nat → Bool)) (F : (Nat → Nat → Bool) → Bool × Bool → Int),
-              (l.map fun A => ∑ ab : Bool × Bool, F A ab).sum =
-              ∑ ab : Bool × Bool, (l.map fun A => F A ab).sum := by
-            intro l F
-            induction l with
-            | nil => simp
-            | cons a as ihl => simp [ihl, Finset.sum_add_distrib]
-          exact hcomm _ _
-      exact hswap
-    rw [hlhs]
-    -- Apply IH for each ab
-    have hih : ∀ ab : Bool × Bool,
-        ((allEdgeAssignments rest).map fun A => φ (upd A ab)).sum =
-        ∑ g : { e // e ∈ rest } → Bool × Bool, φ (upd (toAssign rest g) ab) := by
-      intro ab
-      apply sum_allEdgeAssignments_eq_fintype rest hrest (fun A => φ (upd A ab))
-      intro A B hAB
-      apply hdep
-      intro e he
-      rcases List.mem_cons.mp he with rfl | he'
-      · simp [hupd_ij, hupd_ji]
-      · rw [(hupd_rest A ab e he').1, (hupd_rest A ab e he').2,
-            (hupd_rest B ab e he').1, (hupd_rest B ab e he').2]
-        exact hAB e he'
-    simp_rw [hih]
-    -- Equivalence between (Bool × Bool) × ({e // e ∈ rest} → Bool × Bool) and ({e // e ∈ (i,j)::rest} → Bool × Bool)
-    let splitEquiv :
-        (Bool × Bool) × ({ e // e ∈ rest } → Bool × Bool) ≃
-        ({ e // e ∈ (i, j) :: rest } → Bool × Bool) :=
-      { toFun := fun ⟨ab, g⟩ ⟨e, he⟩ =>
-          if h : e = (i, j) then ab
-          else g ⟨e, (List.mem_cons.mp he).resolve_left h⟩
-        invFun := fun G => (G e0, fun ⟨e, he⟩ => G ⟨e, List.mem_cons_of_mem _ he⟩)
-        left_inv := fun ⟨ab, g⟩ => by
-          ext
-          · simp [e0]
-          · simp [e0]
-          · rename_i e
-            have hne : e.1 ≠ (i, j) := fun h => h1 (h ▸ e.2)
-            simp [hne]
-          · rename_i e
-            have hne : e.1 ≠ (i, j) := fun h => h1 (h ▸ e.2)
-            simp [hne]
-        right_inv := fun G => by
-          funext ⟨e, he⟩
-          by_cases h : e = (i, j)
-          · subst h; simp [e0]
-          · simp [h] }
-    rw [← Fintype.sum_prod_type']
-    refine Fintype.sum_equiv splitEquiv _ _ ?_
-    intro ⟨ab, g⟩
-    apply hdep
-    intro e he
-    have hvcons : ValidEdges ((i, j) :: rest) := ⟨hij, h1, h2, hrest⟩
-    have hta := toAssign_edge hvcons (splitEquiv (ab, g)) ⟨e, he⟩
-    rw [hta.1, hta.2]
-    rcases List.mem_cons.mp he with rfl | he'
-    · simp [hupd_ij, hupd_ji, splitEquiv]
-    · have hne : e ≠ (i, j) := fun h => h1 (h ▸ he')
-      have htar := toAssign_edge hrest g ⟨e, he'⟩
-      rw [(hupd_rest _ ab e he').1, (hupd_rest _ ab e he').2, htar.1, htar.2]
-      simp [splitEquiv, hne]
-
-/-! ### Part C: Neighbors and dependence lemmas -/
-
-private lemma mem_neighbors_iff {n : Nat} {edges : List (Nat × Nat)}
-    (hv : isValidGraph n edges) {v u : Nat} :
-    u ∈ neighbors edges v ↔ (v, u) ∈ edges ∨ (u, v) ∈ edges := by
-  unfold neighbors
-  rw [List.mem_filterMap]
-  constructor
-  · rintro ⟨⟨a, b⟩, he, hres⟩
-    by_cases h1 : a == v
-    · simp only [h1, ↓reduceIte, Option.some.injEq] at hres
-      have ha : a = v := beq_iff_eq.mp h1
-      subst ha hres
-      exact Or.inl he
-    · simp only [h1, Bool.false_eq_true, ↓reduceIte] at hres
-      by_cases h2 : b == v
-      · simp only [h2, ↓reduceIte, Option.some.injEq] at hres
-        have hb : b = v := beq_iff_eq.mp h2
-        subst hb hres
-        exact Or.inr he
-      · simp [h2] at hres
-  · rintro (he | he)
-    · refine ⟨(v, u), he, ?_⟩
-      simp
-    · refine ⟨(u, v), he, ?_⟩
-      have hne : u ≠ v := (hv.2.1 (u, v) he).2.2
-      have h1 : (u == v) = false := beq_false_of_ne hne
-      simp [h1]
-
-private lemma nodup_neighbors {n : Nat} {edges : List (Nat × Nat)}
-    (hv : isValidGraph n edges) (v : Nat) : (neighbors edges v).Nodup := by
-  rcases hv with ⟨hnodup, hbounds, hnoopp⟩
-  unfold neighbors
-  induction edges with
-  | nil => simp
-  | cons e rest ih =>
-    rcases e with ⟨a, b⟩
-    rw [List.nodup_cons] at hnodup
-    have ih' : (List.filterMap (fun e : Nat × Nat =>
-        if (e.1 == v) = true then some e.2 else if (e.2 == v) = true then some e.1 else none) rest).Nodup := by
-      apply ih hnodup.2
-      · intro e' he'; exact hbounds e' (List.mem_cons_of_mem _ he')
-      · intro e' he' hopp; exact hnoopp e' (List.mem_cons_of_mem _ he') (List.mem_cons_of_mem _ hopp)
-    simp only [List.filterMap_cons]
-    cases h1 : (a == v)
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      cases h2 : (b == v)
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        exact ih'
-      · simp only [↓reduceIte, List.nodup_cons]
-        refine ⟨?_, ih'⟩
-        intro hmem
-        have hb : b = v := beq_iff_eq.mp h2
-        subst b
-        have hrest_v : isValidGraph n rest :=
-          ⟨hnodup.2, fun e' he' => hbounds e' (List.mem_cons_of_mem _ he'),
-           fun e' he' hopp => hnoopp e' (List.mem_cons_of_mem _ he') (List.mem_cons_of_mem _ hopp)⟩
-        have := (mem_neighbors_iff hrest_v).mp hmem
-        rcases this with h | h
-        · exact hnoopp (a, v) (by simp) (List.mem_cons_of_mem _ h)
-        · exact hnodup.1 h
-    · simp only [↓reduceIte, List.nodup_cons]
-      refine ⟨?_, ih'⟩
-      intro hmem
-      have ha : a = v := beq_iff_eq.mp h1
-      subst a
-      have hrest_v : isValidGraph n rest :=
-        ⟨hnodup.2, fun e' he' => hbounds e' (List.mem_cons_of_mem _ he'),
-         fun e' he' hopp => hnoopp e' (List.mem_cons_of_mem _ he') (List.mem_cons_of_mem _ hopp)⟩
-      have := (mem_neighbors_iff hrest_v).mp hmem
-      rcases this with h | h
-      · exact hnodup.1 h
-      · exact hnoopp (v, b) (by simp) (List.mem_cons_of_mem _ h)
-
-private lemma spinorTerm_congr {n : Nat} {edges : List (Nat × Nat)}
-    (hv : isValidGraph n edges) (x y : Nat → Int) (A B : Nat → Nat → Bool)
-    (hAB : ∀ e ∈ edges, A e.1 e.2 = B e.1 e.2 ∧ A e.2 e.1 = B e.2 e.1) :
-    omegaProd edges A * fullTensorHom n edges x y A =
-    omegaProd edges B * fullTensorHom n edges x y B := by
-  congr 1
-  · unfold omegaProd
+    rw [← ih hs, ← List.sum_map_mul_left]
     congr 1
     apply List.map_congr_left
-    intro e he
-    rw [(hAB e he).1, (hAB e he).2]
-  · unfold fullTensorHom
-    congr 1
+    intro t _
+    exact hterm p t
+
+private theorem insert_eq {α : Type} (x : α) (l : List α) :
+    insertEverywhere x l = List.permutations'Aux x l := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp [insertEverywhere, List.permutations'Aux, ih]
+
+private theorem perms_eq {α : Type} (l : List α) : perms l = l.permutations' := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp only [perms, List.permutations', ih, show insertEverywhere a = List.permutations'Aux a from
+      funext (insert_eq a)]
+
+private theorem lookup_absent (l p : List Nat) (j : Nat) (h : j ∉ l) :
+    lookupAssoc (l.zip p) j = j := by
+  induction l generalizing p with
+  | nil => rfl
+  | cons a l ih =>
+    cases p with
+    | nil => rfl
+    | cons b p =>
+      simp only [List.mem_cons, not_or] at h
+      simp [lookupAssoc, Ne.symm h.1, ih p h.2]
+
+private theorem lookup_zip_map (l : List Nat) (f : Nat → Nat) (j : Nat) (h : j ∈ l) :
+    lookupAssoc (l.zip (l.map f)) j = f j := by
+  induction l with
+  | nil => simp at h
+  | cons a l ih =>
+    by_cases e : a = j
+    · simp [lookupAssoc, e]
+    · simp [lookupAssoc, e, ih (by simpa [Ne.symm e] using h)]
+
+private theorem map_lookup_zip (l p : List Nat) (h : l.Nodup) (hl : p.length = l.length) :
+    l.map (lookupAssoc (l.zip p)) = p := by
+  induction l generalizing p with
+  | nil => cases p <;> simp_all
+  | cons a l ih =>
+    cases p with
+    | nil => simp at hl
+    | cons b p =>
+      obtain ⟨ha, hd⟩ := List.nodup_cons.mp h
+      simp only [List.length_cons, Nat.succ.injEq] at hl
+      simp only [List.zip_cons_cons, List.map_cons, lookupAssoc, beq_self_eq_true, if_true]
+      congr 1
+      calc
+        _ = l.map (lookupAssoc (l.zip p)) := by
+          apply List.map_congr_left
+          intro j hj
+          simp only [beq_iff_eq, if_neg (show a ≠ j from fun he => ha (he.symm ▸ hj))]
+        _ = p := ih p hd hl
+
+private def darts (E : List (Nat × Nat)) : List (Nat × Nat) :=
+  E.flatMap fun e => [e, e.swap]
+
+private theorem darts_cons (e : Nat × Nat) (E : List (Nat × Nat)) :
+    darts (e :: E) = e :: e.swap :: darts E := rfl
+
+private theorem dart_mem (E : List (Nat × Nat)) (i j : Nat) :
+    (i,j) ∈ darts E ↔ (i,j) ∈ E ∨ (j,i) ∈ E := by
+  simp only [darts, List.mem_flatMap, Prod.exists, List.mem_cons, List.not_mem_nil,
+    or_false, Prod.mk.injEq, Prod.swap_prod_mk]
+  constructor
+  · rintro ⟨a,b,hm,he | he⟩
+    · obtain ⟨rfl,rfl⟩ := he; exact Or.inl hm
+    · obtain ⟨rfl,rfl⟩ := he; exact Or.inr hm
+  · rintro (h|h)
+    · exact ⟨i,j,h,Or.inl ⟨rfl,rfl⟩⟩
+    · exact ⟨j,i,h,Or.inr ⟨rfl,rfl⟩⟩
+
+private theorem darts_nodup (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E) :
+    (darts E).Nodup := by
+  induction E with
+  | nil => simp [darts]
+  | cons e E ih =>
+    rcases e with ⟨i,j⟩
+    have hn : (i,j) ∈ (i,j) :: E := by simp
+    have hh : isValidGraph n E :=
+      ⟨(List.nodup_cons.mp h.1).2,
+        fun a ha => h.2.1 a (by simp [ha]),
+        fun a ha hb => h.2.2 a (by simp [ha]) (by simp [hb])⟩
+    have f := (List.nodup_cons.mp h.1).1
+    have g : (j,i) ∉ E := fun hb => h.2.2 (i,j) hn (by simp [hb])
+    have hg := (h.2.1 (i,j) hn).2.2
+    have hd := ih hh
+    simp only [darts_cons, Prod.swap_prod_mk, List.nodup_cons, List.mem_cons, dart_mem, not_or]
+    exact ⟨⟨fun he => hg (congrArg Prod.fst he), f, g⟩, ⟨g, f⟩, hd⟩
+
+private theorem neighbors_eq (E : List (Nat × Nat)) (v : Nat) (h : ∀ e ∈ E, e.1 ≠ e.2) :
+    neighbors E v = ((darts E).filter (fun e => e.1 == v)).map Prod.snd := by
+  induction E with
+  | nil => rfl
+  | cons e E ih =>
+    rcases e with ⟨i,j⟩
+    have hn : i ≠ j := h (i,j) (by simp)
+    have ht := ih (fun e he => h e (by simp [he]))
+    by_cases hi : i = v <;> by_cases hj : j = v
+    · exact (hn (hi.trans hj.symm)).elim
+    all_goals
+      simp only [neighbors, List.filterMap_cons, Prod.fst, Prod.snd, beq_iff_eq] at ht ⊢
+      simp [darts_cons, hi, hj, ht]
+
+private theorem neighbors_mem (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (v j : Nat) :
+    j ∈ neighbors E v ↔ (v,j) ∈ E ∨ (j,v) ∈ E := by
+  rw [neighbors_eq E v (fun e he => (h.2.1 e he).2.2), ← dart_mem]
+  simp [List.mem_map, Prod.exists, and_assoc, and_left_comm, and_comm]
+
+private theorem neighbors_nodup (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (v : Nat) : (neighbors E v).Nodup := by
+  rw [neighbors_eq E v (fun e he => (h.2.1 e he).2.2)]
+  refine List.Nodup.map_on ?_ ((darts_nodup n E h).filter _)
+  intro a ha b hb he
+  have hav : a.1 = v := beq_iff_eq.mp (List.mem_filter.mp ha).2
+  have hbv : b.1 = v := beq_iff_eq.mp (List.mem_filter.mp hb).2
+  exact Prod.ext (hav.trans hbv.symm) he
+
+private theorem prod_single (vs : List Nat) (v : Nat) (c : Int)
+    (h : vs.Nodup) (hv : v ∈ vs) :
+    (vs.map fun u => if v = u then c else 1).prod = c := by
+  induction vs with
+  | nil => simp at hv
+  | cons a vs ih =>
+    obtain ⟨ha, hs⟩ := List.nodup_cons.mp h
+    rcases List.mem_cons.mp hv with rfl | hv
+    · simp only [List.map_cons, List.prod_cons, if_pos rfl]
+      suffices (vs.map fun u => if v = u then c else 1).prod = 1 by simp [this]
+      apply List.prod_eq_one
+      rintro _ hm
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+      exact if_neg (show v ≠ u from fun he => ha (he.symm ▸ hu))
+    · simp only [List.map_cons, List.prod_cons, if_neg (show v ≠ a from fun he => ha (he ▸ hv)),
+        one_mul, ih hs hv]
+
+private theorem prod_fibers (vs : List Nat) (D : List (Nat × Nat)) (f : Nat × Nat → Int)
+    (h : vs.Nodup) (hm : ∀ e ∈ D, e.1 ∈ vs) :
+    (vs.map (fun v => ((D.filter fun e => e.1 == v).map f).prod)).prod =
+      (D.map f).prod := by
+  induction D with
+  | nil => simp
+  | cons e D ih =>
+    have he := hm e (by simp)
+    have ht := ih (fun e he => hm e (by simp [he]))
+    have hrow (v : Nat) :
+        (((e :: D).filter fun e => e.1 == v).map f).prod =
+        (if e.1 = v then f e else 1) * ((D.filter fun e => e.1 == v).map f).prod := by
+      by_cases hh : e.1 = v <;> simp [hh]
+    simp only [hrow, prod_mul, prod_single vs e.1 (f e) h he, ht, List.map_cons, List.prod_cons]
+
+private theorem prod_darts (E : List (Nat × Nat)) (f : Nat × Nat → Int) :
+    ((darts E).map f).prod = (E.map fun e => f e * f e.swap).prod := by
+  induction E with
+  | nil => rfl
+  | cons e E ih => simp [darts_cons, ih, mul_assoc]
+
+private theorem prod_neighbors (n : Nat) (E : List (Nat × Nat)) (F : Nat → Nat → Int)
+    (h : isValidGraph n E) :
+    ((List.range n).map (fun v => ((neighbors E v).map (F v)).prod)).prod =
+      (E.map fun e => F e.1 e.2 * F e.2 e.1).prod := by
+  change _ = (E.map fun e => F e.1 e.2 * F e.swap.1 e.swap.2).prod
+  rw [← prod_darts E (fun e => F e.1 e.2), ← prod_fibers (List.range n) _
+    (fun e => F e.1 e.2) List.nodup_range]
+  · congr 1
     apply List.map_congr_left
     intro v _
-    rw [vertexTensorHom_eq_symCount, vertexTensorHom_eq_symCount]
-    congr 2
+    rw [neighbors_eq E v (fun e he => (h.2.1 e he).2.2), List.map_map]
+    congr 1
     apply List.map_congr_left
-    intro u hu
-    rcases (mem_neighbors_iff hv).mp hu with h | h
-    · exact (hAB (v, u) h).1
-    · exact (hAB (u, v) h).2
-
-private lemma spinorIGHom_eq_fintype {n : Nat} {edges : List (Nat × Nat)}
-    (hv : isValidGraph n edges) (x y : Nat → Int) :
-    spinorIGHom n edges x y =
-      ∑ g : { e // e ∈ edges } → Bool × Bool,
-        omegaProd edges (toAssign edges g) * fullTensorHom n edges x y (toAssign edges g) :=
-  sum_allEdgeAssignments_eq_fintype edges (validEdges_of_isValidGraph hv) _
-    (spinorTerm_congr hv x y)
-
-/-! ### Part D: Graph automorphism covariance (`H3` Part 1) -/
-
-private lemma omegaForm_swap (a b : Bool) : omegaForm b a = -omegaForm a b := by
-  cases a <;> cases b <;> rfl
-
-private lemma omegaProd_eq_fintype {edges : List (Nat × Nat)} (hnodup : edges.Nodup)
-    (A : Nat → Nat → Bool) :
-    omegaProd edges A =
-      ∏ e : { e // e ∈ edges }, omegaForm (A e.1.1 e.1.2) (A e.1.2 e.1.1) := by
-  unfold omegaProd
-  have h1 : (edges.map fun e => omegaForm (A e.1 e.2) (A e.2 e.1)).prod =
-      ∏ e ∈ edges.toFinset, omegaForm (A e.1 e.2) (A e.2 e.1) := by
-    rw [List.prod_toFinset _ hnodup]
-  rw [h1, ← Finset.prod_coe_sort (edges.toFinset)]
-  let eqv : { e : Nat × Nat // e ∈ edges.toFinset } ≃ { e : Nat × Nat // e ∈ edges } :=
-    { toFun := fun x => ⟨x.1, List.mem_toFinset.mp x.2⟩
-      invFun := fun x => ⟨x.1, List.mem_toFinset.mpr x.2⟩
-      left_inv := fun _ => rfl
-      right_inv := fun _ => rfl }
-  exact Fintype.prod_equiv eqv _ _ (fun _ => rfl)
-
-theorem spinorIGHom_auto (n : Nat) (edges : List (Nat × Nat)) (σ σInv : Nat → Nat)
-    (hv : isValidGraph n edges) (hauto : isGraphAuto n edges σ σInv) (x y : Nat → Int) :
-    spinorIGHom n edges (fun v => x (σ v)) (fun v => y (σ v)) =
-      (-1 : Int) ^ (reversedEdgesCount edges σ) * spinorIGHom n edges x y := by
-  rw [spinorIGHom_eq_fintype hv, spinorIGHom_eq_fintype hv, Finset.mul_sum]
-  have hve := validEdges_of_isValidGraph hv
-  -- Induced edge bijection on {e // e ∈ edges}
-  have hedge_img : ∀ e : { e // e ∈ edges },
-      (σ e.1.1, σ e.1.2) ∈ edges ∨ (σ e.1.2, σ e.1.1) ∈ edges := by
-    intro ⟨⟨i, j⟩, he⟩
-    have hb := hv.2.1 (i, j) he
-    exact (hauto.2 i j hb.1 hb.2.1).mp (Or.inl he)
-  have hedge_pre : ∀ e : { e // e ∈ edges },
-      (σInv e.1.1, σInv e.1.2) ∈ edges ∨ (σInv e.1.2, σInv e.1.1) ∈ edges := by
-    intro ⟨⟨i, j⟩, he⟩
-    have hb := hv.2.1 (i, j) he
-    have hi := hauto.1 i hb.1
-    have hj := hauto.1 j hb.2.1
-    have := (hauto.2 (σInv i) (σInv j) hi.2.1 hj.2.1).mpr
-    rw [hi.2.2.2, hj.2.2.2] at this
-    exact this (Or.inl he)
-  let edgeMap : { e // e ∈ edges } → { e // e ∈ edges } := fun e =>
-    if h1 : (σ e.1.1, σ e.1.2) ∈ edges then ⟨(σ e.1.1, σ e.1.2), h1⟩
-    else ⟨(σ e.1.2, σ e.1.1), (hedge_img e).resolve_left h1⟩
-  let edgeInv : { e // e ∈ edges } → { e // e ∈ edges } := fun e =>
-    if h1 : (σInv e.1.1, σInv e.1.2) ∈ edges then ⟨(σInv e.1.1, σInv e.1.2), h1⟩
-    else ⟨(σInv e.1.2, σInv e.1.1), (hedge_pre e).resolve_left h1⟩
-  let edgeEquiv : { e // e ∈ edges } ≃ { e // e ∈ edges } :=
-    { toFun := edgeMap
-      invFun := edgeInv
-      left_inv := fun ⟨⟨i, j⟩, he⟩ => by
-        have hb := hv.2.1 (i, j) he
-        have hi := hauto.1 i hb.1
-        have hj := hauto.1 j hb.2.1
-        apply Subtype.ext
-        dsimp only [edgeMap, edgeInv]
-        split_ifs with h1 h2 h3
-        · simp [hi.2.2.1, hj.2.2.1]
-        · exfalso; apply h2; simpa [hi.2.2.1, hj.2.2.1] using he
-        · exfalso
-          have : (j, i) ∈ edges := by simpa [hi.2.2.1, hj.2.2.1] using h3
-          exact hv.2.2 (i, j) he this
-        · simp [hi.2.2.1, hj.2.2.1]
-      right_inv := fun ⟨⟨i, j⟩, he⟩ => by
-        have hb := hv.2.1 (i, j) he
-        have hi := hauto.1 i hb.1
-        have hj := hauto.1 j hb.2.1
-        apply Subtype.ext
-        dsimp only [edgeMap, edgeInv]
-        split_ifs with h1 h2 h3
-        · simp [hi.2.2.2, hj.2.2.2]
-        · exfalso; apply h2; simpa [hi.2.2.2, hj.2.2.2] using he
-        · exfalso
-          have : (j, i) ∈ edges := by simpa [hi.2.2.2, hj.2.2.2] using h3
-          exact hv.2.2 (i, j) he this
-        · simp [hi.2.2.2, hj.2.2.2] }
-  let isRev (e : { e // e ∈ edges }) : Bool := edges.contains (σ e.1.2, σ e.1.1)
-  have hisRev_iff : ∀ e : { e // e ∈ edges }, isRev e = true ↔ (σ e.1.1, σ e.1.2) ∉ edges := by
-    intro e
-    simp only [isRev, List.contains_eq_mem, decide_eq_true_eq]
-    constructor
-    · intro hrev hfwd
-      exact hv.2.2 (σ e.1.1, σ e.1.2) hfwd hrev
-    · intro hnotfwd
-      exact (hedge_img e).resolve_left hnotfwd
-  -- Induced bijection on assignments g ↦ g'
-  let flipIf (b : Bool) (ab : Bool × Bool) : Bool × Bool := if b then ab.swap else ab
-  have hflip_inv : ∀ b ab, flipIf b (flipIf b ab) = ab := by
-    intro b ⟨a, c⟩; cases b <;> rfl
-  let assignEquiv : ({ e // e ∈ edges } → Bool × Bool) ≃ ({ e // e ∈ edges } → Bool × Bool) :=
-    { toFun := fun g e' => flipIf (isRev (edgeEquiv.symm e')) (g (edgeEquiv.symm e'))
-      invFun := fun g' e => flipIf (isRev e) (g' (edgeEquiv e))
-      left_inv := fun g => by
-        funext e
-        simp [hflip_inv]
-      right_inv := fun g' => by
-        funext e'
-        simp [hflip_inv] }
-  refine Fintype.sum_equiv assignEquiv _ _ ?_
-  intro g
-  set g' := assignEquiv g
-  -- Key agreement: for every u, v with (u,v) ∈ edges ∨ (v,u) ∈ edges,
-  -- toAssign edges g' (σ u) (σ v) = toAssign edges g u v
-  have hA_eq : ∀ u v, (u, v) ∈ edges ∨ (v, u) ∈ edges →
-      toAssign edges g' (σ u) (σ v) = toAssign edges g u v := by
-    intro u v huv
-    rcases huv with h | h
-    · set e : { e // e ∈ edges } := ⟨(u, v), h⟩
-      have hg := (toAssign_edge hve g e).1
-      have hg' : g' (edgeEquiv e) = flipIf (isRev e) (g e) := by
-        simp [g', assignEquiv]
-      by_cases hfwd : (σ u, σ v) ∈ edges
-      · have heq : edgeEquiv e = ⟨(σ u, σ v), hfwd⟩ := by
-          apply Subtype.ext; simp [edgeEquiv, edgeMap, e, hfwd]
-        have hrev : isRev e = false := by
-          cases hr : isRev e
-          · rfl
-          · exfalso; exact (hisRev_iff e).mp hr hfwd
-        have h1 := (toAssign_edge hve g' (edgeEquiv e)).1
-        rw [heq] at h1
-        rw [h1, ← heq, hg', hrev, hg]
-        rfl
-      · have hrev_mem : (σ v, σ u) ∈ edges := (hedge_img e).resolve_left hfwd
-        have heq : edgeEquiv e = ⟨(σ v, σ u), hrev_mem⟩ := by
-          apply Subtype.ext; simp [edgeEquiv, edgeMap, e, hfwd]
-        have hrev : isRev e = true := (hisRev_iff e).mpr hfwd
-        have h2 := (toAssign_edge hve g' (edgeEquiv e)).2
-        rw [heq] at h2
-        rw [h2, ← heq, hg', hrev, hg]
-        rfl
-    · set e : { e // e ∈ edges } := ⟨(v, u), h⟩
-      have hg := (toAssign_edge hve g e).2
-      have hg' : g' (edgeEquiv e) = flipIf (isRev e) (g e) := by
-        simp [g', assignEquiv]
-      by_cases hfwd : (σ v, σ u) ∈ edges
-      · have heq : edgeEquiv e = ⟨(σ v, σ u), hfwd⟩ := by
-          apply Subtype.ext; simp [edgeEquiv, edgeMap, e, hfwd]
-        have hrev : isRev e = false := by
-          cases hr : isRev e
-          · rfl
-          · exfalso; exact (hisRev_iff e).mp hr hfwd
-        have h2 := (toAssign_edge hve g' (edgeEquiv e)).2
-        rw [heq] at h2
-        rw [h2, ← heq, hg', hrev, hg]
-        rfl
-      · have hrev_mem : (σ u, σ v) ∈ edges := (hedge_img e).resolve_left hfwd
-        have heq : edgeEquiv e = ⟨(σ u, σ v), hrev_mem⟩ := by
-          apply Subtype.ext; simp [edgeEquiv, edgeMap, e, hfwd]
-        have hrev : isRev e = true := (hisRev_iff e).mpr hfwd
-        have h1 := (toAssign_edge hve g' (edgeEquiv e)).1
-        rw [heq] at h1
-        rw [h1, ← heq, hg', hrev, hg]
-        rfl
-  -- Step 1: fullTensorHom equality
-  have hfull : fullTensorHom n edges (fun v => x (σ v)) (fun v => y (σ v)) (toAssign edges g) =
-      fullTensorHom n edges x y (toAssign edges g') := by
-    unfold fullTensorHom
-    have hrange_perm : ((List.range n).map σ).Perm (List.range n) := by
-      rw [List.perm_ext_iff_of_nodup]
-      · intro w
-        simp only [List.mem_map, List.mem_range]
-        constructor
-        · rintro ⟨v, hv', rfl⟩; exact (hauto.1 v hv').1
-        · intro hw; exact ⟨σInv w, (hauto.1 w hw).2.1, (hauto.1 w hw).2.2.2⟩
-      · rw [List.nodup_map_iff_inj_on List.nodup_range]
-        intro u hu v hv' heq
-        have hu' := List.mem_range.mp hu
-        have hv'' := List.mem_range.mp hv'
-        have := congrArg σInv heq
-        rwa [(hauto.1 u hu').2.2.1, (hauto.1 v hv'').2.2.1] at this
-      · exact List.nodup_range
-    have hvtx : ∀ v ∈ List.range n,
-        vertexTensorHom edges (fun v => x (σ v)) (fun v => y (σ v)) (toAssign edges g) v =
-        vertexTensorHom edges x y (toAssign edges g') (σ v) := by
-      intro v hv_mem
-      have hv_lt : v < n := List.mem_range.mp hv_mem
-      rw [vertexTensorHom_eq_symCount, vertexTensorHom_eq_symCount]
-      have hnbr_perm : ((neighbors edges v).map σ).Perm (neighbors edges (σ v)) := by
-        rw [List.perm_ext_iff_of_nodup]
-        · intro w
-          simp only [List.mem_map]
-          rw [mem_neighbors_iff hv]
-          constructor
-          · rintro ⟨u, hu, rfl⟩
-            have hu_e := (mem_neighbors_iff hv).mp hu
-            have hu_lt : u < n := by
-              rcases hu_e with h | h
-              · exact (hv.2.1 (v, u) h).2.1
-              · exact (hv.2.1 (u, v) h).1
-            exact (hauto.2 v u hv_lt hu_lt).mp hu_e
-          · intro hw_e
-            have hw_lt : w < n := by
-              rcases hw_e with h | h
-              · exact (hv.2.1 (σ v, w) h).2.1
-              · exact (hv.2.1 (w, σ v) h).1
-            refine ⟨σInv w, ?_, (hauto.1 w hw_lt).2.2.2⟩
-            rw [mem_neighbors_iff hv]
-            have h' := (hauto.2 v (σInv w) hv_lt (hauto.1 w hw_lt).2.1).mpr
-            rw [(hauto.1 w hw_lt).2.2.2] at h'
-            exact h' hw_e
-        · rw [List.nodup_map_iff_inj_on (nodup_neighbors hv v)]
-          intro u1 hu1 u2 hu2 heq
-          have hu1_lt : u1 < n := by
-            rcases (mem_neighbors_iff hv).mp hu1 with h | h
-            · exact (hv.2.1 (v, u1) h).2.1
-            · exact (hv.2.1 (u1, v) h).1
-          have hu2_lt : u2 < n := by
-            rcases (mem_neighbors_iff hv).mp hu2 with h | h
-            · exact (hv.2.1 (v, u2) h).2.1
-            · exact (hv.2.1 (u2, v) h).1
-          have := congrArg σInv heq
-          rwa [(hauto.1 u1 hu1_lt).2.2.1, (hauto.1 u2 hu2_lt).2.2.1] at this
-        · exact nodup_neighbors hv (σ v)
-      have hcnt :
-          ((neighbors edges v).map (toAssign edges g v)).count true =
-          ((neighbors edges (σ v)).map (toAssign edges g' (σ v))).count true := by
-        rw [← (hnbr_perm.map (toAssign edges g' (σ v))).count_eq]
-        rw [List.map_map]
-        congr 1
-        apply List.map_congr_left
-        intro u hu
-        exact (hA_eq v u ((mem_neighbors_iff hv).mp hu)).symm
-      rw [hcnt, ← symCount_map x y σ (neighbors edges v)]
-      exact symCount_perm x y hnbr_perm _
-    have hmap_eq :
-        (List.range n).map (vertexTensorHom edges (fun v => x (σ v)) (fun v => y (σ v)) (toAssign edges g)) =
-        ((List.range n).map σ).map (vertexTensorHom edges x y (toAssign edges g')) := by
-      rw [List.map_map]
-      exact List.map_congr_left hvtx
-    rw [hmap_eq]
-    exact (hrange_perm.map _).prod_eq
-  -- Step 2: omegaProd sign equality
-  have homega : omegaProd edges (toAssign edges g) =
-      (-1 : Int) ^ (reversedEdgesCount edges σ) * omegaProd edges (toAssign edges g') := by
-    rw [omegaProd_eq_fintype hv.1, omegaProd_eq_fintype hv.1]
-    have hprod_eq :
-        ∏ e : { e // e ∈ edges }, omegaForm (toAssign edges g e.1.1 e.1.2) (toAssign edges g e.1.2 e.1.1) =
-        ∏ e : { e // e ∈ edges },
-          (if isRev e then (-1 : Int) else 1) *
-            omegaForm (toAssign edges g' (edgeEquiv e).1.1 (edgeEquiv e).1.2)
-                      (toAssign edges g' (edgeEquiv e).1.2 (edgeEquiv e).1.1) := by
-      apply Finset.prod_congr rfl
-      intro e _
-      have h1 := (toAssign_edge hve g e).1
-      have h2 := (toAssign_edge hve g e).2
-      have h1' := (toAssign_edge hve g' (edgeEquiv e)).1
-      have h2' := (toAssign_edge hve g' (edgeEquiv e)).2
-      have hg' : g' (edgeEquiv e) = flipIf (isRev e) (g e) := by simp [g', assignEquiv]
-      rw [h1, h2, h1', h2', hg']
-      cases isRev e
-      · simp [flipIf]
-      · simp only [flipIf, ↓reduceIte, Prod.fst_swap, Prod.snd_swap]
-        rw [omegaForm_swap]
-        ring
-    rw [hprod_eq, Finset.prod_mul_distrib]
-    congr 1
-    · rw [Finset.prod_ite, Finset.prod_const_one, mul_one, Finset.prod_const]
-      congr 1
-      -- card of {e | isRev e = true} = reversedEdgesCount edges σ
-      unfold reversedEdgesCount
-      have hcard :
-          (Finset.univ.filter fun e : { e // e ∈ edges } => isRev e = true).card =
-          (edges.filter fun e => edges.contains (σ e.2, σ e.1)).length := by
-        rw [← List.toFinset_card_of_nodup (hv.1.filter _)]
-        refine Finset.card_bij (fun e _ => e.1) ?_ ?_ ?_
-        · intro e he
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and] at he
-          simp only [List.mem_toFinset, List.mem_filter]
-          exact ⟨e.2, he⟩
-        · intro a _ b _ hab; exact Subtype.ext hab
-        · intro e he
-          simp only [List.mem_toFinset, List.mem_filter] at he
-          exact ⟨⟨e, he.1⟩, by simp only [Finset.mem_filter, Finset.mem_univ, true_and, isRev]; exact he.2, rfl⟩
-      exact hcard
-    · exact Fintype.prod_equiv edgeEquiv _ _ (fun _ => rfl)
-  rw [hfull, homega]
-  ring
-
-/-! ### Part E: Disjoint union multiplicativity (`H3` Part 2) -/
-
-private lemma neighbors_map_shift (n1 v : Nat) (es : List (Nat × Nat)) :
-    neighbors (es.map fun e => (e.1 + n1, e.2 + n1)) (n1 + v) =
-      (neighbors es v).map (· + n1) := by
-  unfold neighbors
-  induction es with
-  | nil => simp
-  | cons e rest ih =>
-    rcases e with ⟨a, b⟩
-    simp only [List.map_cons, List.filterMap_cons]
-    have eq1 : (a + n1 == n1 + v) = (a == v) := by
-      by_cases h : a = v
-      · subst h; simp [Nat.add_comm]
-      · simp [beq_false_of_ne h, beq_false_of_ne (show a + n1 ≠ n1 + v by omega)]
-    have eq2 : (b + n1 == n1 + v) = (b == v) := by
-      by_cases h : b = v
-      · subst h; simp [Nat.add_comm]
-      · simp [beq_false_of_ne h, beq_false_of_ne (show b + n1 ≠ n1 + v by omega)]
-    rw [eq1, eq2]
-    cases (a == v) <;> cases (b == v) <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, List.map_cons, ih]
-
-theorem spinorIGHom_disjointUnion (n1 n2 : Nat) (edges1 edges2 : List (Nat × Nat))
-    (hv1 : isValidGraph n1 edges1) (hv2 : isValidGraph n2 edges2) (x y : Nat → Int) :
-    spinorIGHom (n1 + n2) (disjointUnionEdges n1 edges1 edges2) x y =
-      spinorIGHom n1 edges1 x y *
-      spinorIGHom n2 edges2 (fun v => x (v + n1)) (fun v => y (v + n1)) := by
-  set shift : Nat × Nat → Nat × Nat := fun e => (e.1 + n1, e.2 + n1)
-  set edges2' := edges2.map shift
-  set U := disjointUnionEdges n1 edges1 edges2
-  have hshift_inj : Function.Injective shift := by
-    intro ⟨a1, b1⟩ ⟨a2, b2⟩ h
-    simp only [shift, Prod.mk.injEq] at h
-    ext <;> omega
-  have hdisj : ∀ e1 ∈ edges1, ∀ e2 ∈ edges2', e1 ≠ e2 := by
-    intro e1 he1 e2 he2 heq
-    rw [List.mem_map] at he2
-    rcases he2 with ⟨e2₀, _, rfl⟩
-    have h1 := (hv1.2.1 e1 he1).1
-    have h2 : e1.1 = e2₀.1 + n1 := congrArg Prod.fst heq
-    omega
-  have hvU : isValidGraph (n1 + n2) U := by
-    refine ⟨?_, ?_, ?_⟩
-    · dsimp only [U, disjointUnionEdges]
-      rw [List.nodup_append]
-      refine ⟨hv1.1, hv2.1.map hshift_inj, ?_⟩
-      intro e1 he1 e2 he2
-      exact hdisj e1 he1 e2 he2
-    · intro e he
-      dsimp only [U, disjointUnionEdges] at he
-      rw [List.mem_append] at he
-      rcases he with he1 | he2
-      · have hb := hv1.2.1 e he1
-        exact ⟨by omega, by omega, hb.2.2⟩
-      · rw [List.mem_map] at he2
-        rcases he2 with ⟨e0, he0, rfl⟩
-        have hb := hv2.2.1 e0 he0
-        exact ⟨by omega, by omega, by omega⟩
-    · intro e he hopp
-      dsimp only [U, disjointUnionEdges] at he hopp
-      rw [List.mem_append] at he hopp
-      rcases he with he1 | he2
-      · rcases hopp with hopp1 | hopp2
-        · exact hv1.2.2 e he1 hopp1
-        · rw [List.mem_map] at hopp2
-          rcases hopp2 with ⟨e0, _, h0⟩
-          have hb := (hv1.2.1 e he1).2.1
-          have : e.2 = e0.1 + n1 := congrArg Prod.fst h0.symm
-          omega
-      · rw [List.mem_map] at he2
-        rcases he2 with ⟨e0, he0, rfl⟩
-        rcases hopp with hopp1 | hopp2
-        · have hb := (hv1.2.1 _ hopp1).1
-          simp at hb
-        · rw [List.mem_map] at hopp2
-          rcases hopp2 with ⟨e0', he0', h0⟩
-          have h1' : e0'.1 + n1 = e0.2 + n1 := congrArg Prod.fst h0
-          have h2' : e0'.2 + n1 = e0.1 + n1 := congrArg Prod.snd h0
-          have : e0' = (e0.2, e0.1) := Prod.ext (by omega) (by omega)
-          rw [this] at he0'
-          exact hv2.2.2 e0 he0 he0'
-  rw [spinorIGHom_eq_fintype hvU, spinorIGHom_eq_fintype hv1, spinorIGHom_eq_fintype hv2]
-  rw [Fintype.sum_mul_sum]
-  have hveU := validEdges_of_isValidGraph hvU
-  have hve1 := validEdges_of_isValidGraph hv1
-  have hve2 := validEdges_of_isValidGraph hv2
-  -- Bijection between assignments on U and pairs of assignments on edges1, edges2
-  let pairEquiv :
-      ({ e // e ∈ edges1 } → Bool × Bool) × ({ e // e ∈ edges2 } → Bool × Bool) ≃
-      ({ e // e ∈ U } → Bool × Bool) :=
-    { toFun := fun ⟨g1, g2⟩ ⟨e, he⟩ =>
-        if h1 : e ∈ edges1 then g1 ⟨e, h1⟩
-        else
-          have h2' : e ∈ edges2' := (List.mem_append.mp he).resolve_left h1
-          have h2 : (e.1 - n1, e.2 - n1) ∈ edges2 := by
-            rcases List.mem_map.mp h2' with ⟨⟨a, b⟩, hab, hsh⟩
-            have h1' : a + n1 = e.1 := congrArg Prod.fst hsh
-            have h2'' : b + n1 = e.2 := congrArg Prod.snd hsh
-            have ha : e.1 - n1 = a := by omega
-            have hb : e.2 - n1 = b := by omega
-            rw [ha, hb]; exact hab
-          g2 ⟨(e.1 - n1, e.2 - n1), h2⟩
-      invFun := fun G =>
-        (fun ⟨e, he⟩ => G ⟨e, List.mem_append_left _ he⟩,
-         fun ⟨e, he⟩ => G ⟨shift e, List.mem_append_right _ (List.mem_map_of_mem he)⟩)
-      left_inv := fun ⟨g1, g2⟩ => by
-        apply Prod.ext
-        · funext ⟨e, he⟩; simp [he]
-        · funext ⟨⟨a, b⟩, he⟩
-          have hnot1 : shift (a, b) ∉ edges1 := fun h => hdisj _ h _ (List.mem_map_of_mem he) rfl
-          simp [hnot1, shift]
-      right_inv := fun G => by
-        funext ⟨e, he⟩
-        by_cases h1 : e ∈ edges1
-        · simp [h1]
-        · simp only [h1, ↓reduceDIte]
-          have h2' : e ∈ edges2' := (List.mem_append.mp he).resolve_left h1
-          rcases List.mem_map.mp h2' with ⟨⟨a, b⟩, _, hsh⟩
-          have heq : shift (e.1 - n1, e.2 - n1) = e := by
-            simp only [shift] at hsh ⊢
-            cases e; simp only [Prod.mk.injEq] at hsh ⊢; omega
-          exact congrArg G (Subtype.ext heq) }
-  symm
-  rw [← Fintype.sum_prod_type']
-  refine Fintype.sum_equiv pairEquiv _ _ ?_
-  intro ⟨g1, g2⟩
-  set G := pairEquiv (g1, g2)
-  set AU := toAssign U G
-  set A1 := toAssign edges1 g1
-  set A2 := toAssign edges2 g2
-  have hAU1 : ∀ e ∈ edges1, AU e.1 e.2 = A1 e.1 e.2 ∧ AU e.2 e.1 = A1 e.2 e.1 := by
     intro e he
-    have hU := toAssign_edge hveU G ⟨e, List.mem_append_left _ he⟩
-    have h1 := toAssign_edge hve1 g1 ⟨e, he⟩
-    dsimp only [AU, A1]
-    rw [hU.1, hU.2, h1.1, h1.2]
-    simp [G, pairEquiv, he]
-  have hAU2 : ∀ e ∈ edges2, AU (e.1 + n1) (e.2 + n1) = A2 e.1 e.2 ∧
-      AU (e.2 + n1) (e.1 + n1) = A2 e.2 e.1 := by
-    intro ⟨a, b⟩ he
-    have hU := toAssign_edge hveU G ⟨shift (a, b), List.mem_append_right _ (List.mem_map_of_mem he)⟩
-    have h2 := toAssign_edge hve2 g2 ⟨(a, b), he⟩
-    have hnot1 : shift (a, b) ∉ edges1 := fun h => hdisj _ h _ (List.mem_map_of_mem he) rfl
-    dsimp only [AU, A2, shift] at hU ⊢
-    rw [hU.1, hU.2, h2.1, h2.2]
-    simp [G, pairEquiv, hnot1, shift]
-  -- omegaProd splits
-  have homega : omegaProd U AU = omegaProd edges1 A1 * omegaProd edges2 A2 := by
-    unfold omegaProd
-    rw [show U = edges1 ++ edges2.map shift from rfl, List.map_append, List.prod_append, List.map_map]
-    congr 1
-    · congr 1
-      apply List.map_congr_left
-      intro e he
-      rw [(hAU1 e he).1, (hAU1 e he).2]
-    · congr 1
-      apply List.map_congr_left
-      intro e he
-      simp only [Function.comp_apply, shift]
-      rw [(hAU2 e he).1, (hAU2 e he).2]
-  -- fullTensorHom splits
-  have hfull : fullTensorHom (n1 + n2) U x y AU =
-      fullTensorHom n1 edges1 x y A1 *
-      fullTensorHom n2 edges2 (fun v => x (v + n1)) (fun v => y (v + n1)) A2 := by
-    unfold fullTensorHom
-    rw [List.range_add, List.map_append, List.prod_append, List.map_map]
-    congr 1
-    · congr 1
-      apply List.map_congr_left
-      intro v hv_mem
-      have hv_lt : v < n1 := List.mem_range.mp hv_mem
-      have hnbr : neighbors U v = neighbors edges1 v := by
-        unfold neighbors
-        rw [show U = edges1 ++ edges2.map shift from rfl, List.filterMap_append]
-        have hempty : List.filterMap (fun e : Nat × Nat =>
-            if (e.1 == v) = true then some e.2 else if (e.2 == v) = true then some e.1 else none)
-            (edges2.map shift) = [] := by
-          rw [List.filterMap_eq_nil_iff]
-          intro e he
-          rcases List.mem_map.mp he with ⟨e0, _, rfl⟩
-          have h1 : (e0.1 + n1 == v) = false := beq_false_of_ne (by omega)
-          have h2 : (e0.2 + n1 == v) = false := beq_false_of_ne (by omega)
-          simp [shift, h1, h2]
-        rw [hempty, List.append_nil]
-      rw [vertexTensorHom_eq_symCount, vertexTensorHom_eq_symCount, hnbr]
-      congr 2
-      apply List.map_congr_left
-      intro u hu
-      rcases (mem_neighbors_iff hv1).mp hu with h | h
-      · exact (hAU1 (v, u) h).1
-      · exact (hAU1 (u, v) h).2
-    · congr 1
-      apply List.map_congr_left
-      intro v hv_mem
-      simp only [Function.comp_apply]
-      have hnbr : neighbors U (n1 + v) = (neighbors edges2 v).map (· + n1) := by
-        unfold neighbors
-        rw [show U = edges1 ++ edges2.map shift from rfl, List.filterMap_append]
-        have hempty : List.filterMap (fun e : Nat × Nat =>
-            if (e.1 == n1 + v) = true then some e.2 else if (e.2 == n1 + v) = true then some e.1 else none)
-            edges1 = [] := by
-          rw [List.filterMap_eq_nil_iff]
-          intro e he
-          have hb := hv1.2.1 e he
-          have h1 : (e.1 == n1 + v) = false := beq_false_of_ne (by omega)
-          have h2 : (e.2 == n1 + v) = false := beq_false_of_ne (by omega)
-          simp [h1, h2]
-        rw [hempty, List.nil_append]
-        exact neighbors_map_shift n1 v edges2
-      rw [vertexTensorHom_eq_symCount, vertexTensorHom_eq_symCount, hnbr, symCount_map]
+    have hh : e.1 = v := beq_iff_eq.mp (List.mem_filter.mp he).2
+    simp [Function.comp_def, hh]
+  · rintro ⟨i,j⟩ hm
+    rw [dart_mem] at hm
+    exact List.mem_range.mpr (hm.elim (fun hm => (h.2.1 _ hm).1)
+      (fun hm => (h.2.1 _ hm).2.1))
+
+private def rowChoices (E : List (Nat × Nat)) (v : Nat) : List (Nat → Nat) :=
+  (perms (neighbors E v)).map fun p => lookupAssoc ((neighbors E v).zip p)
+
+private def bracket (x y : Nat → Int) (a b : Nat) : Int :=
+  x a * y b - y a * x b
+
+private def weight (x y : Nat → Int) (t : Nat → Nat → Nat) (e : Nat × Nat) : Int :=
+  bracket x y (t e.1 e.2) (t e.2 e.1)
+
+private def tableSum (vs : List Nat) (E : List (Nat × Nat)) (x y : Nat → Int) : Int :=
+  ((tables (rowChoices E) (fun _ => id) vs).map fun t => (E.map (weight x y t)).prod).sum
+
+private theorem vertex_expand (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (x y : Nat → Int) (A : Nat → Nat → Bool) (v : Nat) :
+    vertexTensorHom E x y A v =
+      ((rowChoices E v).map fun t =>
+        ((neighbors E v).map fun u => spinorHom x y (t u) (A v u)).prod).sum := by
+  unfold vertexTensorHom rowChoices
+  simp only [List.map_map, Function.comp_apply]
+  congr 1
+  apply List.map_congr_left
+  intro p hp
+  have hp' := List.mem_permutations'.mp (perms_eq _ ▸ hp)
+  have hr := map_lookup_zip _ p (neighbors_nodup n E h v) hp'.length_eq
+  congr 1
+  conv_lhs => rw [← hr]
+  have hzip (l : List Nat) (f : Nat → Nat) :
+      (l.zip (l.map f)).map (fun jp => spinorHom x y jp.2 (A v jp.1)) =
+      l.map (fun u => spinorHom x y (f u) (A v u)) := by
+    induction l with
+    | nil => rfl
+    | cons a l ih => simp only [List.map_cons, List.zip_cons_cons, ih]
+  exact hzip _ _
+
+private def overrideBits (A : Nat → Nat → Bool) (i j : Nat) (ab : Bool × Bool) :
+    Nat → Nat → Bool :=
+  fun u v =>
+    if u == i && v == j then ab.1
+    else if u == j && v == i then ab.2
+    else A u v
+
+private def edgeWeight (x y : Nat → Int) (t : Nat → Nat → Nat)
+    (A : Nat → Nat → Bool) (e : Nat × Nat) : Int :=
+  omegaForm (A e.1 e.2) (A e.2 e.1) *
+    (spinorHom x y (t e.1 e.2) (A e.1 e.2) * spinorHom x y (t e.2 e.1) (A e.2 e.1))
+
+private theorem valid_tail {n : Nat} {e : Nat × Nat} {E : List (Nat × Nat)}
+    (h : isValidGraph n (e :: E)) : isValidGraph n E :=
+  ⟨(List.nodup_cons.mp h.1).2, fun a ha => h.2.1 a (List.mem_cons_of_mem _ ha),
+    fun a ha hb => h.2.2 a (List.mem_cons_of_mem _ ha) (List.mem_cons_of_mem _ hb)⟩
+
+private theorem contract (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (x y : Nat → Int) (t : Nat → Nat → Nat) :
+    ((allEdgeAssignments E).map (fun A => (E.map (edgeWeight x y t A)).prod)).sum =
+      (E.map (weight x y t)).prod := by
+  induction E with
+  | nil => simp [allEdgeAssignments]
+  | cons e E ih =>
+    obtain ⟨i,j⟩ := e
+    have hm : (i,j) ∈ (i,j) :: E := by simp
+    have hi : i ≠ j := (h.2.1 (i,j) hm).2.2
+    have hd : (i,j) ∉ E := (List.nodup_cons.mp h.1).1
+    have hs : (j,i) ∉ E := fun he => h.2.2 (i,j) hm (List.mem_cons_of_mem _ he)
+    have ht (A : Nat → Nat → Bool) (ab : Bool × Bool) :
+        (E.map (edgeWeight x y t (overrideBits A i j ab))).prod =
+          (E.map (edgeWeight x y t A)).prod := by
       congr 1
-      · congr 1
-        rw [List.map_map]
-        apply List.map_congr_left
-        intro u hu
-        simp only [Function.comp_apply, Nat.add_comm n1 v]
-        rcases (mem_neighbors_iff hv2).mp hu with h | h
-        · exact (hAU2 (v, u) h).1
-        · exact (hAU2 (u, v) h).2
-  rw [homega, hfull]
+      apply List.map_congr_left
+      rintro ⟨u,v⟩ he
+      have h₁ : ¬(u = i ∧ v = j) := fun ⟨rfl,rfl⟩ => hd he
+      have h₂ : ¬(u = j ∧ v = i) := fun ⟨rfl,rfl⟩ => hs he
+      have h₃ : ¬(v = i ∧ u = j) := fun ⟨hv,hu⟩ => h₂ ⟨hu,hv⟩
+      have h₄ : ¬(v = j ∧ u = i) := fun ⟨hv,hu⟩ => h₁ ⟨hu,hv⟩
+      simp [edgeWeight, overrideBits, Bool.and_eq_true, h₁,h₂,h₃,h₄]
+    have hhead (A : Nat → Nat → Bool) (ab : Bool × Bool) :
+        edgeWeight x y t (overrideBits A i j ab) (i,j) =
+          omegaForm ab.1 ab.2 *
+            (spinorHom x y (t i j) ab.1 * spinorHom x y (t j i) ab.2) := by
+      simp [edgeWeight, overrideBits, hi, Ne.symm hi]
+    change (( (allEdgeAssignments E).flatMap fun A =>
+        [(false,false),(false,true),(true,false),(true,true)].map (overrideBits A i j)).map
+        (fun A => (((i,j) :: E).map (edgeWeight x y t A)).prod)).sum = _
+    rw [sum_flat]
+    have hmap : ∀ A : Nat → Nat → Bool,
+        (([(false,false),(false,true),(true,false),(true,true)].map (overrideBits A i j)).map
+          (fun A => (((i,j) :: E).map (edgeWeight x y t A)).prod)).sum =
+        weight x y t (i,j) * (E.map (edgeWeight x y t A)).prod := by
+      intro A
+      simp only [List.map_map, Function.comp_apply, List.map_cons, List.map_nil, List.sum_cons,
+        List.sum_nil, List.prod_cons, ht, hhead, omegaForm, spinorHom, Bool.false_eq_true,
+        if_false, if_true, weight, bracket]
+      ring
+    change _ = weight x y t (i,j) * (E.map (weight x y t)).prod
+    rw [← ih (valid_tail h), ← List.sum_map_mul_left]
+    congr 1
+    exact List.map_congr_left (fun A _ => hmap A)
+
+private theorem spinor_table (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (x y : Nat → Int) :
+    spinorIGHom n E x y = tableSum (List.range n) E x y := by
+  let P (t : Nat → Nat → Nat) (A : Nat → Nat → Bool) :=
+    ((List.range n).map fun v =>
+      ((neighbors E v).map fun u => spinorHom x y (t v u) (A v u)).prod).prod
+  have hfull (A : Nat → Nat → Bool) :
+      fullTensorHom n E x y A = ((tables (rowChoices E) (fun _ => id) (List.range n)).map
+        (fun t => P t A)).sum := by
+    dsimp only [P]
+    rw [expand_tables (rowChoices E) (fun _ => id) (fun v (t : Nat → Nat) =>
+      ((neighbors E v).map fun u => spinorHom x y (t u) (A v u)).prod) _ List.nodup_range]
+    unfold fullTensorHom
+    congr 1
+    exact List.map_congr_left (fun v _ => vertex_expand n E h x y A v)
+  unfold spinorIGHom tableSum
+  simp only [hfull, ← List.sum_map_mul_left]
+  rw [sum_swap]
+  congr 1
+  apply List.map_congr_left
+  intro t _
+  have hterm (A : Nat → Nat → Bool) :
+      omegaProd E A * P t A = (E.map (edgeWeight x y t A)).prod := by
+    rw [show P t A = _ from prod_neighbors n E _ h, omegaProd, ← prod_mul]
+    rfl
+  simp only [hterm, contract n E h]
+
+private theorem perm_table (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (x y : Nat → Int) :
+    permIGHom n E x y = tableSum (List.range n) E x y := by
+  let N := List.range n
+  let D (v : Nat) := perms (neighbors E v)
+  have ht := tables_congr D (fun v p => lookupAssoc ((neighbors E v).zip p))
+    (fun _ => []) N
+  simp only [List.zip_nil_right, lookupAssoc] at ht
+  change tables (rowChoices E) (fun _ => id) N = _ at ht
+  unfold tableSum permIGHom
+  rw [ht, tables_eq]
+  simp only [List.map_map, Function.comp_apply]
+  change ((choices D N).map _).sum = ((choices D N).map _).sum
+  congr 1
+  apply List.map_congr_left
+  intro ps hp
+  congr 1
+  apply List.map_congr_left
+  rintro ⟨i,j⟩ he
+  obtain ⟨hi,hj,_⟩ := h.2.1 (i,j) he
+  have hget (v : Nat) (hv : v < n) : tableOf (fun _ => []) N ps v = ps.getD v [] := by
+    simpa [N, List.range_eq_range'] using
+      tableOf_range' (fun _ => []) D ps 0 n (by simpa [N,List.range_eq_range'] using hp) v hv
+  simp [applyLocalPerm, weight, bracket, hget i hi, hget j hj]
+
+theorem equivalence (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (x y : Nat → Int) : spinorIGHom n E x y = permIGHom n E x y :=
+  (spinor_table n E h x y).trans (perm_table n E h x y).symm
+
+private theorem row_mem (l : List Nat) (h : l.Nodup) (t : Nat → Nat) :
+    t ∈ (perms l).map (fun p => lookupAssoc (l.zip p)) ↔
+      (l.map t).Perm l ∧ ∀ j, j ∉ l → t j = j := by
+  constructor
+  · intro ht
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ht
+    rw [perms_eq, List.mem_permutations'] at hp
+    rw [map_lookup_zip l p h hp.length_eq]
+    exact ⟨hp, fun j hj => lookup_absent l p j hj⟩
+  · rintro ⟨ht, ho⟩
+    apply List.mem_map.mpr
+    refine ⟨l.map t, ?_, ?_⟩
+    · rwa [perms_eq, List.mem_permutations']
+    · funext j
+      by_cases hj : j ∈ l
+      · exact lookup_zip_map l t j hj
+      · exact (lookup_absent l _ j hj).trans (ho j hj).symm
+
+private theorem row_nodup (l : List Nat) (h : l.Nodup) :
+    ((perms l).map (fun p => lookupAssoc (l.zip p))).Nodup := by
+  rw [perms_eq]
+  apply List.Nodup.map_on _ ((List.permutations_perm_permutations' l).nodup_iff.mp
+    (List.nodup_permutations l h))
+  intro p hp q hq he
+  have h₁ := (List.mem_permutations'.mp hp).length_eq
+  have h₂ := (List.mem_permutations'.mp hq).length_eq
+  rw [← map_lookup_zip l p h h₁, ← map_lookup_zip l q h h₂, he]
+
+private theorem row_perm {l m : List Nat} (h : l.Perm m) (hl : l.Nodup) :
+    ((perms l).map fun p => lookupAssoc (l.zip p)).Perm
+      ((perms m).map fun p => lookupAssoc (m.zip p)) := by
+  have hm := h.nodup_iff.mp hl
+  apply (List.perm_ext_iff_of_nodup (row_nodup l hl) (row_nodup m hm)).2
+  intro t
+  rw [row_mem l hl, row_mem m hm]
+  constructor
+  · rintro ⟨hp, ho⟩
+    exact ⟨((h.map t).symm.trans hp).trans h, fun j hj => ho j (fun hj' => hj (h.mem_iff.mp hj'))⟩
+  · rintro ⟨hp, ho⟩
+    exact ⟨((h.map t).trans hp).trans h.symm, fun j hj => ho j (fun hj' => hj (h.mem_iff.mpr hj'))⟩
+
+private theorem table_mem {α : Type} (D : Nat → List α) (d : Nat → α)
+    (vs : List Nat) (hv : vs.Nodup) (t : Nat → α) :
+    t ∈ tables D d vs ↔
+      (∀ v ∈ vs, t v ∈ D v) ∧ (∀ v ∉ vs, t v = d v) := by
+  induction vs generalizing t with
+  | nil =>
+    simp only [tables, List.mem_singleton, List.not_mem_nil, false_implies, implies_true,
+      true_and, not_false_eq_true, forall_const]
+    exact ⟨fun he v => congrFun he v, funext⟩
+  | cons v vs ih =>
+    obtain ⟨hv, hs⟩ := List.nodup_cons.mp hv
+    simp only [tables, List.mem_flatMap, List.mem_map]
+    constructor
+    · rintro ⟨p, hp, s, hm, rfl⟩
+      obtain ⟨hin, hout⟩ := (ih hs s).mp hm
+      constructor
+      · intro u hu
+        rcases List.mem_cons.mp hu with rfl | hu
+        · simpa [addRow] using hp
+        · have hne : u ≠ v := fun e => hv (e ▸ hu)
+          simpa [addRow, hne] using hin u hu
+      · intro u hu
+        simp only [List.mem_cons, not_or] at hu
+        simp [addRow, hu.1, hout u hu.2]
+    · rintro ⟨hin, hout⟩
+      refine ⟨t v, hin v (by simp), addRow t v (d v), ?_, ?_⟩
+      · apply (ih hs _).mpr
+        constructor
+        · intro u hu
+          have hne : u ≠ v := fun e => hv (e ▸ hu)
+          simpa [addRow, hne] using hin u (List.mem_cons_of_mem _ hu)
+        · intro u hu
+          by_cases e : u = v
+          · simp [addRow, e]
+          · simp [addRow, e, hout u (by simp [e, hu])]
+      · funext u
+        by_cases e : u = v <;> simp [addRow, e]
+
+private theorem tables_nodup {α : Type} (D : Nat → List α) (d : Nat → α)
+    (vs : List Nat) (hv : vs.Nodup) (hD : ∀ v ∈ vs, (D v).Nodup) :
+    (tables D d vs).Nodup := by
+  induction vs with
+  | nil => simp [tables]
+  | cons v vs ih =>
+    obtain ⟨hv, hs⟩ := List.nodup_cons.mp hv
+    have hd := hD v (by simp)
+    have ht : (tables D d vs).Nodup := ih hs (fun u hu => hD u (List.mem_cons_of_mem _ hu))
+    rw [tables, List.nodup_flatMap]
+    refine ⟨fun p _ => ht.map_on ?_, hd.imp ?_⟩
+    · intro t ht s hs he
+      funext u
+      by_cases e : u = v
+      · subst u
+        exact (((table_mem D d vs (by assumption) t).mp ht).2 v hv).trans
+          (((table_mem D d vs (by assumption) s).mp hs).2 v hv).symm
+      · simpa [addRow, e] using congrFun he u
+    · intro p q hn
+      apply List.disjoint_left.mpr
+      intro t hp hq
+      obtain ⟨a, _, rfl⟩ := List.mem_map.mp hp
+      obtain ⟨b, _, he⟩ := List.mem_map.mp hq
+      exact hn (by simpa [addRow] using (congrFun he v).symm)
+
+private theorem tables_perm {α : Type} (D D' : Nat → List α) (d : Nat → α)
+    (vs vs' : List Nat) (hvs : vs.Perm vs') (hv : vs.Nodup)
+    (hD : ∀ v ∈ vs, (D v).Nodup) (h : ∀ v ∈ vs, (D v).Perm (D' v)) :
+    (tables D d vs).Perm (tables D' d vs') := by
+  have hv' := hvs.nodup_iff.mp hv
+  have hD' v (hm : v ∈ vs') := (h v (hvs.mem_iff.mpr hm)).nodup_iff.mp
+    (hD v (hvs.mem_iff.mpr hm))
+  apply (List.perm_ext_iff_of_nodup (tables_nodup D d vs hv hD)
+    (tables_nodup D' d vs' hv' hD')).mpr
+  intro t
+  rw [table_mem D d vs hv, table_mem D' d vs' hv']
+  simp only [← hvs.mem_iff]
+  exact and_congr_left' (forall_congr' fun v => forall_congr' fun hm => (h v hm).mem_iff)
+
+private theorem valid_of_darts (n : Nat) (E : List (Nat × Nat))
+    (hd : (darts E).Nodup) (hb : ∀ e ∈ E, e.1 < n ∧ e.2 < n) : isValidGraph n E := by
+  induction E with
+  | nil => simp [isValidGraph]
+  | cons e E ih =>
+    obtain ⟨i,j⟩ := e
+    rw [darts_cons] at hd
+    change ((i,j) :: (j,i) :: darts E).Nodup at hd
+    obtain ⟨h₁, h₂⟩ := List.nodup_cons.mp hd
+    obtain ⟨h₃, h₄⟩ := List.nodup_cons.mp h₂
+    have ha : (i,j) ∉ E := fun he => h₁ (List.mem_cons_of_mem _ ((dart_mem E i j).mpr (Or.inl he)))
+    have hs : (j,i) ∉ E := fun he => h₃ ((dart_mem E j i).mpr (Or.inl he))
+    have hn : i ≠ j := fun he => h₁ (by simp [he])
+    obtain ⟨ht,hb',hr⟩ := ih h₄ (fun e he => hb e (List.mem_cons_of_mem _ he))
+    refine ⟨List.nodup_cons.mpr ⟨ha,ht⟩, ?_, ?_⟩
+    · intro e he
+      rcases List.mem_cons.mp he with rfl | he
+      · exact ⟨(hb _ (by simp)).1, (hb _ (by simp)).2, hn⟩
+      · exact hb' e he
+    · rintro ⟨a,b⟩ he hf
+      rcases List.mem_cons.mp he with he | he <;> rcases List.mem_cons.mp hf with hf | hf
+      · simp_all
+      · cases he; exact hs hf
+      · have hab : (a,b) = (j,i) := congrArg Prod.swap hf
+        exact hs (hab ▸ he)
+      · exact hr (a,b) he hf
+
+private theorem darts_append (E F : List (Nat × Nat)) :
+    darts (E ++ F) = darts E ++ darts F := by simp [darts]
+
+private theorem bracket_rev (x y : Nat → Int) (i j : Nat) :
+    bracket x y j i = -bracket x y i j := by unfold bracket; ring
+
+private theorem weight_rev (x y : Nat → Int) (t : Nat → Nat → Nat) (e : Nat × Nat) :
+    weight x y t e.swap = -weight x y t e := bracket_rev x y _ _
+
+theorem reversal (n : Nat) (pre : List (Nat × Nat)) (i j : Nat) (post : List (Nat × Nat))
+    (h : isValidGraph n (pre ++ (i,j) :: post)) (x y : Nat → Int) :
+    spinorIGHom n (pre ++ (j,i) :: post) x y =
+      -spinorIGHom n (pre ++ (i,j) :: post) x y := by
+  let E := pre ++ (i,j) :: post
+  let F := pre ++ (j,i) :: post
+  have hd : (darts E).Perm (darts F) := by
+    simp only [E,F,darts_append,darts_cons,Prod.swap_prod_mk]
+    exact (List.Perm.swap ..).append_left _
+  have hF : isValidGraph n F := by
+    apply valid_of_darts n F (hd.nodup_iff.mp (darts_nodup n E h))
+    intro e he
+    simp only [F, List.mem_append, List.mem_cons] at he
+    rcases he with he | rfl | he
+    · exact ⟨(h.2.1 e (by simp [he])).1, (h.2.1 e (by simp [he])).2.1⟩
+    · exact ⟨(h.2.1 (i,j) (by simp)).2.1, (h.2.1 (i,j) (by simp)).1⟩
+    · exact ⟨(h.2.1 e (by simp [he])).1, (h.2.1 e (by simp [he])).2.1⟩
+  change spinorIGHom n F x y = -spinorIGHom n E x y
+  rw [spinor_table n F hF, spinor_table n E h]
+  have hN (v : Nat) : neighbors F v = neighbors E v := by
+    unfold neighbors F E
+    simp only [List.filterMap_append, List.filterMap_cons, Prod.fst, Prod.snd]
+    by_cases hi : i = v <;> by_cases hj : j = v <;> simp_all
+  unfold tableSum
+  have hrow : rowChoices F = rowChoices E := by
+    funext v
+    simp only [rowChoices, hN]
+  rw [hrow, ← neg_one_mul, ← List.sum_map_mul_left]
+  congr 1
+  apply List.map_congr_left
+  intro t _
+  simp only [E,F,List.map_append,List.map_cons,List.prod_append,List.prod_cons]
+  rw [show weight x y t (j,i) = -weight x y t (i,j) from weight_rev x y t (i,j)]
   ring
 
-end OMA.Proof_mo_382335_R1_H3
+private theorem bracket_linear (a b c d : Int) (x y : Nat → Int) (i j : Nat) :
+    bracket (fun v => a * x v + b * y v) (fun v => c * x v + d * y v) i j =
+      (a*d-b*c) * bracket x y i j := by
+  unfold bracket
+  ring
+
+theorem linear (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (a b c d : Int) (x y : Nat → Int) :
+    spinorIGHom n E (fun v => a*x v+b*y v) (fun v => c*x v+d*y v) =
+      (a*d-b*c)^E.length * spinorIGHom n E x y ∧
+    jGraphHom E (fun v => a*x v+b*y v) (fun v => c*x v+d*y v) =
+      (a*d-b*c)^E.length * jGraphHom E x y := by
+  constructor
+  · rw [spinor_table n E h, spinor_table n E h]
+    unfold tableSum
+    rw [← List.sum_map_mul_left]
+    congr 1
+    apply List.map_congr_left
+    intro t _
+    rw [show weight (fun v => a*x v+b*y v) (fun v => c*x v+d*y v) t =
+        (fun e => (a*d-b*c) * weight x y t e) from
+      funext (fun e => bracket_linear a b c d x y _ _), prod_mul, prod_const]
+  · change (E.map (fun e => bracket (fun v => a*x v+b*y v) (fun v => c*x v+d*y v) e.1 e.2)).prod = _
+    simp only [bracket_linear, prod_mul, prod_const]
+    rfl
+
+theorem affine (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (c t : Int) (x : Nat → Int) :
+    spinorIG n E (fun v => c * x v) = c ^ E.length * spinorIG n E x ∧
+    spinorIG n E (fun v => x v + t) = spinorIG n E x := by
+  constructor
+  · simpa [spinorIG] using (linear n E h 1 0 0 c (fun _ => 1) x).1
+  · simpa [spinorIG, add_comm] using (linear n E h 1 0 t 1 (fun _ => 1) x).1
+
+private theorem lambda_product (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (lam : Nat → Int) (t : Nat → Nat → Nat)
+    (ht : ∀ v ∈ List.range n, ((neighbors E v).map (t v)).Perm (neighbors E v)) :
+    (E.map (fun e => lam (t e.1 e.2) * lam (t e.2 e.1))).prod =
+      ((List.range n).map (fun v => (lam v) ^ (neighbors E v).length)).prod := by
+  rw [← prod_neighbors n E (fun v u => lam (t v u)) h]
+  calc
+    _ = ((List.range n).map (fun v => ((neighbors E v).map lam).prod)).prod := by
+      congr 1
+      apply List.map_congr_left
+      intro v hv
+      simpa only [List.map_map, Function.comp_def] using ((ht v hv).map lam).prod_eq
+    _ = (E.map (fun e => lam e.2 * lam e.1)).prod := prod_neighbors n E (fun _ u => lam u) h
+    _ = (E.map (fun e => lam e.1 * lam e.2)).prod := by simp only [mul_comm]
+    _ = _ := by
+      rw [← prod_neighbors n E (fun v _ => lam v) h]
+      simp only [prod_const]
+
+private theorem bracket_scale (lam x y : Nat → Int) (i j : Nat) :
+    bracket (fun v => lam v * x v) (fun v => lam v * y v) i j =
+      (lam i * lam j) * bracket x y i j := by
+  unfold bracket
+  ring
+
+theorem multidegree (n : Nat) (E : List (Nat × Nat)) (h : isValidGraph n E)
+    (lam x y : Nat → Int) :
+    spinorIGHom n E (fun v => lam v * x v) (fun v => lam v * y v) =
+      ((List.range n).map (fun v => (lam v) ^ (neighbors E v).length)).prod * spinorIGHom n E x y ∧
+    jGraphHom E (fun v => lam v * x v) (fun v => lam v * y v) =
+      ((List.range n).map (fun v => (lam v) ^ (neighbors E v).length)).prod * jGraphHom E x y := by
+  constructor
+  · rw [spinor_table n E h, spinor_table n E h]
+    unfold tableSum
+    rw [← List.sum_map_mul_left]
+    congr 1
+    apply List.map_congr_left
+    intro t ht
+    rw [show weight (fun v => lam v * x v) (fun v => lam v * y v) t =
+        (fun e => (lam (t e.1 e.2) * lam (t e.2 e.1)) * weight x y t e) from
+      funext (fun e => bracket_scale lam x y _ _), prod_mul]
+    congr 1
+    apply lambda_product n E h lam t
+    intro v hv
+    exact ((row_mem _ (neighbors_nodup n E h v) _).mp
+      (((table_mem _ _ _ List.nodup_range _).mp ht).1 v hv)).1
+  · change (E.map (fun e => bracket (fun v => lam v * x v) (fun v => lam v * y v) e.1 e.2)).prod = _
+    simp only [bracket_scale, prod_mul]
+    have hp := lambda_product n E h lam (fun _ u => u) (fun v _ => by simp)
+    rw [← prod_mul E (fun e => lam e.1) (fun e => lam e.2)]
+    rw [show (E.map fun e => lam e.1 * lam e.2).prod = _ from
+      by simpa only [mul_comm] using hp]
+    rfl
+
+private def mapEdge (s : Nat → Nat) (e : Nat × Nat) : Nat × Nat :=
+  (s e.1, s e.2)
+
+private theorem mapEdge_inj (s : Nat → Nat) (hs : Function.Injective s) :
+    Function.Injective (mapEdge s) := by
+  intro a b he
+  exact Prod.ext (hs (congrArg Prod.fst he)) (hs (congrArg Prod.snd he))
+
+private theorem neighbors_image (E : List (Nat × Nat)) (s : Nat → Nat)
+    (hs : Function.Injective s) (v : Nat) :
+    neighbors (E.map (mapEdge s)) (s v) = (neighbors E v).map s := by
+  induction E with
+  | nil => rfl
+  | cons e E ih =>
+    obtain ⟨i,j⟩ := e
+    have hi : s i = s v ↔ i = v := hs.eq_iff
+    have hj : s j = s v ↔ j = v := hs.eq_iff
+    simp only [neighbors, List.map_cons, List.filterMap_cons, mapEdge, beq_iff_eq,
+      Prod.fst, Prod.snd] at ih ⊢
+    by_cases h₁ : i = v <;> by_cases h₂ : j = v <;> simp [hi,hj,h₁,h₂,ih]
+
+private theorem insertEverywhere_map {α β : Type} (s : α → β) (a : α) (l : List α) :
+    insertEverywhere (s a) (l.map s) = (insertEverywhere a l).map (List.map s) := by
+  induction l with
+  | nil => rfl
+  | cons b l ih => simp [insertEverywhere, ih, List.map_map, Function.comp_def]
+
+private theorem perms_map {α β : Type} (s : α → β) (l : List α) :
+    perms (l.map s) = (perms l).map (List.map s) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp [perms, ih, insertEverywhere_map, List.map_flatMap, List.flatMap_map,
+    Function.comp_def]
+
+private theorem lookup_image (s : Nat → Nat) (hs : Function.Injective s) (l p : List Nat) (j : Nat) :
+    lookupAssoc ((l.map s).zip (p.map s)) (s j) = s (lookupAssoc (l.zip p) j) := by
+  induction l generalizing p with
+  | nil => rfl
+  | cons a l ih =>
+    cases p with
+    | nil => rfl
+    | cons b p =>
+      by_cases he : a = j <;> simp [lookupAssoc, hs.eq_iff, he, ih]
+
+private def pushRow (s r : Nat → Nat) (p : Nat → Nat) (j : Nat) : Nat :=
+  if s (r j) = j then s (p (r j)) else j
+
+private def pushTable (s r : Nat → Nat) (t : Nat → Nat → Nat) (i : Nat) : Nat → Nat :=
+  if s (r i) = i then pushRow s r (t (r i)) else id
+
+private theorem pushRow_apply (s r : Nat → Nat) (hr : Function.LeftInverse r s)
+    (p : Nat → Nat) (j : Nat) : pushRow s r p (s j) = s (p j) := by simp [pushRow, hr j]
+
+private theorem pushTable_apply (s r : Nat → Nat) (hr : Function.LeftInverse r s)
+    (t : Nat → Nat → Nat) (i j : Nat) :
+    pushTable s r t (s i) (s j) = s (t i j) := by
+  simp [pushTable, hr i, pushRow_apply s r hr]
+
+private theorem row_image (E : List (Nat × Nat)) (s r : Nat → Nat)
+    (hr : Function.LeftInverse r s) (v : Nat) :
+    rowChoices (E.map (mapEdge s)) (s v) = (rowChoices E v).map (pushRow s r) := by
+  unfold rowChoices
+  rw [neighbors_image E s hr.injective, perms_map]
+  simp only [List.map_map, Function.comp_def]
+  apply List.map_congr_left
+  intro p _
+  funext j
+  by_cases hj : s (r j) = j
+  · have he : lookupAssoc (((neighbors E v).map s).zip (p.map s)) j =
+        s (lookupAssoc ((neighbors E v).zip p) (r j)) := by
+      simpa only [hj] using lookup_image s hr.injective (neighbors E v) p (r j)
+    simp [he, pushRow, hj]
+  · rw [lookup_absent _ _ j, pushRow, if_neg hj]
+    intro hm
+    obtain ⟨a, ha, he⟩ := List.mem_map.mp hm
+    subst j
+    exact hj (by rw [hr a])
+
+private theorem pushTable_default (s r : Nat → Nat) : pushTable s r (fun _ => id) = fun _ => id := by
+  funext i j
+  by_cases hi : s (r i) = i <;> by_cases hj : s (r j) = j <;> simp [pushTable, pushRow, hi, hj]
+
+private theorem pushTable_update (s r : Nat → Nat) (hr : Function.LeftInverse r s)
+    (t : Nat → Nat → Nat) (v : Nat) (p : Nat → Nat) :
+    pushTable s r (addRow t v p) = addRow (pushTable s r t) (s v) (pushRow s r p) := by
+  funext i
+  by_cases hi : i = s v
+  · subst i
+    simp [pushTable, addRow, hr v]
+  · by_cases hj : s (r i) = i
+    · have hne : r i ≠ v := fun he => hi (hj.symm.trans (congrArg s he))
+      simp [pushTable, addRow, hi, hj, hne]
+    · simp [pushTable, addRow, hi, hj]
+
+private theorem tables_image (E : List (Nat × Nat)) (s r : Nat → Nat)
+    (hr : Function.LeftInverse r s) (vs : List Nat) :
+    tables (rowChoices (E.map (mapEdge s))) (fun _ => id) (vs.map s) =
+      (tables (rowChoices E) (fun _ => id) vs).map (pushTable s r) := by
+  induction vs with
+  | nil => simp [tables,pushTable_default]
+  | cons v vs ih =>
+    simp only [List.map_cons, tables, row_image E s r hr, ih, List.flatMap_map,
+      List.map_flatMap, List.map_map, Function.comp_def, pushTable_update s r hr]
+
+private theorem tableSum_image (E : List (Nat × Nat)) (s r : Nat → Nat)
+    (hr : Function.LeftInverse r s) (vs : List Nat) (x y : Nat → Int) :
+    tableSum (vs.map s) (E.map (mapEdge s)) x y =
+      tableSum vs E (fun v => x (s v)) (fun v => y (s v)) := by
+  unfold tableSum
+  rw [tables_image E s r hr]
+  simp only [List.map_map, Function.comp_def]
+  congr 1
+  apply List.map_congr_left
+  intro t _
+  congr 1
+  apply List.map_congr_left
+  intro e _
+  simp [weight, bracket, mapEdge, pushTable_apply s r hr]
+
+private theorem darts_image (E : List (Nat × Nat)) (s : Nat → Nat) :
+    darts (E.map (mapEdge s)) = (darts E).map (mapEdge s) := by
+  induction E with
+  | nil => rfl
+  | cons e E ih => simp [darts_cons, ih, mapEdge, Prod.swap]
+
+private theorem perm_subset {α : Type} {l m : List α} (h : l.Nodup)
+    (hs : l ⊆ m) (hlen : l.length = m.length) : l.Perm m := by
+  obtain ⟨l', hp, hl⟩ := h.subperm hs
+  exact hp.symm.trans (List.Perm.of_eq (hl.eq_of_length (hp.length_eq.trans hlen)))
+
+private def orientTo (E : List (Nat × Nat)) (e : Nat × Nat) : Nat × Nat :=
+  if E.contains e.swap then e.swap else e
+
+private theorem orientTo_perm (n : Nat) (E I : List (Nat × Nat)) (hI : isValidGraph n I)
+    (hd : (darts I).Perm (darts E)) (hl : I.length = E.length) :
+    (I.map (orientTo E)).Perm E := by
+  apply perm_subset _ _ (by simpa using hl)
+  · apply hI.1.map_on
+    intro e he f hf hEq
+    have hno : e.swap ≠ f := fun heq => (show e.swap ∉ I from hI.2.2 e he) (heq ▸ hf)
+    have hno' : e ≠ f.swap := fun heq => (show f.swap ∉ I from hI.2.2 f hf) (heq ▸ he)
+    by_cases h₁ : E.contains e.swap = true <;> by_cases h₂ : E.contains f.swap = true
+    · exact congrArg Prod.swap (by simpa only [orientTo, if_pos h₁, if_pos h₂] using hEq)
+    · exact (hno (by simpa only [orientTo, if_pos h₁, if_neg h₂] using hEq)).elim
+    · exact (hno' (by simpa only [orientTo, if_neg h₁, if_pos h₂] using hEq)).elim
+    · simpa only [orientTo, if_neg h₁, if_neg h₂] using hEq
+  · intro e he
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.mp he
+    obtain ⟨i,j⟩ := f
+    have hm := hd.mem_iff.mp ((dart_mem I i j).mpr (Or.inl hf))
+    rw [dart_mem] at hm
+    by_cases hf' : E.contains (j,i) = true
+    · simpa only [orientTo, Prod.swap_prod_mk, if_pos hf'] using List.contains_iff_mem.mp hf'
+    · simpa only [orientTo, Prod.swap_prod_mk, if_neg hf'] using hm.resolve_right (fun hn => hf' (List.contains_iff_mem.mpr hn))
+
+private theorem sign_product {α : Type} (l : List α) (p : α → Bool) :
+    (l.map (fun e => if p e then (-1 : Int) else 1)).prod = (-1 : Int) ^ (l.filter p).length := by
+  induction l with
+  | nil => rfl
+  | cons e l ih =>
+    by_cases hp : p e = true <;> simp [List.filter_cons, hp, ih, pow_succ']
+
+private theorem weight_orient (E I : List (Nat × Nat)) (x y : Nat → Int) (t : Nat → Nat → Nat) :
+    (I.map (weight x y t)).prod =
+      (-1 : Int) ^ (I.filter (fun e => E.contains e.swap)).length *
+        ((I.map (orientTo E)).map (weight x y t)).prod := by
+  rw [← sign_product, List.map_map, ← prod_mul]
+  congr 1
+  apply List.map_congr_left
+  intro e _
+  by_cases he : E.contains e.swap = true
+  · simp only [orientTo, Function.comp_apply, if_pos he, neg_one_mul, weight_rev, neg_neg]
+  · simp only [orientTo, Function.comp_apply, if_neg he, one_mul]
+
+theorem automorphism (n : Nat) (E : List (Nat × Nat)) (σ σInv : Nat → Nat)
+    (h : isValidGraph n E) (ha : isGraphAuto n E σ σInv) (x y : Nat → Int) :
+    spinorIGHom n E (fun v => x (σ v)) (fun v => y (σ v)) =
+      (-1 : Int) ^ reversedEdgesCount E σ * spinorIGHom n E x y := by
+  let s (v : Nat) := if v < n then σ v else v
+  let r (v : Nat) := if v < n then σInv v else v
+  let I := E.map (mapEdge s)
+  have hleft : Function.LeftInverse r s := by
+    intro v
+    by_cases hv : v < n
+    · obtain ⟨hσ, _, hr, _⟩ := ha.1 v hv
+      simp [r,s,hv,hσ,hr]
+    · simp [r,s,hv]
+  have hs (v : Nat) (hv : v < n) : s v = σ v := if_pos hv
+  have hV : ((List.range n).map s).Perm (List.range n) := by
+    apply perm_subset (List.nodup_range.map hleft.injective) _ (by simp)
+    intro v hv
+    obtain ⟨a, ha', rfl⟩ := List.mem_map.mp hv
+    have hb := List.mem_range.mp ha'
+    exact List.mem_range.mpr (hs a hb ▸ (ha.1 a hb).1)
+  have hd : (darts I).Perm (darts E) := by
+    rw [show darts I = (darts E).map (mapEdge s) from darts_image E s]
+    apply perm_subset ((darts_nodup n E h).map (mapEdge_inj s hleft.injective)) _ (by simp)
+    intro e he
+    obtain ⟨⟨i,j⟩, hm, rfl⟩ := List.mem_map.mp he
+    rw [dart_mem] at hm
+    have hi : i < n := hm.elim (fun hm => (h.2.1 _ hm).1) (fun hm => (h.2.1 _ hm).2.1)
+    have hj : j < n := hm.elim (fun hm => (h.2.1 _ hm).2.1) (fun hm => (h.2.1 _ hm).1)
+    change (s i,s j) ∈ darts E
+    rw [dart_mem, hs i hi, hs j hj]
+    exact (ha.2 i j hi hj).mp hm
+  have hI : isValidGraph n I := by
+    apply valid_of_darts n I (hd.nodup_iff.mpr (darts_nodup n E h))
+    intro e he
+    obtain ⟨⟨i,j⟩, hm, rfl⟩ := List.mem_map.mp he
+    obtain ⟨hi,hj,_⟩ := h.2.1 (i,j) hm
+    change s i < n ∧ s j < n
+    rw [hs i hi, hs j hj]
+    exact ⟨(ha.1 i hi).1, (ha.1 j hj).1⟩
+  have hE : (I.map (orientTo E)).Perm E := orientTo_perm n E I hI hd (by simp [I])
+  have ht : (tables (rowChoices I) (fun _ => id) ((List.range n).map s)).Perm
+      (tables (rowChoices E) (fun _ => id) (List.range n)) := by
+    apply tables_perm _ _ _ _ _ hV (List.nodup_range.map hleft.injective)
+    · intro v _
+      exact row_nodup _ (neighbors_nodup n I hI v)
+    · intro v _
+      apply row_perm _ (neighbors_nodup n I hI v)
+      rw [neighbors_eq I v (fun e he => (hI.2.1 e he).2.2),
+        neighbors_eq E v (fun e he => (h.2.1 e he).2.2)]
+      exact (hd.filter _).map _
+  have hcount : (I.filter (fun e => E.contains e.swap)).length = reversedEdgesCount E σ := by
+    unfold I reversedEdgesCount
+    rw [List.filter_map, List.length_map]
+    congr 1
+    apply List.filter_congr
+    rintro ⟨i,j⟩ he
+    obtain ⟨hi,hj,_⟩ := h.2.1 (i,j) he
+    simp [Function.comp_def,mapEdge,hs i hi,hs j hj]
+  have hweight (t : Nat → Nat → Nat) :
+      (I.map (weight x y t)).prod =
+        (-1 : Int) ^ reversedEdgesCount E σ * (E.map (weight x y t)).prod := by
+    rw [weight_orient E I, hcount, (hE.map (weight x y t)).prod_eq]
+  have hcoords :
+      tableSum (List.range n) E (fun v => x (σ v)) (fun v => y (σ v)) =
+        tableSum (List.range n) E (fun v => x (s v)) (fun v => y (s v)) := by
+    unfold tableSum
+    congr 1
+    apply List.map_congr_left
+    intro t hm
+    have hv v (hb : v < n) := (table_mem _ _ _ List.nodup_range t).mp hm |>.1 v (List.mem_range.mpr hb)
+    have hval (i j : Nat) (hi : i < n) (hj : j ∈ neighbors E i) : t i j < n := by
+      have hp := ((row_mem _ (neighbors_nodup n E h i) (t i)).mp (hv i hi)).1
+      have hmem := hp.mem_iff.mp (List.mem_map_of_mem hj)
+      rcases (neighbors_mem n E h i (t i j)).mp hmem with hh | hh
+      · exact (h.2.1 _ hh).2.1
+      · exact (h.2.1 _ hh).1
+    congr 1
+    apply List.map_congr_left
+    rintro ⟨i,j⟩ he
+    obtain ⟨hi,hj,_⟩ := h.2.1 (i,j) he
+    simp [weight, bracket, hs _ (hval i j hi ((neighbors_mem n E h i j).mpr (Or.inl he))),
+      hs _ (hval j i hj ((neighbors_mem n E h j i).mpr (Or.inr he)))]
+  rw [spinor_table n E h, spinor_table n E h, hcoords, ← tableSum_image E s r hleft]
+  unfold tableSum
+  rw [(ht.map (fun t => (I.map (weight x y t)).prod)).sum_eq, ← List.sum_map_mul_left]
+  congr 1
+  exact List.map_congr_left (fun t _ => hweight t)
+
+private def mergeRows {α : Type} (vs : List Nat) (t u : Nat → α) (v : Nat) : α :=
+  if v ∈ vs then t v else u v
+
+private theorem tables_append {α : Type} (D : Nat → List α) (d : Nat → α)
+    (vs ws : List Nat) :
+    tables D d (vs ++ ws) = (tables D d vs).flatMap fun t =>
+      (tables D d ws).map (mergeRows vs t) := by
+  induction vs with
+  | nil => simp [tables, mergeRows, show mergeRows [] d = id from by funext t v; simp [mergeRows]]
+  | cons v vs ih =>
+    simp only [List.cons_append, tables, ih, List.flatMap_assoc, List.flatMap_map, List.map_flatMap,
+      List.map_map, Function.comp_def]
+    congr 1
+    funext p
+    congr 1
+    funext t
+    congr 1
+    funext u a
+    by_cases ha : a = v <;> simp [mergeRows, addRow, ha]
+
+private theorem tables_congr_on {α : Type} (D D' : Nat → List α) (d : Nat → α)
+    (vs : List Nat) (h : ∀ v ∈ vs, D v = D' v) :
+    tables D d vs = tables D' d vs := by
+  induction vs with
+  | nil => rfl
+  | cons v vs ih => rw [tables, tables, h v (by simp), ih (fun u hu => h u (List.mem_cons_of_mem _ hu))]
+
+private theorem no_neighbors (E : List (Nat × Nat)) (v : Nat)
+    (h : ∀ e ∈ E, e.1 ≠ v ∧ e.2 ≠ v) : neighbors E v = [] := by
+  induction E with
+  | nil => rfl
+  | cons e E ih =>
+    have he := h e (List.mem_cons_self)
+    simp only [neighbors, List.filterMap_cons, beq_iff_eq, if_neg he.1, if_neg he.2] at ih ⊢
+    exact ih (fun e he => h e (List.mem_cons_of_mem _ he))
+
+theorem union (n m : Nat) (E F : List (Nat × Nat)) (hE : isValidGraph n E)
+    (hF : isValidGraph m F) (x y : Nat → Int) :
+    spinorIGHom (n+m) (disjointUnionEdges n E F) x y =
+      spinorIGHom n E x y * spinorIGHom m F (fun v => x (v+n)) (fun v => y (v+n)) := by
+  let s (v : Nat) := v+n
+  let r (v : Nat) := v-n
+  have hs : Function.LeftInverse r s := fun v => by simp [r,s]
+  let I := F.map (mapEdge s)
+  let K := E ++ I
+  have hEl (e : Nat × Nat) (he : e ∈ darts E) : e.1 < n ∧ e.2 < n := by
+    obtain ⟨i,j⟩ := e
+    rcases (dart_mem E i j).mp he with he | he
+    · exact ⟨(hE.2.1 _ he).1,(hE.2.1 _ he).2.1⟩
+    · exact ⟨(hE.2.1 _ he).2.1,(hE.2.1 _ he).1⟩
+  have hIl (e : Nat × Nat) (he : e ∈ darts I) : n ≤ e.1 ∧ n ≤ e.2 := by
+    rw [show darts I = (darts F).map (mapEdge s) from darts_image F s] at he
+    obtain ⟨⟨i,j⟩,_,rfl⟩ := List.mem_map.mp he
+    change n ≤ i+n ∧ n ≤ j+n
+    omega
+  have hK : isValidGraph (n+m) K := by
+    apply valid_of_darts
+    · rw [show darts K = darts E ++ darts I from darts_append E I, List.nodup_append]
+      refine ⟨darts_nodup n E hE, ?_, ?_⟩
+      · rw [show darts I = (darts F).map (mapEdge s) from darts_image F s]
+        exact (darts_nodup m F hF).map (mapEdge_inj s hs.injective)
+      · rintro a ha b hb rfl
+        have he := (hEl a ha).1
+        have hi := (hIl a hb).1
+        omega
+    · intro e he
+      rcases List.mem_append.mp he with he | he
+      · obtain ⟨h₁,h₂,_⟩ := hE.2.1 e he
+        omega
+      · obtain ⟨⟨i,j⟩,hf,rfl⟩ := List.mem_map.mp he
+        obtain ⟨hi,hj,_⟩ := hF.2.1 (i,j) hf
+        change i+n < n+m ∧ j+n < n+m
+        omega
+  let V := List.range n
+  let W := (List.range m).map s
+  have hVW : List.range (n+m) = V ++ W := by
+    rw [List.range_add]
+    simp [V,W,s,Nat.add_comm]
+  have hW (v : Nat) (hv : v ∈ W) : n ≤ v := by
+    obtain ⟨u,_,rfl⟩ := List.mem_map.mp hv
+    dsimp [s]
+    omega
+  have nV (v : Nat) (hv : v ∈ V) : neighbors K v = neighbors E v := by
+    have hv' := List.mem_range.mp hv
+    have hn : neighbors I v = [] := by
+      apply no_neighbors
+      intro e he
+      have hd : e ∈ darts I := (dart_mem I e.1 e.2).mpr (Or.inl he)
+      obtain ⟨h₁,h₂⟩ := hIl e hd
+      omega
+    change neighbors (E ++ I) v = _
+    rw [show neighbors (E ++ I) v = neighbors E v ++ neighbors I v from List.filterMap_append]
+    rw [hn, List.append_nil]
+  have nW (v : Nat) (hv : v ∈ W) : neighbors K v = neighbors I v := by
+    have hv' := hW v hv
+    have hn : neighbors E v = [] := by
+      apply no_neighbors
+      intro e he
+      have hd : e ∈ darts E := (dart_mem E e.1 e.2).mpr (Or.inl he)
+      obtain ⟨h₁,h₂⟩ := hEl e hd
+      omega
+    change neighbors (E ++ I) v = _
+    rw [show neighbors (E ++ I) v = neighbors E v ++ neighbors I v from List.filterMap_append]
+    rw [hn, List.nil_append]
+  change spinorIGHom (n+m) K x y = _
+  rw [spinor_table (n+m) K hK, spinor_table n E hE, spinor_table m F hF,
+    ← tableSum_image F s r hs, hVW]
+  unfold tableSum
+  rw [tables_append, tables_congr_on (rowChoices K) (rowChoices E) _ V
+      (fun v hv => by simp only [rowChoices, nV v hv]),
+    tables_congr_on (rowChoices K) (rowChoices I) _ W
+      (fun v hv => by simp only [rowChoices, nW v hv]),
+    sum_flat, ← List.sum_map_mul_right]
+  congr 1
+  apply List.map_congr_left
+  intro t _
+  rw [← List.sum_map_mul_left]
+  congr 1
+  simp only [List.map_map, Function.comp_def]
+  apply List.map_congr_left
+  intro u _
+  have h₁ : (E.map (weight x y (mergeRows V t u))).prod = (E.map (weight x y t)).prod := by
+    congr 1
+    apply List.map_congr_left
+    intro a ha
+    obtain ⟨h₁,h₂,_⟩ := hE.2.1 a ha
+    simp [weight, mergeRows, V, h₁,h₂]
+  have h₂ : (I.map (weight x y (mergeRows V t u))).prod = (I.map (weight x y u)).prod := by
+    congr 1
+    apply List.map_congr_left
+    intro a ha
+    have hd : a ∈ darts I := (dart_mem I a.1 a.2).mpr (Or.inl ha)
+    obtain ⟨h₁,h₂⟩ := hIl a hd
+    simp [weight, mergeRows, V, Nat.not_lt.mpr h₁, Nat.not_lt.mpr h₂]
+  change ((E ++ I).map (weight x y (mergeRows V t u))).prod = _
+  rw [List.map_append, List.prod_append, h₁, h₂]
+  simp only [I, List.map_map, Function.comp_def]
+
+
+end GraphProof382335H3
+end OMA
 
 theorem OMA.solution : OMA.R_mo_382335_R1.H3 :=
-  ⟨OMA.Proof_mo_382335_R1_H3.spinorIGHom_auto,
-   OMA.Proof_mo_382335_R1_H3.spinorIGHom_disjointUnion⟩
+  ⟨fun n E σ σInv h ha x y => OMA.GraphProof382335H3.automorphism n E σ σInv h ha x y,
+   fun n m E F hE hF x y => OMA.GraphProof382335H3.union n m E F hE hF x y⟩

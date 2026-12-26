@@ -25,15 +25,11 @@ theorem OMA.solution : OMA.R_wp_monomial_conjecture_on_noetherian_local_rings_R1
     · intro hmem
       set a : R := x 0
       have hprod : (∏ i : Fin 1, x i) = a := Fin.prod_univ_one x
-      have hrange_x : Set.range x = {a} := by
+      have rangeFin1 (f : Fin 1 → R) : Set.range f = {f 0} := by
         ext y
         simp only [Set.mem_range, Set.mem_singleton_iff]
         exact ⟨fun ⟨i, hi⟩ => by rw [Fin.eq_zero i] at hi; exact hi.symm, fun h => ⟨0, h.symm⟩⟩
-      have hrange_pow : Set.range (fun i : Fin 1 => x i ^ (t + 1)) = {a ^ (t + 1)} := by
-        ext y
-        simp only [Set.mem_range, Set.mem_singleton_iff]
-        exact ⟨fun ⟨i, hi⟩ => by rw [Fin.eq_zero i] at hi; exact hi.symm, fun h => ⟨0, h.symm⟩⟩
-      rw [hprod, hrange_pow, Ideal.mem_span_singleton] at hmem
+      rw [hprod, rangeFin1, Ideal.mem_span_singleton] at hmem
       obtain ⟨r, hr⟩ := hmem
       have ha_mem : a ∈ maximalIdeal R := by
         rw [← hx]
@@ -53,9 +49,9 @@ theorem OMA.solution : OMA.R_wp_monomial_conjecture_on_noetherian_local_rings_R1
         obtain ⟨u, hu_eq⟩ := hu
         rw [← hu_eq] at hzero
         calc a ^ t = a ^ t * (u : R) * (u⁻¹ : Rˣ) := by
-              rw [mul_assoc, Units.mul_inv, mul_one]
-          _ = 0 * (u⁻¹ : Rˣ) := by rw [hzero]
-          _ = 0 := zero_mul _
+                rw [mul_assoc, Units.mul_inv, mul_one]
+            _ = 0 * (u⁻¹ : Rˣ) := by rw [hzero]
+            _ = 0 := zero_mul _
       have hP_eq : ∀ P : PrimeSpectrum R,
           P = ⟨maximalIdeal R, (IsLocalRing.maximalIdeal.isMaximal R).isPrime⟩ := by
         intro P
@@ -65,17 +61,15 @@ theorem OMA.solution : OMA.R_wp_monomial_conjecture_on_noetherian_local_rings_R1
           exact IsLocalRing.le_maximalIdeal P.isPrime.ne_top hy
         · intro hy
           dsimp only at hy
-          rw [← hx, hrange_x, Ideal.mem_radical_iff] at hy
+          rw [← hx, rangeFin1, Ideal.mem_radical_iff] at hy
           obtain ⟨m, hm⟩ := hy
           rw [Ideal.mem_span_singleton] at hm
           obtain ⟨s, hs⟩ := hm
           have hpow0 : y ^ (m * t) = 0 := by
             rw [pow_mul, hs, mul_pow, hat0, zero_mul]
           exact P.isPrime.mem_of_pow_mem (m * t) (hpow0.symm ▸ P.asIdeal.zero_mem)
-      have hsub : Subsingleton (PrimeSpectrum R) :=
+      letI : Subsingleton (PrimeSpectrum R) :=
         ⟨fun P Q => (hP_eq P).trans (hP_eq Q).symm⟩
-      have hne : Nonempty (PrimeSpectrum R) :=
-        ⟨⟨maximalIdeal R, (IsLocalRing.maximalIdeal.isMaximal R).isPrime⟩⟩
       have hdim0 : ringKrullDim R = 0 := Order.krullDim_eq_zero
       rw [hdim0] at hd
       norm_num at hd

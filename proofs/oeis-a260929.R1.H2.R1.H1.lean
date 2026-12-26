@@ -6,12 +6,11 @@ theorem OMA.solution : OMA.R_oeis_a260929_R1_H2_R1.H1 := by
   haveI := Fact.mk hp
   generalize t * (t + 1) / 2 = T at ht ⊢
   have h2 : (2 : ZMod p) ≠ 0 := by
-    have : ((2 : ℕ) : ZMod p) ≠ 0 := by
-      rw [Ne, ZMod.natCast_eq_zero_iff]
-      intro h
-      have := Nat.le_of_dvd (by norm_num) h
-      omega
-    simpa using this
+    change ((2 : ℕ) : ZMod p) ≠ 0
+    rw [Ne, ZMod.natCast_eq_zero_iff]
+    intro h
+    have := Nat.le_of_dvd (by norm_num) h
+    omega
   constructor
   · rintro ⟨k, hk0, hk⟩
     have hx : ((k.val : ℕ) : ZMod p) ≠ 0 := by
@@ -25,17 +24,18 @@ theorem OMA.solution : OMA.R_oeis_a260929_R1_H2_R1.H1 := by
       rw [ZMod.natCast_mod, Nat.cast_add, ZMod.natCast_zmod_val] at h1
       exact h1
     refine ⟨((k.val : ℕ) : ZMod p) - ((k.val : ℕ) : ZMod p)⁻¹, ?_⟩
-    have hm := mul_inv_cancel₀ hx
     rw [← hsum]
-    linear_combination (-4) * hm
+    linear_combination (-4) * mul_inv_cancel₀ hx
   · rintro ⟨a, ha⟩
-    obtain ⟨x, hxdef⟩ : ∃ x : ZMod p, x = ((T : ZMod p) + a) / 2 := ⟨_, rfl⟩
-    obtain ⟨y, hydef⟩ : ∃ y : ZMod p, y = ((T : ZMod p) - a) / 2 := ⟨_, rfl⟩
+    let x : ZMod p := ((T : ZMod p) + a) / 2
+    let y : ZMod p := ((T : ZMod p) - a) / 2
     have hxy : x * y = 1 := by
-      rw [hxdef, hydef, div_mul_div_comm, div_eq_one_iff_eq (mul_ne_zero h2 h2)]
+      dsimp [x, y]
+      rw [div_mul_div_comm, div_eq_one_iff_eq (mul_ne_zero h2 h2)]
       linear_combination -ha
     have hsumxy : x + y = (T : ZMod p) := by
-      rw [hxdef, hydef, ← add_div, div_eq_iff h2]
+      dsimp [x, y]
+      rw [← add_div, div_eq_iff h2]
       ring
     have hx0 : x ≠ 0 := left_ne_zero_of_mul_eq_one hxy
     have hinv : x⁻¹ = y := inv_eq_of_mul_eq_one_right hxy

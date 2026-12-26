@@ -1,6 +1,4 @@
 import OMAReductions.R_oeis_a372707_R1_H1_R1
-import Mathlib.Tactic.ReduceModChar
-import Mathlib.Data.ZMod.Basic
 
 /-! `2 ^ 4700063497 ≡ 3 (mod 4700063497)`. The power is evaluated in `ZMod 4700063497` by
 `reduce_mod_char` (binary exponentiation with certified residues, `Mathlib.Tactic.NormNum.PowMod`),

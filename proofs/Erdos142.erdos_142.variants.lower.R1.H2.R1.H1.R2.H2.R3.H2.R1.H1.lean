@@ -21,13 +21,13 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R2_H2
     obtain ⟨a, d, hcard, heq⟩ := hAP
     have h0 : a ∈ t := by
       rw [heq]
-      exact ⟨0, by exact_mod_cast (by norm_num : (0 : ℕ) < 3), by simp⟩
+      exact ⟨0, by norm_num, by simp⟩
     have h1 : a + d ∈ t := by
       rw [heq]
-      exact ⟨1, by exact_mod_cast (by norm_num : (1 : ℕ) < 3), by simp⟩
+      exact ⟨1, by norm_num, by simp⟩
     have h2 : a + 2 * d ∈ t := by
       rw [heq]
-      exact ⟨2, by exact_mod_cast (by norm_num : (2 : ℕ) < 3), by simp⟩
+      exact ⟨2, by norm_num, by simp⟩
     have hd : d ≠ 0 := by
       rintro rfl
       have ht1 : t = {a} := by
@@ -37,7 +37,7 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R2_H2
         · rintro ⟨n, _, rfl⟩
           simp
         · intro hx
-          exact ⟨0, by exact_mod_cast (by norm_num : (0 : ℕ) < 3), by simpa using hx.symm⟩
+          exact ⟨0, by norm_num, by simpa using hx.symm⟩
       rw [ht1] at hcard
       simp at hcard
     obtain ⟨x, hx, hxa⟩ := Finset.mem_image.mp (Finset.mem_coe.mp (ht h0))

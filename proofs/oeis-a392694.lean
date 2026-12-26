@@ -1,5 +1,5 @@
 import OMAStatements.S_oeis_a392694
-import Mathlib
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/9c5522d70682033df4003d666a402ebddf9b933f/proofs/oeis-a392694.lean
 
 /-! Proof by a bijection through difference lists, then Euler's theorem. Write a weakly
 increasing list of parts `q₁ ≤ … ≤ q_k` with partial alternating sums `s_j = q_j - s_{j-1}`
@@ -66,21 +66,9 @@ lemma pas0_cons (a : ℕ) (R : List ℕ) :
 lemma pw_cons_iff (a : ℕ) (L : List ℤ) :
     ((0 : ℤ) :: (a : ℤ) :: L.map (· + (a : ℤ))).Pairwise (· ≤ ·) ↔
       ((0 : ℤ) :: L).Pairwise (· ≤ ·) := by
-  simp only [List.pairwise_cons, List.mem_cons, List.mem_map, List.pairwise_map,
-    add_le_add_iff_right]
-  have ha' : (0 : ℤ) ≤ a := by positivity
-  constructor
-  · rintro ⟨_, h1, h2⟩
-    refine ⟨fun y hy => ?_, h2⟩
-    have := h1 (y + a) ⟨y, hy, rfl⟩
-    linarith
-  · rintro ⟨h1, h2⟩
-    refine ⟨fun y hy => ?_, fun y hy => ?_, h2⟩
-    · rcases hy with rfl | ⟨z, hz, rfl⟩
-      · exact ha'
-      · have := h1 z hz; linarith
-    · obtain ⟨z, hz, rfl⟩ := hy
-      have := h1 z hz; linarith
+  simp only [List.pairwise_cons, List.forall_mem_cons, List.forall_mem_map,
+    List.pairwise_map, add_le_add_iff_right]
+  grind
 
 lemma cond_toQ : ∀ t : List ℕ, ((0 : ℤ) :: pas0 (toQ t)).Pairwise (· ≤ ·)
   | [] => by simp [toQ, pas0, pas0Aux]
@@ -91,22 +79,12 @@ lemma cond_toQ : ∀ t : List ℕ, ((0 : ℤ) :: pas0 (toQ t)).Pairwise (· ≤ 
 lemma toQ_sorted : ∀ t : List ℕ, (toQ t).Pairwise (· ≤ ·)
   | [] => List.Pairwise.nil
   | a :: t => by
-    rw [toQ, List.pairwise_cons, List.pairwise_map]
-    refine ⟨fun y hy => ?_, List.Pairwise.imp (fun h => by omega) (toQ_sorted t)⟩
-    obtain ⟨z, _, rfl⟩ := List.mem_map.mp hy
-    omega
+    simp [toQ, List.pairwise_map, toQ_sorted t]
+    intros; omega
 
 lemma toQ_pos (t : List ℕ) (ht : HeadPos t) : ∀ x ∈ toQ t, 0 < x := by
-  cases t with
-  | nil => simp [toQ]
-  | cons a t =>
-    intro x hx
-    have ha : 1 ≤ a := ht
-    rw [toQ, List.mem_cons] at hx
-    rcases hx with rfl | hx
-    · exact ha
-    · obtain ⟨z, _, rfl⟩ := List.mem_map.mp hx
-      omega
+  cases t <;> simp_all [HeadPos,toQ]
+  grind
 
 lemma toQ_inj : ∀ t u : List ℕ, toQ t = toQ u → t = u
   | [], [], _ => rfl
@@ -120,18 +98,8 @@ lemma toQ_inj : ∀ t u : List ℕ, toQ t = toQ u → t = u
 
 lemma ge_of_cond (a : ℕ) (rest : List ℕ) (hs : (a :: rest).Pairwise (· ≤ ·))
     (hc : ((0 : ℤ) :: pas0 (a :: rest)).Pairwise (· ≤ ·)) : ∀ x ∈ rest, 2 * a ≤ x := by
-  cases rest with
-  | nil => simp
-  | cons b r =>
-    have hc' : ((0 : ℤ) :: (a : ℤ) :: ((b : ℤ) - a) :: pas0Aux ((b : ℤ) - a) r).Pairwise (· ≤ ·) := by
-      simpa [pas0, pas0Aux] using hc
-    have hb : (a : ℤ) ≤ (b : ℤ) - a :=
-      (List.pairwise_cons.mp (List.pairwise_cons.mp hc').2).1 _ (List.mem_cons_self ..)
-    intro x hx
-    rcases List.mem_cons.mp hx with rfl | hx
-    · omega
-    · have := (List.pairwise_cons.mp (List.pairwise_cons.mp hs).2).1 x hx
-      omega
+  cases rest <;> simp [pas0,pas0Aux] at *
+  grind
 
 lemma toQ_surj : ∀ (n : ℕ) (q : List ℕ), q.length = n → q.Pairwise (· ≤ ·) →
     ((0 : ℤ) :: pas0 q).Pairwise (· ≤ ·) → ∃ t, toQ t = q
@@ -165,9 +133,16 @@ lemma toB_lt : ∀ (t : List ℕ), ∀ x ∈ toB t, x % 2 = 1 ∧ x < 2 * t.leng
     · simp only [List.length_cons]; omega
     · have := toB_lt t x hx; simp only [List.length_cons]; omega
 
-lemma top_mem (a : ℕ) (t : List ℕ) (ha : 1 ≤ a) : 2 * t.length + 1 ∈ toB (a :: t) := by
-  rw [toB, Multiset.mem_add, Multiset.mem_replicate]
-  exact Or.inl ⟨by omega, rfl⟩
+lemma len_le {t u : List ℕ} (ht : HeadPos t) (h : toB t = toB u) :
+    t.length ≤ u.length := by
+  cases t with
+  | nil => simp
+  | cons a t =>
+    have ha : 1 ≤ a := ht
+    have H : 2*t.length+1 ∈ toB u := by rw [←h]; simp [toB,Multiset.mem_replicate,show a≠0 by omega]
+    have := toB_lt u _ H
+    simp only [List.length_cons]
+    omega
 
 lemma toB_inj_len : ∀ t u : List ℕ, t.length = u.length → toB t = toB u → t = u
   | [], [], _, _ => rfl
@@ -179,39 +154,12 @@ lemma toB_inj_len : ∀ t u : List ℕ, t.length = u.length → toB t = toB u �
     have c := congrArg (Multiset.count (2 * u.length + 1)) h
     rw [hl] at h
     simp only [Multiset.count_add, hl, Multiset.count_replicate_self] at c
-    have z1 : Multiset.count (2 * u.length + 1) (toB t) = 0 :=
-      Multiset.count_eq_zero.mpr (fun hm => by have := toB_lt t _ hm; omega)
-    have z2 : Multiset.count (2 * u.length + 1) (toB u) = 0 :=
-      Multiset.count_eq_zero.mpr (fun hm => by have := toB_lt u _ hm; omega)
-    rw [z1, z2, add_zero, add_zero] at c
+    have z (s : List ℕ) (e : s.length = u.length) :
+        Multiset.count (2*u.length+1) (toB s) = 0 :=
+      Multiset.count_eq_zero.mpr (fun hm => by have := toB_lt s _ hm; omega)
+    rw [z t hl,z u rfl,add_zero,add_zero] at c
     subst c
     rw [toB_inj_len t u hl (add_left_cancel h)]
-
-lemma len_eq (t u : List ℕ) (ht : HeadPos t) (hu : HeadPos u) (h : toB t = toB u) :
-    t.length = u.length := by
-  cases t with
-  | nil =>
-    cases u with
-    | nil => rfl
-    | cons b u =>
-      have := top_mem b u hu
-      rw [← h] at this
-      simp [toB] at this
-  | cons a t =>
-    cases u with
-    | nil =>
-      have := top_mem a t ht
-      rw [h] at this
-      simp [toB] at this
-    | cons b u =>
-      have h1 := top_mem a t ht
-      have h2 := top_mem b u hu
-      rw [h] at h1
-      rw [← h] at h2
-      have := (toB_lt _ _ h1).2
-      have := (toB_lt _ _ h2).2
-      simp only [List.length_cons] at *
-      omega
 
 def fromB (M : Multiset ℕ) : ℕ → List ℕ
   | 0 => []
@@ -237,26 +185,13 @@ lemma toB_fromB (M : Multiset ℕ) (hM : ∀ x ∈ M, x % 2 = 1) :
     · rw [Multiset.count_eq_zero.mpr hy]
       split_ifs <;> omega
 
-lemma toB_dropWhile : ∀ L : List ℕ, toB (L.dropWhile (· = 0)) = toB L
-  | [] => rfl
-  | a :: L => by
-    rw [List.dropWhile_cons]
-    split_ifs with h
-    · simp only [decide_eq_true_eq] at h
-      subst h
-      rw [toB_dropWhile L]
-      simp [toB]
-    · rfl
-
-lemma headPos_dropWhile : ∀ L : List ℕ, HeadPos (L.dropWhile (· = 0))
-  | [] => trivial
-  | a :: L => by
-    rw [List.dropWhile_cons]
-    split_ifs with h
-    · exact headPos_dropWhile L
-    · simp only [decide_eq_true_eq] at h
-      show 1 ≤ a
-      omega
+lemma normalize (t : List ℕ) : ∃ s, HeadPos s ∧ toB s = toB t := by
+  induction t with
+  | nil => exact ⟨[], trivial, rfl⟩
+  | cons a t ih =>
+    cases a with
+    | zero => simpa [toB] using ih
+    | succ a => exact ⟨(a+1)::t, Nat.succ_pos a, rfl⟩
 
 /-! ### The bijections -/
 
@@ -311,17 +246,18 @@ lemma fB_bij : Function.Bijective (fB n) := by
     have h1 : toB x.1 = toB y.1 := by
       have := congrArg (fun z : B n => z.1.parts) hxy
       simpa [fB] using this
-    exact Subtype.ext (toB_inj_len _ _ (len_eq _ _ x.2.1 y.2.1 h1) h1)
+    exact Subtype.ext (toB_inj_len _ _ (le_antisymm (len_le x.2.1 h1) (len_le y.2.1 h1.symm)) h1)
   · rintro ⟨r, hodd⟩
     have hM : ∀ x ∈ r.parts, x % 2 = 1 := fun x hx =>
       Nat.odd_iff.mp (Nat.not_even_iff_odd.mp (hodd x hx))
-    have hB : toB ((fromB r.parts n).dropWhile (· = 0)) = r.parts := by
-      rw [toB_dropWhile, toB_fromB _ hM]
+    obtain ⟨t,hp,he⟩ := normalize (fromB r.parts n)
+    have hB : toB t = r.parts := by
+      rw [he, toB_fromB _ hM]
       refine Multiset.filter_eq_self.mpr fun x hx => ?_
       have := Nat.Partition.le_of_mem_parts hx
       have := r.parts_pos hx
       omega
-    refine ⟨⟨(fromB r.parts n).dropWhile (· = 0), headPos_dropWhile _, by rw [hB, r.parts_sum]⟩,
+    refine ⟨⟨t,hp, by rw [hB, r.parts_sum]⟩,
       Subtype.ext (Nat.Partition.ext ?_)⟩
     exact hB
 

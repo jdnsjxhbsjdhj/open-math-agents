@@ -12,4 +12,5 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R3_H2_R1_H3_R1.H1 := by
   have hn : n = i + p * c := by omega
   rw [hc, Nat.mul_div_cancel_left _ hp, Nat.pow_succ', Nat.mod_mul, hn,
     Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hip,
-    Nat.add_mul_div_left _ _ hp, Nat.div_eq_of_lt hip, Nat.zero_add, Nat.add_comm]
+    Nat.add_mul_div_left _ _ hp, Nat.div_eq_of_lt hip]
+  ac_rfl

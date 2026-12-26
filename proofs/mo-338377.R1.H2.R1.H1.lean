@@ -8,14 +8,12 @@ open Filter Topology
 
 theorem OMA.solution : OMA.R_mo_338377_R1_H2_R1.H1 := by
   unfold OMA.R_mo_338377_R1_H2_R1.H1
-  have hmono : StrictMono (Nat.nth Nat.Prime) := Nat.nth_strictMono Nat.infinite_setOf_prime
   have hp : Tendsto (fun i : ℕ => ((Nat.nth Nat.Prime i : ℕ) : ℝ)) atTop atTop :=
-    tendsto_natCast_atTop_atTop.comp hmono.tendsto_atTop
-  have hlog : Tendsto (fun i : ℕ => Real.log ((Nat.nth Nat.Prime i : ℕ) : ℝ)) atTop atTop :=
-    Real.tendsto_log_atTop.comp hp
-  have hg : Tendsto (fun i : ℕ => (Real.log 4 + 1) / Real.log ((Nat.nth Nat.Prime i : ℕ) : ℝ))
-      atTop (𝓝 0) :=
-    tendsto_const_nhds.div_atTop hlog
+    tendsto_natCast_atTop_atTop.comp
+      (Nat.nth_strictMono Nat.infinite_setOf_prime).tendsto_atTop
+  have hg : Tendsto (fun i : ℕ => (Real.log 4 + 1) /
+      Real.log ((Nat.nth Nat.Prime i : ℕ) : ℝ)) atTop (𝓝 0) :=
+    tendsto_const_nhds.div_atTop (Real.tendsto_log_atTop.comp hp)
   have hev := hp.eventually (Chebyshev.eventually_primeCounting_le (ε := 1) one_pos)
   have hgt := hp.eventually (eventually_gt_atTop (1 : ℝ))
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hg ?_ ?_

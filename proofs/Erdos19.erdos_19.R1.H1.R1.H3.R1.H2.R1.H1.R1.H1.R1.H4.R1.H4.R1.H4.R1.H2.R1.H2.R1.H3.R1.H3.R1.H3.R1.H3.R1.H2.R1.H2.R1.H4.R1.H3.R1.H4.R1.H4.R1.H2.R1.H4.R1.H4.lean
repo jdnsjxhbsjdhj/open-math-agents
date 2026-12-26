@@ -1,0 +1,194 @@
+import OMAReductions.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1_H4_R1
+
+/-! Split a Case 5 certificate group by its known outside mask pairs. -/
+
+namespace E19Case5FourthFallback40
+
+private noncomputable def Need : (Nat × Nat × Nat) → Prop :=
+  Classical.choose OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec
+
+private def H1 : Prop := ∀ key ∈ [(25, 5, 9)], Need key
+
+private def H2 : Prop := ∀ key ∈ [(25, 10, 10)], Need key
+
+private def H3 : Prop := ∀ key ∈ [(25, 5, 12), (25, 5, 24)], Need key
+
+private def H4 : Prop := ∀ key ∈ [(35, 9, 10), (25, 10, 20), (35, 5, 18)], Need key
+
+private theorem main : H1 → H2 → H3 → H4 → OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1_H4_R1.H4 := by
+  intro h1 h2 h3 h4 key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact h1 (25, 5, 9) (by decide)
+  · exact h2 (25, 10, 10) (by decide)
+  · exact h3 (25, 5, 12) (by decide)
+  · exact h4 (35, 9, 10) (by decide)
+  · exact h4 (25, 10, 20) (by decide)
+  · exact h4 (35, 5, 18) (by decide)
+  · exact h3 (25, 5, 24) (by decide)
+
+end E19Case5FourthFallback40
+
+namespace E19Case5FourthFallback41
+
+/-! Verify one set of Case 5 outside-mask pairs. -/
+
+private def codes25_5_9 : List (Nat × Nat) := [
+  (64,0x3466ccd19b334e698d99b30bc18c2f0580c451c2a8510a21782c0600be1602e85e0ba148320640bc14c298630b0184308620c2154288510a614c2f0550a2160288510c01442885f0a21602e8510a2178288510ba14429051),
+  (64,0x3466d0d61ac3466d4d81b5358724d81ac36a6d4d61ac3466d0d61ac3466ccd61ac3666b4d99b336e6d8db1b736c6d8db1a3346698d31a334668cda1a234668cd19a634668cda9a2344698d11a634468cda1b334668cd31a3),
+  (64,0x3726e4dc9a63726e4da9a2344698d11a63446dcd89b13626b4d69b135a6b0d19b03586b0d61a335e6b0d61a33466c0d81a33466e0d11ac3446c0d61ac3586b0d61ac36e6dcd89b136c6b4d89b135a6b4d61a33606b0d19ac),
+  (64,0x3626b4d69b13626b4d69ad3586e4d81ac3586b0dc9cb3586b0d49a93626c4dd1ad3626c4d69ad3586e4d81ac3726b0dc9b43586b0dc9b53606d4d49a936c6e8dd1b63746e8db1ba3746e8e51b9372698d31b93726e4da1a2),
+  (64,0x3626c4d69ad3586b0d19a33606c0d1a4247e6b0d61a33466b4d69a3484908d99b33306a0d41a83786a0dd1ba3746a0d41a83746e8e79ba330738d89b136c6c4d89ad3626c4d69ad35a6b0e69b03586b0d49a93626c4e61b1),
+  (64,0x3506e8dd1ad35a6c4d89ad35a6b0d61b93726c0d81b936a6b4d823f3626c4d69ad3586b0d19a33606c0d1a4247e6b0d61a33466b4d69a3484908d99b33506e8dd1ad35a6c4d89ad35a6b0d61b93726c0d81b936a6b4d823f),
+  (64,0x3608fcd69ac360908d61ac35a908d99ad3626c4d69ac3726e4d81b935a6c11f9b13626b4d69ac35868cd19b036068d2123f3586b0d19a335a6b4d1a424b86cd2e1ba35a6b4d61b036a6b4d823f35a6b0d82423586b0d6a42),
+  (64,0x644c5d8bb1662aa6530a994ca97d30a5f4e8a6532a5f4e09712e25f4e09bd472994c2a3d4ca6a4be9c92fa614be9d147a995329a92fa654e49c92fa5f4e49c13825c4b89712e25f4be9713825c4de970d69ad3586c1381ad),
+  (64,0x28e154288510bc1603005f0b01742f05d0a4c8d8ab23632c95e7b15634c5d91b19634c5d91322634c5d8b32664cc559231562ac958cb19632c658ab1a62ec918ab2362ac698cb19632c698d31962ec5d91322644c558d315),
+  (64,0x4846ccd69ad3586c0da9ad3608fcd69ac360908d61ac35a908d99ad35a6c4d89ad35a6b0d61b93726c0d81b936a6b4d823f3626c4d69ad3586b0d19a33606c0d1a4247e6b0d61a33466b4d69a3484908d99b30c61782c062),
+  (64,0x4846ccd985e0c61782c0620aa1442885e0b01802f8580ba1782e85262ac8d8cb2579ec558d317646c658d317644c898d31762c9854ca654be9852fa745329952fa704b89712fa704de6b0d82703608fcd61b04846b0d61ad),
+  (64,0x35a6b0d82423586b0d6a423666e8d69ad3586c0d69b047e6b4d61b04846b0d61ad4846ccd41ba3746b4d69b13626b4d69ac3586e4d81b035a6c11f9b13626b4d69ac35868cd19b036068d2123f3586b0d19a335a6b4d1a42),
+  (64,0x35a904d81ad3608fcd6a4136090920a4235a90a230550a21460e8580c017c2c05d0c01742932362ac8d8cb2562ac698bb23632c698bb22644c698bb165329854ca614bea6532a5f4b89712fa704de6b4d69ac3606b4d823f),
+  (33,0x463634c5e31bcd634c5e313c8634c5e30a6a4be9aa29a5f4b89712faba4de6c11fa4136090920a5c35a909379ad)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked25_5_9 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec (25, 5, 9)).mpr
+    (E19Case5Ordered.W025.verifyStream 5 9 codes25_5_9 (by decide +kernel))
+
+private theorem checked : E19Case5FourthFallback40.H1 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  subst key
+  exact checked25_5_9
+
+end E19Case5FourthFallback41
+
+namespace E19Case5FourthFallback42
+
+/-! Verify one set of Case 5 outside-mask pairs. -/
+
+private def codes25_10_10 : List (Nat × Nat) := [
+  (64,0x1f23d87b0f61f03d87b8f61d83d4798f31e63b0780ec1de3b07a0f01e63cc798ec1e03cc798f31dc3b0790ec1d83b07603506a3c41a8ef06a3b0760ec1e03b0778ec1e03c0760f01d83bc760ee1d83b4760ec1d83b0758eb),
+  (64,0x1e63e87e0fc1f80d48003506a0d4800352000d47f0fc1f43f07f0fc1f83f47e9012000d48003506a3e01a8f706a4001a8f71f43f0798f31e63fc7d0fc1fc3f07e0fb1f43d07e8f31e63cc7d8fb1e43e87e0f31e63ec7d0f2),
+  (64,0x1e63e87e0fe1f80d47f0fa1ec3d8798ec1e03b0760f31d83b0760ec20a414229052061148184508a4102290208a40c2290206a3e01a83506a3e01a8f706a3cc799012003d8800f61f03d87b8f62003d87b8f61f43f0798f3),
+  (64,0x302914c09813027d0c0a45302604c0a4e302644c0a4d332664cc9f448a914eea16334774ee9dd49c668ee9dd4a093d22a4548a775272453ba8510a1dd302604ee9dd3ba604c098330660cc0981334414228351ec4007b0f6),
+  (64,0x3ba604c09dd3ba60cee9dd4e660cee9dd30660cc1983302668cd99b3e8604c09813e860522981302604cc9993e89152299a3ba7752719a3ba77522a453ba939229dd428604c09dd3ba774c199b3367a0cd9f43e88d4c0a17),
+  (64,0x4dc96d332664dc9b931a5a4b4aa12d2734e69652ca594cc9692d2594b2604ee99a428774c19813026052d18148a604ee9dd3ba604c09833069792f1f448a914cd1dd3ba998cd1dd3ba9990a24548a9d4eea6648a77533275),
+  (64,0x732e5dcbb9972ee61cd39a72ce65cb39872ce59cb396732e59cc39672ee5dcb39672ce554aa5a4d69b92d2594c698d4aaa84c698d542a84b49692d25e4b496948a5a4b49692d25e4bc9ad35a5e4bc9ad48a6e4dc9993726e),
+  (64,0x49c914eea14428774c09813ba774c19dd3bafd0c19dd3ba60cc19833060d47b1001ec3d8798fa1f83f87e0fb06a3f87d0f61ec3cc760f01d83b0770ec1e63b0760ec7e03b07639772ce6dcdb9b72ee5dcbb9972ee61cbb99),
+  (64,0x1d9024760ec1d8e5dcb39672ce59cb25a4b29ad3725a4b296539a59500774cd2143ba60cc09dd334850ee983302604c09f4302914c09dd3ba774c098130660ccc9993e89152299a3ba7752719a3ba7750a21448a9150a1dd),
+  (64,0x48a604c0981302664fa1f448a664fa24548a668eea4e334774eea4548a939229dd30285cc0a45302776071833ba774ee98130260cc19052061141a8f62003d87b0f31f83f87e0351fc3d87c0f61ec3cc760f01d83b0798ec),
+  (64,0x6a3f87b8f820440879c311e03c0780ee1dc3cc770eb8123ac75bf01d63ae04b9b72ee5dcb39772ca552d26b4b4964c09dd3e8668c09dd30660cee9dd3e8604fa19a30260ccd9f43e87d0cd9f43e88d4c0981302604fa181),
+  (33,0x4738e51ca38c708de9692ca594b2a00c198330696540181307124cd18130660cc1c5089e0d47b9008643cc7e0fc)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked25_10_10 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec (25, 10, 10)).mpr
+    (E19Case5Ordered.W025.verifyStream 10 10 codes25_10_10 (by decide +kernel))
+
+private theorem checked : E19Case5FourthFallback40.H2 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  subst key
+  exact checked25_10_10
+
+end E19Case5FourthFallback42
+
+namespace E19Case5FourthFallback43
+
+/-! Verify one set of Case 5 outside-mask pairs. -/
+
+private def codes25_5_12 : List (Nat × Nat) := [
+  (64,0xc618c298530d014c2985e0d01642a0580b0164308610b0160309560c21842a0610c21943506c0d614c2986a0d41442c0510a2180288510be1442c0670b616c2d8530a61a82c0630c614c2c8540b0164308610a614428851),
+  (64,0x374720dc9b934c698dc9b93726d0d11b93726e4d31a23726e4e19a2344688d31a234c688d89b135a6b0d61ac35868cd19b036068cd61a23606b0d61ac0b616ca41482a216c2d85e0ee14c2986a0d4160298530d41a82c058),
+  (64,0x3746c4d89ad35a6c4d89ad35a6b4d61ac3626c4d69ad3626c4d69ad35a6b0d61ac3586a4d49b1390720d89c835a6c4e41ad35a6b4d61b93606b0d61ac3726d0d61ac3726e4d81b03526a4e21c8390710e41c8374710e41c8),
+  (64,0x3586e4dc9ba35a6b4d69ac3606c0dd2413446c0e29ba35a6b4d89c835a6b4d69ac3586e4dc9b03606c0dd2413446c0e29ba35a6b4d89c835a6b4d69ac3586e4dc9b03606c0dd2413446c0d41c538a6a0e29c5390720dd1c5),
+  (64,0xd41b0358530a61a8350510b0144288600a21442f8510b019d93315636c558cb20652c758cb19634c558db21652a6552a615329a932a5f4be9853a2614bea6530a994be9c8d69ad35a6b0d81b03866e9209a23608fcd69c8),
+  (64,0x3866e9209a23608fcd69ad362720d69ad35a6b0d61b93726c0d81b037270cdd2413446c11f8530a61a8350580a614c3506a0b0160318630a614c340530a6178340590a81602c0590c21842c0580c2558308610a818430865),
+  (64,0xd01502c0580c21602c0610a81843506c0a614c3506a0a2160288510c01442885f0a216033b15636c558cb20652cb98eb19632c698ba615329a932a5f4be9853a2614be9d0d61b036070d209a23608fcd69ad35a6b0d81b0),
+  (64,0x35a6c11f9c83746b4d69ad3586c0d81ba4826b4d81c5390720dd1ad35a6c4e41ad35a6b4d61ac3726c0d81b0374904d69b00b616ca41482a216c2d85e0ee14c2986a0d4160298530d41a82c0580c618c298530d014c2985e),
+  (53,0x1ad35a6b5209b0361109209ad3608fe0d41a0d4160318630c70602c06d0aa14428851646c998ab1b62ac659032963ac658ab1a532a9530a994d498530a5f35a6b4d69ac3606c0dd241)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked25_5_12 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec (25, 5, 12)).mpr
+    (E19Case5Ordered.W025.verifyStream 5 12 codes25_5_12 (by decide +kernel))
+
+private def codes25_5_24 : List (Nat × Nat) := [
+  (55,0x1a8e41ba0c8190a88770d41a99eaa53906e8e29c83906e8e21c5390720e41a8354714e41c838a720e41c5390720dd1b6388718db1c4388190321510ee1a82d85b0c816c2d8770ec1a43506a)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked25_5_24 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec (25, 5, 24)).mpr
+    (E19Case5Ordered.W025.verifyStream 5 24 codes25_5_24 (by decide +kernel))
+
+private theorem checked : E19Case5FourthFallback40.H3 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl
+  · exact checked25_5_12
+  · exact checked25_5_24
+
+end E19Case5FourthFallback43
+
+namespace E19Case5FourthFallback44
+
+/-! Verify one set of Case 5 outside-mask pairs. -/
+
+private def codes35_9_10 : List (Nat × Nat) := [
+  (64,0x4f2913c924e28d449850a4930a149249409b4aa6d3e9b4da6d3a8e4f2753a9d4e239368e472691c8e4726530984ba49248f4b2551e8f49a511e8f4923d269249245208f47a3d1e8e),
+  (64,0x4ea753a9e4ea766e9c4e23a6c8e4e2391c8e4f2753a924e2711c93472491c984923d1e9f49a4924924923d3c9e4f2711e8e9b2391e8e472391d364723d1c8f47a3d4aa552a753a9d),
+  (64,0x49a39249a4727d309247a3d3e934924924914827d248f47a793c9e4e23d1c964723d1d43472391c8e472591c8fa1a391e8f47d0a828f47d0682a59c27524924c285249249255269e),
+  (64,0x472391c8e4b2391e8e47a59388f47a3e83414924d3a8e4723d249047a391d414924930a149249249b4da793a9d4ea793a9d9ba71368e4da39368e4d2391c8e472793a9d4926d368e),
+  (64,0x50a49249850a4924924da6d3c9d4ea753c9d4ecdd389b4da39368e472393c9d4ea49369b49a3924984ba49249247a3d3e9349249249247a3d3ca44f2793ca44f265388f472591c8f),
+  (35,0x4dd377abcdd92d76bc25aef76bb50eeb42a127524934ea39248f4923d3c8e4e2953a9d4ece13a9d)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked35_9_10 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec (35, 9, 10)).mpr
+    (E19Case5Ordered.W035.verifyStream 9 10 codes35_9_10 (by decide +kernel))
+
+private def codes25_10_20 : List (Nat × Nat) := [
+  (64,0x30e66cc39873da7b50d9ed3da61ccc98730e61cc28452221148911108a43c2284506a0d48e83522e5d88790922043c8490f22e45c891112221148f11222243c2290f21e43c1a91d06a4241a91d06a4248b91721e43c8b917),
+  (64,0x6a43c8490f21243dd026130e8bcc383506a4741a9172ec43c8491021e4248791722ee81d03a5760e81d03a952a98531a63566acd309874c261cc398b30e61cc398745e61cc398b30e61cc398745e8bcc398b32e62cc3987),
+  (30,0x11783523a0d4558ab740e814a98730e61cc598730e61cc3a2f30e114888452244442290f08a1141a91d)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked25_10_20 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec (25, 10, 20)).mpr
+    (E19Case5Ordered.W025.verifyStream 10 20 codes25_10_20 (by decide +kernel))
+
+private def codes35_5_18 : List (Nat × Nat) := [
+  (64,0x8a4522f168a4509d141e4509d148a14c9d142c14e284e2993c9f178b10879161e45228402045229142994ca84e27450804e8a450b05329960a65321108843c1e15c783c2c1588053)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked35_5_18 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1.certificate_spec (35, 5, 18)).mpr
+    (E19Case5Ordered.W035.verifyStream 5 18 codes35_5_18 (by decide +kernel))
+
+private theorem checked : E19Case5FourthFallback40.H4 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl | rfl
+  · exact checked35_9_10
+  · exact checked25_10_20
+  · exact checked35_5_18
+
+end E19Case5FourthFallback44
+
+private theorem E19Case5FourthFallback40.checked : OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1_H4_R1.H4 := E19Case5FourthFallback40.main E19Case5FourthFallback41.checked E19Case5FourthFallback42.checked E19Case5FourthFallback43.checked E19Case5FourthFallback44.checked
+
+theorem OMA.solution : OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H2_R1_H4_R1.H4 := E19Case5FourthFallback40.checked

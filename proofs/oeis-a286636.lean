@@ -1,267 +1,206 @@
 import OMAStatements.S_oeis_a286636
-import Mathlib
 
-/-!
-OEIS A286636, assuming the stated conference matrix conjecture for the inclusion from right to left.
+/-! The four-square blocks, sign elimination, and square-factor cancellation
+follow the repository proof of the Bruck–Ryser theorem for projective planes. -/
 
-Right to left: if `k` is even and `k = x ^ 2 + y ^ 2 + 1` then `x ^ 2 + y ^ 2` is odd, hence
-`1 (mod 4)`, so `k % 4 = 2` and the conjecture gives the matrix.
+namespace OMA.S_oeis_a286636
 
-Left to right is the classical necessary condition (Belevitch, Raghavarao), proved as in the
-Bruck-Ryser-Chowla theorem. Let `w = k - 1` and `k = 4 t + 2`. From `A Aᵀ = w` the `k` linear forms
-`x ↦ (Aᵀ x)_i` satisfy `∑ (Aᵀ x)_i ^ 2 = w ∑ x_i ^ 2` over the rationals. Write
-`w = a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2` and substitute, in each of the `t` blocks of four variables,
-`x = H u / w` with `H` the matrix of the four-square identity: then `w ∑ x_i ^ 2` becomes
-`∑ u_i ^ 2` on these `4 t` variables. A variable `u_0` with coefficient one can be removed together
-with one form `L`: on a suitable hyperplane `u_0 = ℓ(rest)` one has `L = ± u_0`. After `4 t` such
-steps two linear forms in two variables remain with `M_0 ^ 2 + M_1 ^ 2 = w (z_0 ^ 2 + z_1 ^ 2)`, so
-`w` is a sum of two rational squares, hence of two integer squares (its primes `3 (mod 4)` occur to
-even powers).
--/
+open Matrix
+open scoped Classical
 
-namespace OMA.A286636
+/-- Left multiplication by a fixed quaternion on each block of four coordinates. -/
+private def fourMap (k : ℕ) (a b c d : ℚ) :
+    (Fin k × Fin 4 → ℚ) →ₗ[ℚ] (Fin k × Fin 4 → ℚ) where
+  toFun x p :=
+    let v := fun j ↦ x (p.1, j)
+    ![a * v 0 - b * v 1 - c * v 2 - d * v 3,
+      a * v 1 + b * v 0 + c * v 3 - d * v 2,
+      a * v 2 - b * v 3 + c * v 0 + d * v 1,
+      a * v 3 + b * v 2 - c * v 1 + d * v 0] p.2
+  map_add' x y := by
+    ext ⟨i, j⟩
+    fin_cases j <;> simp <;> ring
+  map_smul' t x := by
+    ext ⟨i, j⟩
+    fin_cases j <;> simp <;> ring
+
+private theorem fourMap_norm (k : ℕ) (a b c d : ℚ) (x : Fin k × Fin 4 → ℚ) :
+    (∑ i, (fourMap k a b c d x i) ^ 2) =
+      (a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2) * ∑ i, (x i) ^ 2 := by
+  simp only [Fintype.sum_prod_type, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro i hi
+  simpa [Fin.sum_univ_succ, fourMap, mul_add, add_assoc] using
+    euler_four_squares a b c d (x (i, 0)) (x (i, 1)) (x (i, 2)) (x (i, 3))
+
+/-- Choose a sign at each pivot, preserving the extra coordinate throughout. -/
+private theorem eliminate {ι : Type} [Fintype ι]
+    (f : (Option ι → ℚ) →ₗ[ℚ] (ι → ℚ)) :
+    ∃ z : Option ι → ℚ, z none = 1 ∧ ∀ i, (f z i) ^ 2 = (z (some i)) ^ 2 := by
+  suffices h : ∀ s : Finset ι, ∀ g : (Option ι → ℚ) →ₗ[ℚ] (ι → ℚ),
+      ∃ z, z none = 1 ∧ ∀ i ∈ s, (g z i) ^ 2 = (z (some i)) ^ 2 by
+    simpa using h Finset.univ f
+  intro s
+  induction s using Finset.induction_on with
+  | empty => exact fun _ ↦ ⟨fun _ ↦ 1, rfl, by simp⟩
+  | @insert i s hi ih =>
+    intro g
+    let u : Option ι → ℚ := Pi.single (some i) 1
+    let l : (Option ι → ℚ) →ₗ[ℚ] ℚ := (LinearMap.proj i).comp g
+    obtain ⟨e, he, hd⟩ : ∃ e : ℚ, e ^ 2 = 1 ∧ e - l u ≠ 0 := by
+      by_cases h : l u = 1
+      · exact ⟨-1, by norm_num, by rw [h]; norm_num⟩
+      · exact ⟨1, by norm_num, sub_ne_zero.mpr (Ne.symm h)⟩
+    -- Correct only coordinate i so that the two linear forms agree up to sign.
+    let k := (e - l u)⁻¹ • (l - e • LinearMap.proj (some i))
+    let C := LinearMap.id (R := ℚ) (M := Option ι → ℚ) + k.smulRight u
+    have hfix (x) (j) (hj : j ≠ some i) : C x j = x j := by
+      simp [C, u, Pi.single_eq_of_ne hj]
+    have hpivot (x) : l (C x) = e * C x (some i) := by
+      change l (x + k x • u) = e * (x (some i) + k x * u (some i))
+      rw [map_add, map_smul, show u (some i) = 1 from Pi.single_eq_same ..]
+      simp only [smul_eq_mul, mul_one, k, LinearMap.smul_apply, LinearMap.sub_apply,
+        LinearMap.proj_apply]
+      field_simp
+      ring
+    obtain ⟨x, hx, hs⟩ := ih (g.comp C)
+    refine ⟨C x, (hfix x none (by simp)).trans hx, ?_⟩
+    intro j hj
+    rcases Finset.mem_insert.mp hj with rfl | hj
+    · change (l (C x)) ^ 2 = _
+      rw [hpivot, mul_pow, he, one_mul]
+    · rw [hfix x _ (by simpa using ne_of_mem_of_not_mem hj hi)]
+      exact hs j hj
+
+/-- Removing a nonzero square factor preserves parity at every prime congruent to 3 mod 4. -/
+private theorem cancelSquare {n w d u : ℕ} (hn : n ≠ 0) (hw : w ≠ 0)
+    (h : n * w ^ 2 = d ^ 2 + u ^ 2) : ∃ a b, n = a ^ 2 + b ^ 2 := by
+  apply Nat.eq_sq_add_sq_iff.mpr
+  intro p hp h₄
+  have : Fact p.Prime := ⟨Nat.prime_of_mem_primeFactors hp⟩
+  have hm := Nat.primeFactors_mono (dvd_mul_right n (w ^ 2)) (mul_ne_zero hn (pow_ne_zero 2 hw)) hp
+  have hv := Nat.eq_sq_add_sq_iff.mp ⟨d, u, h⟩ p hm h₄
+  rw [padicValNat.mul hn (pow_ne_zero 2 hw), padicValNat.pow] at hv
+  exact (Nat.even_add.mp hv).mpr (even_two_mul _)
+
+private theorem descend {n : ℕ} (hn : n ≠ 0) (s t : ℚ)
+    (h : (n : ℚ) = s ^ 2 + t ^ 2) : ∃ a b : ℕ, n = a ^ 2 + b ^ 2 := by
+  apply cancelSquare hn (w := s.den * t.den) (d := s.num.natAbs * t.den)
+    (u := t.num.natAbs * s.den) (mul_ne_zero s.den_ne_zero t.den_ne_zero)
+  rw [← s.num_div_den, ← t.num_div_den] at h
+  field_simp at h
+  zify
+  simp only [mul_pow, sq_abs]
+  qify
+  linear_combination h
+
+/-- Replace the paired coordinates by quaternion blocks and keep one free coordinate. -/
+private def embed {m : ℕ} (B : (Fin m × Fin 4 → ℚ) →ₗ[ℚ] (Fin m × Fin 4 → ℚ)) :
+    (Option (Fin m × Fin 4) → ℚ) →ₗ[ℚ] (Fin m × Fin 4 ⊕ Fin 2 → ℚ) where
+  toFun x := Sum.elim (B (fun i ↦ x (some i))) (fun j ↦ if j = 0 then x none else 0)
+  map_add' x y := by
+    ext (i | j)
+    · exact congrFun (B.map_add (fun i ↦ x (some i)) (fun i ↦ y (some i))) i
+    · by_cases hj : j = 0 <;> simp [hj]
+  map_smul' t x := by
+    ext (i | j)
+    · exact congrFun (B.map_smul t (fun i ↦ x (some i))) i
+    · by_cases hj : j = 0 <;> simp [hj]
+
+/-- Cancel the coordinates in the four-square blocks against the corresponding
+output coordinates of a rational similarity. -/
+private theorem similarity_two_squares {m n : ℕ} (hn : n ≠ 0)
+    (F : (Fin m × Fin 4 ⊕ Fin 2 → ℚ) →ₗ[ℚ] (Fin m × Fin 4 ⊕ Fin 2 → ℚ))
+    (hF : ∀ x, ∑ i, (F x i) ^ 2 = (n : ℚ) * ∑ i, (x i) ^ 2) :
+    ∃ a b : ℕ, n = a ^ 2 + b ^ 2 := by
+  obtain ⟨a, b, c, d, habcd⟩ := Nat.sum_four_squares n
+  have hq : (a : ℚ) ^ 2 + b ^ 2 + c ^ 2 + d ^ 2 = (n : ℚ) := by exact_mod_cast habcd
+  let B := fourMap m a b c d
+  let E := embed B
+  let H : (Fin m × Fin 4 ⊕ Fin 2 → ℚ) →ₗ[ℚ] (Fin m × Fin 4 → ℚ) :=
+    { toFun := fun x i ↦ x (Sum.inl i)
+      map_add' := fun _ _ ↦ rfl
+      map_smul' := fun _ _ ↦ rfl }
+  have hnq : (n : ℚ) ≠ 0 := by exact_mod_cast hn
+  obtain ⟨x, hx, hcancel⟩ := eliminate ((n : ℚ)⁻¹ • H.comp (F.comp E))
+  have hcancel' (i : Fin m × Fin 4) :
+      (F (E x) (Sum.inl i)) ^ 2 = (n : ℚ) ^ 2 * (x (some i)) ^ 2 := by
+    have hi := hcancel i
+    change ((n : ℚ)⁻¹ * F (E x) (Sum.inl i)) ^ 2 = _ at hi
+    field_simp at hi
+    linear_combination hi
+  have hnrm := hF (E x)
+  rw [Fintype.sum_sum_type, Fintype.sum_sum_type] at hnrm
+  simp only [hcancel', ← Finset.mul_sum] at hnrm
+  have hblock : (∑ i, (E x (Sum.inl i)) ^ 2) = (n : ℚ) * ∑ i, (x (some i)) ^ 2 := by
+    change (∑ i : Fin m × Fin 4, (B (fun i ↦ x (some i)) i) ^ 2) = _
+    simpa only [hq] using fourMap_norm m a b c d (fun i ↦ x (some i))
+  rw [hblock, Fin.sum_univ_two, Fin.sum_univ_two] at hnrm
+  have hzero : E x (Sum.inr 1) = 0 := rfl
+  have hone : E x (Sum.inr 0) = 1 := by simpa [E, embed] using hx
+  rw [hzero, hone] at hnrm
+  apply descend hn (F (E x) (Sum.inr 0)) (F (E x) (Sum.inr 1))
+  linear_combination -hnrm
+
+private theorem conference_two_squares {k : ℕ} (hk : k % 4 = 2)
+    (hc : HasConference k) : ∃ a b : ℕ, k - 1 = a ^ 2 + b ^ 2 := by
+  obtain ⟨A, -, hA⟩ := hc
+  let m := k / 4
+  let ι := Fin m × Fin 4 ⊕ Fin 2
+  have hk₂ : 2 ≤ k := by omega
+  have hn : k - 1 ≠ 0 := by omega
+  let e : Fin k ≃ ι := Fintype.equivOfCardEq (by
+    change Fintype.card (Fin k) = Fintype.card (Fin m × Fin 4 ⊕ Fin 2)
+    simp only [Fintype.card_fin, Fintype.card_sum, Fintype.card_prod]
+    dsimp [m]
+    omega)
+  let Aq := A.map (Int.castRingHom ℚ)
+  have hq : Aq * Aqᵀ = ((k - 1 : ℕ) : ℚ) • 1 := by
+    have hcq := congrArg (fun M : Matrix (Fin k) (Fin k) ℤ ↦ M.map (Int.castRingHom ℚ)) hA
+    rw [Matrix.map_mul] at hcq
+    change Aq * Aqᵀ = _ at hcq
+    rw [hcq]
+    ext i j
+    change ((((k : ℤ) - 1) * (1 : Matrix (Fin k) (Fin k) ℤ) i j : ℤ) : ℚ) =
+      ((k - 1 : ℕ) : ℚ) * (1 : Matrix (Fin k) (Fin k) ℚ) i j
+    by_cases h : i = j
+    · subst j
+      simp [Nat.cast_sub (show 1 ≤ k by omega)]
+    · simp [h]
+  let R := Matrix.reindexRingEquiv ℚ e
+  let C := R Aq
+  have hC : C * Cᵀ = ((k - 1 : ℕ) : ℚ) • 1 := by
+    have ht : R (Aqᵀ) = Cᵀ := rfl
+    change R Aq * Cᵀ = _
+    rw [← ht, ← map_mul, hq]
+    calc
+      R (((k - 1 : ℕ) : ℚ) • 1) = ((k - 1 : ℕ) : ℚ) • R 1 := rfl
+      _ = _ := by rw [map_one]
+  apply similarity_two_squares hn Cᵀ.mulVecLin
+  intro x
+  change (∑ i, (Cᵀ *ᵥ x) i ^ 2) = _
+  simp only [pow_two]
+  change (Cᵀ *ᵥ x) ⬝ᵥ (Cᵀ *ᵥ x) = ((k - 1 : ℕ) : ℚ) * (x ⬝ᵥ x)
+  rw [Matrix.dotProduct_transpose_mulVec, Matrix.mulVec_mulVec, hC,
+    Matrix.smul_mulVec, Matrix.one_mulVec, dotProduct_smul, smul_eq_mul]
+
+end OMA.S_oeis_a286636
 
 open OMA.S_oeis_a286636
 
-/-- Removing one variable with coefficient one together with one linear form. -/
-lemma elim {V : Type} [AddCommGroup V] [Module ℚ V] (Q : V → ℚ) (n : ℕ)
-    (L : Fin (n + 1) → (ℚ × V →ₗ[ℚ] ℚ))
-    (h : ∀ (t : ℚ) (x : V), ∑ i, (L i (t, x)) ^ 2 = t ^ 2 + Q x) :
-    ∃ L' : Fin n → (V →ₗ[ℚ] ℚ), ∀ x : V, ∑ i, (L' i x) ^ 2 = Q x := by
-  obtain ⟨c, hc⟩ : ∃ c : ℚ, c = L 0 (1, 0) := ⟨_, rfl⟩
-  obtain ⟨ℓ₀, hℓ₀⟩ : ∃ ℓ₀ : V →ₗ[ℚ] ℚ, ∀ x, ℓ₀ x = L 0 (0, x) :=
-    ⟨(L 0).comp (LinearMap.inr ℚ ℚ V), fun x => rfl⟩
-  have hdecomp : ∀ (t : ℚ) (x : V), L 0 (t, x) = t * c + ℓ₀ x := by
-    intro t x
-    have e : ((t, x) : ℚ × V) = t • ((1 : ℚ), (0 : V)) + ((0 : ℚ), x) := by
-      ext <;> simp
-    rw [e, map_add, map_smul, hc, hℓ₀]
-    rfl
-  obtain ⟨α, hα⟩ : ∃ α : ℚ, (α * c + 1) ^ 2 = α ^ 2 := by
-    by_cases h1 : c = 1
-    · exact ⟨-1 / 2, by rw [h1]; norm_num⟩
-    · have h1' : (1 - c) ≠ 0 := sub_ne_zero.2 (Ne.symm h1)
-      refine ⟨1 / (1 - c), ?_⟩
-      have e : 1 / (1 - c) * c + 1 = 1 / (1 - c) := by
-        field_simp
-        ring
-      rw [e]
-  refine ⟨fun i => (L i.succ).comp (LinearMap.prod (α • ℓ₀) LinearMap.id), ?_⟩
-  intro x
-  have h0 := h (α * ℓ₀ x) x
-  rw [Fin.sum_univ_succ] at h0
-  have h1 : (L 0 (α * ℓ₀ x, x)) ^ 2 = (α * ℓ₀ x) ^ 2 := by
-    rw [hdecomp]
-    have e2 : α * ℓ₀ x * c + ℓ₀ x = (α * c + 1) * ℓ₀ x := by ring
-    rw [e2, mul_pow, hα, mul_pow]
-  have h2 : ∑ i : Fin n, ((L i.succ).comp (LinearMap.prod (α • ℓ₀) LinearMap.id) x) ^ 2 =
-      ∑ i : Fin n, (L i.succ (α * ℓ₀ x, x)) ^ 2 := by
-    apply Finset.sum_congr rfl
-    intro i _
-    simp
-  rw [h2]
-  linarith
-
-/-- Removing `j` variables with coefficient one together with `j` linear forms. -/
-lemma remove_ones : ∀ (j : ℕ) {V : Type} [AddCommGroup V] [Module ℚ V] (Q : V → ℚ) (n : ℕ)
-    (L : Fin (n + j) → ((Fin j → ℚ) × V →ₗ[ℚ] ℚ)),
-    (∀ (u : Fin j → ℚ) (x : V), ∑ i, (L i (u, x)) ^ 2 = ∑ a, (u a) ^ 2 + Q x) →
-    ∃ L' : Fin n → (V →ₗ[ℚ] ℚ), ∀ x : V, ∑ i, (L' i x) ^ 2 = Q x := by
-  intro j
-  induction j with
-  | zero =>
-    intro V _ _ Q n L h
-    refine ⟨fun i => (L i).comp (LinearMap.inr ℚ (Fin 0 → ℚ) V), ?_⟩
-    intro x
-    have h0 := h 0 x
-    simpa using h0
-  | succ j ih =>
-    intro V _ _ Q n L h
-    obtain ⟨ι, hι⟩ : ∃ ι : ℚ × ((Fin j → ℚ) × V) →ₗ[ℚ] (Fin (j + 1) → ℚ) × V,
-        ∀ t u x, ι (t, (u, x)) = (Fin.cons t u, x) := by
-      refine ⟨LinearMap.prod (LinearMap.pi
-        (Fin.cons (LinearMap.fst ℚ ℚ ((Fin j → ℚ) × V))
-          (fun a => (LinearMap.proj a).comp ((LinearMap.fst ℚ (Fin j → ℚ) V).comp
-            (LinearMap.snd ℚ ℚ ((Fin j → ℚ) × V)))) :
-          Fin (j + 1) → (ℚ × ((Fin j → ℚ) × V) →ₗ[ℚ] ℚ)))
-        ((LinearMap.snd ℚ (Fin j → ℚ) V).comp (LinearMap.snd ℚ ℚ ((Fin j → ℚ) × V))), ?_⟩
-      intro t u x
-      refine Prod.ext ?_ rfl
-      funext i
-      refine Fin.cases ?_ (fun a => ?_) i
-      · simp
-      · simp
-    obtain ⟨L1, hL1⟩ := elim (V := (Fin j → ℚ) × V) (fun p => ∑ a, (p.1 a) ^ 2 + Q p.2) (n + j)
-      (fun i => (L i).comp ι) (by
-        intro t p
-        obtain ⟨u, x⟩ := p
-        simp only [LinearMap.comp_apply, hι]
-        refine (h (Fin.cons t u) x).trans ?_
-        rw [Fin.sum_univ_succ]
-        simp only [Fin.cons_zero, Fin.cons_succ]
-        ring)
-    exact ih Q n L1 (fun u x => hL1 (u, x))
-
-/-- The matrix of the four-square identity. -/
-def Hmat (a b c d : ℚ) : Matrix (Fin 4) (Fin 4) ℚ :=
-  !![a, -b, -c, -d; b, a, -d, c; c, d, a, -b; d, -c, b, a]
-
-lemma Hmat_sq (a b c d : ℚ) (v : Fin 4 → ℚ) :
-    ∑ pos : Fin 4, ((Hmat a b c d).mulVec v pos) ^ 2 =
-      (a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2) * ∑ l : Fin 4, (v l) ^ 2 := by
-  simp [Hmat, Matrix.mulVec, dotProduct, Fin.sum_univ_four]
-  ring
-
-lemma rat_two_squares (t : ℕ) (B : Matrix (Fin (t * 4 + 2)) (Fin (t * 4 + 2)) ℚ) (w : ℚ)
-    (hw : w ≠ 0) (hB : B * B.transpose = w • (1 : Matrix (Fin (t * 4 + 2)) (Fin (t * 4 + 2)) ℚ))
-    (a b c d : ℚ) (habcd : a ^ 2 + b ^ 2 + c ^ 2 + d ^ 2 = w) :
-    ∃ x y : ℚ, w = x ^ 2 + y ^ 2 := by
-  have hid : ∀ x : Fin (t * 4 + 2) → ℚ,
-      ∑ i, (B.transpose.mulVec x i) ^ 2 = w * ∑ i, (x i) ^ 2 := by
-    intro x
-    have h1 : ∑ i, (B.transpose.mulVec x i) ^ 2 =
-        dotProduct (B.transpose.mulVec x) (B.transpose.mulVec x) := by
-      simp [dotProduct, sq]
-    have h2 : ∑ i, (x i) ^ 2 = dotProduct x x := by
-      simp [dotProduct, sq]
-    rw [h1, h2]
-    calc dotProduct (B.transpose.mulVec x) (B.transpose.mulVec x)
-        = dotProduct (Matrix.vecMul x B) (B.transpose.mulVec x) := by
-          rw [Matrix.mulVec_transpose]
-      _ = dotProduct x (B.mulVec (B.transpose.mulVec x)) :=
-          (Matrix.dotProduct_mulVec x B _).symm
-      _ = dotProduct x ((B * B.transpose).mulVec x) := by rw [Matrix.mulVec_mulVec]
-      _ = w * dotProduct x x := by
-          rw [hB]
-          simp [Matrix.smul_mulVec, dotProduct_smul]
-  obtain ⟨e, he⟩ : ∃ e : (Fin t × Fin 4) ⊕ Fin 2 ≃ Fin (t * 4 + 2), True :=
-    ⟨(Equiv.sumCongr finProdFinEquiv (Equiv.refl (Fin 2))).trans finSumFinEquiv, trivial⟩
-  obtain ⟨τ', hτ'l, hτ'r⟩ : ∃ τ' : (Fin (t * 4) → ℚ) × (Fin 2 → ℚ) →ₗ[ℚ]
-      ((Fin t × Fin 4) ⊕ Fin 2 → ℚ),
-      (∀ (p : (Fin (t * 4) → ℚ) × (Fin 2 → ℚ)) (blk : Fin t) (pos : Fin 4),
-        τ' p (Sum.inl (blk, pos)) =
-          (1 / w) * (Hmat a b c d).mulVec (fun l => p.1 (finProdFinEquiv (blk, l))) pos) ∧
-      (∀ (p : (Fin (t * 4) → ℚ) × (Fin 2 → ℚ)) (cc : Fin 2), τ' p (Sum.inr cc) = p.2 cc) := by
-    refine ⟨LinearMap.pi (fun s => Sum.elim
-      (fun bp : Fin t × Fin 4 => (1 / w) • ((LinearMap.proj bp.2).comp
-        ((Matrix.mulVecLin (Hmat a b c d)).comp
-          ((LinearMap.funLeft ℚ ℚ (fun l : Fin 4 => finProdFinEquiv (bp.1, l))).comp
-            (LinearMap.fst ℚ (Fin (t * 4) → ℚ) (Fin 2 → ℚ))))))
-      (fun cc : Fin 2 => (LinearMap.proj cc).comp
-        (LinearMap.snd ℚ (Fin (t * 4) → ℚ) (Fin 2 → ℚ))) s), ?_, ?_⟩
-    · intro p blk pos
-      rfl
-    · intro p cc
-      rfl
-  have hτ : ∀ p : (Fin (t * 4) → ℚ) × (Fin 2 → ℚ),
-      w * ∑ i, (τ' p (e.symm i)) ^ 2 = ∑ a, (p.1 a) ^ 2 + w * ∑ cc, (p.2 cc) ^ 2 := by
-    intro p
-    have h1 : ∑ i, (τ' p (e.symm i)) ^ 2 = ∑ s, (τ' p s) ^ 2 :=
-      Equiv.sum_comp e.symm (fun s => (τ' p s) ^ 2)
-    have h2 : ∀ blk : Fin t, ∑ pos : Fin 4,
-        ((1 / w) * (Hmat a b c d).mulVec (fun l => p.1 (finProdFinEquiv (blk, l))) pos) ^ 2 =
-        (1 / w) * ∑ l : Fin 4, (p.1 (finProdFinEquiv (blk, l))) ^ 2 := by
-      intro blk
-      simp only [mul_pow]
-      rw [← Finset.mul_sum, Hmat_sq, habcd]
-      field_simp
-    have h3 : ∑ blk : Fin t, ∑ l : Fin 4, (p.1 (finProdFinEquiv (blk, l))) ^ 2 =
-        ∑ a, (p.1 a) ^ 2 := by
-      rw [← Fintype.sum_prod_type (f := fun bp : Fin t × Fin 4 => (p.1 (finProdFinEquiv bp)) ^ 2)]
-      exact Equiv.sum_comp finProdFinEquiv (fun a => (p.1 a) ^ 2)
-    rw [h1, Fintype.sum_sum_type, Fintype.sum_prod_type]
-    simp only [hτ'l, hτ'r, h2]
-    rw [← Finset.mul_sum, h3, mul_add, ← mul_assoc, mul_one_div_cancel hw, one_mul]
-  obtain ⟨M, hM⟩ := remove_ones (t * 4) (V := Fin 2 → ℚ) (fun z => w * ∑ cc, (z cc) ^ 2) 2
-    (fun i => (LinearMap.proj (finCongr (Nat.add_comm 2 (t * 4)) i)).comp
-      ((Matrix.mulVecLin B.transpose).comp ((LinearMap.funLeft ℚ ℚ e.symm).comp τ'))) (by
-      intro u z
-      have h1 := hid (fun i => τ' (u, z) (e.symm i))
-      have h2 := hτ (u, z)
-      have h3 : ∑ i : Fin (2 + t * 4),
-          (B.transpose.mulVec (fun i => τ' (u, z) (e.symm i))
-            (finCongr (Nat.add_comm 2 (t * 4)) i)) ^ 2 =
-          ∑ i', (B.transpose.mulVec (fun i => τ' (u, z) (e.symm i)) i') ^ 2 :=
-        Equiv.sum_comp (finCongr (Nat.add_comm 2 (t * 4)))
-          (fun i' => (B.transpose.mulVec (fun i => τ' (u, z) (e.symm i)) i') ^ 2)
-      refine Eq.trans ?_ (h3.trans (h1.trans h2))
-      rfl)
-  have hfin := hM (Pi.single 0 1)
-  rw [Fin.sum_univ_two, Fin.sum_univ_two] at hfin
-  refine ⟨M 0 (Pi.single 0 1), M 1 (Pi.single 0 1), ?_⟩
-  simp at hfin
-  linarith
-
-lemma nat_of_rat (w : ℕ) (x y : ℚ) (h : (w : ℚ) = x ^ 2 + y ^ 2) :
-    ∃ a b : ℕ, w = a ^ 2 + b ^ 2 := by
-  have h1 : (w : ℚ) * ((x.den : ℚ) * y.den) ^ 2 =
-      ((x.num : ℚ) * y.den) ^ 2 + ((y.num : ℚ) * x.den) ^ 2 := by
-    rw [← Rat.mul_den_eq_num x, ← Rat.mul_den_eq_num y, h]
-    ring
-  have h2 : (w : ℤ) * ((x.den : ℤ) * y.den) ^ 2 =
-      (x.num * y.den) ^ 2 + (y.num * x.den) ^ 2 := by exact_mod_cast h1
-  have hN : w * (x.den * y.den) ^ 2 =
-      (x.num * y.den).natAbs ^ 2 + (y.num * x.den).natAbs ^ 2 := by
-    zify
-    rw [sq_abs, sq_abs]
-    exact h2
-  have hsum : ∃ a b : ℕ, w * (x.den * y.den) ^ 2 = a ^ 2 + b ^ 2 := ⟨_, _, hN⟩
-  rw [Nat.eq_sq_add_sq_iff] at hsum ⊢
-  intro q hq hq3
-  have hqp : q.Prime := Nat.prime_of_mem_primeFactors hq
-  have hfact : Fact q.Prime := ⟨hqp⟩
-  have hw0 : w ≠ 0 := (Nat.mem_primeFactors.1 hq).2.2
-  have hc0 : x.den * y.den ≠ 0 := Nat.mul_ne_zero x.den_ne_zero y.den_ne_zero
-  have hmem : q ∈ (w * (x.den * y.den) ^ 2).primeFactors := by
-    rw [Nat.mem_primeFactors]
-    exact ⟨hqp, Dvd.dvd.mul_right (Nat.dvd_of_mem_primeFactors hq) _,
-      Nat.mul_ne_zero hw0 (pow_ne_zero 2 hc0)⟩
-  have h3 := hsum q hmem hq3
-  rw [padicValNat.mul hw0 (pow_ne_zero 2 hc0), padicValNat.pow (x.den * y.den) 2] at h3
-  rcases h3 with ⟨r, hr⟩
-  exact ⟨r - padicValNat q (x.den * y.den), by omega⟩
-
-end OMA.A286636
-
-open OMA.S_oeis_a286636 OMA.A286636 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a286636.main := by
-  intro hC
+  intro conjecture
   ext k
+  change (k % 4 = 2 ∧ HasConference k) ↔ (Even k ∧ ∃ x y : ℕ, k = x ^ 2 + y ^ 2 + 1)
   constructor
-  · rintro ⟨hk4, A, -, hA⟩
-    have heven : Even k := ⟨k / 2, by omega⟩
-    refine ⟨heven, ?_⟩
-    obtain ⟨t, rfl⟩ : ∃ t, k = t * 4 + 2 := ⟨k / 4, by omega⟩
-    have hB : A.map (Int.castRingHom ℚ) * (A.map (Int.castRingHom ℚ)).transpose =
-        ((t * 4 + 1 : ℕ) : ℚ) • (1 : Matrix (Fin (t * 4 + 2)) (Fin (t * 4 + 2)) ℚ) := by
-      have h1 : (A * A.transpose).map (Int.castRingHom ℚ) =
-          A.map (Int.castRingHom ℚ) * (A.map (Int.castRingHom ℚ)).transpose := by
-        rw [Matrix.map_mul, Matrix.transpose_map]
-      rw [← h1, hA]
-      ext i j
-      rw [Matrix.map_apply, Matrix.smul_apply, Matrix.smul_apply]
-      by_cases hij : i = j
-      · subst hij
-        rw [Matrix.one_apply_eq, Matrix.one_apply_eq]
-        simp only [smul_eq_mul, mul_one, map_sub, map_natCast, map_one]
-        push_cast
-        ring
-      · rw [Matrix.one_apply_ne hij, Matrix.one_apply_ne hij]
-        simp
-    obtain ⟨a, b, c, d, habcd⟩ := Nat.sum_four_squares (t * 4 + 1)
-    obtain ⟨x, y, hxy⟩ := rat_two_squares t _ ((t * 4 + 1 : ℕ) : ℚ)
-      (by exact_mod_cast Nat.succ_ne_zero (t * 4)) hB a b c d (by exact_mod_cast habcd)
-    obtain ⟨x', y', h'⟩ := nat_of_rat (t * 4 + 1) x y hxy
-    exact ⟨x', y', by omega⟩
-  · rintro ⟨heven, x, y, hxy⟩
-    have hx : x ^ 2 % 4 = 0 ∨ x ^ 2 % 4 = 1 := by
-      have h4 : x % 4 < 4 := Nat.mod_lt x (by norm_num)
-      rw [Nat.pow_mod]
-      interval_cases x % 4 <;> simp
-    have hy : y ^ 2 % 4 = 0 ∨ y ^ 2 % 4 = 1 := by
-      have h4 : y % 4 < 4 := Nat.mod_lt y (by norm_num)
-      rw [Nat.pow_mod]
-      interval_cases y % 4 <;> simp
-    obtain ⟨r, hr⟩ := heven
-    have hk4 : k % 4 = 2 := by omega
-    exact ⟨hk4, hC k hk4 ⟨x, y, by omega⟩⟩
+  · rintro ⟨hk, hc⟩
+    obtain ⟨a, b, hab⟩ := conference_two_squares hk hc
+    exact ⟨⟨k / 2, by omega⟩, a, b, by omega⟩
+  · rintro ⟨⟨j, hj⟩, a, b, hab⟩
+    have square_mod (x : ℕ) : x ^ 2 % 4 = 0 ∨ x ^ 2 % 4 = 1 := by
+      rw [pow_two, Nat.mul_mod]
+      have hx : x % 4 = 0 ∨ x % 4 = 1 ∨ x % 4 = 2 ∨ x % 4 = 3 := by omega
+      rcases hx with h | h | h | h <;> simp [h]
+    have hk : k % 4 = 2 := by
+      rcases square_mod a with ha | ha <;> rcases square_mod b with hb | hb <;> omega
+    exact ⟨hk, conjecture k hk ⟨a, b, by omega⟩⟩

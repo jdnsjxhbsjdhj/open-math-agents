@@ -46,8 +46,8 @@ theorem OMA.solution : OMA.R_Erdos890_erdos_890_parts_b_R1.H2 := by
   have hBpos : (0 : ℝ) < B := by positivity
   have hBge : 2 * (k : ℝ) / ε ≤ B := by
     have h := Nat.le_ceil (2 * (k : ℝ) / ε)
-    have : ((⌈2 * (k : ℝ) / ε⌉₊ : ℕ) : ℝ) ≤ (B : ℝ) := by
-      rw [hBdef]; push_cast; linarith
+    rw [hBdef]
+    push_cast
     linarith
   filter_upwards [eventually_ge_atTop (max 16 k)] with n hn
   have hn16 : 16 ≤ n := le_of_max_le_left hn
@@ -56,34 +56,28 @@ theorem OMA.solution : OMA.R_Erdos890_erdos_890_parts_b_R1.H2 := by
   have hnpos : (0 : ℝ) < n := by linarith
   have hL1 : 1 < log (n : ℝ) := by
     rw [Real.lt_log_iff_exp_lt hnpos]
-    have := Real.exp_one_lt_d9
-    linarith
+    linarith [Real.exp_one_lt_d9]
   have hLpos : 0 < log (n : ℝ) := by linarith
   have hLL : 0 < log (log (n : ℝ)) := Real.log_pos hL1
   have hy : 1 < (log (n : ℝ)) ^ B := one_lt_pow₀ hL1 (by omega)
-  have hlogy : log ((log (n : ℝ)) ^ B) = B * log (log (n : ℝ)) := Real.log_pow _ _
-  -- Each of the k numbers has few large prime factors.
   have hterm (i : ℕ) (hi : i ∈ range k) :
       (((n + i).primeFactors.filter (fun p : ℕ => ¬ (p : ℝ) ≤ (log n) ^ B)).card : ℝ) *
         (B * log (log (n : ℝ))) ≤ 2 * log (n : ℝ) := by
-    have hik : i < k := mem_range.mp hi
     have h := OMA.Helpers.e890_card_large_factors (n + i) (by omega) _ hy
-    rw [hlogy] at h
-    refine h.trans ?_
+    rw [Real.log_pow] at h
+    have hik : i < k := mem_range.mp hi
     have hsq : ((n + i : ℕ) : ℝ) ≤ (n : ℝ) ^ 2 := by
       have : n + i ≤ n ^ 2 := by nlinarith
       exact_mod_cast this
-    have hpos' : (0 : ℝ) < ((n + i : ℕ) : ℝ) := by positivity
-    have := Real.log_le_log hpos' hsq
-    rw [Real.log_pow, Nat.cast_ofNat] at this
+    have hlog := Real.log_le_log (by positivity : (0 : ℝ) < ((n + i : ℕ) : ℝ)) hsq
+    rw [Real.log_pow, Nat.cast_ofNat] at hlog
     linarith
   have hsum :
       (∑ i ∈ range k, (((n + i).primeFactors.filter
         (fun p : ℕ => ¬ (p : ℝ) ≤ (log n) ^ B)).card : ℝ)) * (B * log (log (n : ℝ))) ≤
         k * (2 * log (n : ℝ)) := by
     rw [sum_mul]
-    have := sum_le_sum hterm
-    simpa using this
+    simpa using sum_le_sum hterm
   set T := ∑ i ∈ range k, (((n + i).primeFactors.filter
         (fun p : ℕ => ¬ (p : ℝ) ≤ (log n) ^ B)).card : ℝ) with hT
   have hT0 : 0 ≤ T := sum_nonneg (fun i _ => Nat.cast_nonneg _)

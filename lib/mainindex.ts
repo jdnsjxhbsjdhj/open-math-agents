@@ -130,8 +130,12 @@ export type MainSyncRequest = {
  *             the facts on a chunk of their own when the last chunk has no room for them, so no call nears the site's
  *             QUEUE_BODY_MAX (review r7 P2: 5,000 ids of 128 characters were 655 KB on the last chunk)
  */
-export type MainFacts = { landStop: boolean | null; rules: string | null; flagged: string[] | null };
+export type MainFacts = { landStop: boolean | null; rules: string | null; flagged: string[] | null; catalogue?: string | null };
 export const MAIN_RULE_FILES = ["tools/lint.py", "tools/large_proofs.txt"] as const;
+/** catalogue: the tree ids of the lint's extra problems' folders (tools/lint.py: an accepted proposal, a physics problem
+ * with the Lean contract), as "<dir>=<tree or ->;..." in this order: a contract changed or removed between a file's
+ * check and the index commit changes it (lib/acceptadmit.ts catalogue_changed) */
+export const MAIN_CATALOGUE_DIRS = ["content/proposals", "content/physics/problems"] as const;
 export const MAIN_FLAGGED_MAX = 5000;
 export const MAIN_FLAGGED_MAX_BYTES = 200_000;
 const FLAG_ID_RE = /^[A-Za-z0-9_.'-]{1,128}$/;
@@ -152,7 +156,13 @@ export function parseMainFacts(v: unknown): MainFacts | null {
     // (the byte budget, on the compact JSON of the sorted ids, as tools/main_sync.py measures it: past it, unknown)
     if (JSON.stringify(flagged).length > MAIN_FLAGGED_MAX_BYTES) flagged = null;
   }
-  return landStop === null && rules === null && flagged === null ? null : { landStop, rules, flagged };
+  let catalogue: string | null = null;
+  if (o.catalogue && typeof o.catalogue === "object" && !Array.isArray(o.catalogue)) {
+    const c = o.catalogue as Record<string, unknown>;
+    const ok = Object.keys(c).length === MAIN_CATALOGUE_DIRS.length && MAIN_CATALOGUE_DIRS.every((p) => c[p] === null || (typeof c[p] === "string" && SHA1_RE.test(c[p] as string)));
+    if (ok) catalogue = MAIN_CATALOGUE_DIRS.map((p) => `${p}=${(c[p] as string | null) ?? "-"}`).join(";");
+  }
+  return landStop === null && rules === null && flagged === null && catalogue === null ? null : { landStop, rules, flagged, ...(catalogue === null ? {} : { catalogue }) };
 }
 export type MainSyncResult = "ok" | "base_mismatch";
 /** POST /api/queue main_invalidate (parseMainInvalidate): the generation read (commit, gen) and main as then observed. */

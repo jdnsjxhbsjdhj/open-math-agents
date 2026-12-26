@@ -47,11 +47,21 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R6_H2_R2_H1_R1_H1_R1.H2 := by
   have hfull : edges U = C := by
     apply filter_true_of_mem
     exact fun p hp => mem_product.mp (hU (mem_filter.mp hp).1)
-  have hmass := hmax U (mem_powerset.mpr (Subset.rfl))
+  have hmass := hmax U (mem_powerset.mpr Subset.rfl)
   dsimp only [score] at hmass
   rw [hfull] at hmass
   have hcut : (E.card : ℝ) ≤ 4 * C.card := by exact_mod_cast hA
   have ht : 0 ≤ t := by dsimp [t]; positivity
+  have deg (a : α) (ha : a ∈ S) (P : α × α → Prop) [DecidablePred P]
+      (he : edges (S.erase a) = (edges S).filter (fun q => ¬ P q)) :
+      t ≤ ((edges S).filter P).card := by
+    have hm := hmax (S.erase a) (mem_powerset.mpr ((erase_subset ..).trans (mem_powerset.mp hS)))
+    dsimp only [score] at hm
+    rw [he] at hm
+    have hv : ((S.erase a).card : ℝ) + 1 = S.card := by exact_mod_cast card_erase_add_one ha
+    have hs := congrArg (Nat.cast : ℕ → ℝ) ((edges S).card_filter_add_card_filter_not P)
+    push_cast at hs
+    nlinarith only [hm, hs, congrArg (t * ·) hv]
   refine ⟨edges S, (filter_subset ..).trans (filter_subset ..), ?_, ?_, ?_, ?_⟩
   · dsimp [t] at hmass
     nlinarith [mul_nonneg ht (Nat.cast_nonneg S.card : (0 : ℝ) ≤ S.card)]
@@ -64,35 +74,13 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R6_H2_R2_H1_R1_H1_R1.H2 := by
   all_goals
     intro a ha
     obtain ⟨p, hp, rfl⟩ := mem_image.mp ha
-  · have ha := (mem_filter.mp hp).2.1
-    have hin := (mem_filter.mp (mem_filter.mp hp).1).2.1
-    have he : edges (S.erase p.1) = (edges S).filter (fun q => ¬ q.1 = p.1) := by
-      ext q
-      simp only [edges, C, mem_filter, mem_erase]
-      grind
-    have hm := hmax (S.erase p.1) (mem_powerset.mpr ((erase_subset ..).trans (mem_powerset.mp hS)))
-    dsimp only [score] at hm
-    rw [he] at hm
-    have hv : ((S.erase p.1).card : ℝ) + 1 = S.card := by exact_mod_cast card_erase_add_one ha
-    have hc := (edges S).card_filter_add_card_filter_not (fun q => q.1 = p.1)
-    push_cast at *
-    exact le_of_not_gt (fun h => by
-      have hsum := congrArg (Nat.cast : ℕ → ℝ) hc
-      push_cast at hsum
-      change t > _ at h
-      nlinarith [congrArg (t * ·) hv])
-  · have ha := (mem_filter.mp hp).2.2
-    have hout := (mem_filter.mp (mem_filter.mp hp).1).2.2
-    have he : edges (S.erase p.2) = (edges S).filter (fun q => ¬ q.2 = p.2) := by
-      ext q
-      simp only [edges, C, mem_filter, mem_erase]
-      grind
-    have hm := hmax (S.erase p.2) (mem_powerset.mpr ((erase_subset ..).trans (mem_powerset.mp hS)))
-    dsimp only [score] at hm
-    rw [he] at hm
-    have hv : ((S.erase p.2).card : ℝ) + 1 = S.card := by exact_mod_cast card_erase_add_one ha
-    have hc := (edges S).card_filter_add_card_filter_not (fun q => q.2 = p.2)
-    have hsum := congrArg (Nat.cast : ℕ → ℝ) hc
-    push_cast at hsum
-    change t ≤ _
-    nlinarith [congrArg (t * ·) hv]
+  · have hin := (mem_filter.mp (mem_filter.mp hp).1).2.1
+    refine deg p.1 (mem_filter.mp hp).2.1 (fun q => q.1 = p.1) ?_
+    ext q
+    simp only [edges, C, mem_filter, mem_erase]
+    grind
+  · have hout := (mem_filter.mp (mem_filter.mp hp).1).2.2
+    refine deg p.2 (mem_filter.mp hp).2.2 (fun q => q.2 = p.2) ?_
+    ext q
+    simp only [edges, C, mem_filter, mem_erase]
+    grind

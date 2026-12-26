@@ -31,30 +31,26 @@ private lemma card_inter_eq_four {S : Finset ℝ²} {L : AffineSubspace ℝ ℝ�
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R9_H2_R1_H2_R2.H1 := by
   intro S A hA
-  let F : AffineSubspace ℝ ℝ² → Finset (ℝ² × ℝ²) := fun L => (S.filter (fun p => p ∈ L)).offDiag
-  have hF12 : ∀ L ∈ A, (F L).card = 12 := fun L hL => by
+  let F := fun L : AffineSubspace ℝ ℝ² => (S.filter (fun p => p ∈ L)).offDiag
+  have hF : ∀ L ∈ A, (F L).card = 12 := fun L hL => by
     dsimp only [F]
-    rw [Finset.offDiag_card _, card_inter_eq_four (hA L hL)]
-  have hdisj : (A : Set (AffineSubspace ℝ ℝ²)).PairwiseDisjoint F := by
-    intro L1 hL1 L2 hL2 hne
+    rw [offDiag_card _, card_inter_eq_four (hA L hL)]
+  have hd : (A : Set (AffineSubspace ℝ ℝ²)).PairwiseDisjoint F := by
+    intro L hL M hM hne
     dsimp only [Function.onFun]
-    rw [Finset.disjoint_left]
-    intro pq hpq1 hpq2
-    obtain ⟨hp1, hq1, hpq_ne⟩ := Finset.mem_offDiag.mp hpq1
-    obtain ⟨hp2, hq2, _⟩ := Finset.mem_offDiag.mp hpq2
-    exact hne (line_eq_of_two_pts (hA L1 (Finset.mem_coe.mp hL1))
-      (hA L2 (Finset.mem_coe.mp hL2)) hpq_ne
-      (Finset.mem_filter.mp hp1).2 (Finset.mem_filter.mp hq1).2
-      (Finset.mem_filter.mp hp2).2 (Finset.mem_filter.mp hq2).2)
+    rw [disjoint_left]
+    intro pq hp hq
+    obtain ⟨a, b, c⟩ := mem_offDiag.mp hp
+    obtain ⟨d, e, _⟩ := mem_offDiag.mp hq
+    exact hne (line_eq_of_two_pts (hA L hL) (hA M hM) c
+      (mem_filter.mp a).2 (mem_filter.mp b).2
+      (mem_filter.mp d).2 (mem_filter.mp e).2)
   have hsub : A.biUnion F ⊆ S.offDiag := by
-    intro pq hpq
-    obtain ⟨L, _, hm⟩ := Finset.mem_biUnion.mp hpq
-    obtain ⟨hp, hq, hne⟩ := Finset.mem_offDiag.mp hm
-    exact Finset.mem_offDiag.mpr ⟨(Finset.mem_filter.mp hp).1, (Finset.mem_filter.mp hq).1, hne⟩
-  have hbi : (A.biUnion F).card = 12 * A.card := by
-    rw [Finset.card_biUnion hdisj, Finset.sum_congr rfl hF12, Finset.sum_const, smul_eq_mul, mul_comm]
-  calc
-    12 * A.card = (A.biUnion F).card := hbi.symm
-    _ ≤ S.offDiag.card := Finset.card_le_card hsub
-    _ = S.card * S.card - S.card := Finset.offDiag_card S
-    _ ≤ S.card * S.card := Nat.sub_le _ _
+    intro pq hp
+    obtain ⟨L, _, hm⟩ := mem_biUnion.mp hp
+    obtain ⟨a, b, c⟩ := mem_offDiag.mp hm
+    exact mem_offDiag.mpr ⟨(mem_filter.mp a).1, (mem_filter.mp b).1, c⟩
+  have h := card_le_card hsub
+  rw [card_biUnion hd, sum_congr rfl hF, sum_const, smul_eq_mul, mul_comm,
+    offDiag_card] at h
+  exact h.trans (Nat.sub_le _ _)

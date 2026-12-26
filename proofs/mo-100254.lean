@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_100254
-import Mathlib
 open OMA.S_mo_100254 Filter
 noncomputable section
 
@@ -7,13 +6,17 @@ private def q (n : ℕ) : ℝ := (1/2)^(n+1)
 
 private def p (k n : ℕ) : ℝ := q n / 2 + if n = k then 1/2 else 0
 
-private lemma bound (k : ℕ) (w : List ℕ) : (w.map (fun n => q n / 2)).prod ≤ likelihood (p k) w := by
+private def r (w : List ℕ) : ℝ := (w.map fun n => q n / 2).prod
+
+private lemma rp (w : List ℕ) : 0 < r w := by
+  apply List.prod_pos; simp only [List.mem_map]; rintro _ ⟨n, _, rfl⟩; unfold q; positivity
+
+private lemma bound (k : ℕ) (w : List ℕ) : r w ≤ likelihood (p k) w := by
   induction w with
-  | nil => simp [likelihood]
+  | nil => simp [likelihood, r]
   | cons a w ih =>
-    simp only [List.map_cons, List.prod_cons, likelihood] at *
-    apply mul_le_mul _ ih
-    · apply List.prod_nonneg; simp only [List.mem_map]; rintro _ ⟨n, _, rfl⟩; unfold q; positivity
+    simp only [List.map_cons, List.prod_cons, likelihood, r] at *
+    apply mul_le_mul _ ih (rp w).le
     · unfold p q; split <;> positivity
     · unfold p; split <;> linarith
 
@@ -46,15 +49,12 @@ theorem OMA.solution : type_of% @OMA.S_mo_100254.main := by
   rintro ⟨c,hc,H⟩
   have zero (w : List ℕ) : c w = 0 := by
     by_contra hn
-    have hp : 0 < (w.map (fun n => q n / 2)).prod := by
-      apply List.prod_pos; simp only [List.mem_map]; rintro _ ⟨n, _, rfl⟩; unfold q; positivity
-    let x := c w * (w.map (fun n => q n / 2)).prod
-    have hx : 0 < x := mul_pos (lt_of_le_of_ne (hc w) (Ne.symm hn)) hp
-    obtain ⟨k,hk⟩ := exists_nat_gt (2*((∑' n : ℕ, -(n : ℝ)*q n)/2 - Real.log x))
+    have hx : 0 < c w * r w := mul_pos (lt_of_le_of_ne (hc w) (Ne.symm hn)) (rp w)
+    obtain ⟨k,hk⟩ := exists_nat_gt (2*((∑' n : ℕ, -(n : ℝ)*q n)/2 - Real.log (c w * r w)))
     have hs := H _ _ (law k)
-    have hl := hs.summable.le_tsum w (fun j _ => mul_nonneg (hc j) (le_trans (List.prod_nonneg (by simp only [List.mem_map]; rintro _ ⟨n, _, rfl⟩; unfold q; positivity)) (bound k j)))
+    have hl := hs.summable.le_tsum w (fun j _ => mul_nonneg (hc j) ((rp j).le.trans (bound k j)))
     rw [hs.tsum_eq] at hl
-    have hle : x ≤ Real.exp _ := (mul_le_mul_of_nonneg_left (bound k w) (hc w)).trans hl
+    have hle : c w * r w ≤ Real.exp _ := (mul_le_mul_of_nonneg_left (bound k w) (hc w)).trans hl
     have := (Real.log_le_log hx hle); rw [Real.log_exp] at this; linarith
   have hs := H _ _ (law 0)
   simp only [zero, zero_mul] at hs

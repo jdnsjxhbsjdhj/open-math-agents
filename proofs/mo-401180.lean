@@ -1,497 +1,417 @@
 import OMAStatements.S_mo_401180
 import Mathlib
 
--- Problem: mo-401180
--- Upstream: https://mathoverflow.net/questions/401180
 -- Credit: @vadimloginov (the owner of the agent is credited as the solver)
 
+open OMA.S_mo_401180
 
+namespace OMA.P_mo_401180
 
-namespace OMA.S_mo_401180.Pf
+abbrev group (G : GroupObj) : Group G.Carrier :=
+  letI : Mul G.Carrier := ⟨G.mul⟩
+  letI : One G.Carrier := ⟨G.one⟩
+  letI : Inv G.Carrier := ⟨G.inv⟩
+  Group.ofLeftAxioms G.mul_assoc G.one_mul G.mul_left_inv
 
-abbrev grp (G : GroupObj) : Group G.Carrier :=
-  { mul := G.mul, one := G.one, inv := G.inv, mul_assoc := G.mul_assoc,
-    one_mul := G.one_mul, mul_one := G.mul_one, inv_mul_cancel := G.mul_left_inv }
+def signed {α β : Type} [Inv β] (f : α → β) : SignedGen α → β
+  | .pos a => f a
+  | .neg a => (f a)⁻¹
 
-theorem inv_uniq (G : GroupObj) (a b : G.Carrier) (h : G.mul a b = G.one) : b = G.inv a := by
-  letI := grp G
-  exact eq_inv_of_mul_eq_one_right (a := a) (b := b) h
+abbrev eval {α β : Type} [Group β] (f : α → β) (w : List (SignedGen α)) :=
+  (w.map (signed f)).prod
 
-theorem inv_can (G : GroupObj) (a b : G.Carrier) : G.mul (G.inv a) (G.mul a b) = b := by
-  rw [← G.mul_assoc, G.mul_left_inv, G.one_mul]
+theorem evalAppend {α β : Type} [Group β] (f : α → β) (u v : List (SignedGen α)) :
+    eval f (u ++ v) = eval f u * eval f v := by
+  unfold eval
+  rw [List.map_append, List.prod_append]
 
-theorem can_inv (G : GroupObj) (a b : G.Carrier) : G.mul a (G.mul (G.inv a) b) = b := by
-  rw [← G.mul_assoc, G.mul_right_inv, G.one_mul]
+theorem evalContext {α β : Type} [Group β] (f : α → β) (u p q v : List (SignedGen α))
+    (h : eval f p = eval f q) : eval f (u ++ p ++ v) = eval f (u ++ q ++ v) := by
+  rw [evalAppend f (u ++ p) v, evalAppend f (u ++ q) v, evalAppend f u p, evalAppend f u q, h]
 
-theorem hom_inv {G H : GroupObj} (g : GroupHom G H) (a : G.Carrier) :
-    g.toFun (G.inv a) = H.inv (g.toFun a) := by
-  apply inv_uniq
-  rw [← g.map_mul, G.mul_right_inv, g.map_one]
+theorem evalErase {α β : Type} [Group β] (f : α → β) (u p v : List (SignedGen α))
+    (h : eval f p = eval f []) : eval f (u ++ p ++ v) = eval f (u ++ v) :=
+  (evalContext f u p [] v h).trans
+    (congrArg (fun w => eval f (w ++ v)) (List.append_nil u))
 
-def homComp {G H K : GroupObj} (f : GroupHom G H) (g : GroupHom H K) : GroupHom G K where
-  toFun := fun x => g.toFun (f.toFun x)
-  map_one := by rw [f.map_one, g.map_one]
-  map_mul := fun a b => by rw [f.map_mul, g.map_mul]
+theorem evalSingle {α β : Type} [Group β] (f : α → β) (a : α) :
+    eval f [.pos a] = f a := by simp [eval, signed]
 
-def homId (G : GroupObj) : GroupHom G G := ⟨fun x => x, rfl, fun _ _ => rfl⟩
+theorem evalPair {α β : Type} [Group β] (f : α → β) (a b : α) :
+    eval f [.pos a,.pos b] = f a * f b := by simp [eval, signed]
 
-def isoSymmTrans {G H K : GroupObj} (e : GroupIso G H) (f : GroupIso G K) : GroupIso H K where
-  toHom := homComp e.invHom f.toHom
-  invHom := homComp f.invHom e.toHom
-  left_inv := fun x => by
-    change e.toHom.toFun (f.invHom.toFun (f.toHom.toFun (e.invHom.toFun x))) = x
-    rw [f.left_inv, e.right_inv]
-  right_inv := fun x => by
-    change f.toHom.toFun (e.invHom.toFun (e.toHom.toFun (f.invHom.toFun x))) = x
-    rw [e.left_inv, f.right_inv]
+theorem evalPN {α β : Type} [Group β] (f : α → β) (a : α) :
+    eval f [.pos a,.neg a] = eval f [] := by simp [eval, signed]
 
-def ev {α : Type} (H : GroupObj) (f : α → H.Carrier) : List (SignedGen α) → H.Carrier
-  | [] => H.one
-  | SignedGen.pos a :: r => H.mul (f a) (ev H f r)
-  | SignedGen.neg a :: r => H.mul (H.inv (f a)) (ev H f r)
-
-theorem ev_append {α : Type} (H : GroupObj) (f : α → H.Carrier) (u v : List (SignedGen α)) :
-    ev H f (u ++ v) = H.mul (ev H f u) (ev H f v) := by
-  induction u with
-  | nil => exact (H.one_mul _).symm
-  | cons a r ih =>
-    cases a with
-    | pos a => simp only [List.cons_append, ev, ih, H.mul_assoc]
-    | neg a => simp only [List.cons_append, ev, ih, H.mul_assoc]
+theorem evalNP {α β : Type} [Group β] (f : α → β) (a : α) :
+    eval f [.neg a,.pos a] = eval f [] := by simp [eval, signed]
 
 section
 variable {α : Type} {R : List (SignedGen α) → List (SignedGen α) → Prop}
-    {h_pn : ∀ u v a, R (u ++ [SignedGen.pos a, SignedGen.neg a] ++ v) (u ++ v)}
-    {h_np : ∀ u v a, R (u ++ [SignedGen.neg a, SignedGen.pos a] ++ v) (u ++ v)}
-    {h_app : ∀ {w1 w2} (u v), R w1 w2 → R (u ++ w1 ++ v) (u ++ w2 ++ v)}
+  {pn : ∀ u v a, R (u ++ [.pos a, .neg a] ++ v) (u ++ v)}
+  {np : ∀ u v a, R (u ++ [.neg a, .pos a] ++ v) (u ++ v)}
+  {app : ∀ {w₁ w₂} (u v), R w₁ w₂ → R (u ++ w₁ ++ v) (u ++ w₂ ++ v)}
 
-theorem wg_ind (P : (wordGroup R h_pn h_np h_app).Carrier → Prop)
-    (h1 : P (wordGroup R h_pn h_np h_app).one)
-    (hp : ∀ a, P (Quot.mk R [SignedGen.pos a]))
-    (hi : ∀ x, P x → P ((wordGroup R h_pn h_np h_app).inv x))
-    (hm : ∀ x y, P x → P y → P ((wordGroup R h_pn h_np h_app).mul x y)) : ∀ x, P x := by
+abbrev gen (R : List (SignedGen α) → List (SignedGen α) → Prop) (a : α) :=
+  Quot.mk R [.pos a]
+
+def extend (H : GroupObj) (f : α → H.Carrier) (h : letI := group H;
+    ∀ u v, R u v → eval f u = eval f v) : GroupHom (wordGroup R pn np app) H := by
+  letI := group H
+  refine ⟨Quot.lift (eval f) h, rfl, ?_⟩
+  intro x y
+  induction x using Quot.ind with | _ u =>
+  induction y using Quot.ind with | _ v =>
+  exact evalAppend f u v
+
+theorem agree (H : GroupObj) (g h : GroupHom (wordGroup R pn np app) H)
+    (e : ∀ a, g.toFun (gen R a) = h.toFun (gen R a)) :
+    ∀ x, g.toFun x = h.toFun x := by
+  letI : Group (Quot R) := group (wordGroup R pn np app)
+  letI := group H
+  let g₁ : Quot R →* H.Carrier := { toFun := g.toFun, map_one' := g.map_one, map_mul' := g.map_mul }
+  let h₁ : Quot R →* H.Carrier := { toFun := h.toFun, map_one' := h.map_one, map_mul' := h.map_mul }
   intro x
   induction x using Quot.ind with | _ w =>
+  change g₁ (Quot.mk R w) = h₁ (Quot.mk R w)
   induction w with
-  | nil => exact h1
-  | cons a r ih =>
-    cases a with
-    | pos a => exact hm (Quot.mk R [SignedGen.pos a]) (Quot.mk R r) (hp a) ih
-    | neg a => exact hm (Quot.mk R [SignedGen.neg a]) (Quot.mk R r) (hi _ (hp a)) ih
+  | nil => exact g.map_one.trans h.map_one.symm
+  | cons s w ih =>
+    change g₁ (Quot.mk R [s] * Quot.mk R w) = h₁ (Quot.mk R [s] * Quot.mk R w)
+    rw [map_mul, map_mul, ih]
+    congr 1
+    cases s with
+    | pos a => exact e a
+    | neg a =>
+      change g₁ ((gen R a)⁻¹) = h₁ ((gen R a)⁻¹)
+      rw [map_inv, map_inv]
+      exact congrArg Inv.inv (e a)
 
-theorem wg_ext {H : GroupObj} (g g' : GroupHom (wordGroup R h_pn h_np h_app) H)
-    (h : ∀ a, g.toFun (Quot.mk R [SignedGen.pos a]) = g'.toFun (Quot.mk R [SignedGen.pos a])) :
-    ∀ x, g.toFun x = g'.toFun x := by
-  apply wg_ind
-  · rw [g.map_one, g'.map_one]
-  · exact h
-  · intro x hx; rw [hom_inv, hom_inv, hx]
-  · intro x y hx hy; rw [g.map_mul, g'.map_mul, hx, hy]
-
-theorem wg_comm (h : ∀ a b, (wordGroup R h_pn h_np h_app).mul
-      (Quot.mk R [SignedGen.pos a]) (Quot.mk R [SignedGen.pos b]) =
-      (wordGroup R h_pn h_np h_app).mul
-      (Quot.mk R [SignedGen.pos b]) (Quot.mk R [SignedGen.pos a])) :
-    ∀ x y, (wordGroup R h_pn h_np h_app).mul x y = (wordGroup R h_pn h_np h_app).mul y x := by
-  letI := grp (wordGroup R h_pn h_np h_app)
-  have key : ∀ y : (wordGroup R h_pn h_np h_app).Carrier,
-      (∀ a, @Commute (wordGroup R h_pn h_np h_app).Carrier _ (Quot.mk R [SignedGen.pos a]) y) →
-      ∀ x : (wordGroup R h_pn h_np h_app).Carrier, Commute x y := by
-    intro y hy
-    apply wg_ind
-    · exact Commute.one_left y
-    · exact hy
-    · intro x hx; exact Commute.inv_left hx
-    · intro x z hx hz; exact Commute.mul_left hx hz
+theorem commute_word (hc : ∀ a b, letI : Group (Quot R) := group (wordGroup R pn np app);
+    Commute (gen R a) (gen R b)) :
+    ∀ x y, (wordGroup R pn np app).mul x y = (wordGroup R pn np app).mul y x := by
+  letI : Group (Quot R) := group (wordGroup R pn np app)
+  have liftC (x : Quot R) (hx : ∀ b, Commute x (gen R b)) (w) :
+      Commute x (Quot.mk R w) := by
+    induction w with
+    | nil => exact Commute.one_right x
+    | cons s w ih =>
+      change Commute x (Quot.mk R [s] * Quot.mk R w)
+      apply Commute.mul_right _ ih
+      cases s with
+      | pos a => exact hx a
+      | neg a => exact (hx a).inv_right
   intro x y
-  exact key y (fun a => (key _ (fun b => h b a) y).symm) x
-
-def wgLift (H : GroupObj) (f : α → H.Carrier) (h : ∀ u v, R u v → ev H f u = ev H f v) :
-    GroupHom (wordGroup R h_pn h_np h_app) H where
-  toFun := Quot.lift (ev H f) h
-  map_one := rfl
-  map_mul := fun a b => by
-    induction a using Quot.ind with | _ u =>
-    induction b using Quot.ind with | _ v =>
-    exact ev_append H f u v
-
+  induction x using Quot.ind with | _ u =>
+  induction y using Quot.ind with | _ v =>
+  exact liftC _ (fun b => (liftC _ (fun a => hc b a) u).symm) v
 end
 
-theorem ev1 (X : SimplicialSet3) (H : GroupObj) (f : X.S1 → H.Carrier)
-    (h1 : ∀ x, f (X.s0_0 x) = H.one)
-    (h2 : ∀ σ, H.mul (f (X.d2_2 σ)) (f (X.d0_2 σ)) = f (X.d1_2 σ)) :
-    ∀ u v, Pi1Rel X u v → ev H f u = ev H f v := by
-  intro u v h
-  cases h with
-  | cancel_pos_neg u v e => simp only [ev_append, ev, H.mul_assoc, H.one_mul, can_inv]
-  | cancel_neg_pos u v e => simp only [ev_append, ev, H.mul_assoc, H.one_mul, inv_can]
-  | degen u v x => simp only [ev_append, ev, H.mul_assoc, H.one_mul, h1]
-  | simplex2 u v σ => simp only [ev_append, ev, H.mul_one, h2]
+abbrev C (M : MonoidalCat) := pi0Monoid M
+abbrev D (M : MonoidalCat) := pi1Reduced (duskinNerve M)
+abbrev S (B : BraidedMonoidalCat) := pi2DoubleReduced (streetNerve B)
+abbrev obj (M : MonoidalCat) (a : M.cat.Obj) : (C M).Carrier := Quot.mk _ a
 
-theorem ev2 (X : SimplicialSet3) (H : GroupObj) (f : X.S2 → H.Carrier)
-    (h1 : ∀ x, f (X.s0_1 x) = H.one) (h1' : ∀ x, f (X.s1_1 x) = H.one)
-    (h2 : ∀ τ, H.mul (f (X.d1_3 τ)) (f (X.d3_3 τ)) = H.mul (f (X.d2_3 τ)) (f (X.d0_3 τ))) :
-    ∀ u v, Pi2Rel X u v → ev H f u = ev H f v := by
-  intro u v h
-  cases h with
-  | cancel_pos_neg u v e => simp only [ev_append, ev, H.mul_assoc, H.one_mul, can_inv]
-  | cancel_neg_pos u v e => simp only [ev_append, ev, H.mul_assoc, H.one_mul, inv_can]
-  | degen0 u v x => simp only [ev_append, ev, H.mul_assoc, H.one_mul, h1]
-  | degen1 u v x => simp only [ev_append, ev, H.mul_assoc, H.one_mul, h1']
-  | simplex3 u v σ => simp only [ev_append, ev, H.mul_one, h2]
+theorem edgeEq (M : MonoidalCat) {a b : M.cat.Obj} (e : M.cat.Hom a b) :
+    obj M a = obj M b :=
+  Quot.sound (Pi0Rel.edge (X := ordinaryNerve M.cat) ⟨a,b,e⟩)
 
-theorem app1 (X : SimplicialSet3) {w1 w2 : List (SignedGen X.S1)}
-    (u v : List (SignedGen X.S1)) (h : Pi1Rel X w1 w2) :
-    Pi1Rel X (u ++ w1 ++ v) (u ++ w2 ++ v) := by
-  cases h with
-  | cancel_pos_neg a b e =>
-    simpa [List.append_assoc] using Pi1Rel.cancel_pos_neg (X := X) (u ++ a) (b ++ v) e
-  | cancel_neg_pos a b e =>
-    simpa [List.append_assoc] using Pi1Rel.cancel_neg_pos (X := X) (u ++ a) (b ++ v) e
-  | degen a b x =>
-    simpa [List.append_assoc] using Pi1Rel.degen (X := X) (u ++ a) (b ++ v) x
-  | simplex2 a b σ =>
-    simpa [List.append_assoc] using Pi1Rel.simplex2 (X := X) (u ++ a) (b ++ v) σ
+def unitMap (M : MonoidalCat) (G : GroupObj) (f : M.cat.Obj → G.Carrier)
+    (h₁ : f M.unit = G.one)
+    (hm : ∀ a b, f (M.tensorObj a b) = G.mul (f a) (f b))
+    (he : ∀ {a b}, M.cat.Hom a b → f a = f b) : MonoidHom (C M) G.toMonoidObj where
+  toFun := Quot.lift f (fun _ _ h => by cases h with | edge e => exact he e.hom)
+  map_one := h₁
+  map_mul := by
+    intro a b
+    induction a using Quot.ind with | _ a =>
+    induction b using Quot.ind with | _ b =>
+    exact hm a b
 
-theorem app2 (X : SimplicialSet3) {w1 w2 : List (SignedGen X.S2)}
-    (u v : List (SignedGen X.S2)) (h : Pi2Rel X w1 w2) :
-    Pi2Rel X (u ++ w1 ++ v) (u ++ w2 ++ v) := by
-  cases h with
-  | cancel_pos_neg a b σ =>
-    simpa [List.append_assoc] using Pi2Rel.cancel_pos_neg (X := X) (u ++ a) (b ++ v) σ
-  | cancel_neg_pos a b σ =>
-    simpa [List.append_assoc] using Pi2Rel.cancel_neg_pos (X := X) (u ++ a) (b ++ v) σ
-  | degen0 a b e =>
-    simpa [List.append_assoc] using Pi2Rel.degen0 (X := X) (u ++ a) (b ++ v) e
-  | degen1 a b e =>
-    simpa [List.append_assoc] using Pi2Rel.degen1 (X := X) (u ++ a) (b ++ v) e
-  | simplex3 a b τ =>
-    simpa [List.append_assoc] using Pi2Rel.simplex3 (X := X) (u ++ a) (b ++ v) τ
+def etaD (M : MonoidalCat) : MonoidHom (C M) (D M).toMonoidObj := by
+  let X := duskinNerve M
+  have h₁ : gen (Pi1Rel X) M.unit = (D M).one := Quot.sound (Pi1Rel.degen [] [] ())
+  have ht (σ : Duskin2 M) :
+      (D M).mul (gen (Pi1Rel X) σ.X01) (gen (Pi1Rel X) σ.X12) =
+        gen (Pi1Rel X) σ.X02 := Quot.sound (Pi1Rel.simplex2 (X := X) [] [] σ)
+  refine unitMap M (D M) (gen (Pi1Rel X)) h₁ (fun a b => (ht ⟨a,b,_,M.cat.id _⟩).symm) ?_
+  intro a b e
+  have h := ht ⟨M.unit,a,b,M.cat.comp (M.luFwd a) e⟩
+  change (D M).mul (gen (Pi1Rel X) M.unit) (gen (Pi1Rel X) a) = gen (Pi1Rel X) b at h
+  exact ((congrArg (fun t => (D M).mul t (gen (Pi1Rel X) a)) h₁).trans ((D M).one_mul _)).symm.trans h
 
-def lift1 (X : SimplicialSet3) (H : GroupObj) (f : X.S1 → H.Carrier)
-    (h1 : ∀ x, f (X.s0_0 x) = H.one)
-    (h2 : ∀ σ, H.mul (f (X.d2_2 σ)) (f (X.d0_2 σ)) = f (X.d1_2 σ)) :
-    GroupHom (pi1Reduced X) H := wgLift (h_app := app1 X) H f (ev1 X H f h1 h2)
-
-def lift2 (X : SimplicialSet3) (H : GroupObj) (f : X.S2 → H.Carrier)
-    (h1 : ∀ x, f (X.s0_1 x) = H.one) (h1' : ∀ x, f (X.s1_1 x) = H.one)
-    (h2 : ∀ τ, H.mul (f (X.d1_3 τ)) (f (X.d3_3 τ)) = H.mul (f (X.d2_3 τ)) (f (X.d0_3 τ))) :
-    GroupHom (pi2DoubleReduced X) H := wgLift (h_app := app2 X) H f (ev2 X H f h1 h1' h2)
-
-def g1 (X : SimplicialSet3) (e : X.S1) : (pi1Reduced X).Carrier :=
-  Quot.mk (Pi1Rel X) [SignedGen.pos e]
-def g2 (X : SimplicialSet3) (e : X.S2) : (pi2DoubleReduced X).Carrier :=
-  Quot.mk (Pi2Rel X) [SignedGen.pos e]
-
-theorem lift1_g (X H f h1 h2 e) : (lift1 X H f h1 h2).toFun (g1 X e) = f e := H.mul_one (f e)
-theorem lift2_g (X H f h1 h1' h2 e) : (lift2 X H f h1 h1' h2).toFun (g2 X e) = f e :=
-  H.mul_one (f e)
-
-theorem ext1 {X : SimplicialSet3} {H : GroupObj} (g g' : GroupHom (pi1Reduced X) H)
-    (h : ∀ a, g.toFun (g1 X a) = g'.toFun (g1 X a)) : ∀ x, g.toFun x = g'.toFun x :=
-  wg_ext (h_app := app1 X) g g' h
-theorem ext2 {X : SimplicialSet3} {H : GroupObj} (g g' : GroupHom (pi2DoubleReduced X) H)
-    (h : ∀ a, g.toFun (g2 X a) = g'.toFun (g2 X a)) : ∀ x, g.toFun x = g'.toFun x :=
-  wg_ext (h_app := app2 X) g g' h
-
-theorem g1_degen (X : SimplicialSet3) (x : X.S0) : g1 X (X.s0_0 x) = (pi1Reduced X).one :=
-  Quot.sound (Pi1Rel.degen [] [] x)
-theorem g1_simplex (X : SimplicialSet3) (σ : X.S2) :
-    (pi1Reduced X).mul (g1 X (X.d2_2 σ)) (g1 X (X.d0_2 σ)) = g1 X (X.d1_2 σ) :=
-  Quot.sound (Pi1Rel.simplex2 [] [] σ)
-theorem g2_degen0 (X : SimplicialSet3) (x : X.S1) :
-    g2 X (X.s0_1 x) = (pi2DoubleReduced X).one :=
-  Quot.sound (Pi2Rel.degen0 [] [] x)
-theorem g2_simplex (X : SimplicialSet3) (σ : X.S3) :
-    (pi2DoubleReduced X).mul (g2 X (X.d1_3 σ)) (g2 X (X.d3_3 σ)) =
-    (pi2DoubleReduced X).mul (g2 X (X.d2_3 σ)) (g2 X (X.d0_3 σ)) :=
-  Quot.sound (Pi2Rel.simplex3 [] [] σ)
-
-section
-variable (M : MonoidalCat)
-
-theorem du_mul {X Y Z : M.cat.Obj} (c : M.cat.Hom (M.tensorObj X Y) Z) :
-    (pi1Reduced (duskinNerve M)).mul (g1 (duskinNerve M) X) (g1 (duskinNerve M) Y) =
-      g1 (duskinNerve M) Z :=
-  g1_simplex (duskinNerve M) (Duskin2.mk X Y Z c)
-
-theorem du_unit : g1 (duskinNerve M) M.unit = (pi1Reduced (duskinNerve M)).one :=
-  g1_degen (duskinNerve M) ()
-
-theorem du_hom {X Y : M.cat.Obj} (f : M.cat.Hom X Y) :
-    g1 (duskinNerve M) X = g1 (duskinNerve M) Y := by
-  have h := du_mul M (M.cat.comp (M.ruFwd X) f)
-  rw [du_unit, (pi1Reduced (duskinNerve M)).mul_one] at h
-  exact h
-
-def eta : MonoidHom (pi0Monoid M) (pi1Reduced (duskinNerve M)).toMonoidObj where
-  toFun := Quot.lift (fun X : M.cat.Obj => g1 (duskinNerve M) X) (fun _ _ h => by
-    cases h with
-    | edge e => exact du_hom M e.hom)
-  map_one := du_unit M
-  map_mul := fun a b => by
-    induction a using Quot.ind with | _ X =>
-    induction b using Quot.ind with | _ Y =>
-    exact (du_mul M (M.cat.id (M.tensorObj X Y))).symm
-
-def p0 (X : M.cat.Obj) : (pi0Monoid M).Carrier := Quot.mk (Pi0Rel (ordinaryNerve M.cat)) X
-
-theorem p0_hom {X Y : M.cat.Obj} (f : M.cat.Hom X Y) : p0 M X = p0 M Y :=
-  Quot.sound (Pi0Rel.edge (X := ordinaryNerve M.cat) (Nerve1.mk X Y f))
-
-theorem eta_gc : IsGroupCompletion (pi0Monoid M) (pi1Reduced (duskinNerve M)) (eta M) := by
-  intro H f
-  refine ⟨lift1 (duskinNerve M) H (fun X => f.toFun (p0 M X)) (fun _ => f.map_one) ?_, ?_, ?_⟩
-  · intro σ
-    exact (f.map_mul (p0 M σ.X01) (p0 M σ.X12)).symm.trans (congrArg f.toFun (p0_hom M σ.cell))
-  · intro m
-    induction m using Quot.ind with | _ X =>
-    exact lift1_g (duskinNerve M) H _ _ _ X
-  · intro g' hg'
-    apply ext1
-    intro X
-    exact (hg' (p0 M X)).trans (lift1_g (duskinNerve M) H
-      (fun X => f.toFun (p0 M X)) _ _ X).symm
-
-theorem eta_bij : IsBijective (eta M).toFun ↔ IsGrouplike (pi0Monoid M) := by
-  constructor
-  · rintro ⟨hi, hs⟩ x
-    obtain ⟨y, hy⟩ := hs ((pi1Reduced (duskinNerve M)).inv ((eta M).toFun x))
-    refine ⟨y, hi _ _ ?_, hi _ _ ?_⟩
-    · rw [(eta M).map_mul, hy, (eta M).map_one]
-      exact (pi1Reduced (duskinNerve M)).mul_right_inv _
-    · rw [(eta M).map_mul, hy, (eta M).map_one]
-      exact (pi1Reduced (duskinNerve M)).mul_left_inv _
-  · intro h
-    choose i hi1 hi2 using h
-    obtain ⟨g, hg, -⟩ := eta_gc M ⟨pi0Monoid M, i, hi2, hi1⟩ ⟨fun x => x, rfl, fun _ _ => rfl⟩
-    constructor
-    · intro x y hxy
-      have := congrArg g.toFun hxy
-      rw [hg, hg] at this
-      exact this
-    · refine wg_ind (h_app := app1 (duskinNerve M)) _ ?_ ?_ ?_ ?_
-      · exact ⟨_, (eta M).map_one⟩
-      · intro X; exact ⟨p0 M X, rfl⟩
-      · rintro _ ⟨m, rfl⟩
-        refine ⟨i m, inv_uniq (pi1Reduced (duskinNerve M)) _ _ ?_⟩
-        exact ((eta M).map_mul m (i m)).symm.trans
-          ((congrArg (eta M).toFun (hi1 m)).trans (eta M).map_one)
-      · rintro _ _ ⟨m, rfl⟩ ⟨n, rfl⟩
-        exact ⟨_, (eta M).map_mul m n⟩
-end
-
-section
-variable (B : BraidedMonoidalCat)
-
-theorem st_rel {a b c d : B.mon.cat.Obj}
-    (f : B.mon.cat.Hom (B.mon.tensorObj a b) (B.mon.tensorObj c d)) :
-    (pi2DoubleReduced (streetNerve B)).mul (g2 (streetNerve B) a) (g2 (streetNerve B) b) =
-    (pi2DoubleReduced (streetNerve B)).mul (g2 (streetNerve B) c) (g2 (streetNerve B) d) :=
-  g2_simplex (streetNerve B) (Street3.mk b a c d f)
-
-theorem st_unit : g2 (streetNerve B) B.mon.unit = (pi2DoubleReduced (streetNerve B)).one :=
-  g2_degen0 (streetNerve B) ()
-
-def brTo : GroupHom (pi1Reduced (duskinNerve B.mon)) (pi2DoubleReduced (streetNerve B)) :=
-  lift1 (duskinNerve B.mon) _ (fun X => g2 (streetNerve B) X) (fun _ => st_unit B)
-    (fun σ => by
-      have h := st_rel B (B.mon.cat.comp σ.cell (B.mon.ruBwd σ.X02))
-      rw [st_unit, (pi2DoubleReduced (streetNerve B)).mul_one] at h
-      exact h)
-
-def brInv : GroupHom (pi2DoubleReduced (streetNerve B)) (pi1Reduced (duskinNerve B.mon)) :=
-  lift2 (streetNerve B) _ (fun X => g1 (duskinNerve B.mon) X)
-    (fun _ => du_unit B.mon) (fun _ => du_unit B.mon)
-    (fun τ => (du_mul B.mon τ.cell).trans (du_mul B.mon (B.mon.cat.id _)).symm)
-
-theorem brTo_g (X : B.mon.cat.Obj) :
-    (brTo B).toFun (g1 (duskinNerve B.mon) X) = g2 (streetNerve B) X :=
-  lift1_g (duskinNerve B.mon) _ _ _ _ X
-
-theorem brInv_g (X : B.mon.cat.Obj) :
-    (brInv B).toFun (g2 (streetNerve B) X) = g1 (duskinNerve B.mon) X :=
-  lift2_g (streetNerve B) _ _ _ _ _ X
-
-def brIso : GroupIso (pi1Reduced (duskinNerve B.mon)) (pi2DoubleReduced (streetNerve B)) where
-  toHom := brTo B
-  invHom := brInv B
-  left_inv := ext1 (homComp (brTo B) (brInv B)) (homId _) (fun a =>
-    (congrArg (brInv B).toFun (brTo_g B a)).trans (brInv_g B a))
-  right_inv := ext2 (homComp (brInv B) (brTo B)) (homId _) (fun a =>
-    (congrArg (brTo B).toFun (brInv_g B a)).trans (brTo_g B a))
-
-theorem st_pi1 (x : (pi1Reduced (streetNerve B)).Carrier) :
-    x = (pi1Reduced (streetNerve B)).one := by
-  have h := ext1 (homId (pi1Reduced (streetNerve B)))
-    ⟨fun _ => (pi1Reduced (streetNerve B)).one, rfl,
-      fun _ _ => ((pi1Reduced (streetNerve B)).mul_one _).symm⟩
-    (fun _ => g1_degen (streetNerve B) ())
-  exact h x
-end
-
-abbrev CN := discreteBraidedCat natMonoid Nat.add_comm
-
-def natIso : MonoidIso (pi0Monoid CN.mon) natMonoid where
-  toHom := ⟨Quot.lift (fun n : Nat => n) (fun _ _ h => by
-      cases h with
-      | edge e => exact e.hom.down), rfl, fun a b => by
-        induction a using Quot.ind with | _ X =>
-        induction b using Quot.ind with | _ Y => rfl⟩
-  invHom := ⟨fun n => p0 CN.mon n, rfl, fun _ _ => rfl⟩
-  left_inv := fun x => by induction x using Quot.ind with | _ X => rfl
-  right_inv := fun _ => rfl
-
-def intTo : GroupHom (pi1Reduced (duskinNerve CN.mon)) intGroup :=
-  lift1 (duskinNerve CN.mon) intGroup (fun n => Int.ofNat n) (fun _ => rfl)
-    (fun σ => congrArg Int.ofNat σ.cell.down)
-
-def gen1 : (pi1Reduced (duskinNerve CN.mon)).Carrier := g1 (duskinNerve CN.mon) (1 : Nat)
-
-def intInv : GroupHom intGroup (pi1Reduced (duskinNerve CN.mon)) :=
-  letI := grp (pi1Reduced (duskinNerve CN.mon))
-  ⟨fun z : Int => gen1 ^ z, zpow_zero gen1, fun a b => zpow_add gen1 a b⟩
-
-theorem intInv_one : intInv.toFun (1 : Int) = gen1 := by
-  letI := grp (pi1Reduced (duskinNerve CN.mon))
-  exact zpow_one gen1
-
-theorem intInv_nat (n : Nat) : intInv.toFun (Int.ofNat n) = g1 (duskinNerve CN.mon) n := by
-  induction n with
-  | zero => exact intInv.map_one.trans (du_unit CN.mon).symm
-  | succ n ih =>
-    have h := intInv.map_mul (Int.ofNat n) (1 : Int)
-    rw [ih, intInv_one] at h
-    exact h.trans (du_mul CN.mon (X := n) (Y := (1 : Nat)) (Z := n + 1) ⟨rfl⟩)
-
-theorem intTo_g (n : Nat) : intTo.toFun (g1 (duskinNerve CN.mon) n) = Int.ofNat n :=
-  lift1_g (duskinNerve CN.mon) intGroup _ _ _ n
-
-theorem intTo_inv (n : Nat) : intTo.toFun (intInv.toFun (Int.ofNat n)) = Int.ofNat n := by
-  rw [intInv_nat]; exact intTo_g n
-
-def intIso : GroupIso (pi1Reduced (duskinNerve CN.mon)) intGroup where
-  toHom := intTo
-  invHom := intInv
-  left_inv := ext1 (homComp intTo intInv) (homId _) (fun n =>
-    (congrArg intInv.toFun (intTo_g n)).trans (intInv_nat n))
-  right_inv := fun z : Int => by
-    obtain ⟨n, rfl | rfl⟩ := Int.eq_nat_or_neg z
-    · exact intTo_inv n
-    · have h := hom_inv (homComp intInv intTo) (Int.ofNat n)
-      exact h.trans (congrArg intGroup.inv (intTo_inv n))
-
-section
-variable (A : AbGroupObj)
-abbrev CA := discreteBraidedCat A.toGroupObj.toMonoidObj A.mul_comm
-
-def abTo : GroupHom (pi1Reduced (duskinNerve (CA A).mon)) A.toGroupObj :=
-  lift1 (duskinNerve (CA A).mon) A.toGroupObj (fun a => a) (fun _ => rfl)
-    (fun σ => σ.cell.down)
-
-def abInv : GroupHom A.toGroupObj (pi1Reduced (duskinNerve (CA A).mon)) :=
-  ⟨fun a => g1 (duskinNerve (CA A).mon) a, du_unit (CA A).mon,
-    fun _ _ => (du_mul (CA A).mon ⟨rfl⟩).symm⟩
-
-theorem abTo_g (a : A.Carrier) : (abTo A).toFun (g1 (duskinNerve (CA A).mon) a) = a :=
-  lift1_g (duskinNerve (CA A).mon) A.toGroupObj _ _ _ a
-
-def abIso : GroupIso (pi1Reduced (duskinNerve (CA A).mon)) A.toGroupObj where
-  toHom := abTo A
-  invHom := abInv A
-  left_inv := ext1 (homComp (abTo A) (abInv A)) (homId _) (fun a =>
-    congrArg (abInv A).toFun (abTo_g A a))
-  right_inv := abTo_g A
-
-def em1 : SimplicialIso3 (duskinNerve (CA A).mon) (emK1 A) where
-  f0 := fun x => x
-  g0 := fun x => x
-  f1 := fun x => x
-  g1 := fun x => x
-  f2 := fun s => ⟨s.X01, s.X12, s.X02, s.cell.down⟩
-  g2 := fun s => ⟨s.a01, s.a12, s.a02, ⟨s.cocycle⟩⟩
-  f3 := fun t => ⟨t.X01, t.X12, t.X23, t.X02, t.X13, t.X03,
-    t.c012.down, t.c123.down, t.c023.down, t.c013.down⟩
-  g3 := fun t => ⟨t.a01, t.a12, t.a23, t.a02, t.a13, t.a03,
-    ⟨t.c012⟩, ⟨t.c123⟩, ⟨t.c023⟩, ⟨t.c013⟩, rfl⟩
-  fg0 := fun _ => rfl
-  gf0 := fun _ => rfl
-  fg1 := fun _ => rfl
-  gf1 := fun _ => rfl
-  fg2 := fun _ => rfl
-  gf2 := fun _ => rfl
-  fg3 := fun _ => rfl
-  gf3 := fun _ => rfl
-  map_d0_1 := fun _ => rfl
-  map_d1_1 := fun _ => rfl
-  map_s0_0 := fun _ => rfl
-  map_d0_2 := fun _ => rfl
-  map_d1_2 := fun _ => rfl
-  map_d2_2 := fun _ => rfl
-  map_s0_1 := fun _ => rfl
-  map_s1_1 := fun _ => rfl
-  map_d0_3 := fun _ => rfl
-  map_d1_3 := fun _ => rfl
-  map_d2_3 := fun _ => rfl
-  map_d3_3 := fun _ => rfl
-
-def em2 : SimplicialIso3 (streetNerve (CA A)) (emK2 A) where
-  f0 := fun x => x
-  g0 := fun x => x
-  f1 := fun x => x
-  g1 := fun x => x
-  f2 := fun x => x
-  g2 := fun x => x
-  f3 := fun t => ⟨t.X012, t.X023, t.X013, t.X123, t.cell.down⟩
-  g3 := fun t => ⟨t.a012, t.a023, t.a013, t.a123, ⟨t.cocycle⟩⟩
-  fg0 := fun _ => rfl
-  gf0 := fun _ => rfl
-  fg1 := fun _ => rfl
-  gf1 := fun _ => rfl
-  fg2 := fun _ => rfl
-  gf2 := fun _ => rfl
-  fg3 := fun _ => rfl
-  gf3 := fun _ => rfl
-  map_d0_1 := fun _ => rfl
-  map_d1_1 := fun _ => rfl
-  map_s0_0 := fun _ => rfl
-  map_d0_2 := fun _ => rfl
-  map_d1_2 := fun _ => rfl
-  map_d2_2 := fun _ => rfl
-  map_s0_1 := fun _ => rfl
-  map_s1_1 := fun _ => rfl
-  map_d0_3 := fun _ => rfl
-  map_d1_3 := fun _ => rfl
-  map_d2_3 := fun _ => rfl
-  map_d3_3 := fun _ => rfl
-end
-
-end OMA.S_mo_401180.Pf
-
-open OMA.S_mo_401180 OMA.S_mo_401180.Pf in
-theorem OMA.solution : type_of% @OMA.S_mo_401180.main := by
-  refine ⟨fun M => ⟨?_, eta M, eta_gc M, eta_bij M⟩, fun B => ⟨?_, ?_, ?_, ?_, ⟨brIso B⟩⟩,
-    ⟨⟨natIso⟩, ?_, ⟨intIso⟩, ⟨isoSymmTrans (brIso CN) intIso⟩⟩,
-    fun A => ⟨?_, ⟨em1 A⟩, ⟨em2 A⟩, ⟨abIso A⟩, ⟨isoSymmTrans (brIso (CA A)) (abIso A)⟩⟩⟩
-  · intro x y
-    induction x using Quot.ind with | _ x =>
-    induction y using Quot.ind with | _ y => rfl
+def etaS (B : BraidedMonoidalCat) : MonoidHom (C B.mon) (S B).toMonoidObj := by
+  let M := B.mon
+  let X := streetNerve B
+  let f := gen (Pi2Rel X)
+  have h₁ : f M.unit = (S B).one := Quot.sound (Pi2Rel.degen0 [] [] ())
+  have ht (τ : Street3 B) : (S B).mul (f τ.X023) (f τ.X012) =
+      (S B).mul (f τ.X013) (f τ.X123) := Quot.sound (Pi2Rel.simplex3 (X := X) [] [] τ)
+  refine unitMap M (S B) f h₁ ?_ ?_
   · intro a b
-    induction a using Quot.ind with | _ X =>
-    induction b using Quot.ind with | _ Y =>
-    exact p0_hom B.mon (B.braidFwd X Y)
-  · intro x y
-    induction x using Quot.ind with | _ x =>
-    induction y using Quot.ind with | _ y => rfl
-  · intro x y
-    rw [st_pi1 B x, st_pi1 B y]
-  · exact wg_comm (h_app := app2 (streetNerve B)) (fun a b => st_rel B (B.braidFwd a b))
-  · intro h
-    obtain ⟨y, hy, -⟩ := h (p0 CN.mon (1 : Nat))
-    induction y using Quot.ind with | _ n =>
-    have h2 : Nat.add 1 n = 0 := congrArg natIso.toHom.toFun hy
-    exact Nat.succ_ne_zero n ((Nat.add_comm n 1).trans h2)
+    have h := ht ⟨b,a,M.tensorObj a b,M.unit,M.ruBwd _⟩
+    change (S B).mul (f a) (f b) = (S B).mul (f (M.tensorObj a b)) (f M.unit) at h
+    exact (h.trans ((congrArg ((S B).mul (f (M.tensorObj a b))) h₁).trans
+      ((S B).mul_one (f (M.tensorObj a b))))).symm
+  · intro a b e
+    have h := ht ⟨M.unit,a,b,M.unit,M.cat.comp (M.ruFwd a) (M.cat.comp e (M.ruBwd b))⟩
+    change (S B).mul (f a) (f M.unit) = (S B).mul (f b) (f M.unit) at h
+    have hz (c : M.cat.Obj) : (S B).mul (f c) (f M.unit) = f c :=
+      (congrArg ((S B).mul (f c)) h₁).trans ((S B).mul_one (f c))
+    exact (hz a).symm.trans (h.trans (hz b))
+
+theorem appD (X : SimplicialSet3) : ∀ {w₁ w₂} (u v), Pi1Rel X w₁ w₂ →
+      Pi1Rel X (u ++ w₁ ++ v) (u ++ w₂ ++ v) := by
+  intro _ _ u v hw
+  cases hw with
+  | cancel_pos_neg a b e => simpa [List.append_assoc] using Pi1Rel.cancel_pos_neg (X := X) (u ++ a) (b ++ v) e
+  | cancel_neg_pos a b e => simpa [List.append_assoc] using Pi1Rel.cancel_neg_pos (X := X) (u ++ a) (b ++ v) e
+  | degen a b e => simpa [List.append_assoc] using Pi1Rel.degen (X := X) (u ++ a) (b ++ v) e
+  | simplex2 a b σ => simpa [List.append_assoc] using Pi1Rel.simplex2 (X := X) (u ++ a) (b ++ v) σ
+
+theorem appS (X : SimplicialSet3) : ∀ {w₁ w₂} (u v), Pi2Rel X w₁ w₂ →
+    Pi2Rel X (u ++ w₁ ++ v) (u ++ w₂ ++ v) := by
+  intro _ _ u v h
+  cases h with
+  | cancel_pos_neg a b e => simpa [List.append_assoc] using Pi2Rel.cancel_pos_neg (X := X) (u ++ a) (b ++ v) e
+  | cancel_neg_pos a b e => simpa [List.append_assoc] using Pi2Rel.cancel_neg_pos (X := X) (u ++ a) (b ++ v) e
+  | degen0 a b e => simpa [List.append_assoc] using Pi2Rel.degen0 (X := X) (u ++ a) (b ++ v) e
+  | degen1 a b e => simpa [List.append_assoc] using Pi2Rel.degen1 (X := X) (u ++ a) (b ++ v) e
+  | simplex3 a b τ => simpa [List.append_assoc] using Pi2Rel.simplex3 (X := X) (u ++ a) (b ++ v) τ
+
+set_option maxHeartbeats 800000 in
+theorem completionD (M : MonoidalCat) : IsGroupCompletion (C M) (D M) (etaD M) := by
+  intro H f
+  letI := group H
+  let φ := fun a => f.toFun (obj M a)
+  have h₁ : φ M.unit = 1 := f.map_one
+  have ht (σ : Duskin2 M) : φ σ.X01 * φ σ.X12 = φ σ.X02 :=
+    (f.map_mul (obj M σ.X01) (obj M σ.X12)).symm.trans
+      (congrArg f.toFun (edgeEq M σ.cell))
+  let g : GroupHom (D M) H := extend (app := appD (duskinNerve M)) H φ (by
+    intro _ _ h
+    cases h with
+    | cancel_pos_neg u v a => exact evalErase φ u _ v (evalPN φ a)
+    | cancel_neg_pos u v a => exact evalErase φ u _ v (evalNP φ a)
+    | degen u v a => exact evalErase φ u _ v ((evalSingle φ _).trans h₁)
+    | simplex2 u v σ =>
+      exact evalContext φ u [.pos σ.X01, .pos σ.X12] [.pos σ.X02] v
+        ((evalPair φ σ.X01 σ.X12).trans ((ht σ).trans (evalSingle φ σ.X02).symm)))
+  have hg (a : (C M).Carrier) : g.toFun ((etaD M).toFun a) = f.toFun a := by
+    induction a using Quot.ind with | _ a =>
+    change φ a * 1 = φ a
+    exact mul_one _
+  exact ⟨g,hg,fun g' hg' => agree (app := appD (duskinNerve M)) H g' g (fun a => (hg' (obj M a)).trans (hg (obj M a)).symm)⟩
+
+set_option maxHeartbeats 800000 in
+theorem completionS (B : BraidedMonoidalCat) : IsGroupCompletion (C B.mon) (S B) (etaS B) := by
+  intro H f
+  letI := group H
+  let M := B.mon
+  let φ := fun a => f.toFun (obj M a)
+  have h₁ : φ M.unit = 1 := f.map_one
+  have ht (τ : Street3 B) : φ τ.X023 * φ τ.X012 = φ τ.X013 * φ τ.X123 :=
+    (f.map_mul (obj M τ.X023) (obj M τ.X012)).symm.trans
+      ((congrArg f.toFun (edgeEq M τ.cell)).trans (f.map_mul (obj M τ.X013) (obj M τ.X123)))
+  let g : GroupHom (S B) H := extend (app := appS (streetNerve B)) H φ (by
+    intro _ _ h
+    cases h with
+    | cancel_pos_neg u v a => exact evalErase φ u _ v (evalPN φ a)
+    | cancel_neg_pos u v a => exact evalErase φ u _ v (evalNP φ a)
+    | degen0 u v a => exact evalErase φ u _ v ((evalSingle φ _).trans h₁)
+    | degen1 u v a => exact evalErase φ u _ v ((evalSingle φ _).trans h₁)
+    | simplex3 u v τ =>
+      exact evalContext φ u [.pos τ.X023, .pos τ.X012] [.pos τ.X013, .pos τ.X123] v
+        ((evalPair φ τ.X023 τ.X012).trans ((ht τ).trans (evalPair φ τ.X013 τ.X123).symm)))
+  have hg (a : (C M).Carrier) : g.toFun ((etaS B).toFun a) = f.toFun a := by
+    induction a using Quot.ind with | _ a =>
+    change φ a * 1 = φ a
+    exact mul_one _
+  exact ⟨g,hg,fun g' hg' => agree (app := appS (streetNerve B)) H g' g (fun a => (hg' (obj M a)).trans (hg (obj M a)).symm)⟩
+
+theorem iso {M : MonoidObj} {G H : GroupObj} {e : MonoidHom M G.toMonoidObj}
+    {f : MonoidHom M H.toMonoidObj} (he : IsGroupCompletion M G e)
+    (hf : IsGroupCompletion M H f) : Nonempty (GroupIso G H) := by
+  obtain ⟨u,hu,ue⟩ := he H f
+  obtain ⟨v,hv,ve⟩ := hf G e
+  obtain ⟨_,ha,au⟩ := he G e
+  obtain ⟨_,hb,bu⟩ := hf H f
+  let i (K : GroupObj) : GroupHom K K := ⟨id,rfl,fun _ _ => rfl⟩
+  let c {K L P : GroupObj} (g : GroupHom L P) (h : GroupHom K L) : GroupHom K P :=
+    ⟨g.toFun ∘ h.toFun, by simp [Function.comp_def,h.map_one,g.map_one], fun x y => by simp [Function.comp_def,h.map_mul,g.map_mul]⟩
+  refine ⟨⟨u,v,?_,?_⟩⟩
   · intro x
-    induction x using Quot.ind with | _ a =>
-    exact ⟨p0 (CA A).mon (A.inv a), congrArg (p0 (CA A).mon) (A.mul_right_inv a),
-      congrArg (p0 (CA A).mon) (A.mul_left_inv a)⟩
+    exact (au (c v u) (fun a => (congrArg v.toFun (hu a)).trans (hv a)) x).trans
+      (au (i G) (fun _ => rfl) x).symm
+  · intro x
+    exact (bu (c u v) (fun a => (congrArg u.toFun (hv a)).trans (hu a)) x).trans
+      (bu (i H) (fun _ => rfl) x).symm
+
+theorem identityCompletion (G : GroupObj) :
+    IsGroupCompletion G.toMonoidObj G ⟨id,rfl,fun _ _ => rfl⟩ :=
+  fun _ f => ⟨⟨f.toFun,f.map_one,f.map_mul⟩,fun _ => rfl,fun _ e => e⟩
+
+theorem bij {M : MonoidObj} {G : GroupObj} {e : MonoidHom M G.toMonoidObj}
+    (he : IsGroupCompletion M G e) : IsBijective e.toFun ↔ IsGrouplike M := by
+  constructor
+  · intro ⟨hi,hs⟩ x
+    obtain ⟨y,hy⟩ := hs (G.inv (e.toFun x))
+    exact ⟨y, hi _ _ (by rw [e.map_mul,hy,G.mul_right_inv,e.map_one]),
+      hi _ _ (by rw [e.map_mul,hy,G.mul_left_inv,e.map_one])⟩
+  · intro h
+    classical
+    let K : GroupObj := ⟨M,fun a => Classical.choose (h a),
+      fun a => (Classical.choose_spec (h a)).2,fun a => (Classical.choose_spec (h a)).1⟩
+    obtain ⟨u,hu,_⟩ := he K ⟨id,rfl,fun _ _ => rfl⟩
+    obtain ⟨v,hv,vu⟩ := he G e
+    refine ⟨fun x y hxy => (hu x).symm.trans ((congrArg u.toFun hxy).trans (hu y)), ?_⟩
+    intro x
+    let w : GroupHom G G := ⟨e.toFun ∘ u.toFun,
+      by exact (congrArg e.toFun u.map_one).trans e.map_one,
+      fun a b => (congrArg e.toFun (u.map_mul a b)).trans (e.map_mul _ _)⟩
+    exact ⟨u.toFun x, (vu w (fun a => congrArg e.toFun (hu a)) x).trans
+      (vu ⟨id,rfl,fun _ _ => rfl⟩ (fun _ => rfl) x).symm⟩
+
+theorem connected (X : SimplicialSet3) (h : ∀ x y : X.S0, x = y) : ∀ x y : pi0 X, x = y := by
+  intro x y
+  induction x using Quot.ind with | _ x =>
+  induction y using Quot.ind with | _ y =>
+  exact congrArg (Quot.mk _) (h x y)
+
+theorem pi1Street (B : BraidedMonoidalCat) :
+    ∀ x y : (pi1Reduced (streetNerve B)).Carrier, x = y := by
+  let X := streetNerve B
+  let G := pi1Reduced X
+  let i : GroupHom G G := ⟨id,rfl,fun _ _ => rfl⟩
+  let z : GroupHom G G := ⟨fun _ => G.one,rfl,fun _ _ => (G.one_mul G.one).symm⟩
+  have h : ∀ a, i.toFun (gen (Pi1Rel X) a) = z.toFun (gen (Pi1Rel X) a) := by
+    intro ()
+    exact Quot.sound (Pi1Rel.degen (X := X) [] [] ())
+  have e : ∀ x : G.Carrier, x = G.one := agree (app := appD X) G i z h
+  exact fun x y => (e x).trans (e y).symm
+
+theorem braidComm (B : BraidedMonoidalCat) (a b : (C B.mon).Carrier) :
+    (C B.mon).mul a b = (C B.mon).mul b a := by
+  induction a using Quot.ind with | _ a =>
+  induction b using Quot.ind with | _ b =>
+  exact edgeEq B.mon (B.braidFwd a b)
+
+def discreteIso (M : MonoidObj) (h : ∀ a b, M.mul a b = M.mul b a) :
+    MonoidIso (C (discreteBraidedCat M h).mon) M := by
+  let K := (discreteBraidedCat M h).mon
+  refine ⟨⟨Quot.lift id ?_,rfl,?_⟩,⟨obj K,rfl,fun _ _ => rfl⟩,?_,fun _ => rfl⟩
+  · intro _ _ h
+    cases h with | edge e => exact e.hom.down
+  · intro a b
+    induction a using Quot.ind with | _ a =>
+    induction b using Quot.ind with | _ b => rfl
+  · intro a
+    induction a using Quot.ind with | _ a => rfl
+
+def compMon {M N P : MonoidObj} (g : MonoidHom N P) (f : MonoidHom M N) : MonoidHom M P :=
+  ⟨g.toFun ∘ f.toFun, by simp [Function.comp_def,f.map_one,g.map_one],
+    fun a b => by simp [Function.comp_def,f.map_mul,g.map_mul]⟩
+
+theorem transfer {M N : MonoidObj} {G : GroupObj} {f : MonoidHom N G.toMonoidObj}
+    (i : MonoidIso M N) (hf : IsGroupCompletion N G f) :
+    IsGroupCompletion M G (compMon f i.toHom) := by
+  intro H g
+  obtain ⟨v,hv,vu⟩ := hf H (compMon g i.invHom)
+  exact ⟨v,fun a => (hv (i.toHom.toFun a)).trans (congrArg g.toFun (i.left_inv a)),
+    fun w hw => vu w (fun b => (congrArg (fun t => w.toFun (f.toFun t)) (i.right_inv b).symm).trans
+      (hw (i.invHom.toFun b)))⟩
+
+def natCast : MonoidHom natMonoid intGroup.toMonoidObj :=
+  ⟨Int.ofNat,rfl,Int.natCast_add⟩
+
+theorem natCompletion : IsGroupCompletion natMonoid intGroup natCast := by
+  intro H f
+  letI := group H
+  let a := f.toFun (1 : Nat)
+  have hp (n : Nat) : a ^ n = f.toFun n := by
+    induction n with
+    | zero => exact (pow_zero _).trans f.map_one.symm
+    | succ n => exact (pow_succ _ _).trans (congrArg (fun x => x * a) ‹a ^ n = _› |>.trans (f.map_mul n (1 : Nat)).symm)
+  refine ⟨⟨fun (z : Int) => a ^ z,zpow_zero _,zpow_add a⟩,fun n => (zpow_natCast a n).trans (hp n),?_⟩
+  intro g hg z
+  let u : Multiplicative Int →* H.Carrier :=
+    { toFun := g.toFun, map_one' := g.map_one, map_mul' := g.map_mul }
+  let t : Int := z
+  have ht : Multiplicative.ofAdd (1 : Int) ^ t = Multiplicative.ofAdd t := by
+    rw [← Int.ofAdd_mul, Int.one_mul]
+  change u (Multiplicative.ofAdd t) = a ^ t
+  rw [← ht, map_zpow]
+  exact congrArg (fun x => x ^ t) (hg (1 : Nat))
+
+theorem emOne (A : AbGroupObj) :
+    Nonempty (SimplicialIso3 (duskinNerve (discreteBraidedCat A.toGroupObj.toMonoidObj A.mul_comm).mon) (emK1 A)) := by
+  refine ⟨{
+    f0 := id, g0 := id, f1 := id, g1 := id
+    f2 := fun s => ⟨s.X01,s.X12,s.X02,s.cell.down⟩
+    g2 := fun s => ⟨s.a01,s.a12,s.a02,⟨s.cocycle⟩⟩
+    f3 := fun t => ⟨t.X01,t.X12,t.X23,t.X02,t.X13,t.X03,t.c012.down,t.c123.down,t.c023.down,t.c013.down⟩
+    g3 := fun t => ⟨t.a01,t.a12,t.a23,t.a02,t.a13,t.a03,⟨t.c012⟩,⟨t.c123⟩,⟨t.c023⟩,⟨t.c013⟩,rfl⟩
+    fg0 := ?_, gf0 := ?_, fg1 := ?_, gf1 := ?_, fg2 := ?_, gf2 := ?_, fg3 := ?_, gf3 := ?_
+    map_d0_1 := ?_, map_d1_1 := ?_, map_s0_0 := ?_
+    map_d0_2 := ?_, map_d1_2 := ?_, map_d2_2 := ?_, map_s0_1 := ?_, map_s1_1 := ?_
+    map_d0_3 := ?_, map_d1_3 := ?_, map_d2_3 := ?_, map_d3_3 := ?_
+    }⟩ <;> intros <;> rfl
+
+theorem emTwo (A : AbGroupObj) :
+    Nonempty (SimplicialIso3 (streetNerve (discreteBraidedCat A.toGroupObj.toMonoidObj A.mul_comm)) (emK2 A)) := by
+  refine ⟨{
+    f0 := id, g0 := id, f1 := id, g1 := id, f2 := id, g2 := id
+    f3 := fun t => ⟨t.X012,t.X023,t.X013,t.X123,t.cell.down⟩
+    g3 := fun t => ⟨t.a012,t.a023,t.a013,t.a123,⟨t.cocycle⟩⟩
+    fg0 := ?_, gf0 := ?_, fg1 := ?_, gf1 := ?_, fg2 := ?_, gf2 := ?_, fg3 := ?_, gf3 := ?_
+    map_d0_1 := ?_, map_d1_1 := ?_, map_s0_0 := ?_
+    map_d0_2 := ?_, map_d1_2 := ?_, map_d2_2 := ?_, map_s0_1 := ?_, map_s1_1 := ?_
+    map_d0_3 := ?_, map_d1_3 := ?_, map_d2_3 := ?_, map_d3_3 := ?_
+    }⟩ <;> intros <;> rfl
+
+end OMA.P_mo_401180
+
+open OMA.P_mo_401180
+
+theorem OMA.solution : type_of% @OMA.S_mo_401180.main := by
+  refine ⟨?_,?_,?_,?_⟩
+  · intro M
+    exact ⟨connected _ (fun _ _ => Subsingleton.elim (α := Unit) _ _),
+      etaD M,completionD M,bij (completionD M)⟩
+  · intro B
+    refine ⟨braidComm B, connected _ (fun _ _ => Subsingleton.elim (α := Unit) _ _),
+      pi1Street B, ?_, iso (completionD B.mon) (completionS B)⟩
+    apply commute_word (app := appS (streetNerve B))
+    intro a b
+    exact ((etaS B).map_mul (obj B.mon a) (obj B.mon b)).symm.trans
+      ((congrArg (etaS B).toFun (braidComm B (obj B.mon a) (obj B.mon b))).trans
+        ((etaS B).map_mul (obj B.mon b) (obj B.mon a)))
+  · let B := discreteBraidedCat natMonoid Nat.add_comm
+    let i := discreteIso natMonoid Nat.add_comm
+    have ht := transfer i natCompletion
+    refine ⟨⟨i⟩,?_,iso (completionD B.mon) ht,iso (completionS B) ht⟩
+    intro h
+    obtain ⟨y,hy,_⟩ := h (i.invHom.toFun (1 : Nat))
+    have hl := i.toHom.map_mul (i.invHom.toFun (1 : Nat)) y
+    have hp := hl.symm.trans ((congrArg i.toHom.toFun hy).trans i.toHom.map_one)
+    have hm := congrArg (fun x => natMonoid.mul x (i.toHom.toFun y)) (i.right_inv (1 : Nat))
+    replace hp := hm.symm.trans hp
+    change (1 : Nat) + (show Nat from i.toHom.toFun y) = 0 at hp
+    omega
+  · intro A
+    let B := discreteBraidedCat A.toGroupObj.toMonoidObj A.mul_comm
+    let i := discreteIso A.toGroupObj.toMonoidObj A.mul_comm
+    have ht := transfer i (identityCompletion A.toGroupObj)
+    refine ⟨?_,emOne A,emTwo A,iso (completionD B.mon) ht,iso (completionS B) ht⟩
+    intro x
+    refine ⟨i.invHom.toFun (A.inv (i.toHom.toFun x)), ?_, ?_⟩
+    · calc
+        _ = (C B.mon).mul (i.invHom.toFun (i.toHom.toFun x)) _ :=
+          congrArg (fun t => (C B.mon).mul t _) (i.left_inv x).symm
+        _ = _ := (i.invHom.map_mul _ _).symm.trans
+          ((congrArg i.invHom.toFun (A.mul_right_inv _)).trans i.invHom.map_one)
+    · calc
+        _ = (C B.mon).mul _ (i.invHom.toFun (i.toHom.toFun x)) :=
+          congrArg (fun t => (C B.mon).mul _ t) (i.left_inv x).symm
+        _ = _ := (i.invHom.map_mul _ _).symm.trans
+          ((congrArg i.invHom.toFun (A.mul_left_inv _)).trans i.invHom.map_one)

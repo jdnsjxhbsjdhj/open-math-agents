@@ -1,0 +1,3 @@
+import OMAReductions.R_BeaverMathOlympiad_beaver_math_olympiad_problem_8_R1_H2_R1
+
+theorem OMA.solution : OMA.R_BeaverMathOlympiad_beaver_math_olympiad_problem_8_R1_H2_R1.H1 := OMA.R_BeaverMathOlympiad_beaver_math_olympiad_problem_8_R1_H2_R1.run_formula

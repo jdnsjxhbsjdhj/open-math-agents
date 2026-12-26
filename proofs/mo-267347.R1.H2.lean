@@ -13,16 +13,17 @@ open scoped Pointwise
 
 theorem OMA.solution : OMA.R_mo_267347_R1.H2 := by
   intro n y
-  have hyn : ‖(y : Space n)‖ = 1 := by simpa [mem_sphere, dist_zero_right] using y.property
-  have hmeas : MeasurableSet {z : Sphere n | inner ℝ (z : Space n) (y : Space n) = 0} :=
-    (isClosed_eq (continuous_subtype_val.inner continuous_const) continuous_const).measurableSet
-  rw [Measure.toSphere_apply' _ hmeas]
+  have hyn : ‖(y : Space n)‖ = 1 := by
+    simpa [mem_sphere, dist_zero_right] using y.property
+  rw [Measure.toSphere_apply' _
+    ((isClosed_eq (continuous_subtype_val.inner continuous_const) continuous_const).measurableSet)]
   have hnull : (volume : Measure (Space n))
       ((Submodule.span ℝ {(y : Space n)})ᗮ : Set (Space n)) = 0 := by
     apply Measure.addHaar_submodule
     intro htop
     have hy : (y : Space n) ∈ (Submodule.span ℝ {(y : Space n)})ᗮ := by
-      rw [htop]; exact Submodule.mem_top
+      rw [htop]
+      exact Submodule.mem_top
     rw [Submodule.mem_orthogonal_singleton_iff_inner_right, real_inner_self_eq_norm_sq,
       hyn] at hy
     norm_num at hy

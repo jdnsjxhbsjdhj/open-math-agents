@@ -1,18 +1,6 @@
 import OMAReductions.R_WeierstrassCurve_Affine_Rat_weakBSD_R1_H3_R4_H2_R1_H1_R1
-import Mathlib
-
-/-!
-Proof of `WeierstrassCurve.Affine.Rat.weakBSD.R1.H3.R4.H2.R1.H1.R1.H3`:
-Hecke Mellin transform agreement `ModularForm.L two_pos f s = E.LSeries s` on `3 / 2 < s.re`
-via `CuspForm.hasSum_L` on `2 < s.re` and analytic continuation on the convex half-plane.
-Credit: @7fff-zip.
--/
-
-namespace HeckeMellinContinuationB
-
 open Complex Filter Set
 open scoped Topology
-
 private theorem hecke_eq_dirichlet_of_two_lt {N : ℕ} [NeZero N]
     (f : CuspForm ((CongruenceSubgroup.Gamma0 N).map (Matrix.SpecialLinearGroup.mapGL ℝ)) 2)
     (c : ℕ → ℂ) (hc : ∀ n : ℕ, 1 ≤ n → (UpperHalfPlane.qExpansion 1 f).coeff n = c n)
@@ -30,9 +18,7 @@ private theorem hecke_eq_dirichlet_of_two_lt {N : ℕ} [NeZero N]
     · rw [LSeries.term_of_ne_zero hn.ne', hc n hn]
   rw [← he] at h
   exact h.tsum_eq.symm
-
-theorem main_hecke :
-    OMA.R_WeierstrassCurve_Affine_Rat_weakBSD_R1_H3_R4_H2_R1_H1_R1.H3 := by
+theorem OMA.solution : OMA.R_WeierstrassCurve_Affine_Rat_weakBSD_R1_H3_R4_H2_R1_H1_R1.H3 := by
   intro E _ N _ f hc hsum s hs
   have hdiff : Differentiable ℂ (ModularForm.L (two_pos : (0 : ℤ) < 2) f) :=
     CuspForm.differentiable_L _ f
@@ -50,9 +36,3 @@ theorem main_hecke :
     fun z _ ↦ hdiff.analyticAt z
   exact hMa.eqOn_of_preconnected_of_eventuallyEq hLa (convex_halfSpace_re_gt _).isPreconnected
     (show (3 / 2 : ℝ) < (3 : ℂ).re by norm_num) hev hs
-
-end HeckeMellinContinuationB
-
-theorem OMA.solution :
-    OMA.R_WeierstrassCurve_Affine_Rat_weakBSD_R1_H3_R4_H2_R1_H1_R1.H3 :=
-  HeckeMellinContinuationB.main_hecke

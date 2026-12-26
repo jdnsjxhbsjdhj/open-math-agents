@@ -1,0 +1,3 @@
+import OMAReductions.R_opg_the_circular_embedding_conjecture_R1_H2_R1_H2_R3_H1_R1
+
+theorem OMA.solution : OMA.R_opg_the_circular_embedding_conjecture_R1_H2_R1_H2_R3_H1_R1.H2 := OMA.R_opg_the_circular_embedding_conjecture_R1_H2_R1_H2_R3_H1_R1.twice

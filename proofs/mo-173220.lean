@@ -1,1319 +1,1000 @@
 import OMAStatements.S_mo_173220
+import Mathlib.Tactic.Choose
 
-namespace OMA.S_mo_173220
+open OMA.S_mo_173220
 
-/-! ### Helper lemmas for CatIso and castHom -/
+namespace OMA.P_mo_173220
 
-private def idIso (C : SmallCat) (x : C.Obj) : CatIso C x x where
-  hom := C.id x
-  inv := C.id x
-  hom_inv := C.id_comp _
-  inv_hom := C.id_comp _
+/-! A. cast utilities -/
 
-private def symmIso {C : SmallCat} {x y : C.Obj} (e : CatIso C x y) : CatIso C y x where
+def tH {C : SmallCat} {x y x' y' : C.Obj} (hx : x = x') (hy : y = y') (f : C.Hom x y) :
+    C.Hom x' y' :=
+  C.comp (castHom hx.symm) (C.comp f (castHom hy))
+
+theorem castHom_self {C : SmallCat} {a : C.Obj} (e : a = a) : castHom e = C.id a := by
+  cases e; rfl
+
+theorem cast_comp_cast {C : SmallCat} {a b d : C.Obj} (e1 : a = b) (e2 : b = d) :
+    C.comp (castHom e1) (castHom e2) = castHom (e1.trans e2) := by
+  cases e1; cases e2; exact C.id_comp _
+
+theorem map_castHom {C D : SmallCat} (G : CatFunctor C D) {a b : C.Obj} (e : a = b) :
+    G.map (castHom e) = castHom (congrArg G.obj e) := by
+  cases e; exact G.map_id a
+
+theorem tH_self {C : SmallCat} {x y : C.Obj} (hx : x = x) (hy : y = y) (f : C.Hom x y) :
+    tH hx hy f = f := by
+  cases hx; cases hy
+  show C.comp (C.id x) (C.comp f (C.id y)) = f
+  rw [C.id_comp, C.comp_id]
+
+theorem tH_tH {C : SmallCat} {x y x' y' x'' y'' : C.Obj} (hx : x = x') (hy : y = y')
+    (hx' : x' = x'') (hy' : y' = y'') (f : C.Hom x y) :
+    tH hx' hy' (tH hx hy f) = tH (hx.trans hx') (hy.trans hy') f := by
+  cases hx; cases hy; cases hx'; cases hy'
+  simp only [tH_self]
+
+theorem tH_comp {C : SmallCat} {x y z x' y' z' : C.Obj} (hx : x = x') (hy : y = y')
+    (hy2 : y = y') (hz : z = z') (f : C.Hom x y) (g : C.Hom y z) :
+    C.comp (tH hx hy f) (tH hy2 hz g) = tH hx hz (C.comp f g) := by
+  cases hx; cases hy; cases hz
+  simp only [tH_self]
+
+theorem tH_id {C : SmallCat} {x x' : C.Obj} (hx : x = x') (hx2 : x = x') :
+    tH hx hx2 (C.id x) = C.id x' := by
+  cases hx; rw [tH_self]
+
+theorem map_tH {C D : SmallCat} (G : CatFunctor C D) {x y x' y' : C.Obj} (hx : x = x')
+    (hy : y = y') (f : C.Hom x y) :
+    G.map (tH hx hy f) = tH (congrArg G.obj hx) (congrArg G.obj hy) (G.map f) := by
+  cases hx; cases hy; rw [tH_self, tH_self]
+
+theorem tH_of_comp_cast {C : SmallCat} {x y x' y' : C.Obj} (hx : x = x') (hy : y = y')
+    (f : C.Hom x y) (g : C.Hom x' y')
+    (h : C.comp f (castHom hy) = C.comp (castHom hx) g) : g = tH hx hy f := by
+  cases hx; cases hy
+  rw [tH_self]
+  rw [castHom_self, castHom_self, C.comp_id, C.id_comp] at h
+  exact h.symm
+
+theorem cast_comp_tH {C : SmallCat} {x y x' y' x0 : C.Obj} (e : x0 = x') (hx : x = x')
+    (hy : y = y') (f : C.Hom x y) :
+    C.comp (castHom e) (tH hx hy f) = tH (hx.trans e.symm) hy f := by
+  cases e; cases hx; cases hy
+  rw [castHom_self, C.id_comp]
+
+theorem castHom_comp_eq_tH {C : SmallCat} {x x' y : C.Obj} (e : x = x') (f : C.Hom x' y) :
+    C.comp (castHom e) f = tH e.symm rfl f := by
+  cases e; rw [castHom_self, C.id_comp, tH_self]
+
+theorem comp_castHom_eq_tH {C : SmallCat} {x y y' : C.Obj} (e : y = y') (f : C.Hom x y) :
+    C.comp f (castHom e) = tH rfl e f := by
+  cases e; rw [castHom_self, C.comp_id, tH_self]
+
+theorem tH_inj {C : SmallCat} {x y x' y' : C.Obj} (hx : x = x') (hy : y = y')
+    (f g : C.Hom x y) (h : tH hx hy f = tH hx hy g) : f = g := by
+  cases hx; cases hy; rwa [tH_self, tH_self] at h
+
+theorem tH_congr {C : SmallCat} {x y x' y' : C.Obj} (hx hx2 : x = x') (hy hy2 : y = y')
+    (f g : C.Hom x y) (h : f = g) : tH hx hy f = tH hx2 hy2 g := by
+  subst h; rfl
+
+/-! isos -/
+
+def isoOfEq {C : SmallCat} {a b : C.Obj} (e : a = b) : CatIso C a b where
+  hom := castHom e
+  inv := castHom e.symm
+  hom_inv := by rw [cast_comp_cast]; exact castHom_self _
+  inv_hom := by rw [cast_comp_cast]; exact castHom_self _
+
+def isoTrans {C : SmallCat} {a b d : C.Obj} (e1 : CatIso C a b) (e2 : CatIso C b d) :
+    CatIso C a d where
+  hom := C.comp e1.hom e2.hom
+  inv := C.comp e2.inv e1.inv
+  hom_inv := by
+    rw [C.comp_assoc, ← C.comp_assoc e2.hom, e2.hom_inv, C.id_comp, e1.hom_inv]
+  inv_hom := by
+    rw [C.comp_assoc, ← C.comp_assoc e1.inv, e1.inv_hom, C.id_comp, e2.inv_hom]
+
+def isoSymm {C : SmallCat} {a b : C.Obj} (e : CatIso C a b) : CatIso C b a where
   hom := e.inv
   inv := e.hom
   hom_inv := e.inv_hom
   inv_hom := e.hom_inv
 
-private def compIso {C : SmallCat} {x y z : C.Obj} (e1 : CatIso C x y) (e2 : CatIso C y z) :
-    CatIso C x z where
-  hom := C.comp e1.hom e2.hom
-  inv := C.comp e2.inv e1.inv
-  hom_inv := by rw [C.comp_assoc, ← C.comp_assoc e2.hom, e2.hom_inv, C.id_comp, e1.hom_inv]
-  inv_hom := by rw [C.comp_assoc, ← C.comp_assoc e1.inv, e1.inv_hom, C.id_comp, e2.inv_hom]
+def isoRefl (C : SmallCat) (a : C.Obj) : CatIso C a a where
+  hom := C.id a
+  inv := C.id a
+  hom_inv := C.id_comp _
+  inv_hom := C.id_comp _
 
-private def castIso {C : SmallCat} {x y : C.Obj} (h : x = y) : CatIso C x y where
-  hom := castHom h
-  inv := castHom h.symm
-  hom_inv := by cases h; exact C.id_comp _
-  inv_hom := by cases h; exact C.id_comp _
+def natTrans' {C D : SmallCat} {P Q R : CatFunctor C D} (α : NatIso P Q) (β : NatIso Q R) :
+    NatIso P R where
+  app c := isoTrans (α.app c) (β.app c)
+  naturality f := by
+    show D.comp (P.map f) (D.comp (α.app _).hom (β.app _).hom) =
+      D.comp (D.comp (α.app _).hom (β.app _).hom) (R.map f)
+    rw [← D.comp_assoc, α.naturality, D.comp_assoc, β.naturality, D.comp_assoc]
 
-private def mapIso {C D : SmallCat} (F : CatFunctor C D) {x y : C.Obj} (e : CatIso C x y) :
-    CatIso D (F.obj x) (F.obj y) where
-  hom := F.map e.hom
-  inv := F.map e.inv
-  hom_inv := by rw [← F.map_comp, e.hom_inv, F.map_id]
-  inv_hom := by rw [← F.map_comp, e.inv_hom, F.map_id]
+def natIsoOfEq {C D : SmallCat} {P Q : CatFunctor C D} (e : ∀ c, P.obj c = Q.obj c)
+    (hm : ∀ {x y : C.Obj} (f : C.Hom x y), Q.map f = tH (e x) (e y) (P.map f)) :
+    NatIso P Q where
+  app c := isoOfEq (e c)
+  naturality f := by
+    show D.comp (P.map f) (castHom (e _)) = D.comp (castHom (e _)) (Q.map f)
+    rw [hm, cast_comp_tH, comp_castHom_eq_tH]
 
-private theorem comp_castHom_castHom {C : SmallCat} {x y z : C.Obj} (h1 : x = y) (h2 : y = z) :
-    C.comp (castHom h1) (castHom h2) = castHom (h1.trans h2) := by
-  cases h1; cases h2; exact C.id_comp _
+/-! B. fully faithful + essentially surjective gives an equivalence -/
 
-private theorem map_castHom {C D : SmallCat} (F : CatFunctor C D) {x y : C.Obj} (h : x = y) :
-    F.map (castHom h) = castHom (congrArg F.obj h) := by
-  cases h; exact F.map_id _
+theorem equiv_of_ff_es {C D : SmallCat} (F : CatFunctor C D) (hff : IsFullyFaithful F)
+    (hes : ∀ d : D.Obj, ∃ c : C.Obj, Nonempty (CatIso D (F.obj c) d)) : IsEquivFunctor F := by
+  choose g hg using hes
+  have e : ∀ d, CatIso D (F.obj (g d)) d := fun d => Classical.choice (hg d)
+  choose pf hpf using fun x y (h : D.Hom (F.obj x) (F.obj y)) => (hff x y).2 h
+  have inj : ∀ {x y : C.Obj} (f f' : C.Hom x y), F.map f = F.map f' → f = f' :=
+    fun f f' h => (hff _ _).1 f f' h
+  let G : CatFunctor D C :=
+    { obj := g
+      map := fun {d d'} h => pf (g d) (g d') (D.comp (e d).hom (D.comp h (e d').inv))
+      map_id := fun d => by
+        apply inj
+        rw [hpf, F.map_id, D.id_comp, (e d).hom_inv]
+      map_comp := fun {d d' d''} h k => by
+        apply inj
+        rw [hpf, F.map_comp, hpf, hpf]
+        simp only [D.comp_assoc]
+        rw [← D.comp_assoc (e d').inv (e d').hom, (e d').inv_hom, D.id_comp] }
+  refine ⟨{ inv := G, unit := ?_, counit := ?_ }⟩
+  · exact
+    { app := fun x =>
+        { hom := pf (g (F.obj x)) x (e (F.obj x)).hom
+          inv := pf x (g (F.obj x)) (e (F.obj x)).inv
+          hom_inv := by
+            apply inj
+            show F.map (C.comp (pf (g (F.obj x)) x (e (F.obj x)).hom)
+              (pf x (g (F.obj x)) (e (F.obj x)).inv)) = F.map (C.id (g (F.obj x)))
+            rw [F.map_comp, hpf, hpf, F.map_id, (e _).hom_inv]
+          inv_hom := by
+            apply inj
+            show F.map (C.comp (pf x (g (F.obj x)) (e (F.obj x)).inv)
+              (pf (g (F.obj x)) x (e (F.obj x)).hom)) = F.map (C.id x)
+            rw [F.map_comp, hpf, hpf, F.map_id, (e _).inv_hom] }
+      naturality := fun {x y} f => by
+        apply inj
+        show F.map (C.comp (pf (g (F.obj x)) (g (F.obj y))
+            (D.comp (e (F.obj x)).hom (D.comp (F.map f) (e (F.obj y)).inv)))
+            (pf (g (F.obj y)) y (e (F.obj y)).hom)) =
+          F.map (C.comp (pf (g (F.obj x)) x (e (F.obj x)).hom) f)
+        rw [F.map_comp, F.map_comp, hpf, hpf, hpf]
+        simp only [D.comp_assoc]
+        rw [(e _).inv_hom, D.comp_id] }
+  · exact
+    { app := fun d => e d
+      naturality := fun {d d'} h => by
+        show D.comp (F.map (pf _ _ _)) (e d').hom = D.comp (e d).hom h
+        rw [hpf]
+        simp only [D.comp_assoc]
+        rw [(e d').inv_hom, D.comp_id] }
 
-private theorem nerveSimplex_ext {C : SmallCat} {n : Nat} {s t : NerveSimplex C n}
-    (hv : ∀ i, s.vert i = t.vert i)
-    (he : ∀ (i j : Fin (n + 1)) (hij : i.val ≤ j.val),
-      HEq (s.edge i j hij) (t.edge i j hij)) : s = t := by
-  cases s with | mk v1 e1 _ _ =>
-  cases t with | mk v2 e2 _ _ =>
-  have hv' : v1 = v2 := funext hv
-  subst hv'
-  have he' : e1 = e2 := by
-    funext i j hij
-    exact eq_of_heq (he i j hij)
-  subst he'
-  rfl
+/-! C. an equivalence gives a Joyal equivalence -/
 
-/-! ### Part 1: IsJoyalEquiv (nerveMap F) ↔ IsEquivFunctor F -/
+section HomotopyOfNatIso
+variable {C D : SmallCat} {P Q : CatFunctor C D} (α : NatIso P Q)
 
-private def jHomotopyOfNatIso {C D : SmallCat} {F G : CatFunctor C D}
-    (η : NatIso F G) : JHomotopy (nerveMap F) (nerveMap G) where
+def hObj : Bool → C.Obj → D.Obj
+  | false, c => P.obj c
+  | true, c => Q.obj c
+
+def hMap : ∀ (b1 b2 : Bool) {x y : C.Obj}, C.Hom x y →
+    D.Hom (hObj (P := P) (Q := Q) b1 x) (hObj (P := P) (Q := Q) b2 y)
+  | false, false, _, _, f => P.map f
+  | false, true, _, y, f => D.comp (P.map f) (α.app y).hom
+  | true, false, _, y, f => D.comp (Q.map f) (α.app y).inv
+  | true, true, _, _, f => Q.map f
+
+theorem natInv {x y : C.Obj} (g : C.Hom x y) :
+    D.comp (α.app x).inv (P.map g) = D.comp (Q.map g) (α.app y).inv := by
+  have h := α.naturality g
+  calc D.comp (α.app x).inv (P.map g)
+      = D.comp (α.app x).inv (D.comp (P.map g) (D.comp (α.app y).hom (α.app y).inv)) := by
+        rw [(α.app y).hom_inv, D.comp_id]
+    _ = D.comp (D.comp (α.app x).inv (α.app x).hom) (D.comp (Q.map g) (α.app y).inv) := by
+        rw [← D.comp_assoc (P.map g), h]; simp only [D.comp_assoc]
+    _ = D.comp (Q.map g) (α.app y).inv := by rw [(α.app x).inv_hom, D.id_comp]
+
+theorem hMap_id (b : Bool) (x : C.Obj) : hMap α b b (C.id x) = D.id _ := by
+  cases b
+  · exact P.map_id x
+  · exact Q.map_id x
+
+theorem hMap_comp (b1 b2 b3 : Bool) {x y z : C.Obj} (f : C.Hom x y) (g : C.Hom y z) :
+    D.comp (hMap α b1 b2 f) (hMap α b2 b3 g) = hMap α b1 b3 (C.comp f g) := by
+  have nat := α.naturality g
+  cases b1 <;> cases b2 <;> cases b3
+  · show D.comp (P.map f) (P.map g) = P.map (C.comp f g); rw [P.map_comp]
+  · show D.comp (P.map f) (D.comp (P.map g) (α.app z).hom) = D.comp (P.map (C.comp f g)) (α.app z).hom
+    rw [P.map_comp, D.comp_assoc]
+  · show D.comp (D.comp (P.map f) (α.app y).hom) (D.comp (Q.map g) (α.app z).inv) = P.map (C.comp f g)
+    rw [P.map_comp, D.comp_assoc, ← D.comp_assoc (α.app y).hom, ← nat, D.comp_assoc, (α.app z).hom_inv, D.comp_id]
+  · show D.comp (D.comp (P.map f) (α.app y).hom) (Q.map g) = D.comp (P.map (C.comp f g)) (α.app z).hom
+    rw [P.map_comp, D.comp_assoc, D.comp_assoc, nat]
+  · show D.comp (D.comp (Q.map f) (α.app y).inv) (P.map g) = D.comp (Q.map (C.comp f g)) (α.app z).inv
+    rw [Q.map_comp, D.comp_assoc, natInv α g, D.comp_assoc]
+  · show D.comp (D.comp (Q.map f) (α.app y).inv) (D.comp (P.map g) (α.app z).hom) = Q.map (C.comp f g)
+    rw [Q.map_comp, D.comp_assoc, ← D.comp_assoc (α.app y).inv, natInv α g, D.comp_assoc, (α.app z).inv_hom, D.comp_id]
+  · show D.comp (Q.map f) (D.comp (Q.map g) (α.app z).inv) = D.comp (Q.map (C.comp f g)) (α.app z).inv
+    rw [Q.map_comp, D.comp_assoc]
+  · show D.comp (Q.map f) (Q.map g) = Q.map (C.comp f g); rw [Q.map_comp]
+
+def homotopyOfNatIso : JHomotopy (nerveMap P) (nerveMap Q) where
   homotopy :=
     { app := fun n p =>
-        let s := p.1
-        let t := p.2
-        { vert := fun i =>
-            match t.vert i with
-            | false => F.obj (s.vert i)
-            | true => G.obj (s.vert i)
-          edge := fun i j hij => by
-            cases hti : t.vert i <;> cases htj : t.vert j
-            · exact F.map (s.edge i j hij)
-            · exact D.comp (F.map (s.edge i j hij)) (η.app (s.vert j)).hom
-            · exact D.comp (η.app (s.vert i)).inv (F.map (s.edge i j hij))
-            · exact G.map (s.edge i j hij)
-          edge_id := fun i => by
-            dsimp only
-            cases hti : t.vert i
-            · dsimp only; rw [s.edge_id, F.map_id]
-            · dsimp only; rw [s.edge_id, G.map_id]
+        { vert := fun i => hObj (P := P) (Q := Q) (p.2.vert i) (p.1.vert i)
+          edge := fun i j h => hMap α (p.2.vert i) (p.2.vert j) (p.1.edge i j h)
+          edge_id := fun i => by rw [p.1.edge_id]; exact hMap_id α _ _
           edge_comp := fun i j k hij hjk => by
-            dsimp only
-            cases hti : t.vert i <;> cases htj : t.vert j <;> cases htk : t.vert k
-            · dsimp only; rw [← F.map_comp, s.edge_comp]
-            · dsimp only; rw [← D.comp_assoc, ← F.map_comp, s.edge_comp]
-            · dsimp only
-              rw [D.comp_assoc, ← D.comp_assoc (η.app _).hom, (η.app _).hom_inv, D.id_comp,
-                ← F.map_comp, s.edge_comp]
-            · dsimp only
-              rw [D.comp_assoc, ← η.naturality, ← D.comp_assoc, ← F.map_comp, s.edge_comp]
-            · dsimp only
-              rw [D.comp_assoc, ← F.map_comp, s.edge_comp]
-            · dsimp only
-              rw [D.comp_assoc, ← D.comp_assoc (F.map _), ← F.map_comp, s.edge_comp]
-              rw [η.naturality, ← D.comp_assoc, (η.app _).inv_hom, D.id_comp]
-            · dsimp only
-              have hinv : D.comp (G.map (s.edge i j hij)) (η.app (s.vert j)).inv =
-                  D.comp (η.app (s.vert i)).inv (F.map (s.edge i j hij)) := by
-                calc
-                  D.comp (G.map (s.edge i j hij)) (η.app (s.vert j)).inv
-                      = D.comp (D.id _) (D.comp (G.map (s.edge i j hij)) (η.app (s.vert j)).inv) :=
-                        (D.id_comp _).symm
-                  _ = D.comp (D.comp (η.app (s.vert i)).inv (η.app (s.vert i)).hom)
-                        (D.comp (G.map (s.edge i j hij)) (η.app (s.vert j)).inv) := by
-                        rw [(η.app _).inv_hom]
-                  _ = D.comp (η.app (s.vert i)).inv
-                        (D.comp (D.comp (η.app (s.vert i)).hom (G.map (s.edge i j hij)))
-                          (η.app (s.vert j)).inv) := by
-                        rw [D.comp_assoc, D.comp_assoc]
-                  _ = D.comp (η.app (s.vert i)).inv
-                        (D.comp (D.comp (F.map (s.edge i j hij)) (η.app (s.vert j)).hom)
-                          (η.app (s.vert j)).inv) := by
-                        rw [← η.naturality]
-                  _ = D.comp (η.app (s.vert i)).inv (F.map (s.edge i j hij)) := by
-                        rw [D.comp_assoc, (η.app _).hom_inv, D.comp_id]
-              rw [← D.comp_assoc, hinv, D.comp_assoc, ← F.map_comp, s.edge_comp]
-            · dsimp only; rw [← G.map_comp, s.edge_comp] }
-      naturality := fun f p => by
-        cases p with | mk s t =>
-        apply nerveSimplex_ext
-        · intro i; rfl
-        · intro i j hij
-          exact HEq.rfl }
-  at_false := fun n s => by
-    apply nerveSimplex_ext
-    · intro i; rfl
-    · intro i j hij; exact HEq.rfl
-  at_true := fun n s => by
-    apply nerveSimplex_ext
-    · intro i; rfl
-    · intro i j hij; exact HEq.rfl
+            refine (hMap_comp α _ _ _ _ _).trans ?_; rw [p.1.edge_comp] }
+      naturality := fun _ _ => rfl }
+  at_false _ _ := rfl
+  at_true _ _ := rfl
 
-private def constSimplex {C : SmallCat} (x : C.Obj) (n : Nat) : NerveSimplex C n where
-  vert _ := x
-  edge _ _ _ := C.id x
+end HomotopyOfNatIso
+
+theorem joyal_of_equiv {C D : SmallCat} (F : CatFunctor C D) (h : IsEquivFunctor F) :
+    IsJoyalEquiv (nerveMap F) := by
+  obtain ⟨d⟩ := h
+  exact ⟨{ inv := nerveMap d.inv
+           unit := homotopyOfNatIso d.unit
+           counit := homotopyOfNatIso d.counit }⟩
+
+/-! D. a Joyal equivalence of nerves gives an equivalence -/
+
+theorem ns_edge_of_eq {C : SmallCat} {n : Nat} {s t : NerveSimplex C n} (e : s = t)
+    (i j : Fin (n + 1)) (h : i.val ≤ j.val) :
+    t.edge i j h = tH (congrArg (fun r => r.vert i) e) (congrArg (fun r => r.vert j) e)
+      (s.edge i j h) := by
+  subst e; exact (tH_self _ _ _).symm
+
+theorem ns_ext {C : SmallCat} {n : Nat} (s t : NerveSimplex C n)
+    (hv : ∀ i, s.vert i = t.vert i)
+    (he : ∀ i j h, t.edge i j h = tH (hv i) (hv j) (s.edge i j h)) : s = t := by
+  cases s with
+  | mk sv se sid scomp =>
+  cases t with
+  | mk tv te tid tcomp =>
+  have hvv : sv = tv := funext hv
+  subst hvv
+  have hee : se = te := by
+    funext i j h; exact ((he i j h).trans (tH_self _ _ _)).symm
+  subst hee; rfl
+
+theorem js_ext {n : Nat} (s t : walkingIsoSSet.obj n) (hv : ∀ i, s.vert i = t.vert i) :
+    s = t :=
+  ns_ext (C := walkingIsoCat) s t hv (fun _ _ _ => rfl)
+
+def cst {C : SmallCat} (c : C.Obj) (n : Nat) : NerveSimplex C n where
+  vert _ := c
+  edge _ _ _ := C.id c
   edge_id _ := rfl
-  edge_comp _ _ _ _ _ := C.id_comp (C.id x)
+  edge_comp _ _ _ _ _ := C.id_comp _
 
-private def edgeSimplex {C : SmallCat} {x y : C.Obj} (f : C.Hom x y) : NerveSimplex C 1 where
-  vert i := if i.val = 0 then x else y
-  edge i j hij :=
-    match i, j, hij with
-    | ⟨0, _⟩, ⟨0, _⟩, _ => C.id x
-    | ⟨0, _⟩, ⟨1, _⟩, _ => f
-    | ⟨1, _⟩, ⟨1, _⟩, _ => C.id y
-    | ⟨1, _⟩, ⟨0, _⟩, h => absurd h (Nat.not_succ_le_zero 0)
-  edge_id i := match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
+def v2 {α : Type} (a b : α) (i : Fin 2) : α :=
+  match i with
+  | ⟨0, _⟩ => a
+  | ⟨_ + 1, _⟩ => b
+
+def e2 {C : SmallCat} {a b : C.Obj} (f : C.Hom a b) :
+    ∀ i j : Fin 2, i.val ≤ j.val → C.Hom (v2 a b i) (v2 a b j)
+  | ⟨0, _⟩, ⟨0, _⟩, _ => C.id a
+  | ⟨0, _⟩, ⟨_ + 1, _⟩, _ => f
+  | ⟨_ + 1, _⟩, ⟨0, _⟩, h => (Nat.not_succ_le_zero _ h).elim
+  | ⟨_ + 1, _⟩, ⟨_ + 1, _⟩, _ => C.id b
+
+def arr {C : SmallCat} {a b : C.Obj} (f : C.Hom a b) : NerveSimplex C 1 where
+  vert := v2 a b
+  edge := e2 f
+  edge_id i := by
+    rcases i with ⟨_ | i, hi⟩ <;> rfl
   edge_comp i j k hij hjk := by
-    rcases i with ⟨i, hi⟩; rcases j with ⟨j, hj⟩; rcases k with ⟨k, hk⟩
-    match i, j, k with
-    | 0, 0, 0 => exact C.id_comp _
-    | 0, 0, 1 => exact C.id_comp _
-    | 0, 1, 1 => exact C.comp_id _
-    | 1, 1, 1 => exact C.id_comp _
-    | 1, 0, _ => exact absurd hij (Nat.not_succ_le_zero 0)
-    | _, 1, 0 => exact absurd hjk (Nat.not_succ_le_zero 0)
-    | _ + 2, _, _ | _, _ + 2, _ | _, _, _ + 2 => omega
+    rcases i with ⟨_ | i, hi⟩ <;> rcases j with ⟨_ | j, hj⟩ <;> rcases k with ⟨_ | k, hk⟩
+    all_goals first
+      | exact C.id_comp _
+      | exact C.comp_id _
+      | exact (Nat.not_succ_le_zero _ hij).elim
+      | exact (Nat.not_succ_le_zero _ hjk).elim
 
-private def triSimplex {C : SmallCat} {x y z : C.Obj} (f : C.Hom x y) (g : C.Hom y z) :
-    NerveSimplex C 2 where
-  vert i := match i with | ⟨0, _⟩ => x | ⟨1, _⟩ => y | ⟨2, _⟩ => z
-  edge i j hij :=
-    match i, j, hij with
-    | ⟨0, _⟩, ⟨0, _⟩, _ => C.id x
-    | ⟨0, _⟩, ⟨1, _⟩, _ => f
-    | ⟨0, _⟩, ⟨2, _⟩, _ => C.comp f g
-    | ⟨1, _⟩, ⟨1, _⟩, _ => C.id y
-    | ⟨1, _⟩, ⟨2, _⟩, _ => g
-    | ⟨2, _⟩, ⟨2, _⟩, _ => C.id z
-    | ⟨1, _⟩, ⟨0, _⟩, h => absurd h (Nat.not_succ_le_zero 0)
-    | ⟨2, _⟩, ⟨0, _⟩, h => absurd h (Nat.not_succ_le_zero 1)
-    | ⟨2, _⟩, ⟨1, _⟩, h => absurd h (Nat.not_le.mpr (Nat.lt_succ_self 1))
-  edge_id i := match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl
+def v3 {α : Type} (a b c : α) (i : Fin 3) : α :=
+  match i with
+  | ⟨0, _⟩ => a
+  | ⟨1, _⟩ => b
+  | ⟨_ + 2, _⟩ => c
+
+def e3 {C : SmallCat} {a b c : C.Obj} (f : C.Hom a b) (g : C.Hom b c) :
+    ∀ i j : Fin 3, i.val ≤ j.val → C.Hom (v3 a b c i) (v3 a b c j)
+  | ⟨0, _⟩, ⟨0, _⟩, _ => C.id a
+  | ⟨0, _⟩, ⟨1, _⟩, _ => f
+  | ⟨0, _⟩, ⟨_ + 2, _⟩, _ => C.comp f g
+  | ⟨1, _⟩, ⟨0, _⟩, h => (Nat.not_succ_le_zero _ h).elim
+  | ⟨1, _⟩, ⟨1, _⟩, _ => C.id b
+  | ⟨1, _⟩, ⟨_ + 2, _⟩, _ => g
+  | ⟨_ + 2, _⟩, ⟨0, _⟩, h => (Nat.not_succ_le_zero _ h).elim
+  | ⟨_ + 2, _⟩, ⟨1, _⟩, h => (Nat.not_succ_le_zero _ (Nat.le_of_succ_le_succ h)).elim
+  | ⟨_ + 2, _⟩, ⟨_ + 2, _⟩, _ => C.id c
+
+def tri {C : SmallCat} {a b c : C.Obj} (f : C.Hom a b) (g : C.Hom b c) : NerveSimplex C 2 where
+  vert := v3 a b c
+  edge := e3 f g
+  edge_id i := by
+    rcases i with ⟨_ | _ | i, hi⟩ <;> rfl
   edge_comp i j k hij hjk := by
-    rcases i with ⟨i, hi⟩; rcases j with ⟨j, hj⟩; rcases k with ⟨k, hk⟩
-    match i, j, k with
-    | 0, 0, 0 => exact C.id_comp _
-    | 0, 0, 1 => exact C.id_comp _
-    | 0, 0, 2 => exact C.id_comp _
-    | 0, 1, 1 => exact C.comp_id _
-    | 0, 1, 2 => rfl
-    | 0, 2, 2 => exact C.comp_id _
-    | 1, 1, 1 => exact C.id_comp _
-    | 1, 1, 2 => exact C.id_comp _
-    | 1, 2, 2 => exact C.comp_id _
-    | 2, 2, 2 => exact C.id_comp _
-    | 1, 0, _ => exact absurd hij (Nat.not_succ_le_zero 0)
-    | 2, 0, _ => exact absurd hij (Nat.not_succ_le_zero 1)
-    | 2, 1, _ => exact absurd hij (Nat.not_le.mpr (Nat.lt_succ_self 1))
-    | _, 1, 0 => exact absurd hjk (Nat.not_succ_le_zero 0)
-    | _, 2, 0 => exact absurd hjk (Nat.not_succ_le_zero 1)
-    | _, 2, 1 => exact absurd hjk (Nat.not_le.mpr (Nat.lt_succ_self 1))
-    | _ + 3, _, _ | _, _ + 3, _ | _, _, _ + 3 => omega
+    rcases i with ⟨_ | _ | i, hi⟩ <;> rcases j with ⟨_ | _ | j, hj⟩ <;>
+      rcases k with ⟨_ | _ | k, hk⟩
+    all_goals first
+      | exact C.id_comp _
+      | exact C.comp_id _
+      | rfl
+      | exact (Nat.not_succ_le_zero _ hij).elim
+      | exact (Nat.not_succ_le_zero _ hjk).elim
+      | exact (Nat.not_succ_le_zero _ (Nat.le_of_succ_le_succ hij)).elim
+      | exact (Nat.not_succ_le_zero _ (Nat.le_of_succ_le_succ hjk)).elim
 
-private def simplexConst0 (n : Nat) (k : Fin (n + 1)) : SimplexHom 0 n where
+def jseg (b1 b2 : Bool) : walkingIsoSSet.obj 1 where
+  vert := v2 b1 b2
+  edge _ _ _ := ()
+  edge_id _ := rfl
+  edge_comp _ _ _ _ _ := rfl
+
+def jtri (b1 b2 b3 : Bool) : walkingIsoSSet.obj 2 where
+  vert := v3 b1 b2 b3
+  edge _ _ _ := ()
+  edge_id _ := rfl
+  edge_comp _ _ _ _ _ := rfl
+
+def vtx (n : Nat) (k : Fin (n + 1)) : SimplexHom 0 n where
   toFun _ := k
   mono _ := Nat.le_refl _
 
-private def simplexEdge (n : Nat) (a b : Fin (n + 1)) (hab : a.val ≤ b.val) : SimplexHom 1 n where
-  toFun i := if i.val = 0 then a else b
-  mono {i j} hij := by
-    rcases i with ⟨i, hi⟩; rcases j with ⟨j, hj⟩
-    match i, j with
-    | 0, 0 => exact Nat.le_refl _
-    | 0, 1 => exact hab
-    | 1, 1 => exact Nat.le_refl _
-    | 1, 0 => exact absurd hij (Nat.not_succ_le_zero 0)
+def seg {n : Nat} (i j : Fin (n + 1)) (h : i.val ≤ j.val) : SimplexHom 1 n where
+  toFun := v2 i j
+  mono {a b} hab := by
+    rcases a with ⟨_ | a, ha⟩ <;> rcases b with ⟨_ | b, hb⟩
+    · exact Nat.le_refl _
+    · exact h
+    · exact (Nat.not_succ_le_zero _ hab).elim
+    · exact Nat.le_refl _
 
-private def simplexDegen0 : SimplexHom 1 0 where
-  toFun _ := ⟨0, by omega⟩
-  mono _ := Nat.le_refl _
+theorem nerve_vtx {C : SmallCat} {n : Nat} (s : NerveSimplex C n) (k : Fin (n + 1)) :
+    (nerve C).map (vtx n k) s = cst (s.vert k) 0 := by
+  refine ns_ext _ _ (fun _ => rfl) ?_
+  intro i j h
+  show C.id (s.vert k) = tH rfl rfl (s.edge k k _)
+  rw [tH_self, s.edge_id]
 
-private def functorOfSSetHom_obj {C D : SmallCat} (φ : SSetHom (nerve C) (nerve D))
-    (x : C.Obj) : D.Obj :=
-  (φ.app 0 (constSimplex x 0)).vert ⟨0, by omega⟩
+theorem j_vtx {n : Nat} (t : walkingIsoSSet.obj n) (k : Fin (n + 1)) :
+    walkingIsoSSet.map (vtx n k) t = walkingIsoEndpoint (t.vert k) 0 :=
+  js_ext _ _ (fun _ => rfl)
 
-private theorem functorOfSSetHom_vert0 {C D : SmallCat} (φ : SSetHom (nerve C) (nerve D))
-    {x y : C.Obj} (f : C.Hom x y) :
-    (φ.app 1 (edgeSimplex f)).vert ⟨0, by omega⟩ = functorOfSSetHom_obj φ x := by
-  have h1 := φ.naturality (simplexConst0 1 ⟨0, by omega⟩) (edgeSimplex f)
-  have h2 : (nerve C).map (simplexConst0 1 ⟨0, by omega⟩) (edgeSimplex f) = constSimplex x 0 := by
-    apply nerveSimplex_ext
-    · intro i; match i with | ⟨0, _⟩ => rfl
-    · intro i j hij; match i, j with | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl
+theorem nerve_seg {C : SmallCat} {n : Nat} (s : NerveSimplex C n) (i j : Fin (n + 1))
+    (h : i.val ≤ j.val) : (nerve C).map (seg i j h) s = arr (s.edge i j h) := by
+  have hv : ∀ a : Fin 2, ((nerve C).map (seg i j h) s).vert a = (arr (s.edge i j h)).vert a := by
+    intro a; rcases a with ⟨_ | a, ha⟩ <;> rfl
+  refine ns_ext _ _ hv ?_
+  intro a b hab
+  rcases a with ⟨_ | a, ha⟩ <;> rcases b with ⟨_ | b, hb⟩
+  · exact ((tH_self _ _ _).trans (s.edge_id i)).symm
+  · exact (tH_self _ _ _).symm
+  · exact (Nat.not_succ_le_zero _ hab).elim
+  · exact ((tH_self _ _ _).trans (s.edge_id j)).symm
+
+theorem j_seg {n : Nat} (t : walkingIsoSSet.obj n) (i j : Fin (n + 1)) (h : i.val ≤ j.val) :
+    walkingIsoSSet.map (seg i j h) t = jseg (t.vert i) (t.vert j) := by
+  refine js_ext _ _ ?_
+  intro a; rcases a with ⟨_ | a, ha⟩ <;> rfl
+
+theorem jseg_const (b : Bool) : jseg b b = walkingIsoEndpoint b 1 := by
+  refine js_ext _ _ ?_
+  intro a; rcases a with ⟨_ | a, ha⟩ <;> rfl
+
+abbrev PH (C D : SmallCat) := SSetHom (sSetProd (nerve C) walkingIsoSSet) (nerve D)
+
+def pr {C : SmallCat} {n : Nat} (s : NerveSimplex C n) (t : walkingIsoSSet.obj n) :
+    (sSetProd (nerve C) walkingIsoSSet).obj n := (s, t)
+
+section PHsec
+variable {C D : SmallCat} (H : PH C D)
+
+def objH (c : C.Obj) (b : Bool) : D.Obj :=
+  (H.app 0 (pr (cst c 0) (walkingIsoEndpoint b 0))).vert 0
+
+theorem vertH {n : Nat} (s : NerveSimplex C n) (t : walkingIsoSSet.obj n) (k : Fin (n + 1)) :
+    (H.app n (pr s t)).vert k = objH H (s.vert k) (t.vert k) := by
+  have h1 := H.naturality (vtx n k) (pr s t)
+  have h2 : (sSetProd (nerve C) walkingIsoSSet).map (vtx n k) (pr s t) =
+      pr (cst (s.vert k) 0) (walkingIsoEndpoint (t.vert k) 0) := by
+    show ((nerve C).map (vtx n k) s, walkingIsoSSet.map (vtx n k) t) = _
+    rw [nerve_vtx, j_vtx]; rfl
   rw [h2] at h1
-  exact (congrArg (fun s => s.vert ⟨0, by omega⟩) h1).symm
+  unfold objH; rw [h1]; rfl
 
-private theorem functorOfSSetHom_vert1 {C D : SmallCat} (φ : SSetHom (nerve C) (nerve D))
-    {x y : C.Obj} (f : C.Hom x y) :
-    (φ.app 1 (edgeSimplex f)).vert ⟨1, by omega⟩ = functorOfSSetHom_obj φ y := by
-  have h1 := φ.naturality (simplexConst0 1 ⟨1, by omega⟩) (edgeSimplex f)
-  have h2 : (nerve C).map (simplexConst0 1 ⟨1, by omega⟩) (edgeSimplex f) = constSimplex y 0 := by
-    apply nerveSimplex_ext
-    · intro i; match i with | ⟨0, _⟩ => rfl
-    · intro i j hij; match i, j with | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl
+def mapH {a b : C.Obj} (f : C.Hom a b) (b1 b2 : Bool) : D.Hom (objH H a b1) (objH H b b2) :=
+  tH (vertH H (arr f) (jseg b1 b2) 0) (vertH H (arr f) (jseg b1 b2) 1)
+    ((H.app 1 (pr (arr f) (jseg b1 b2))).edge 0 1 (by decide))
+
+theorem edgeH {n : Nat} (s : NerveSimplex C n) (t : walkingIsoSSet.obj n) (i j : Fin (n + 1))
+    (h : i.val ≤ j.val) :
+    tH (vertH H s t i) (vertH H s t j) ((H.app n (pr s t)).edge i j h) =
+      mapH H (s.edge i j h) (t.vert i) (t.vert j) := by
+  have h1 := H.naturality (seg i j h) (pr s t)
+  have h2 : (sSetProd (nerve C) walkingIsoSSet).map (seg i j h) (pr s t) =
+      pr (arr (s.edge i j h)) (jseg (t.vert i) (t.vert j)) := by
+    show ((nerve C).map (seg i j h) s, walkingIsoSSet.map (seg i j h) t) = _
+    rw [nerve_seg, j_seg]; rfl
   rw [h2] at h1
-  exact (congrArg (fun s => s.vert ⟨0, by omega⟩) h1).symm
+  unfold mapH
+  rw [ns_edge_of_eq h1.symm]
+  exact (tH_tH _ _ _ _ _).symm
 
-private def functorOfSSetHom_map {C D : SmallCat} (φ : SSetHom (nerve C) (nerve D))
-    {x y : C.Obj} (f : C.Hom x y) :
-    D.Hom (functorOfSSetHom_obj φ x) (functorOfSSetHom_obj φ y) :=
-  D.comp (castHom (functorOfSSetHom_vert0 φ f).symm)
-    (D.comp ((φ.app 1 (edgeSimplex f)).edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1))
-      (castHom (functorOfSSetHom_vert1 φ f)))
+theorem mapH_id (a : C.Obj) (b : Bool) : mapH H (C.id a) b b = D.id (objH H a b) := by
+  have k := edgeH H (cst a 0) (walkingIsoEndpoint b 0) 0 0 (Nat.le_refl _)
+  have p := vertH H (cst a 0) (walkingIsoEndpoint b 0) 0
+  have e0 := (H.app 0 (pr (cst a 0) (walkingIsoEndpoint b 0))).edge_id 0
+  exact k.symm.trans ((tH_congr p p p p _ _ e0).trans (tH_id p p))
 
-private theorem tri_edge_comp_helper {D : SmallCat} {x y z : D.Obj} (T : NerveSimplex D 2)
-    (s01 s12 s02 : NerveSimplex D 1)
-    (e01 : s01 = (nerve D).map (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) T)
-    (e12 : s12 = (nerve D).map (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) T)
-    (e02 : s02 = (nerve D).map (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) T)
-    (a0 : s01.vert ⟨0, by omega⟩ = x) (a1 : s01.vert ⟨1, by omega⟩ = y)
-    (b0 : s12.vert ⟨0, by omega⟩ = y) (b1 : s12.vert ⟨1, by omega⟩ = z)
-    (c0 : s02.vert ⟨0, by omega⟩ = x) (c1 : s02.vert ⟨1, by omega⟩ = z) :
-    D.comp
-      (D.comp (castHom a0.symm) (D.comp (s01.edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (castHom a1)))
-      (D.comp (castHom b0.symm) (D.comp (s12.edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (castHom b1))) =
-    D.comp (castHom c0.symm) (D.comp (s02.edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (castHom c1)) := by
-  subst e01; subst e12; subst e02
-  dsimp only [nerve, simplexEdge] at a0 a1 b0 b1 c0 c1 ⊢
-  subst a0; subst a1; subst b1
-  dsimp only [castHom]
-  rw [D.id_comp, D.comp_id, D.id_comp, D.comp_id, D.id_comp, D.comp_id]
-  exact T.edge_comp ⟨0, by omega⟩ ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 1) (Nat.le_succ 1)
+theorem mapH_comp {a b c : C.Obj} (f : C.Hom a b) (g : C.Hom b c) (b1 b2 b3 : Bool) :
+    D.comp (mapH H f b1 b2) (mapH H g b2 b3) = mapH H (C.comp f g) b1 b3 := by
+  have k1 := edgeH H (tri f g) (jtri b1 b2 b3) 0 1 (by decide)
+  have k2 := edgeH H (tri f g) (jtri b1 b2 b3) 1 2 (by decide)
+  have k3 := edgeH H (tri f g) (jtri b1 b2 b3) 0 2 (by decide)
+  have e1 : mapH H f b1 b2 = _ := k1.symm
+  have e2 : mapH H g b2 b3 = _ := k2.symm
+  have e3 : mapH H (C.comp f g) b1 b3 = _ := k3.symm
+  rw [e1, e2, e3]
+  exact (tH_comp _ _ _ _ _ _).trans (tH_congr _ _ _ _ _ _ ((H.app 2 _).edge_comp 0 1 2 _ _))
 
-private def functorOfSSetHom {C D : SmallCat} (φ : SSetHom (nerve C) (nerve D)) :
-    CatFunctor C D where
-  obj := functorOfSSetHom_obj φ
-  map := functorOfSSetHom_map φ
-  map_id x := by
-    have h1 := φ.naturality simplexDegen0 (constSimplex x 0)
-    have h2 : (nerve C).map simplexDegen0 (constSimplex x 0) = edgeSimplex (C.id x) := by
-      apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij
-        match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl
-        | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    rw [h2] at h1
-    have haux : ∀ (s : NerveSimplex D 1) (h : s = (nerve D).map simplexDegen0 (φ.app 0 (constSimplex x 0)))
-        (h0 : s.vert ⟨0, by omega⟩ = functorOfSSetHom_obj φ x)
-        (h1' : s.vert ⟨1, by omega⟩ = functorOfSSetHom_obj φ x),
-        D.comp (castHom h0.symm) (D.comp (s.edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (castHom h1')) =
-          D.id (functorOfSSetHom_obj φ x) := by
-      intro s h h0 h1'
-      subst h
-      dsimp only [nerve, simplexDegen0, castHom]
-      exact (D.id_comp _).trans ((D.comp_id _).trans ((φ.app 0 (constSimplex x 0)).edge_id ⟨0, by omega⟩))
-    exact haux _ h1 (functorOfSSetHom_vert0 φ (C.id x)) (functorOfSSetHom_vert1 φ (C.id x))
-  map_comp {x y z} f g := by
-    let T := φ.app 2 (triSimplex f g)
-    have h01 := φ.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (triSimplex f g)
-    have h12 := φ.naturality (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (triSimplex f g)
-    have h02 := φ.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (triSimplex f g)
-    have he01 : (nerve C).map (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (triSimplex f g) =
-        edgeSimplex f := by
-      apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij
-        match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    have he12 : (nerve C).map (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (triSimplex f g) =
-        edgeSimplex g := by
-      apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij
-        match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    have he02 : (nerve C).map (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (triSimplex f g) =
-        edgeSimplex (C.comp f g) := by
-      apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij
-        match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    rw [he01] at h01; rw [he12] at h12; rw [he02] at h02
-    exact (tri_edge_comp_helper T _ _ _ h01 h12 h02
-      (functorOfSSetHom_vert0 φ f) (functorOfSSetHom_vert1 φ f)
-      (functorOfSSetHom_vert0 φ g) (functorOfSSetHom_vert1 φ g)
-      (functorOfSSetHom_vert0 φ (C.comp f g)) (functorOfSSetHom_vert1 φ (C.comp f g))).symm
+theorem mapH_idid (c : C.Obj) (b1 b2 : Bool) :
+    D.comp (mapH H (C.id c) b1 b2) (mapH H (C.id c) b2 b1) = D.id (objH H c b1) := by
+  have h := mapH_comp H (C.id c) (C.id c) b1 b2 b1
+  rw [C.id_comp, mapH_id] at h
+  exact h
 
-private def jEdgeFT : walkingIsoSSet.obj 1 :=
-  edgeSimplex (C := walkingIsoCat) (x := false) (y := true) ()
+def fH (b : Bool) : CatFunctor C D where
+  obj c := objH H c b
+  map f := mapH H f b b
+  map_id a := mapH_id H a b
+  map_comp f g := (mapH_comp H f g b b b).symm
 
-private def jEdgeTF : walkingIsoSSet.obj 1 :=
-  edgeSimplex (C := walkingIsoCat) (x := true) (y := false) ()
+def natIsoH : NatIso (fH H false) (fH H true) where
+  app c :=
+    { hom := mapH H (C.id c) false true
+      inv := mapH H (C.id c) true false
+      hom_inv := mapH_idid H c false true
+      inv_hom := mapH_idid H c true false }
+  naturality f := by
+    show D.comp (mapH H f false false) (mapH H (C.id _) false true) =
+      D.comp (mapH H (C.id _) false true) (mapH H f true true)
+    rw [mapH_comp, mapH_comp, C.comp_id, C.id_comp]
 
-private theorem jHom_hvF {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    (H.homotopy.app 1 (constSimplex x 1, jEdgeFT)).vert ⟨0, by omega⟩ =
-    (functorOfSSetHom φ).obj x := by
-  have h1 := H.homotopy.naturality (simplexConst0 1 ⟨0, by omega⟩) (constSimplex x 1, jEdgeFT)
-  have h2 : (sSetProd (nerve C) walkingIsoSSet).map (simplexConst0 1 ⟨0, by omega⟩)
-      (constSimplex x 1, jEdgeFT) = (constSimplex x 0, walkingIsoEndpoint false 0) :=
-    Prod.ext
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-  rw [h2] at h1
-  have h1' := (H.at_false 0 (constSimplex x 0)).symm.trans h1
-  exact (congrArg (fun s => s.vert ⟨0, by omega⟩) h1').symm
+end PHsec
 
-private theorem jHom_hvT {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    (H.homotopy.app 1 (constSimplex x 1, jEdgeFT)).vert ⟨1, by omega⟩ =
-    (functorOfSSetHom ψ).obj x := by
-  have h1 := H.homotopy.naturality (simplexConst0 1 ⟨1, by omega⟩) (constSimplex x 1, jEdgeFT)
-  have h2 : (sSetProd (nerve C) walkingIsoSSet).map (simplexConst0 1 ⟨1, by omega⟩)
-      (constSimplex x 1, jEdgeFT) = (constSimplex x 0, walkingIsoEndpoint true 0) :=
-    Prod.ext
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-  rw [h2] at h1
-  have h1' := (H.at_true 0 (constSimplex x 0)).symm.trans h1
-  exact (congrArg (fun s => s.vert ⟨0, by omega⟩) h1').symm
-
-private theorem jHom_hvTF0 {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    (H.homotopy.app 1 (constSimplex x 1, jEdgeTF)).vert ⟨0, by omega⟩ =
-    (functorOfSSetHom ψ).obj x := by
-  have h1 := H.homotopy.naturality (simplexConst0 1 ⟨0, by omega⟩) (constSimplex x 1, jEdgeTF)
-  have h2 : (sSetProd (nerve C) walkingIsoSSet).map (simplexConst0 1 ⟨0, by omega⟩)
-      (constSimplex x 1, jEdgeTF) = (constSimplex x 0, walkingIsoEndpoint true 0) :=
-    Prod.ext
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-  rw [h2] at h1
-  have h1' := (H.at_true 0 (constSimplex x 0)).symm.trans h1
-  exact (congrArg (fun s => s.vert ⟨0, by omega⟩) h1').symm
-
-private theorem jHom_hvTF1 {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    (H.homotopy.app 1 (constSimplex x 1, jEdgeTF)).vert ⟨1, by omega⟩ =
-    (functorOfSSetHom φ).obj x := by
-  have h1 := H.homotopy.naturality (simplexConst0 1 ⟨1, by omega⟩) (constSimplex x 1, jEdgeTF)
-  have h2 : (sSetProd (nerve C) walkingIsoSSet).map (simplexConst0 1 ⟨1, by omega⟩)
-      (constSimplex x 1, jEdgeTF) = (constSimplex x 0, walkingIsoEndpoint false 0) :=
-    Prod.ext
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-      (nerveSimplex_ext (fun ⟨0, _⟩ => rfl) (fun ⟨0, _⟩ ⟨0, _⟩ _ => HEq.rfl))
-  rw [h2] at h1
-  have h1' := (H.at_false 0 (constSimplex x 0)).symm.trans h1
-  exact (congrArg (fun s => s.vert ⟨0, by omega⟩) h1').symm
-
-private def jHom_homFn {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    D.Hom ((functorOfSSetHom φ).obj x) ((functorOfSSetHom ψ).obj x) :=
-  D.comp (castHom (jHom_hvF H x).symm)
-    (D.comp ((H.homotopy.app 1 (constSimplex x 1, jEdgeFT)).edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1))
-      (castHom (jHom_hvT H x)))
-
-private def jHom_invFn {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    D.Hom ((functorOfSSetHom ψ).obj x) ((functorOfSSetHom φ).obj x) :=
-  D.comp (castHom (jHom_hvTF0 H x).symm)
-    (D.comp ((H.homotopy.app 1 (constSimplex x 1, jEdgeTF)).edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1))
-      (castHom (jHom_hvTF1 H x)))
-
-private theorem jHom_hom_inv {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    D.comp (jHom_homFn H x) (jHom_invFn H x) = D.id ((functorOfSSetHom φ).obj x) := by
-  let tFTF : walkingIsoSSet.obj 2 :=
-    triSimplex (C := walkingIsoCat) (x := false) (y := true) (z := false) () ()
-  let T := H.homotopy.app 2 (constSimplex x 2, tFTF)
-  have h01 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1))
-    (constSimplex x 2, tFTF)
-  have h12 := H.homotopy.naturality (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1))
-    (constSimplex x 2, tFTF)
-  have h02 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2))
-    (constSimplex x 2, tFTF)
-  have he01 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (constSimplex x 2, tFTF) =
-      (constSimplex x 1, jEdgeFT) := by
-    dsimp only [sSetProd]; congr 1
-    apply nerveSimplex_ext
-    · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-    · intro i j hij; match i, j with
-      | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-      | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he12 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (constSimplex x 2, tFTF) =
-      (constSimplex x 1, jEdgeTF) := by
-    dsimp only [sSetProd]; congr 1
-    apply nerveSimplex_ext
-    · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-    · intro i j hij; match i, j with
-      | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-      | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he02 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (constSimplex x 2, tFTF) =
-      (edgeSimplex (C.id x), walkingIsoEndpoint false 1) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  rw [he01] at h01; rw [he12] at h12; rw [he02] at h02
-  have h02' := (H.at_false 1 (edgeSimplex (C.id x))).symm.trans h02
-  exact (tri_edge_comp_helper T _ _ _ h01 h12 h02'
-    (jHom_hvF H x) (jHom_hvT H x) (jHom_hvTF0 H x) (jHom_hvTF1 H x)
-    (functorOfSSetHom_vert0 φ (C.id x)) (functorOfSSetHom_vert1 φ (C.id x))).trans
-    ((functorOfSSetHom φ).map_id x)
-
-private theorem jHom_inv_hom {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) (x : C.Obj) :
-    D.comp (jHom_invFn H x) (jHom_homFn H x) = D.id ((functorOfSSetHom ψ).obj x) := by
-  let tTFT : walkingIsoSSet.obj 2 :=
-    triSimplex (C := walkingIsoCat) (x := true) (y := false) (z := true) () ()
-  let T := H.homotopy.app 2 (constSimplex x 2, tTFT)
-  have h01 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1))
-    (constSimplex x 2, tTFT)
-  have h12 := H.homotopy.naturality (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1))
-    (constSimplex x 2, tTFT)
-  have h02 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2))
-    (constSimplex x 2, tTFT)
-  have he01 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (constSimplex x 2, tTFT) =
-      (constSimplex x 1, jEdgeTF) := by
-    dsimp only [sSetProd]; congr 1
-    apply nerveSimplex_ext
-    · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-    · intro i j hij; match i, j with
-      | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-      | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he12 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (constSimplex x 2, tTFT) =
-      (constSimplex x 1, jEdgeFT) := by
-    dsimp only [sSetProd]; congr 1
-    apply nerveSimplex_ext
-    · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-    · intro i j hij; match i, j with
-      | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-      | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he02 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (constSimplex x 2, tTFT) =
-      (edgeSimplex (C.id x), walkingIsoEndpoint true 1) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  rw [he01] at h01; rw [he12] at h12; rw [he02] at h02
-  have h02' := (H.at_true 1 (edgeSimplex (C.id x))).symm.trans h02
-  exact (tri_edge_comp_helper T _ _ _ h01 h12 h02'
-    (jHom_hvTF0 H x) (jHom_hvTF1 H x) (jHom_hvF H x) (jHom_hvT H x)
-    (functorOfSSetHom_vert0 ψ (C.id x)) (functorOfSSetHom_vert1 ψ (C.id x))).trans
-    ((functorOfSSetHom ψ).map_id x)
-
-private theorem jHom_nat {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) {x y : C.Obj} (f : C.Hom x y) :
-    D.comp ((functorOfSSetHom φ).map f) (jHom_homFn H y) =
-    D.comp (jHom_homFn H x) ((functorOfSSetHom ψ).map f) := by
-  let s1 := triSimplex f (C.id y)
-  let t1 : walkingIsoSSet.obj 2 :=
-    triSimplex (C := walkingIsoCat) (x := false) (y := false) (z := true) () ()
-  let s2 := triSimplex (C.id x) f
-  let t2 : walkingIsoSSet.obj 2 :=
-    triSimplex (C := walkingIsoCat) (x := false) (y := true) (z := true) () ()
-  let T1 := H.homotopy.app 2 (s1, t1)
-  let T2 := H.homotopy.app 2 (s2, t2)
-  have h1_01 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (s1, t1)
-  have h1_12 := H.homotopy.naturality (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (s1, t1)
-  have h1_02 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (s1, t1)
-  have h2_01 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (s2, t2)
-  have h2_12 := H.homotopy.naturality (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (s2, t2)
-  have h2_02 := H.homotopy.naturality (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (s2, t2)
-  have he1_01 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (s1, t1) =
-      (edgeSimplex f, walkingIsoEndpoint false 1) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he1_12 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (s1, t1) =
-      (constSimplex y 1, jEdgeFT) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he1_02 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (s1, t1) =
-      (edgeSimplex f, jEdgeFT) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact heq_of_eq (C.comp_id f)
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he2_01 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (s2, t2) =
-      (constSimplex x 1, jEdgeFT) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he2_12 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) (s2, t2) =
-      (edgeSimplex f, walkingIsoEndpoint true 1) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  have he2_02 : (sSetProd (nerve C) walkingIsoSSet).map
-      (simplexEdge 2 ⟨0, by omega⟩ ⟨2, by omega⟩ (Nat.zero_le 2)) (s2, t2) =
-      (edgeSimplex f, jEdgeFT) := by
-    dsimp only [sSetProd]; congr 1
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact heq_of_eq (C.id_comp f)
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-    · apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-      · intro i j hij; match i, j with
-        | ⟨0, _⟩, ⟨0, _⟩ => exact HEq.rfl | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-        | ⟨1, _⟩, ⟨1, _⟩ => exact HEq.rfl | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_succ_le_zero 0)
-  rw [he1_01] at h1_01; rw [he1_12] at h1_12; rw [he1_02] at h1_02
-  rw [he2_01] at h2_01; rw [he2_12] at h2_12; rw [he2_02] at h2_02
-  have h1_01' : φ.app 1 (edgeSimplex f) = (nerve D).map (simplexEdge 2 ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) T1 :=
-    (H.at_false 1 (edgeSimplex f)).symm.trans h1_01
-  have h2_12' : ψ.app 1 (edgeSimplex f) = (nerve D).map (simplexEdge 2 ⟨1, by omega⟩ ⟨2, by omega⟩ (Nat.le_succ 1)) T2 :=
-    (H.at_true 1 (edgeSimplex f)).symm.trans h2_12
-  have hdiag0 : (H.homotopy.app 1 (edgeSimplex f, jEdgeFT)).vert ⟨0, by omega⟩ =
-      (functorOfSSetHom φ).obj x := by
-    have h := congrArg (fun s => s.vert ⟨0, by omega⟩) h1_02
-    have h' := congrArg (fun s => s.vert ⟨0, by omega⟩) h1_01'
-    exact h.trans (h'.symm.trans (functorOfSSetHom_vert0 φ f))
-  have hdiag1 : (H.homotopy.app 1 (edgeSimplex f, jEdgeFT)).vert ⟨1, by omega⟩ =
-      (functorOfSSetHom ψ).obj y := by
-    have h := congrArg (fun s => s.vert ⟨1, by omega⟩) h1_02
-    have h' := congrArg (fun s => s.vert ⟨1, by omega⟩) h1_12
-    exact h.trans (h'.symm.trans (jHom_hvT H y))
-  have hL := tri_edge_comp_helper T1 _ _ _ h1_01' h1_12 h1_02
-    (functorOfSSetHom_vert0 φ f) (functorOfSSetHom_vert1 φ f)
-    (jHom_hvF H y) (jHom_hvT H y) hdiag0 hdiag1
-  have hR := tri_edge_comp_helper T2 _ _ _ h2_01 h2_12' h2_02
-    (jHom_hvF H x) (jHom_hvT H x)
-    (functorOfSSetHom_vert0 ψ f) (functorOfSSetHom_vert1 ψ f) hdiag0 hdiag1
-  exact hL.trans hR.symm
-
-private def natIsoOfJHomotopy {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)}
-    (H : JHomotopy φ ψ) : NatIso (functorOfSSetHom φ) (functorOfSSetHom ψ) where
-  app x :=
-    { hom := jHom_homFn H x
-      inv := jHom_invFn H x
-      hom_inv := jHom_hom_inv H x
-      inv_hom := jHom_inv_hom H x }
-  naturality f := jHom_nat H f
-
-private theorem functorOfSSetHom_nerveMap {C D : SmallCat} (F : CatFunctor C D) :
-    functorOfSSetHom (nerveMap F) = F := by
-  cases F with | mk o m mid mcomp =>
-  dsimp only [functorOfSSetHom, functorOfSSetHom_obj, functorOfSSetHom_map, nerveMap]
-  congr 1
-  funext X Y f
-  exact (D.id_comp _).trans (D.comp_id _)
-
-private theorem functorOfSSetHom_comp {C D E : SmallCat}
-    (F : CatFunctor C D) (ψ : SSetHom (nerve D) (nerve E)) :
-    functorOfSSetHom (sSetComp (nerveMap F) ψ) = compFunctor F (functorOfSSetHom ψ) := by
-  have hobj : (functorOfSSetHom (sSetComp (nerveMap F) ψ)).obj =
-      (compFunctor F (functorOfSSetHom ψ)).obj := by
-    funext x
-    dsimp only [functorOfSSetHom, sSetComp, compFunctor, nerveMap]
-    have h : (nerveMap F).app 0 (constSimplex x 0) = constSimplex (F.obj x) 0 := by
-      apply nerveSimplex_ext
-      · intro i; match i with | ⟨0, _⟩ => rfl
-      · intro i j hij; match i, j with | ⟨0, _⟩, ⟨0, _⟩ => exact heq_of_eq (F.map_id x)
-    exact congrArg (fun s => (ψ.app 0 s).vert ⟨0, by omega⟩) h
-  have haux : ∀ (G H : CatFunctor C E) (ho : G.obj = H.obj)
-      (hm : ∀ (x y : C.Obj) (f : C.Hom x y),
-        E.comp (castHom (congrFun ho x).symm) (E.comp (G.map f) (castHom (congrFun ho y))) = H.map f),
-      G = H := by
-    intro G H ho hm
-    cases G with | mk o1 m1 _ _ =>
-    cases H with | mk o2 m2 _ _ =>
-    dsimp only at ho hm; subst ho
-    have hm' : @Eq ({x y : C.Obj} → C.Hom x y → E.Hom (o1 x) (o1 y)) m1 m2 := by
-      funext x y f
-      have h := hm x y f
-      dsimp only [castHom] at h
-      rw [E.id_comp, E.comp_id] at h
-      exact h
-    -- use explicit wrapper
-    have hstep : ∀ (a b : (x y : C.Obj) → C.Hom x y → E.Hom (o1 x) (o1 y)) (hab : a = b)
-        (ia ib : _) (ca cb : _),
-        CatFunctor.mk o1 (fun {x y} f => a x y f) ia ca =
-        CatFunctor.mk o1 (fun {x y} f => b x y f) ib cb := by
-      intro a b hab ia ib ca cb; subst hab; rfl
-    exact hstep (fun x y f => m1 f) (fun x y f => m2 f)
-      (by funext x y f; have h := hm x y f; dsimp only [castHom] at h; rw [E.id_comp, E.comp_id] at h; exact h)
-      _ _ _ _
-  refine haux _ _ hobj ?_
+def natIsoOfAgree {C D : SmallCat} (H H' : PH C D) (b b' : Bool)
+    (hag : ∀ (n : Nat) (s : NerveSimplex C n),
+      H.app n (pr s (walkingIsoEndpoint b n)) = H'.app n (pr s (walkingIsoEndpoint b' n))) :
+    NatIso (fH H b) (fH H' b') := by
+  refine natIsoOfEq (fun c => congrArg (fun r => r.vert 0) (hag 0 (cst c 0))) ?_
   intro x y f
-  dsimp only [functorOfSSetHom, sSetComp, compFunctor]
-  have he : (nerveMap F).app 1 (edgeSimplex f) = edgeSimplex (F.map f) := by
-    apply nerveSimplex_ext
-    · intro i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl
-    · intro i j hij
-      match i, j with
-      | ⟨0, _⟩, ⟨0, _⟩ => dsimp only [nerveMap, edgeSimplex]; exact heq_of_eq (F.map_id x)
-      | ⟨0, _⟩, ⟨1, _⟩ => exact HEq.rfl
-      | ⟨1, _⟩, ⟨1, _⟩ => dsimp only [nerveMap, edgeSimplex]; exact heq_of_eq (F.map_id y)
-      | ⟨1, _⟩, ⟨0, _⟩ => exact absurd hij (Nat.not_le_of_gt Nat.zero_lt_one)
-  have hstep : ∀ (s1 s2 : NerveSimplex E 1) (hs : s1 = s2)
-      (a0 b0 : E.Obj) (ha0 : a0 = s1.vert ⟨0, by omega⟩) (hb0 : b0 = a0) (hc0 : b0 = s2.vert ⟨0, by omega⟩)
-      (a1 b1 : E.Obj) (ha1 : s1.vert ⟨1, by omega⟩ = a1) (hb1 : a1 = b1) (hc1 : s2.vert ⟨1, by omega⟩ = b1),
-      E.comp (castHom hb0)
-        (E.comp (E.comp (castHom ha0) (E.comp (s1.edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (castHom ha1)))
-          (castHom hb1)) =
-      E.comp (castHom hc0) (E.comp (s2.edge ⟨0, by omega⟩ ⟨1, by omega⟩ (Nat.zero_le 1)) (castHom hc1)) := by
-    intro s1 s2 hs a0 b0 ha0 hb0 hc0 a1 b1 ha1 hb1 hc1
-    subst hs; subst ha0; subst hb0; subst ha1; subst hb1
-    dsimp only [castHom]; rw [E.id_comp, E.id_comp, E.comp_id, E.comp_id]
-  exact hstep _ _ (congrArg (ψ.app 1) he) _ _ _ (congrFun hobj x).symm _ _ _ _ (congrFun hobj y) _
+  have E : H.app 1 (pr (arr f) (jseg b b)) = H'.app 1 (pr (arr f) (jseg b' b')) := by
+    rw [jseg_const, jseg_const]; exact hag 1 (arr f)
+  show mapH H' f b' b' = tH _ _ (mapH H f b b)
+  unfold mapH
+  rw [ns_edge_of_eq E]
+  exact (tH_tH _ _ _ _ _).trans (tH_tH _ _ _ _ _).symm
 
-private theorem functorOfSSetHom_comp_right {C D E : SmallCat}
-    (φ : SSetHom (nerve C) (nerve D)) (G : CatFunctor D E) :
-    functorOfSSetHom (sSetComp φ (nerveMap G)) = compFunctor (functorOfSSetHom φ) G := by
-  have haux : ∀ (F1 F2 : CatFunctor C E) (ho : F1.obj = F2.obj)
-      (hm : ∀ (x y : C.Obj) (f : C.Hom x y),
-        E.comp (castHom (congrFun ho x).symm) (E.comp (F1.map f) (castHom (congrFun ho y))) = F2.map f),
-      F1 = F2 := by
-    intro F1 F2 ho hm
-    cases F1 with | mk o1 m1 _ _ =>
-    cases F2 with | mk o2 m2 _ _ =>
-    dsimp only at ho hm; subst ho
-    have hstep : ∀ (a b : (x y : C.Obj) → C.Hom x y → E.Hom (o1 x) (o1 y)) (hab : a = b)
-        (ia ib : _) (ca cb : _),
-        CatFunctor.mk o1 (fun {x y} f => a x y f) ia ca =
-        CatFunctor.mk o1 (fun {x y} f => b x y f) ib cb := by
-      intro a b hab ia ib ca cb; subst hab; rfl
-    exact hstep (fun x y f => m1 f) (fun x y f => m2 f)
-      (by funext x y f; have h := hm x y f; dsimp only [castHom] at h; rw [E.id_comp, E.comp_id] at h; exact h)
-      _ _ _ _
-  refine haux _ _ rfl ?_
-  intro x y f
-  dsimp only [functorOfSSetHom, sSetComp, compFunctor, nerveMap]
-  have hm : ∀ (a b c d : D.Obj) (hab : a = b) (hcd : c = d) (g : D.Hom b c),
-      E.comp (castHom (rfl : G.obj a = G.obj a))
-        (E.comp (E.comp (castHom (congrArg G.obj hab)) (E.comp (G.map g) (castHom (congrArg G.obj hcd))))
-          (castHom (rfl : G.obj d = G.obj d))) =
-      G.map (D.comp (castHom hab) (D.comp g (castHom hcd))) := by
-    intro a b c d hab hcd g
-    subst hab; subst hcd
-    dsimp only [castHom]
-    rw [E.id_comp, E.comp_id, E.id_comp, E.comp_id, D.id_comp, D.comp_id]
-  exact hm _ _ _ _ _ _ _
+def proj1 (C : SmallCat) : SSetHom (sSetProd (nerve C) walkingIsoSSet) (nerve C) where
+  app _ p := p.1
+  naturality _ _ := rfl
 
-private theorem part1 (C D : SmallCat) (F : CatFunctor C D) :
-    IsJoyalEquiv (nerveMap F) ↔ IsEquivFunctor F := by
-  constructor
-  · rintro ⟨⟨inv, unit, counit⟩⟩
-    let invF := functorOfSSetHom inv
-    have hU := natIsoOfJHomotopy unit
-    have hC := natIsoOfJHomotopy counit
-    have hEqU1 : functorOfSSetHom (sSetComp (nerveMap F) inv) = compFunctor F invF :=
-      functorOfSSetHom_comp F inv
-    have hEqU2 : functorOfSSetHom (sSetId (nerve C)) = idFunctor C :=
-      functorOfSSetHom_nerveMap (idFunctor C)
-    have hEqC1 : functorOfSSetHom (sSetComp inv (nerveMap F)) = compFunctor invF F :=
-      functorOfSSetHom_comp_right inv F
-    have hEqC2 : functorOfSSetHom (sSetId (nerve D)) = idFunctor D :=
-      functorOfSSetHom_nerveMap (idFunctor D)
-    rw [hEqU1, hEqU2] at hU
-    rw [hEqC1, hEqC2] at hC
-    exact ⟨⟨invF, hU, hC⟩⟩
-  · rintro ⟨⟨inv, unit, counit⟩⟩
-    exact ⟨⟨nerveMap inv, jHomotopyOfNatIso unit, jHomotopyOfNatIso counit⟩⟩
+def functorOf {C D : SmallCat} (φ : SSetHom (nerve C) (nerve D)) : CatFunctor C D :=
+  fH (sSetComp (proj1 C) φ) false
 
-/-! ### Part 2: Every SheafOfCat has Fully Faithful descComparison -/
+def natIsoOfJH {C D : SmallCat} {φ ψ : SSetHom (nerve C) (nerve D)} (H : JHomotopy φ ψ) :
+    NatIso (functorOf φ) (functorOf ψ) :=
+  natTrans'
+    (natIsoOfAgree (sSetComp (proj1 C) φ) H.homotopy false false
+      (fun n s => (H.at_false n s).symm))
+    (natTrans' (natIsoH H.homotopy)
+      (natIsoOfAgree H.homotopy (sSetComp (proj1 C) ψ) true false
+        (fun n s => H.at_true n s)))
 
-private theorem part2 (S : MeetSite) (F : SheafOfCat S) (u : S.OpenSet) (c : S.Cov u) :
+theorem equiv_of_joyal {C D : SmallCat} (F : CatFunctor C D) (h : IsJoyalEquiv (nerveMap F)) :
+    IsEquivFunctor F := by
+  obtain ⟨d⟩ := h
+  let G := functorOf d.inv
+  have n1 : NatIso (compFunctor F G) (functorOf (sSetComp (nerveMap F) d.inv)) := by
+    refine natIsoOfEq (fun c => (vertH (sSetComp (proj1 D) d.inv)
+      ((nerveMap F).app 0 (cst c 0)) (walkingIsoEndpoint false 0) 0).symm) ?_
+    intro x y f
+    have key := edgeH (sSetComp (proj1 D) d.inv) ((nerveMap F).app 1 (arr f)) (jseg false false)
+      0 1 (by decide)
+    refine Eq.trans ?_ (congrArg (tH _ _) key)
+    show mapH (sSetComp (proj1 C) (sSetComp (nerveMap F) d.inv)) f false false = _
+    unfold mapH
+    exact (tH_tH _ _ _ _ _).symm
+  have n2 : NatIso (functorOf (sSetId (nerve C))) (idFunctor C) := by
+    refine natIsoOfEq (fun c => rfl) ?_
+    intro x y f
+    show f = tH rfl rfl (mapH (sSetComp (proj1 C) (sSetId (nerve C))) f false false)
+    unfold mapH
+    exact ((tH_tH _ _ _ _ _).trans (tH_self _ _ _)).symm
+  have n3 : NatIso (compFunctor G F) (functorOf (sSetComp d.inv (nerveMap F))) := by
+    refine natIsoOfEq (fun c => rfl) ?_
+    intro x y f
+    show mapH (sSetComp (proj1 D) (sSetComp d.inv (nerveMap F))) f false false =
+      tH rfl rfl (F.map (mapH (sSetComp (proj1 D) d.inv) f false false))
+    unfold mapH
+    exact ((congrArg (tH rfl rfl) (map_tH F _ _ _)).trans (tH_tH _ _ _ _ _)).symm
+  have n4 : NatIso (functorOf (sSetId (nerve D))) (idFunctor D) := by
+    refine natIsoOfEq (fun c => rfl) ?_
+    intro x y f
+    show f = tH rfl rfl (mapH (sSetComp (proj1 D) (sSetId (nerve D))) f false false)
+    unfold mapH
+    exact ((tH_tH _ _ _ _ _).trans (tH_self _ _ _)).symm
+  exact ⟨{ inv := G
+           unit := natTrans' n1 (natTrans' (natIsoOfJH d.unit) n2)
+           counit := natTrans' n3 (natTrans' (natIsoOfJH d.counit) n4) }⟩
+
+theorem part1 (C D : SmallCat) (F : CatFunctor C D) :
+    IsJoyalEquiv (nerveMap F) ↔ IsEquivFunctor F :=
+  ⟨equiv_of_joyal F, joyal_of_equiv F⟩
+
+/-! E. descent: fully faithful, strictification, gaunt, binary covers -/
+
+section Desc
+variable {S : MeetSite}
+
+theorem descHom_ext {F : PresheafOfCat S} {u : S.OpenSet} {c : S.Cov u} {X Y : DescObj F c}
+    (f g : DescHom X Y) (h : ∀ i, f.mor i = g.mor i) : f = g := by
+  cases f with
+  | mk fm fc =>
+  cases g with
+  | mk gm gc =>
+  have hfg : fm = gm := funext h
+  subst hfg; rfl
+
+theorem swap_alg {E : SmallCat} {A A' B B' : E.Obj} (a : E.Hom A A') (a' : E.Hom A' A)
+    (b : E.Hom B B') (b' : E.Hom B' B) (p : E.Hom A B) (q : E.Hom A' B')
+    (h1 : E.comp a' a = E.id A') (h2 : E.comp b b' = E.id B) (h : E.comp a q = E.comp p b) :
+    E.comp a' p = E.comp q b' := by
+  calc E.comp a' p = E.comp a' (E.comp p (E.comp b b')) := by rw [h2, E.comp_id]
+    _ = E.comp (E.comp a' a) (E.comp q b') := by
+        rw [← E.comp_assoc p, ← h]; simp only [E.comp_assoc]
+    _ = E.comp q b' := by rw [h1, E.id_comp]
+
+theorem map_inv_hom {C D : SmallCat} (G : CatFunctor C D) {x y : C.Obj} (e : CatIso C x y) :
+    D.comp (G.map e.inv) (G.map e.hom) = D.id _ := by
+  rw [← G.map_comp, e.inv_hom, G.map_id]
+
+theorem map_hom_inv {C D : SmallCat} (G : CatFunctor C D) {x y : C.Obj} (e : CatIso C x y) :
+    D.comp (G.map e.hom) (G.map e.inv) = D.id _ := by
+  rw [← G.map_comp, e.hom_inv, G.map_id]
+
+def descIsoOfComp {F : PresheafOfCat S} {u : S.OpenSet} {c : S.Cov u} {X Y : DescObj F c}
+    (f : DescHom X Y) (κ : ∀ i, CatIso (F.cat (S.covObj c i)) (X.obj i) (Y.obj i))
+    (hk : ∀ i, (κ i).hom = f.mor i) : CatIso (DescCat F c) X Y where
+  hom := f
+  inv :=
+    { mor := fun i => (κ i).inv
+      compat := fun i j => by
+        have h := f.compat i j
+        dsimp only at h ⊢
+        rw [← hk i, ← hk j] at h
+        exact swap_alg _ _ _ _ _ _ (map_inv_hom _ (κ i)) (map_hom_inv _ (κ j)) h }
+  hom_inv := descHom_ext _ _ (fun i => by
+    show (F.cat _).comp (f.mor i) (κ i).inv = (F.cat _).id _
+    rw [← hk]; exact (κ i).hom_inv)
+  inv_hom := descHom_ext _ _ (fun i => by
+    show (F.cat _).comp (κ i).inv (f.mor i) = (F.cat _).id _
+    rw [← hk]; exact (κ i).inv_hom)
+
+theorem totalMor_eq {C : SmallCat} {x1 y1 x2 y2 : C.Obj} {f : C.Hom x1 y1} {g : C.Hom x2 y2}
+    (h : TotalMor.mk x1 y1 f = TotalMor.mk x2 y2 g) :
+    x1 = x2 ∧ y1 = y2 ∧ ∀ (hx : x1 = x2) (hy : y1 = y2), g = tH hx hy f := by
+  cases h; exact ⟨rfl, rfl, fun _ _ => (tH_self _ _ _).symm⟩
+
+theorem mk_eq' {C : SmallCat} {x1 y1 x2 y2 : C.Obj} {f : C.Hom x1 y1} {g : C.Hom x2 y2}
+    (hx : x1 = x2) (hy : y1 = y2) (hm : C.comp f (castHom hy) = C.comp (castHom hx) g) :
+    TotalMor.mk x1 y1 f = TotalMor.mk x2 y2 g := by
+  cases hx; cases hy
+  rw [castHom_self, castHom_self, C.comp_id, C.id_comp] at hm
+  rw [hm]
+
+theorem desc_phi_hom (F : PresheafOfCat S) (u : S.OpenSet) (c : S.Cov u) (x : (F.cat u).Obj)
+    (i j : S.covIdx c) :
+    (((descComparison F u c).obj x).phi i j).hom =
+      castHom ((F.res_comp_obj _ _ _).trans (F.res_comp_obj _ _ _).symm) := rfl
+
+theorem descFF (F : SheafOfCat S) (u : S.OpenSet) (c : S.Cov u) :
     IsFullyFaithful (descComparison F.toPresheafOfCat u c) := by
   intro x y
   constructor
   · intro f g hfg
-    have hfam : ∀ i : S.covIdx c,
-        (morPresheaf F.toPresheafOfCat).res (S.covLe c i) (TotalMor.mk x y f) =
-        (morPresheaf F.toPresheafOfCat).res (S.covLe c i) (TotalMor.mk x y g) := by
-      intro i
-      dsimp only [morPresheaf]
-      have hi : (F.res (S.covLe c i)).map f = (F.res (S.covLe c i)).map g :=
-        congrFun (congrArg DescHom.mor hfg) i
-      rw [hi]
-    have heq := F.morSheaf.glue_unique c (TotalMor.mk x y f) (TotalMor.mk x y g) hfam
-    cases heq; rfl
+    have hm : ∀ i, (F.res (S.covLe c i)).map f = (F.res (S.covLe c i)).map g := fun i =>
+      congrArg (fun k => DescHom.mor k i) hfg
+    have h2 := F.morSheaf.glue_unique c ⟨x, y, f⟩ ⟨x, y, g⟩ (fun i => by
+      show TotalMor.mk _ _ ((F.res (S.covLe c i)).map f) =
+        TotalMor.mk _ _ ((F.res (S.covLe c i)).map g)
+      rw [hm i])
+    obtain ⟨_, _, h3⟩ := totalMor_eq h2
+    rw [h3 rfl rfl, tH_self]
   · intro h
-    let mf : MatchingFamily (morPresheaf F.toPresheafOfCat) c :=
-      { fam := fun i => TotalMor.mk ((F.res (S.covLe c i)).obj x) ((F.res (S.covLe c i)).obj y) (h.mor i)
-        compat := fun i j => by
-          dsimp only [morPresheaf]
-          have haux : ∀ {C : SmallCat} {a1 b1 a2 b2 : C.Obj} {f1 : C.Hom a1 b1} {f2 : C.Hom a2 b2}
-              (ha : a1 = a2) (hb : b1 = b2),
-              C.comp f1 (castHom hb) = C.comp (castHom ha) f2 →
-              TotalMor.mk a1 b1 f1 = TotalMor.mk a2 b2 f2 := by
-            intro C a1 b1 a2 b2 f1 f2 ha hb hm
-            cases ha; cases hb; simp [castHom, C.id_comp, C.comp_id] at hm; rw [hm]
-          exact haux ((F.res_comp_obj _ _ x).trans (F.res_comp_obj _ _ x).symm)
-            ((F.res_comp_obj _ _ y).trans (F.res_comp_obj _ _ y).symm) (h.compat i j) }
-    let m := F.morSheaf.glue c mf
-    have hm_res : ∀ i : S.covIdx c,
-        (morPresheaf F.toPresheafOfCat).res (S.covLe c i) m = mf.fam i :=
-      F.morSheaf.glue_res c mf
-    have hsrc : m.src = x :=
-      F.objSheaf.glue_unique c m.src x (fun i => congrArg TotalMor.src (hm_res i))
-    have htgt : m.tgt = y :=
-      F.objSheaf.glue_unique c m.tgt y (fun i => congrArg TotalMor.tgt (hm_res i))
-    let f : (F.cat u).Hom x y := (F.cat u).comp (castHom hsrc.symm) ((F.cat u).comp m.mor (castHom htgt))
-    refine ⟨f, ?_⟩
-    cases h with | mk hm hcompat =>
-    dsimp only [descComparison]
-    congr 1
-    funext i
-    have hi := hm_res i
-    dsimp only [morPresheaf, mf] at hi
-    have hstep : ∀ {C : SmallCat} {a1 b1 a2 b2 : C.Obj} (f1 : C.Hom a1 b1) (f2 : C.Hom a2 b2)
-        (ha : a1 = a2) (hb : b1 = b2),
-        TotalMor.mk a1 b1 f1 = TotalMor.mk a2 b2 f2 →
-        C.comp (castHom ha.symm) (C.comp f1 (castHom hb)) = f2 := by
-      intro C a1 b1 a2 b2 f1 f2 ha hb he
-      cases ha; cases hb; cases he; dsimp only [castHom]; rw [C.id_comp, C.comp_id]
-    have hmap : (F.res (S.covLe c i)).map f =
-        (F.cat (S.covObj c i)).comp (castHom (congrArg (F.res (S.covLe c i)).obj hsrc.symm))
-          ((F.cat (S.covObj c i)).comp ((F.res (S.covLe c i)).map m.mor)
-            (castHom (congrArg (F.res (S.covLe c i)).obj htgt))) := by
-      dsimp only [f]; rw [(F.res _).map_comp, (F.res _).map_comp, map_castHom, map_castHom]
-    rw [hmap]
-    exact hstep _ _ (congrArg (F.res (S.covLe c i)).obj hsrc)
-      (congrArg (F.res (S.covLe c i)).obj htgt) hi
+    let m : MatchingFamily (morPresheaf F.toPresheafOfCat) c :=
+      { fam := fun i => ⟨_, _, h.mor i⟩
+        compat := fun i j => mk_eq' _ _ (h.compat i j) }
+    let M := F.morSheaf.glue c m
+    have gr : ∀ i, TotalMor.mk ((F.res (S.covLe c i)).obj M.src) ((F.res (S.covLe c i)).obj M.tgt)
+        ((F.res (S.covLe c i)).map M.mor) = TotalMor.mk _ _ (h.mor i) :=
+      fun i => F.morSheaf.glue_res c m i
+    have hs : M.src = x :=
+      F.objSheaf.glue_unique c M.src x (fun i => (totalMor_eq (gr i)).1)
+    have ht : M.tgt = y :=
+      F.objSheaf.glue_unique c M.tgt y (fun i => (totalMor_eq (gr i)).2.1)
+    refine ⟨tH hs ht M.mor, ?_⟩
+    refine descHom_ext _ _ (fun i => ?_)
+    show (F.res (S.covLe c i)).map (tH hs ht M.mor) = h.mor i
+    rw [map_tH, (totalMor_eq (gr i)).2.2 (congrArg _ hs) (congrArg _ ht)]
+    rfl
 
-/-! ### Part 3: SatisfiesHomotopyDescent ↔ HasStrictification -/
+theorem cast_cast_comp {C : SmallCat} {a b d e : C.Obj} (e0 : a = d) (e1 : a = b) (e2 : b = d)
+    (f : C.Hom d e) : C.comp (castHom e0) f = C.comp (castHom e1) (C.comp (castHom e2) f) := by
+  cases e1; cases e2
+  simp only [castHom_self, C.id_comp]
 
-private theorem equivOfFullyFaithfulAndEssSurj {C D : SmallCat} (F : CatFunctor C D)
-    (hff : IsFullyFaithful F)
-    (hes : ∀ d : D.Obj, ∃ c : C.Obj, Nonempty (CatIso D (F.obj c) d)) :
-    IsEquivFunctor F := by
-  let invObj : D.Obj → C.Obj := fun d => Classical.choose (hes d)
-  let eps : ∀ d : D.Obj, CatIso D (F.obj (invObj d)) d :=
-    fun d => Classical.choice (Classical.choose_spec (hes d))
-  have hfull : ∀ {x y : C.Obj} (h : D.Hom (F.obj x) (F.obj y)), ∃ f : C.Hom x y, F.map f = h :=
-    fun {x y} h => (hff x y).2 h
-  have hfaith : ∀ {x y : C.Obj} {f g : C.Hom x y}, F.map f = F.map g → f = g :=
-    fun {x y} {f g} h => (hff x y).1 f g h
-  let invMap : ∀ {d1 d2 : D.Obj}, D.Hom d1 d2 → C.Hom (invObj d1) (invObj d2) :=
-    fun {d1 d2} g => Classical.choose (hfull (D.comp (eps d1).hom (D.comp g (eps d2).inv)))
-  have invMap_spec : ∀ {d1 d2 : D.Obj} (g : D.Hom d1 d2),
-      F.map (invMap g) = D.comp (eps d1).hom (D.comp g (eps d2).inv) :=
-    fun {d1 d2} g => Classical.choose_spec (hfull (D.comp (eps d1).hom (D.comp g (eps d2).inv)))
-  let invF : CatFunctor D C :=
-    { obj := invObj
-      map := invMap
-      map_id := fun d => hfaith (by
-        rw [invMap_spec, F.map_id, D.id_comp, (eps d).hom_inv])
-      map_comp := fun {d1 d2 d3} f g => hfaith (by
-        rw [F.map_comp, invMap_spec, invMap_spec, invMap_spec]
-        rw [D.comp_assoc, D.comp_assoc, D.comp_assoc f (eps d2).inv,
-          ← D.comp_assoc (eps d2).inv (eps d2).hom, (eps d2).inv_hom, D.id_comp]) }
-  let counit : NatIso (compFunctor invF F) (idFunctor D) :=
-    { app := eps
-      naturality := fun {d1 d2} g => by
-        dsimp only [compFunctor, idFunctor, invF]
-        rw [invMap_spec, D.comp_assoc, D.comp_assoc, (eps d2).inv_hom, D.comp_id] }
-  let unitHom : ∀ c : C.Obj, C.Hom (invObj (F.obj c)) c :=
-    fun c => Classical.choose (hfull (eps (F.obj c)).hom)
-  let unitInv : ∀ c : C.Obj, C.Hom c (invObj (F.obj c)) :=
-    fun c => Classical.choose (hfull (eps (F.obj c)).inv)
-  have unitHom_spec : ∀ c, F.map (unitHom c) = (eps (F.obj c)).hom :=
-    fun c => Classical.choose_spec (hfull (eps (F.obj c)).hom)
-  have unitInv_spec : ∀ c, F.map (unitInv c) = (eps (F.obj c)).inv :=
-    fun c => Classical.choose_spec (hfull (eps (F.obj c)).inv)
-  let unit : NatIso (compFunctor F invF) (idFunctor C) :=
-    { app := fun c =>
-        { hom := unitHom c
-          inv := unitInv c
-          hom_inv := hfaith (by
-            dsimp only [compFunctor, idFunctor, invF]
-            rw [F.map_comp, unitHom_spec, unitInv_spec, (eps _).hom_inv, F.map_id])
-          inv_hom := hfaith (by
-            dsimp only [compFunctor, idFunctor, invF]
-            rw [F.map_comp, unitInv_spec, unitHom_spec, (eps _).inv_hom, F.map_id]) }
-      naturality := fun {c1 c2} f => hfaith (by
-        dsimp only [compFunctor, idFunctor, invF]
-        rw [F.map_comp, F.map_comp, invMap_spec, unitHom_spec, unitHom_spec]
-        rw [D.comp_assoc, D.comp_assoc, (eps _).inv_hom, D.comp_id]) }
-  exact ⟨⟨invF, unit, counit⟩⟩
+theorem es_of_strict_one (F : SheafOfCat S) {u : S.OpenSet} (c : S.Cov u)
+    (X : DescObj F.toPresheafOfCat c)
+    (y : ∀ i, (F.cat (S.covObj c i)).Obj)
+    (hy : ∀ i j, (F.res (S.meet_le_left (S.covObj c i) (S.covObj c j))).obj (y i) =
+      (F.res (S.meet_le_right (S.covObj c i) (S.covObj c j))).obj (y j))
+    (κ : ∀ i, CatIso (F.cat (S.covObj c i)) (y i) (X.obj i))
+    (hc : ∀ i j, (F.cat (S.meet (S.covObj c i) (S.covObj c j))).comp
+      ((F.res (S.meet_le_left (S.covObj c i) (S.covObj c j))).map (κ i).hom) (X.phi i j).hom =
+      (F.cat (S.meet (S.covObj c i) (S.covObj c j))).comp (castHom (hy i j))
+      ((F.res (S.meet_le_right (S.covObj c i) (S.covObj c j))).map (κ j).hom)) :
+    ∃ x, Nonempty (CatIso (DescCat F.toPresheafOfCat c)
+      ((descComparison F.toPresheafOfCat u c).obj x) X) := by
+  obtain ⟨x, gr⟩ : ∃ x : (F.cat u).Obj, ∀ i, (F.res (S.covLe c i)).obj x = y i :=
+    ⟨F.objSheaf.glue c ⟨y, hy⟩, fun i => F.objSheaf.glue_res c ⟨y, hy⟩ i⟩
+  refine ⟨x, ⟨?_⟩⟩
+  let f : DescHom ((descComparison F.toPresheafOfCat u c).obj x) X :=
+    { mor := fun i => (F.cat _).comp (castHom (gr i)) (κ i).hom
+      compat := fun i j => by
+        dsimp only
+        rw [CatFunctor.map_comp, CatFunctor.map_comp]
+        erw [map_castHom, map_castHom]
+        rw [desc_phi_hom,
+          (F.cat _).comp_assoc, hc i j, ← (F.cat _).comp_assoc, cast_comp_cast]
+        exact cast_cast_comp _ _ _ _ }
+  exact descIsoOfComp f (fun i => isoTrans (isoOfEq (gr i)) (κ i)) (fun i => rfl)
 
-private theorem joyalEquiv_iff_hasStrictification {S : MeetSite} (F : SheafOfCat S)
-    (u : S.OpenSet) (c : S.Cov u) :
-    IsJoyalEquiv (nerveMap (descComparison F.toPresheafOfCat u c)) ↔ HasStrictification F u c := by
-  rw [part1]
-  constructor
-  · rintro ⟨⟨inv, _, counit⟩⟩
-    refine ⟨{
-      strictFam := fun X =>
-        { fam := fun i => (F.res (S.covLe c i)).obj (inv.obj X)
-          compat := fun i j => (F.res_comp_obj _ _ _).trans (F.res_comp_obj _ _ _).symm }
-      splitIso := fun X i =>
-        { hom := (counit.app X).hom.mor i
-          inv := (counit.app X).inv.mor i
-          hom_inv := congrFun (congrArg DescHom.mor (counit.app X).hom_inv) i
-          inv_hom := congrFun (congrArg DescHom.mor (counit.app X).inv_hom) i }
-      splitCompat := fun X i j => (counit.app X).hom.compat i j }⟩
-  · rintro ⟨st⟩
-    refine equivOfFullyFaithfulAndEssSurj (descComparison F.toPresheafOfCat u c) (part2 S F u c) ?_
-    intro X
-    change DescObj F.toPresheafOfCat c at X
-    let x : (F.cat u).Obj := F.objSheaf.glue c (st.strictFam X)
-    let famObj : ∀ i : S.covIdx c, (F.cat (S.covObj c i)).Obj := fun i => (st.strictFam X).fam i
-    have hx : ∀ i : S.covIdx c, (F.res (S.covLe c i)).obj x = famObj i :=
-      F.objSheaf.glue_res c (st.strictFam X)
-    let isoHom : DescHom ((descComparison F.toPresheafOfCat u c).obj x) X :=
-      { mor := fun i => (F.cat (S.covObj c i)).comp (castHom (hx i)) (st.splitIso X i).hom
-        compat := fun i j => by
-          dsimp only [descComparison]
-          rw [(F.res _).map_comp, (F.res _).map_comp, map_castHom, map_castHom]
-          rw [(F.cat _).comp_assoc, st.splitCompat X i j]
-          rw [← (F.cat _).comp_assoc, comp_castHom_castHom]
-          let Cij := F.cat (S.meet (S.covObj c i) (S.covObj c j))
-          have hcast : ∀ (a b c' d : Cij.Obj) (h1 : a = b) (h2 : b = c') (f : Cij.Hom c' d),
-              Cij.comp (castHom (h1.trans h2)) f = Cij.comp (castHom h1) (Cij.comp (castHom h2) f) := by
-            intro a b c' d h1 h2 f; subst h1; subst h2; dsimp only [castHom]; rw [Cij.id_comp, Cij.id_comp]
-          exact (hcast _ _ _ _ _ _ _).symm }
-    let isoInv : DescHom X ((descComparison F.toPresheafOfCat u c).obj x) :=
-      { mor := fun i => (F.cat (S.covObj c i)).comp (st.splitIso X i).inv (castHom (hx i).symm)
-        compat := fun i j => by
-          dsimp only [descComparison]
-          let Cij := F.cat (S.meet (S.covObj c i) (S.covObj c j))
-          have h1 := st.splitCompat X i j
-          have h2 : Cij.comp (X.phi i j).hom
-              ((F.res (S.meet_le_right _ _)).map (st.splitIso X j).inv) =
-            Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv)
-              (castHom ((st.strictFam X).compat i j)) := by
-            have hL := (mapIso (F.res (S.meet_le_left (S.covObj c i) (S.covObj c j))) (st.splitIso X i)).inv_hom
-            have hR := (mapIso (F.res (S.meet_le_right (S.covObj c i) (S.covObj c j))) (st.splitIso X j)).hom_inv
-            dsimp only [mapIso] at hL hR
-            have hstep1 := congrArg (fun k => Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv)
-              (Cij.comp k ((F.res (S.meet_le_right _ _)).map (st.splitIso X j).inv))) h1
-            rw [← Cij.comp_assoc ((F.res _).map (st.splitIso X i).inv),
-              ← Cij.comp_assoc ((F.res _).map (st.splitIso X i).inv), hL, Cij.id_comp] at hstep1
-            refine hstep1.trans (congrArg (Cij.comp _) ?_)
-            exact (Cij.comp_assoc _ _ _).trans ((congrArg (Cij.comp _) hR).trans (Cij.comp_id _))
-          have hLmap : (F.res (S.meet_le_left (S.covObj c i) (S.covObj c j))).map
-              ((F.cat (S.covObj c i)).comp (st.splitIso X i).inv (castHom (hx i).symm)) =
-              Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv)
-                (castHom (congrArg (F.res (S.meet_le_left _ _)).obj (hx i).symm)) :=
-            ((F.res _).map_comp _ _).trans (congrArg (Cij.comp _) (map_castHom _ _))
-          have hRmap : (F.res (S.meet_le_right (S.covObj c i) (S.covObj c j))).map
-              ((F.cat (S.covObj c j)).comp (st.splitIso X j).inv (castHom (hx j).symm)) =
-              Cij.comp ((F.res (S.meet_le_right _ _)).map (st.splitIso X j).inv)
-                (castHom (congrArg (F.res (S.meet_le_right _ _)).obj (hx j).symm)) :=
-            ((F.res _).map_comp _ _).trans (congrArg (Cij.comp _) (map_castHom _ _))
-          exact calc
-            Cij.comp ((F.res (S.meet_le_left _ _)).map ((F.cat (S.covObj c i)).comp (st.splitIso X i).inv (castHom (hx i).symm))) _
-              = Cij.comp (Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv) (castHom _)) _ := congrArg (fun k => Cij.comp k _) hLmap
-            _ = Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv) (Cij.comp (castHom _) _) := Cij.comp_assoc _ _ _
-            _ = Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv) (castHom _) := congrArg (Cij.comp _) (comp_castHom_castHom _ _)
-            _ = Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv) (Cij.comp (castHom _) (castHom _)) := (congrArg (Cij.comp _) (comp_castHom_castHom _ _)).symm
-            _ = Cij.comp (Cij.comp ((F.res (S.meet_le_left _ _)).map (st.splitIso X i).inv) (castHom _)) (castHom _) := (Cij.comp_assoc _ _ _).symm
-            _ = Cij.comp (Cij.comp (X.phi i j).hom ((F.res (S.meet_le_right _ _)).map (st.splitIso X j).inv)) (castHom _) := (congrArg (fun k => Cij.comp k _) h2).symm
-            _ = Cij.comp (X.phi i j).hom (Cij.comp ((F.res (S.meet_le_right _ _)).map (st.splitIso X j).inv) (castHom _)) := Cij.comp_assoc _ _ _
-            _ = Cij.comp (X.phi i j).hom ((F.res (S.meet_le_right _ _)).map ((F.cat (S.covObj c j)).comp (st.splitIso X j).inv (castHom (hx j).symm))) := (congrArg (Cij.comp (X.phi i j).hom) hRmap).symm }
-    refine ⟨x, ⟨{
-      hom := isoHom
-      inv := isoInv
-      hom_inv := by
-        show DescHom.mk _ _ = DescHom.mk _ _
-        congr 1; funext i
-        exact (compIso (castIso (hx i)) (st.splitIso X i)).hom_inv
-      inv_hom := by
-        show DescHom.mk _ _ = DescHom.mk _ _
-        congr 1; funext i
-        exact (compIso (castIso (hx i)) (st.splitIso X i)).inv_hom }⟩⟩
+theorem joyal_of_es (F : SheafOfCat S) (u : S.OpenSet) (c : S.Cov u)
+    (h : ∀ X : DescObj F.toPresheafOfCat c, ∃ x, Nonempty (CatIso (DescCat F.toPresheafOfCat c)
+      ((descComparison F.toPresheafOfCat u c).obj x) X)) :
+    IsJoyalEquiv (nerveMap (descComparison F.toPresheafOfCat u c)) :=
+  joyal_of_equiv _ (equiv_of_ff_es _ (descFF F u c) h)
 
-private theorem part3 (S : MeetSite) (F : SheafOfCat S) :
+theorem part3 (F : SheafOfCat S) :
     SatisfiesHomotopyDescent F ↔ (∀ (u : S.OpenSet) (c : S.Cov u), HasStrictification F u c) := by
   constructor
-  · intro h u c; exact (joyalEquiv_iff_hasStrictification F u c).mp (h u c)
-  · intro h u c; exact (joyalEquiv_iff_hasStrictification F u c).mpr (h u c)
+  · intro hd u c
+    obtain ⟨d⟩ := equiv_of_joyal _ (hd u c)
+    exact ⟨{ strictFam := fun X =>
+                ⟨fun i => (F.res (S.covLe c i)).obj (d.inv.obj X),
+                 fun i j => (F.res_comp_obj _ _ _).trans (F.res_comp_obj _ _ _).symm⟩
+             splitIso := fun X i =>
+                ⟨(d.counit.app X).hom.mor i, (d.counit.app X).inv.mor i,
+                 congrArg (fun k => DescHom.mor k i) (d.counit.app X).hom_inv,
+                 congrArg (fun k => DescHom.mor k i) (d.counit.app X).inv_hom⟩
+             splitCompat := fun X i j => (d.counit.app X).hom.compat i j }⟩
+  · intro hs u c
+    obtain ⟨sd⟩ := hs u c
+    exact joyal_of_es F u c
+      (fun X => es_of_strict_one F c X (sd.strictFam X).fam (sd.strictFam X).compat
+        (sd.splitIso X) (sd.splitCompat X))
 
-/-! ### Part 4: Gaunt Sheaf of Categories Satisfies Homotopy Descent -/
-
-private theorem part4 (S : MeetSite) (F : SheafOfCat S)
-    (hgaunt : ∀ u : S.OpenSet, IsGaunt (F.cat u)) : SatisfiesHomotopyDescent F := by
-  rw [part3]
+theorem part4 (F : SheafOfCat S) (hg : ∀ u : S.OpenSet, IsGaunt (F.cat u)) :
+    SatisfiesHomotopyDescent F := by
   intro u c
-  refine ⟨{
-    strictFam := fun X =>
-      { fam := X.obj
-        compat := fun i j => Classical.choose (hgaunt _ (X.phi i j)) }
-    splitIso := fun X i => idIso (F.cat (S.covObj c i)) (X.obj i)
-    splitCompat := fun X i j => by
-      dsimp only [idIso, objPresheaf]
-      rw [(F.res _).map_id, (F.res _).map_id, (F.cat _).id_comp, (F.cat _).comp_id]
-      exact Classical.choose_spec (hgaunt _ (X.phi i j)) }⟩
+  refine joyal_of_es F u c (fun X => ?_)
+  refine es_of_strict_one F c X X.obj (fun i j => (hg _ (X.phi i j)).fst)
+    (fun i => isoRefl _ _) ?_
+  intro i j
+  obtain ⟨h, hh⟩ := hg _ (X.phi i j)
+  dsimp only [isoRefl]
+  rw [CatFunctor.map_id, CatFunctor.map_id, (F.cat _).id_comp, (F.cat _).comp_id]
+  exact hh
 
-/-! ### Part 5: Binary Cover with One Leg an Isofibration -/
+/-! binary covers -/
 
-private theorem phi_inv_eq {S : MeetSite} {F : PresheafOfCat S} {u : S.OpenSet} {c : S.Cov u}
-    (X : DescObj F c) (i j : S.covIdx c) :
-    let w := S.meet (S.covObj c j) (S.covObj c i)
-    let le_ij : S.le w (S.meet (S.covObj c i) (S.covObj c j)) :=
-      S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _)
-    let Cw := F.cat w
-    let h1 : (F.res le_ij).obj ((F.res (S.meet_le_left (S.covObj c i) (S.covObj c j))).obj (X.obj i)) =
-        (F.res (S.meet_le_right (S.covObj c j) (S.covObj c i))).obj (X.obj i) :=
-      F.res_comp_obj (S.meet_le_left (S.covObj c i) (S.covObj c j)) le_ij (X.obj i)
-    let h2 : (F.res le_ij).obj ((F.res (S.meet_le_right (S.covObj c i) (S.covObj c j))).obj (X.obj j)) =
-        (F.res (S.meet_le_left (S.covObj c j) (S.covObj c i))).obj (X.obj j) :=
-      F.res_comp_obj (S.meet_le_right (S.covObj c i) (S.covObj c j)) le_ij (X.obj j)
-    (X.phi j i).hom = Cw.comp (castHom h2.symm) (Cw.comp ((F.res le_ij).map (X.phi i j).inv) (castHom h1)) := by
-  intro w le_ij Cw h1 h2
-  have hcoc := X.phi_cocycle j i j
-  have hw_eq : tripleOverlap S c j i j = w := by
-    apply S.le_antisymm
-    · exact S.meet_le_left _ _
-    · exact S.le_meet (S.le_refl _) (S.meet_le_left _ _)
-  have haux : ∀ (w' : S.OpenSet) (heq : w' = w)
-      (le1 : S.le w' (S.meet (S.covObj c j) (S.covObj c i)))
-      (le2 : S.le w' (S.meet (S.covObj c i) (S.covObj c j)))
-      (le3 : S.le w' (S.meet (S.covObj c j) (S.covObj c j)))
-      (ci cj ck : _),
-      (F.cat w').comp
-        ((F.cat w').comp ((F.res le1).map (X.phi j i).hom) (castHom cj))
-        ((F.cat w').comp ((F.res le2).map (X.phi i j).hom) (castHom ck)) =
-      (F.cat w').comp (castHom ci) ((F.res le3).map (X.phi j j).hom) →
-      (X.phi j i).hom = Cw.comp (castHom h2.symm) (Cw.comp ((F.res le_ij).map (X.phi i j).inv) (castHom h1)) := by
-    intro w' heq le1 le2 le3 ci cj ck h
-    subst heq
-    rw [X.phi_diag j, (F.res le3).map_id, Cw.comp_id] at h
-    have hci : ∀ {a b : Cw.Obj} (e : a = b), Cw.comp (castHom e) (castHom e.symm) = Cw.id a := by
-      intro a b e; cases e; exact Cw.id_comp _
-    have hres1 : (F.res le1).map (X.phi j i).hom =
-        Cw.comp (castHom (F.res_id_obj w _)) (Cw.comp (X.phi j i).hom (castHom (F.res_id_obj w _).symm)) := by
-      have hm := F.res_id_map w (X.phi j i).hom
-      have h' := congrArg (fun k => Cw.comp k (castHom (F.res_id_obj w _).symm)) hm
-      rw [Cw.comp_assoc, hci, Cw.comp_id] at h'
-      rw [h', Cw.comp_assoc]
-    rw [hres1] at h
-    have hinv : Cw.comp ((F.res le_ij).map (X.phi i j).hom) ((F.res le_ij).map (X.phi i j).inv) = Cw.id _ := by
-      rw [← (F.res le_ij).map_comp, (X.phi i j).hom_inv, (F.res le_ij).map_id]
-    have hle2 : le2 = le_ij := rfl
-    rw [hle2] at h
-    have h' := congrArg (fun k => Cw.comp (castHom (F.res_id_obj w _).symm)
-      (Cw.comp k (Cw.comp (castHom ck.symm) (Cw.comp ((F.res le_ij).map (X.phi i j).inv) (castHom h1))))) h
-    dsimp only [Cw] at h' ⊢
-    simp only [(F.cat w).comp_assoc] at h'
-    rw [← Cw.comp_assoc (castHom ck) (castHom ck.symm), hci, Cw.id_comp] at h'
-    rw [← Cw.comp_assoc ((F.res le_ij).map (X.phi i j).hom), hinv, Cw.id_comp] at h'
-    rw [← Cw.comp_assoc (castHom (F.res_id_obj w _).symm) (castHom (F.res_id_obj w _)), hci, Cw.id_comp] at h'
-    rw [← Cw.comp_assoc (castHom (F.res_id_obj w _).symm) (castHom cj), comp_castHom_castHom] at h'
-    rw [comp_castHom_castHom] at h'
-    have hr3 : (((F.res_id_obj w _).symm.trans cj).trans h1) = rfl := rfl
-    rw [hr3, show castHom (rfl : (F.res (S.meet_le_right (S.covObj c j) (S.covObj c i))).obj (X.obj i) = _) =
-      (F.cat w).id _ from rfl, (F.cat w).comp_id] at h'
-    rw [h']
-    rw [← (F.cat w).comp_assoc (castHom _) (castHom ci), comp_castHom_castHom,
-      ← (F.cat w).comp_assoc (castHom _) (castHom ck.symm), comp_castHom_castHom]
-  exact haux _ hw_eq _ _ _ _ _ _ hcoc
+theorem rcm (F : PresheafOfCat S) {u v w : S.OpenSet} (h1 : S.le v u) (h2 : S.le w v)
+    (h3 : S.le w u) {x y : (F.cat u).Obj} (f : (F.cat u).Hom x y) :
+    (F.res h3).map f = tH (F.res_comp_obj h1 h2 x) (F.res_comp_obj h1 h2 y)
+      ((F.res h2).map ((F.res h1).map f)) :=
+  tH_of_comp_cast _ _ _ _ (F.res_comp_map h1 h2 f)
 
-private theorem part5_left {S : MeetSite} (F : SheafOfCat S)
-    (u v0 v1 : S.OpenSet) (c : S.Cov u) (bc : BinaryCoverData S c v0 v1)
-    (hfib : IsoFibrationData (F.res (S.meet_le_left v0 v1))) :
+theorem res_faithful (F : PresheafOfCat S) {w v : S.OpenSet} (e : w = v) (h : S.le w v)
+    {x y : (F.cat v).Obj} (f g : (F.cat v).Hom x y)
+    (hfg : (F.res h).map f = (F.res h).map g) : f = g := by
+  subst e
+  have k1 := tH_of_comp_cast _ _ _ _ (F.res_id_map w f)
+  have k2 := tH_of_comp_cast _ _ _ _ (F.res_id_map w g)
+  have hfg' : (F.res (S.le_refl w)).map f = (F.res (S.le_refl w)).map g := hfg
+  rw [k1, k2, hfg']
+
+theorem cc_tH {C : SmallCat} {A B B' C' D' : C.Obj} (e1 : A = B) (e2 : B = B')
+    (g : C.Hom B' C') (e3 : C' = D') :
+    C.comp (castHom e1) (C.comp (castHom e2) (C.comp g (castHom e3))) =
+      tH (e1.trans e2).symm e3 g := by
+  cases e1; cases e2; cases e3
+  simp only [castHom_self, tH_self, C.id_comp, C.comp_id]
+
+theorem tH_cast_comp {C : SmallCat} {x x' y X Y : C.Obj} (e : x = x') (hx : x = X)
+    (hy : y = Y) (f : C.Hom x' y) :
+    tH hx hy (C.comp (castHom e) f) = tH (e.symm.trans hx) hy f := by
+  cases e; rw [castHom_self, C.id_comp]
+
+theorem alg1 {E : SmallCat} {A B B1 C1 D1 : E.Obj} (q : E.Hom A B) (c1 : E.Hom B B1)
+    (p : E.Hom B1 C1) (p' : E.Hom C1 B1) (c1' : E.Hom B1 B) (c2 : E.Hom C1 D1)
+    (c2' : E.Hom D1 C1) (z : E.Hom A D1)
+    (h : E.comp (E.comp q c1) (E.comp p c2) = z) (hp : E.comp p p' = E.id _)
+    (hc1 : E.comp c1 c1' = E.id _) (hc2 : E.comp c2 c2' = E.id _) :
+    q = E.comp z (E.comp c2' (E.comp p' c1')) := by
+  rw [← h]; simp only [E.comp_assoc]
+  rw [← E.comp_assoc c2 c2', hc2, E.id_comp, ← E.comp_assoc p p', hp, E.id_comp, hc1, E.comp_id]
+
+theorem alg1c {E : SmallCat} {A B B1 C1 D1 : E.Obj} (q : E.Hom A B) (e1 : B = B1)
+    (p : E.Hom B1 C1) (p' : E.Hom C1 B1) (e2 : C1 = D1) (z : E.Hom A D1)
+    (h : E.comp (E.comp q (castHom e1)) (E.comp p (castHom e2)) = z)
+    (hp : E.comp p p' = E.id _) :
+    q = E.comp z (E.comp (castHom e2.symm) (E.comp p' (castHom e1.symm))) :=
+  alg1 q _ p p' _ _ _ z h hp ((cast_comp_cast _ _).trans (castHom_self _))
+    ((cast_comp_cast _ _).trans (castHom_self _))
+
+theorem rcm_inv (F : PresheafOfCat S) {u v w : S.OpenSet} (h1 : S.le v u) (h2 : S.le w v)
+    (h3 : S.le w u) {x y : (F.cat u).Obj} (f : (F.cat u).Hom x y) :
+    (F.res h2).map ((F.res h1).map f) = tH (F.res_comp_obj h1 h2 x).symm
+      (F.res_comp_obj h1 h2 y).symm ((F.res h3).map f) := by
+  rw [rcm F h1 h2 h3 f, tH_tH, tH_self]
+
+theorem phi_swap (F : PresheafOfCat S) {u : S.OpenSet} {c : S.Cov u} (X : DescObj F c)
+    (a b : S.covIdx c) :
+    (X.phi b a).hom =
+      tH (F.res_comp_obj (S.meet_le_right (S.covObj c a) (S.covObj c b))
+            (S.le_meet (S.meet_le_right (S.covObj c b) (S.covObj c a))
+              (S.meet_le_left (S.covObj c b) (S.covObj c a))) (X.obj b))
+        (F.res_comp_obj (S.meet_le_left (S.covObj c a) (S.covObj c b))
+            (S.le_meet (S.meet_le_right (S.covObj c b) (S.covObj c a))
+              (S.meet_le_left (S.covObj c b) (S.covObj c a))) (X.obj a))
+        ((F.res (S.le_meet (S.meet_le_right (S.covObj c b) (S.covObj c a))
+              (S.meet_le_left (S.covObj c b) (S.covObj c a)))).map (X.phi a b).inv) := by
+  have hcoc := X.phi_cocycle b a b
+  dsimp only [tripleOverlap] at hcoc
+  rw [X.phi_diag, CatFunctor.map_id, SmallCat.comp_id] at hcoc
+  have key := alg1c _ _ _ _ _ _ hcoc (map_hom_inv _ (X.phi a b))
+  rw [cc_tH] at key
+  apply res_faithful F (S.le_antisymm (S.meet_le_left _ _)
+    (S.le_meet (S.le_refl _) (S.meet_le_left (S.covObj c b) (S.covObj c a))))
+    (S.meet_le_left (S.meet (S.covObj c b) (S.covObj c a)) (S.covObj c b))
+  rw [key, map_tH, rcm_inv F _ (S.meet_le_left (S.meet (S.covObj c b) (S.covObj c a)) (S.covObj c b))
+    (S.le_trans (S.meet_le_left (S.meet (S.covObj c b) (S.covObj c a)) (S.covObj c b))
+      (S.le_meet (S.meet_le_right (S.covObj c b) (S.covObj c a))
+        (S.meet_le_left (S.covObj c b) (S.covObj c a))))]
+  exact (tH_tH _ _ _ _ _).symm
+
+theorem swapObj (F : PresheafOfCat S) {va vb : S.OpenSet} (x : (F.cat va).Obj)
+    (y : (F.cat vb).Obj)
+    (E : (F.res (S.meet_le_left va vb)).obj x = (F.res (S.meet_le_right va vb)).obj y) :
+    (F.res (S.meet_le_left vb va)).obj y = (F.res (S.meet_le_right vb va)).obj x :=
+  (F.res_comp_obj (S.meet_le_right va vb)
+      (S.le_meet (S.meet_le_right vb va) (S.meet_le_left vb va)) y).symm.trans
+    ((congrArg (F.res (S.le_meet (S.meet_le_right vb va) (S.meet_le_left vb va))).obj E.symm).trans
+      (F.res_comp_obj (S.meet_le_left va vb)
+        (S.le_meet (S.meet_le_right vb va) (S.meet_le_left vb va)) x))
+
+theorem swapCompat (F : PresheafOfCat S) {u : S.OpenSet} {c : S.Cov u} (X : DescObj F c)
+    (a b : S.covIdx c) (ya : (F.cat (S.covObj c a)).Obj) (yb : (F.cat (S.covObj c b)).Obj)
+    (ka : (F.cat (S.covObj c a)).Hom ya (X.obj a)) (kb : (F.cat (S.covObj c b)).Hom yb (X.obj b))
+    (E : (F.res (S.meet_le_left (S.covObj c a) (S.covObj c b))).obj ya =
+      (F.res (S.meet_le_right (S.covObj c a) (S.covObj c b))).obj yb)
+    (E' : (F.res (S.meet_le_left (S.covObj c b) (S.covObj c a))).obj yb =
+      (F.res (S.meet_le_right (S.covObj c b) (S.covObj c a))).obj ya)
+    (hE : (F.cat _).comp ((F.res (S.meet_le_left (S.covObj c a) (S.covObj c b))).map ka)
+        (X.phi a b).hom =
+      (F.cat _).comp (castHom E) ((F.res (S.meet_le_right (S.covObj c a) (S.covObj c b))).map kb)) :
+    (F.cat _).comp ((F.res (S.meet_le_left (S.covObj c b) (S.covObj c a))).map kb)
+        (X.phi b a).hom =
+      (F.cat _).comp (castHom E') ((F.res (S.meet_le_right (S.covObj c b) (S.covObj c a))).map ka) := by
+  have s := S.le_meet (S.meet_le_right (S.covObj c b) (S.covObj c a))
+    (S.meet_le_left (S.covObj c b) (S.covObj c a))
+  have hU : (F.cat _).comp ((F.res (S.meet_le_right (S.covObj c a) (S.covObj c b))).map kb)
+      (X.phi a b).inv =
+      (F.cat _).comp (castHom E.symm) ((F.res (S.meet_le_left (S.covObj c a) (S.covObj c b))).map ka) :=
+    (swap_alg (castHom E) (castHom E.symm) (X.phi a b).hom (X.phi a b).inv _ _
+      ((cast_comp_cast _ _).trans (castHom_self _)) (X.phi a b).hom_inv hE.symm).symm
+  rw [phi_swap F X a b, rcm F (S.meet_le_right (S.covObj c a) (S.covObj c b)) s _ kb,
+    rcm F (S.meet_le_left (S.covObj c a) (S.covObj c b)) s _ ka, tH_comp, cast_comp_tH,
+    ← CatFunctor.map_comp, hU, CatFunctor.map_comp, map_castHom, tH_cast_comp]
+
+theorem quad {ι : Type} {a b : ι} (hcov : ∀ i, i = a ∨ i = b) {P : ι → ι → Prop}
+    (h1 : P a a) (h2 : P a b) (h3 : P b a) (h4 : P b b) : ∀ i j, P i j := by
+  intro i j
+  rcases hcov i with rfl | rfl <;> rcases hcov j with rfl | rfl <;> assumption
+
+theorem bElim_ex {ι : Type} {a b : ι} (hab : a ≠ b) (hcov : ∀ i, i = a ∨ i = b)
+    (P : ι → Type) (pa : P a) (pb : P b) : ∃ f : ∀ i, P i, f a = pa ∧ f b = pb := by
+  classical
+  refine ⟨fun i => if h : i = a then h ▸ pa else ((hcov i).resolve_left h) ▸ pb, ?_, ?_⟩
+  · show (if h : a = a then h ▸ pa else _) = pa
+    rw [dif_pos rfl]
+  · show (if h : b = a then h ▸ pa else _) = pb
+    rw [dif_neg (Ne.symm hab)]
+
+theorem binary_es (F : SheafOfCat S) {u : S.OpenSet} (c : S.Cov u)
+    (X : DescObj F.toPresheafOfCat c) (a b : S.covIdx c) (hab : a ≠ b)
+    (hcov : ∀ i, i = a ∨ i = b)
+    (ya : (F.cat (S.covObj c a)).Obj) (yb : (F.cat (S.covObj c b)).Obj)
+    (κa : CatIso (F.cat (S.covObj c a)) ya (X.obj a))
+    (κb : CatIso (F.cat (S.covObj c b)) yb (X.obj b))
+    (E : (F.res (S.meet_le_left (S.covObj c a) (S.covObj c b))).obj ya =
+      (F.res (S.meet_le_right (S.covObj c a) (S.covObj c b))).obj yb)
+    (hE : (F.cat _).comp ((F.res (S.meet_le_left (S.covObj c a) (S.covObj c b))).map κa.hom)
+        (X.phi a b).hom =
+      (F.cat _).comp (castHom E)
+        ((F.res (S.meet_le_right (S.covObj c a) (S.covObj c b))).map κb.hom)) :
+    ∃ x, Nonempty (CatIso (DescCat F.toPresheafOfCat c)
+      ((descComparison F.toPresheafOfCat u c).obj x) X) := by
+  obtain ⟨y, ya', yb'⟩ := bElim_ex hab hcov (fun i => (F.cat (S.covObj c i)).Obj) ya yb
+  obtain ⟨κ, κa', κb'⟩ := bElim_ex hab hcov
+    (fun i => CatIso (F.cat (S.covObj c i)) (y i) (X.obj i))
+    (isoTrans (isoOfEq ya') κa) (isoTrans (isoOfEq yb') κb)
+  have Eab : (F.res (S.meet_le_left (S.covObj c a) (S.covObj c b))).obj (y a) =
+      (F.res (S.meet_le_right (S.covObj c a) (S.covObj c b))).obj (y b) := by
+    rw [ya', yb']; exact E
+  have hy : ∀ i j, (F.res (S.meet_le_left (S.covObj c i) (S.covObj c j))).obj (y i) =
+      (F.res (S.meet_le_right (S.covObj c i) (S.covObj c j))).obj (y j) :=
+    quad hcov rfl Eab (swapObj F.toPresheafOfCat (y a) (y b) Eab) rfl
+  have hab' : (F.cat _).comp ((F.res (S.meet_le_left (S.covObj c a) (S.covObj c b))).map (κ a).hom)
+        (X.phi a b).hom =
+      (F.cat _).comp (castHom (hy a b))
+        ((F.res (S.meet_le_right (S.covObj c a) (S.covObj c b))).map (κ b).hom) := by
+    rw [κa', κb']
+    show (F.cat _).comp ((F.res _).map ((F.cat _).comp (castHom ya') κa.hom)) (X.phi a b).hom =
+      (F.cat _).comp (castHom _) ((F.res _).map ((F.cat _).comp (castHom yb') κb.hom))
+    rw [CatFunctor.map_comp, CatFunctor.map_comp, map_castHom, map_castHom, (F.cat _).comp_assoc,
+      hE, ← (F.cat _).comp_assoc, cast_comp_cast, ← (F.cat _).comp_assoc, cast_comp_cast]
+  refine es_of_strict_one F c X y hy κ (quad hcov ?_ hab' ?_ ?_)
+  · rw [X.phi_diag, (F.cat _).comp_id, castHom_self, (F.cat _).id_comp]
+  · exact swapCompat F.toPresheafOfCat X a b (y a) (y b) (κ a).hom (κ b).hom
+      (hy a b) (hy b a) hab'
+  · rw [X.phi_diag, (F.cat _).comp_id, castHom_self, (F.cat _).id_comp]
+
+theorem part5 (F : SheafOfCat S) (u v0 v1 : S.OpenSet) (c : S.Cov u)
+    (hb : IsBinaryCover S c v0 v1)
+    (hiso : IsIsoFibration (F.res (S.meet_le_left v0 v1)) ∨
+      IsIsoFibration (F.res (S.meet_le_right v0 v1))) :
     IsJoyalEquiv (nerveMap (descComparison F.toPresheafOfCat u c)) := by
-  rw [joyalEquiv_iff_hasStrictification]
-  let i0 := bc.ofBool false
-  let i1 := bc.ofBool true
-  have hv0 : S.covObj c i0 = v0 := bc.obj_false
-  have hv1 : S.covObj c i1 = v1 := bc.obj_true
-  have hlift : ∀ (X : DescObj F.toPresheafOfCat c),
-      ∃ (y0 : (F.cat (S.covObj c i0)).Obj)
-        (iso0 : CatIso (F.cat (S.covObj c i0)) y0 (X.obj i0))
-        (heq : (F.res (S.meet_le_left (S.covObj c i0) (S.covObj c i1))).obj y0 =
-               (F.res (S.meet_le_right (S.covObj c i0) (S.covObj c i1))).obj (X.obj i1)),
-        (F.cat (S.meet (S.covObj c i0) (S.covObj c i1))).comp
-          ((F.res (S.meet_le_left (S.covObj c i0) (S.covObj c i1))).map iso0.hom) (X.phi i0 i1).hom =
-        castHom heq := by
-    intro X
-    have haux : ∀ (u0 u1 : S.OpenSet) (e0 : u0 = v0) (e1 : u1 = v1)
-        (x0 : (F.cat u0).Obj) (x1 : (F.cat u1).Obj)
-        (φ : CatIso (F.cat (S.meet u0 u1))
-          ((F.res (S.meet_le_left u0 u1)).obj x0) ((F.res (S.meet_le_right u0 u1)).obj x1)),
-        ∃ (y0 : (F.cat u0).Obj) (iso0 : CatIso (F.cat u0) y0 x0)
-          (heq : (F.res (S.meet_le_left u0 u1)).obj y0 = (F.res (S.meet_le_right u0 u1)).obj x1),
-          (F.cat (S.meet u0 u1)).comp ((F.res (S.meet_le_left u0 u1)).map iso0.hom) φ.hom = castHom heq := by
-      intro u0 u1 e0 e1 x0 x1 φ
-      subst e0; subst e1
-      let y0 := hfib.liftObj x0 ((F.res (S.meet_le_right u0 u1)).obj x1) φ
-      let iso0 := symmIso (hfib.liftIso x0 ((F.res (S.meet_le_right u0 u1)).obj x1) φ)
-      let heq := hfib.liftObj_eq x0 ((F.res (S.meet_le_right u0 u1)).obj x1) φ
-      refine ⟨y0, iso0, heq, ?_⟩
-      have hL := hfib.liftIso_eq x0 ((F.res (S.meet_le_right u0 u1)).obj x1) φ
-      let Cm := F.cat (S.meet u0 u1)
-      calc
-        Cm.comp ((F.res (S.meet_le_left u0 u1)).map iso0.hom) φ.hom
-            = Cm.comp ((F.res (S.meet_le_left u0 u1)).map (hfib.liftIso _ _ φ).inv)
-                (Cm.comp ((F.res (S.meet_le_left u0 u1)).map (hfib.liftIso _ _ φ).hom) (castHom heq)) := by
-              dsimp only [iso0, symmIso]; rw [hL]
-        _ = Cm.comp (Cm.comp ((F.res (S.meet_le_left u0 u1)).map (hfib.liftIso _ _ φ).inv)
-                ((F.res (S.meet_le_left u0 u1)).map (hfib.liftIso _ _ φ).hom)) (castHom heq) := by
-              rw [Cm.comp_assoc]
-        _ = castHom heq := by
-              rw [← (F.res _).map_comp, (hfib.liftIso _ _ φ).inv_hom, (F.res _).map_id, Cm.id_comp]
-    exact haux _ _ hv0 hv1 (X.obj i0) (X.obj i1) (X.phi i0 i1)
-  let famFn : ∀ (X : DescObj F.toPresheafOfCat c) (i : S.covIdx c), (F.cat (S.covObj c i)).Obj :=
-    fun X i =>
-      if h : bc.toBool i = false then
-        (congrArg (fun k => (F.cat (S.covObj c k)).Obj) (by rw [← bc.left_inv i, h])).mpr
-          (Classical.choose (hlift X))
-      else X.obj i
-  have hfam_i0 : ∀ X, famFn X i0 = Classical.choose (hlift X) := by
-    intro X; dsimp only [famFn]; rw [dif_pos (bc.right_inv false)]; rfl
-  have hfam_i1 : ∀ X, famFn X i1 = X.obj i1 := by
-    intro X; dsimp only [famFn]; rw [dif_neg (by rw [bc.right_inv true]; exact Bool.false_ne_true.symm)]
-  let splitIsoFn : ∀ (X : DescObj F.toPresheafOfCat c) (i : S.covIdx c),
-      CatIso (F.cat (S.covObj c i)) (famFn X i) (X.obj i) :=
-    fun X i =>
-      let hy0 := Classical.choose_spec (hlift X)
-      let iso0 := Classical.choose hy0
-      if h : bc.toBool i = false then
-        by
-          have ei : i = i0 := by rw [← bc.left_inv i, h]
-          subst ei
-          exact compIso (castIso (hfam_i0 X)) iso0
-      else
-        by
-          have ei : i = i1 := by
-            have ht : bc.toBool i = true := by cases h' : bc.toBool i <;> simp_all
-            rw [← bc.left_inv i, ht]
-          subst ei
-          exact castIso (hfam_i1 X)
-  have hiso_i0 : ∀ X, splitIsoFn X i0 =
-      compIso (castIso (hfam_i0 X)) (Classical.choose (Classical.choose_spec (hlift X))) := by
-    intro X; dsimp only [splitIsoFn]; rw [dif_pos (bc.right_inv false)]
-  have hiso_i1 : ∀ X, splitIsoFn X i1 = castIso (hfam_i1 X) := by
-    intro X; dsimp only [splitIsoFn]
-    rw [dif_neg (by rw [bc.right_inv true]; exact Bool.false_ne_true.symm)]
-  have hcov_cases : ∀ i : S.covIdx c, i = i0 ∨ i = i1 := by
-    intro i
-    cases h : bc.toBool i
-    · left; rw [← bc.left_inv i, h]
-    · right; rw [← bc.left_inv i, h]
-  refine ⟨{
-    strictFam := fun X =>
-      let y0 := Classical.choose (hlift X)
-      let hy0 := Classical.choose_spec (hlift X)
-      let hiso0 := Classical.choose_spec hy0
-      let heq := Classical.choose hiso0
-      { fam := famFn X
-        compat := fun i j => by
-          rcases hcov_cases i with rfl | rfl <;> rcases hcov_cases j with rfl | rfl
-          · rfl
-          · dsimp only [objPresheaf]; rw [hfam_i0, hfam_i1]; exact heq
-          · dsimp only [objPresheaf]; rw [hfam_i0, hfam_i1]
-            have hcomm : S.meet (S.covObj c i1) (S.covObj c i0) = S.meet (S.covObj c i0) (S.covObj c i1) :=
-              S.le_antisymm (S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _))
-                (S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _))
-            have hstep : ∀ (w1 w2 : S.OpenSet) (hw : w1 = w2)
-                (h1 : S.le w1 (S.covObj c i1)) (h2 : S.le w1 (S.covObj c i0))
-                (h3 : S.le w2 (S.covObj c i0)) (h4 : S.le w2 (S.covObj c i1)),
-                (F.res h3).obj y0 = (F.res h4).obj (X.obj i1) →
-                (F.res h1).obj (X.obj i1) = (F.res h2).obj y0 := by
-              intro w1 w2 hw h1 h2 h3 h4 h; subst hw; exact h.symm
-            exact hstep _ _ hcomm _ _ _ _ heq
-          · rfl }
-    splitIso := splitIsoFn
-    splitCompat := fun X i j => by
-      let y0 := Classical.choose (hlift X)
-      let hy0 := Classical.choose_spec (hlift X)
-      let iso0 := Classical.choose hy0
-      let hiso0 := Classical.choose_spec hy0
-      let heq := Classical.choose hiso0
-      have hspec := Classical.choose_spec hiso0
-      rcases hcov_cases i with rfl | rfl <;> rcases hcov_cases j with rfl | rfl
-      · dsimp only [objPresheaf]; rw [X.phi_diag i0, (F.cat _).comp_id]
-        dsimp only [castHom]; rw [(F.cat _).id_comp]
-      · dsimp only [objPresheaf]; rw [hiso_i0, hiso_i1]
-        dsimp only [compIso, castIso]
-        rw [(F.res _).map_comp, map_castHom, map_castHom, (F.cat _).comp_assoc, hspec,
-          comp_castHom_castHom]
-        exact (comp_castHom_castHom _ _).symm
-      · dsimp only [objPresheaf]; rw [hiso_i1, hiso_i0]
-        dsimp only [compIso, castIso]
-        rw [(F.res _).map_comp, map_castHom, map_castHom]
-        rw [phi_inv_eq X i0 i1]
-        have hcomm : S.meet (S.covObj c i1) (S.covObj c i0) = S.meet (S.covObj c i0) (S.covObj c i1) :=
-          S.le_antisymm (S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _))
-            (S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _))
-        have hstep : ∀ (w1 w2 : S.OpenSet) (hw : w1 = w2)
-            (le_ji : S.le w1 w2)
-            (l0 : S.le w2 (S.covObj c i0)) (r1 : S.le w2 (S.covObj c i1))
-            (l1 : S.le w1 (S.covObj c i1)) (r0 : S.le w1 (S.covObj c i0))
-            (φ : CatIso (F.cat w2) ((F.res l0).obj (X.obj i0)) ((F.res r1).obj (X.obj i1)))
-            (heq' : (F.res l0).obj y0 = (F.res r1).obj (X.obj i1))
-            (heq_sym : (F.res l1).obj (X.obj i1) = (F.res r0).obj y0)
-            (h1 : (F.res le_ji).obj ((F.res l0).obj (X.obj i0)) = (F.res r0).obj (X.obj i0))
-            (h2 : (F.res le_ji).obj ((F.res r1).obj (X.obj i1)) = (F.res l1).obj (X.obj i1)),
-            (F.cat w2).comp ((F.res l0).map iso0.hom) φ.hom = castHom heq' →
-            (F.cat w1).comp (castHom h2.symm) ((F.cat w1).comp ((F.res le_ji).map φ.inv) (castHom h1)) =
-            (F.cat w1).comp (castHom heq_sym) ((F.res r0).map iso0.hom) := by
-          intro w1 w2 hw le_ji l0 r1 l1 r0 φ heq' heq_sym h1 h2 hsp
-          subst hw
-          have hmap_inv : (F.res le_ji).map φ.inv =
-              (F.cat w1).comp (castHom (F.res_id_obj w1 _))
-                ((F.cat w1).comp φ.inv (castHom (F.res_id_obj w1 _).symm)) := by
-            have hci : ∀ {a b : (F.cat w1).Obj} (e : a = b),
-                (F.cat w1).comp (castHom e) (castHom e.symm) = (F.cat w1).id a := by
-              intro a b e; cases e; exact (F.cat w1).id_comp _
-            have hm := F.res_id_map w1 φ.inv
-            have h' := congrArg (fun k => (F.cat w1).comp k (castHom (F.res_id_obj w1 _).symm)) hm
-            rw [(F.cat w1).comp_assoc, hci, (F.cat w1).comp_id] at h'
-            rw [h', (F.cat w1).comp_assoc]
-          rw [hmap_inv]
-          rw [(F.cat w1).comp_assoc, (F.cat w1).comp_assoc, comp_castHom_castHom]
-          rw [← (F.cat w1).comp_assoc (castHom h2.symm), comp_castHom_castHom]
-          have hr1 : (h2.symm.trans (F.res_id_obj w1 _)) = rfl := rfl
-          have hr2 : ((F.res_id_obj w1 _).symm.trans h1) = rfl := rfl
-          rw [hr1, hr2]; dsimp only [castHom]; rw [(F.cat w1).id_comp, (F.cat w1).comp_id]
-          have hfin := congrArg (fun k => (F.cat w1).comp (castHom heq'.symm)
-            ((F.cat w1).comp k φ.inv)) hsp
-          rw [(F.cat w1).comp_assoc ((F.res l0).map iso0.hom), φ.hom_inv, (F.cat w1).comp_id] at hfin
-          rw [← (F.cat w1).comp_assoc (castHom heq'.symm) (castHom heq'), comp_castHom_castHom] at hfin
-          have hr3 : (heq'.symm.trans heq') = rfl := rfl
-          rw [hr3] at hfin; dsimp only [castHom] at hfin; rw [(F.cat w1).id_comp] at hfin
-          exact hfin.symm
-        have hcore := hstep _ _ hcomm
-          (S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _))
-          (S.meet_le_left (S.covObj c i0) (S.covObj c i1))
-          (S.meet_le_right (S.covObj c i0) (S.covObj c i1))
-          (S.meet_le_left (S.covObj c i1) (S.covObj c i0))
-          (S.meet_le_right (S.covObj c i1) (S.covObj c i0))
-          (X.phi i0 i1) heq
-          (by
-            have haux : ∀ (w1 w2 : S.OpenSet) (hw : w1 = w2)
-                (h1 : S.le w1 (S.covObj c i1)) (h2 : S.le w1 (S.covObj c i0))
-                (h3 : S.le w2 (S.covObj c i0)) (h4 : S.le w2 (S.covObj c i1)),
-                (F.res h3).obj y0 = (F.res h4).obj (X.obj i1) →
-                (F.res h1).obj (X.obj i1) = (F.res h2).obj y0 := by
-              intro w1 w2 hw h1 h2 h3 h4 h; subst hw; exact h.symm
-            exact haux _ _ hcomm _ _ _ _ heq)
-          (F.res_comp_obj _ _ _) (F.res_comp_obj _ _ _) hspec
-        rw [hcore, ← (F.cat _).comp_assoc, comp_castHom_castHom, ← (F.cat _).comp_assoc]
-        congr 1
-        exact (comp_castHom_castHom _ _).symm
-      · dsimp only [objPresheaf]; rw [X.phi_diag i1, (F.cat _).comp_id]
-        dsimp only [castHom]; rw [(F.cat _).id_comp] }⟩
+  obtain ⟨⟨toB, ofB, linv, rinv, hf, ht⟩⟩ := hb
+  subst hf; subst ht
+  have hab : ofB false ≠ ofB true := fun h => by
+    have h2 := congrArg toB h
+    rw [rinv, rinv] at h2
+    exact Bool.noConfusion h2
+  have hcov : ∀ i, i = ofB false ∨ i = ofB true := fun i => by
+    have hi := linv i
+    cases h : toB i
+    · left; rw [← hi, h]
+    · right; rw [← hi, h]
+  refine joyal_of_es F u c (fun X => ?_)
+  rcases hiso with hL | hR
+  · obtain ⟨L⟩ : Nonempty (IsoFibrationData (F.res (S.meet_le_left (S.covObj c (ofB false))
+      (S.covObj c (ofB true))))) := hL
+    refine binary_es F c X _ _ hab hcov
+      (L.liftObj _ _ (X.phi (ofB false) (ofB true))) (X.obj _)
+      (isoSymm (L.liftIso _ _ (X.phi (ofB false) (ofB true)))) (isoRefl _ _)
+      (L.liftObj_eq _ _ (X.phi (ofB false) (ofB true))) ?_
+    show (F.cat _).comp ((F.res _).map (L.liftIso _ _ (X.phi _ _)).inv) (X.phi _ _).hom =
+      (F.cat _).comp (castHom _) ((F.res _).map ((F.cat _).id _))
+    rw [CatFunctor.map_id, (F.cat _).comp_id, ← L.liftIso_eq _ _ (X.phi _ _),
+      ← (F.cat _).comp_assoc, map_inv_hom, (F.cat _).id_comp]
+  · obtain ⟨R⟩ : Nonempty (IsoFibrationData (F.res (S.meet_le_right (S.covObj c (ofB false))
+      (S.covObj c (ofB true))))) := hR
+    have h := R.liftIso_eq _ _ (isoSymm (X.phi (ofB false) (ofB true)))
+    refine binary_es F c X _ _ hab hcov
+      (X.obj _) (R.liftObj _ _ (isoSymm (X.phi (ofB false) (ofB true))))
+      (isoRefl _ _) (isoSymm (R.liftIso _ _ (isoSymm (X.phi (ofB false) (ofB true)))))
+      (R.liftObj_eq _ _ (isoSymm (X.phi (ofB false) (ofB true)))).symm ?_
+    show (F.cat _).comp ((F.res _).map ((F.cat _).id _)) (X.phi _ _).hom =
+      (F.cat _).comp (castHom _) ((F.res _).map (R.liftIso _ _ _).inv)
+    rw [CatFunctor.map_id, (F.cat _).id_comp]
+    have k : (F.cat _).comp ((F.cat _).comp ((F.res _).map (R.liftIso _ _
+        (isoSymm (X.phi (ofB false) (ofB true)))).hom)
+          (castHom (R.liftObj_eq _ _ (isoSymm (X.phi (ofB false) (ofB true))))))
+        ((F.cat _).comp (castHom (R.liftObj_eq _ _
+          (isoSymm (X.phi (ofB false) (ofB true)))).symm)
+          ((F.res _).map (R.liftIso _ _ (isoSymm (X.phi (ofB false) (ofB true)))).inv)) =
+        (F.cat _).id _ := by
+      rw [(F.cat _).comp_assoc, ← (F.cat _).comp_assoc (castHom _), cast_comp_cast,
+        castHom_self, (F.cat _).id_comp, map_hom_inv]
+    rw [h] at k
+    calc (X.phi _ _).hom
+        = (F.cat _).comp (X.phi _ _).hom ((F.cat _).comp (X.phi _ _).inv
+            ((F.cat _).comp (castHom _) ((F.res _).map (R.liftIso _ _ _).inv))) := by
+          rw [show (isoSymm (X.phi (ofB false) (ofB true))).hom =
+            (X.phi (ofB false) (ofB true)).inv from rfl] at k
+          rw [k, (F.cat _).comp_id]
+      _ = _ := by rw [← (F.cat _).comp_assoc, (X.phi _ _).hom_inv, (F.cat _).id_comp]
 
-private theorem part5 (S : MeetSite) (F : SheafOfCat S) (u v0 v1 : S.OpenSet) (c : S.Cov u)
-    (hbin : IsBinaryCover S c v0 v1)
-    (hfib : IsIsoFibration (F.res (S.meet_le_left v0 v1)) ∨
-            IsIsoFibration (F.res (S.meet_le_right v0 v1))) :
-    IsJoyalEquiv (nerveMap (descComparison F.toPresheafOfCat u c)) := by
-  rcases hbin with ⟨bc⟩
-  cases hfib with
-  | inl hf =>
-    rcases hf with ⟨hf⟩
-    exact part5_left F u v0 v1 c bc hf
-  | inr hf =>
-    rcases hf with ⟨hf⟩
-    let bc' : BinaryCoverData S c v1 v0 :=
-      { toBool := fun i => !(bc.toBool i)
-        ofBool := fun b => bc.ofBool (!b)
-        left_inv := fun i => by simp [bc.left_inv]
-        right_inv := fun b => by cases b <;> simp [bc.right_inv]
-        obj_false := bc.obj_true
-        obj_true := bc.obj_false }
-    have hcomm : S.meet v1 v0 = S.meet v0 v1 :=
-      S.le_antisymm (S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _))
-        (S.le_meet (S.meet_le_right _ _) (S.meet_le_left _ _))
-    have hfib' : IsoFibrationData (F.res (S.meet_le_left v1 v0)) := by
-      have haux : ∀ (w1 w2 : S.OpenSet) (hw : w1 = w2)
-          (l1 : S.le w1 v1) (r2 : S.le w2 v1),
-          IsoFibrationData (F.res r2) → IsoFibrationData (F.res l1) := by
-        intro w1 w2 hw l1 r2 h; subst hw; exact h
-      exact haux _ _ hcomm _ _ hf
-    exact part5_left F u v1 v0 c bc' hfib'
+end Desc
 
-/-! ### Part 6: Sharpness Witnesses -/
+/-! F. the two sharpness examples -/
 
-private def bool2Site : MeetSite where
-  OpenSet := Bool × Bool
-  le a b := (a.1 = true → b.1 = true) ∧ (a.2 = true → b.2 = true)
-  meet a b := (a.1 && b.1, a.2 && b.2)
-  le_refl _ := ⟨fun h => h, fun h => h⟩
-  le_trans h1 h2 := ⟨fun h => h2.1 (h1.1 h), fun h => h2.2 (h1.2 h)⟩
-  le_antisymm {a b} h1 h2 := by
-    cases a with | mk a1 a2 =>
-    cases b with | mk b1 b2 =>
-    cases a1 <;> cases a2 <;> cases b1 <;> cases b2 <;> simp at h1 h2 ⊢
-  meet_le_left a b := by
-    cases a with | mk a1 a2 => cases b with | mk b1 b2 =>
-    cases a1 <;> cases a2 <;> cases b1 <;> cases b2 <;> simp
-  meet_le_right a b := by
-    cases a with | mk a1 a2 => cases b with | mk b1 b2 =>
-    cases a1 <;> cases a2 <;> cases b1 <;> cases b2 <;> simp
-  le_meet {w u v} h1 h2 := by
-    cases w with | mk w1 w2 => cases u with | mk u1 u2 => cases v with | mk v1 v2 =>
-    cases w1 <;> cases w2 <;> cases u1 <;> cases u2 <;> cases v1 <;> cases v2 <;> simp at h1 h2 ⊢
-  Cov u := if u = (true, true) then Unit else Empty
-  covIdx {u} c := match u, c with | (true, true), () => Bool | (false, _), c => Empty.elim c | (true, false), c => Empty.elim c
-  covObj {u} c i :=
-    match u, c, i with
-    | (true, true), (), false => (true, false)
-    | (true, true), (), true => (false, true)
-    | (false, _), c, _ => Empty.elim c
-    | (true, false), c, _ => Empty.elim c
+inductive Op where
+  | top | v0 | v1 | w
+
+def leB : Op → Op → Bool
+  | Op.w, _ => true
+  | _, Op.top => true
+  | Op.v0, Op.v0 => true
+  | Op.v1, Op.v1 => true
+  | _, _ => false
+
+def opMeet : Op → Op → Op
+  | Op.top, x => x
+  | x, Op.top => x
+  | Op.v0, Op.v0 => Op.v0
+  | Op.v1, Op.v1 => Op.v1
+  | _, _ => Op.w
+
+def opCov : Op → Type
+  | Op.top => Unit
+  | _ => Empty
+
+def bobj : Bool → Op
+  | false => Op.v0
+  | true => Op.v1
+
+def site : MeetSite where
+  OpenSet := Op
+  le u v := leB u v = true
+  meet := opMeet
+  le_refl u := by cases u <;> rfl
+  le_trans {u v z} h1 h2 := by
+    cases u <;> cases v <;> cases z <;>
+      first | rfl | exact absurd h1 (by decide) | exact absurd h2 (by decide)
+  le_antisymm {u v} h1 h2 := by
+    cases u <;> cases v <;>
+      first | rfl | exact absurd h1 (by decide) | exact absurd h2 (by decide)
+  meet_le_left u v := by cases u <;> cases v <;> rfl
+  meet_le_right u v := by cases u <;> cases v <;> rfl
+  le_meet {z u v} h1 h2 := by
+    cases z <;> cases u <;> cases v <;>
+      first | rfl | exact absurd h1 (by decide) | exact absurd h2 (by decide)
+  Cov := opCov
+  covIdx _ := Bool
+  covObj _ i := bobj i
   covLe {u} c i := by
-    match u, c, i with
-    | (true, true), (), false => exact ⟨fun h => h, fun h => Bool.noConfusion h⟩
-    | (true, true), (), true => exact ⟨fun h => Bool.noConfusion h, fun h => h⟩
-    | (false, _), c, _ => exact Empty.elim c
-    | (true, false), c, _ => exact Empty.elim c
+    cases u
+    · cases i <;> rfl
+    all_goals exact (c : Empty).elim
 
-private def emptyCat : SmallCat where
-  Obj := Empty
-  Hom x _ := Empty.elim x
-  id x := Empty.elim x
-  comp {x} _ _ := Empty.elim x
-  id_comp {x} _ := Empty.elim x
-  comp_id {x} _ := Empty.elim x
-  comp_assoc {x} _ _ _ := Empty.elim x
+theorem leB_false {u v : Op} (h : leB u v = true) (hf : leB u v = false) : False := by
+  rw [hf] at h; exact Bool.noConfusion h
 
-private def unitCat : SmallCat where
-  Obj := Unit
+def OT (β0 β1 : Bool) : Op → Type
+  | Op.top => {_x : Unit // β0 = β1}
+  | Op.v0 => Unit
+  | Op.v1 => Unit
+  | Op.w => Bool
+
+def indisc (T : Type) : SmallCat where
+  Obj := T
   Hom _ _ := Unit
   id _ := ()
   comp _ _ := ()
@@ -1321,349 +1002,145 @@ private def unitCat : SmallCat where
   comp_id _ := rfl
   comp_assoc _ _ _ := rfl
 
-private def constWalkFunctor (b : Bool) : CatFunctor unitCat walkingIsoCat where
-  obj _ := b
-  map _ := ()
-  map_id _ := rfl
-  map_comp _ _ := rfl
+def robj (β0 β1 : Bool) : (u v : Op) → leB v u = true → OT β0 β1 u → OT β0 β1 v
+  | Op.top, Op.top, _, x => x
+  | Op.top, Op.v0, _, _ => ()
+  | Op.top, Op.v1, _, _ => ()
+  | Op.top, Op.w, _, _ => β0
+  | Op.v0, Op.v0, _, x => x
+  | Op.v0, Op.w, _, _ => β0
+  | Op.v1, Op.v1, _, x => x
+  | Op.v1, Op.w, _, _ => β1
+  | Op.w, Op.w, _, x => x
+  | Op.v0, Op.top, h, _ => absurd h (by decide)
+  | Op.v0, Op.v1, h, _ => absurd h (by decide)
+  | Op.v1, Op.top, h, _ => absurd h (by decide)
+  | Op.v1, Op.v0, h, _ => absurd h (by decide)
+  | Op.w, Op.top, h, _ => absurd h (by decide)
+  | Op.w, Op.v0, h, _ => absurd h (by decide)
+  | Op.w, Op.v1, h, _ => absurd h (by decide)
 
-private def emptyFunctor (C : SmallCat) : CatFunctor emptyCat C where
-  obj x := Empty.elim x
-  map {x} _ := Empty.elim x
-  map_id x := Empty.elim x
-  map_comp {x} _ _ := Empty.elim x
-
-private def wit6aPresheaf : PresheafOfCat bool2Site where
-  cat u :=
-    match u with
-    | (false, false) => walkingIsoCat
-    | (true, false) => unitCat
-    | (false, true) => unitCat
-    | (true, true) => emptyCat
+def pcat (β0 β1 : Bool) : PresheafOfCat site where
+  cat u := indisc (OT β0 β1 u)
   res {u v} h :=
-    match u, v with
-    | (false, false), (false, false) => idFunctor walkingIsoCat
-    | (true, false), (true, false) => idFunctor unitCat
-    | (false, true), (false, true) => idFunctor unitCat
-    | (true, true), (true, true) => idFunctor emptyCat
-    | (true, false), (false, false) => constWalkFunctor false
-    | (false, true), (false, false) => constWalkFunctor true
-    | (true, true), (true, false) => emptyFunctor unitCat
-    | (true, true), (false, true) => emptyFunctor unitCat
-    | (true, true), (false, false) => emptyFunctor walkingIsoCat
-    | (false, false), (true, false) => absurd (h.1 rfl) Bool.false_ne_true
-    | (false, false), (false, true) => absurd (h.2 rfl) Bool.false_ne_true
-    | (false, false), (true, true) => absurd (h.1 rfl) Bool.false_ne_true
-    | (true, false), (false, true) => absurd (h.2 rfl) Bool.false_ne_true
-    | (true, false), (true, true) => absurd (h.2 rfl) Bool.false_ne_true
-    | (false, true), (true, false) => absurd (h.1 rfl) Bool.false_ne_true
-    | (false, true), (true, true) => absurd (h.1 rfl) Bool.false_ne_true
-  res_id_obj u x := by
-    match u with
-    | (false, false) => rfl
-    | (true, false) => rfl
-    | (false, true) => rfl
-    | (true, true) => exact Empty.elim x
-  res_id_map u {x y} f := by
-    match u with
-    | (false, false) => rfl
-    | (true, false) => rfl
-    | (false, true) => rfl
-    | (true, true) => exact Empty.elim x
-  res_comp_obj {u v w} h1 h2 x := by
-    match u, v, w with
-    | (false, false), (false, false), (false, false) => rfl
-    | (true, false), (true, false), (true, false) => rfl
-    | (true, false), (true, false), (false, false) => rfl
-    | (true, false), (false, false), (false, false) => rfl
-    | (false, true), (false, true), (false, true) => rfl
-    | (false, true), (false, true), (false, false) => rfl
-    | (false, true), (false, false), (false, false) => rfl
-    | (true, true), _, _ => exact Empty.elim x
-    | (false, false), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (false, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (true, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (false, true), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (true, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, true), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-  res_comp_map {u v w} h1 h2 {x y} f := by
-    match u, v, w with
-    | (false, false), (false, false), (false, false) => rfl
-    | (true, false), (true, false), (true, false) => rfl
-    | (true, false), (true, false), (false, false) => rfl
-    | (true, false), (false, false), (false, false) => rfl
-    | (false, true), (false, true), (false, true) => rfl
-    | (false, true), (false, true), (false, false) => rfl
-    | (false, true), (false, false), (false, false) => rfl
-    | (true, true), _, _ => exact Empty.elim x
-    | (false, false), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (false, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (true, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (false, true), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (true, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, true), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
+    { obj := robj β0 β1 u v h
+      map := fun _ => ()
+      map_id := fun _ => rfl
+      map_comp := fun _ _ => rfl }
+  res_id_obj u x := by cases u <;> rfl
+  res_id_map _ := fun _ => rfl
+  res_comp_obj {u v z} h1 h2 x := by
+    cases u <;> cases v <;> cases z <;>
+      first
+        | rfl
+        | exact (leB_false h1 rfl).elim
+        | exact (leB_false h2 rfl).elim
+        | exact (x : {_x : Unit // β0 = β1}).2.symm
+  res_comp_map _ _ := fun _ => rfl
 
-private def wit6a : SheafOfCat bool2Site where
-  toPresheafOfCat := wit6aPresheaf
-  objSheaf :=
-    { glue := fun {u} c m =>
-        match u, c with
-        | (true, true), () => absurd (m.compat false true) Bool.false_ne_true
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c
-      glue_res := fun {u} c m _ =>
-        match u, c with
-        | (true, true), () => absurd (m.compat false true) Bool.false_ne_true
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c
-      glue_unique := fun {u} c x _ _ =>
-        match u, c with
-        | (true, true), () => Empty.elim x
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c }
-  morSheaf :=
-    { glue := fun {u} c m =>
-        match u, c with
-        | (true, true), () => absurd (congrArg TotalMor.src (m.compat false true)) Bool.false_ne_true
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c
-      glue_res := fun {u} c m _ =>
-        match u, c with
-        | (true, true), () => absurd (congrArg TotalMor.src (m.compat false true)) Bool.false_ne_true
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c
-      glue_unique := fun {u} c x _ _ =>
-        match u, c with
-        | (true, true), () => Empty.elim x.src
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c }
+def objSh (β0 β1 : Bool) : SheafCond (objPresheaf (pcat β0 β1)) where
+  glue {u} c m := by
+    cases u
+    · exact ⟨(), m.compat false true⟩
+    all_goals exact (c : Empty).elim
+  glue_res {u} c m i := by
+    cases u
+    · cases i <;> rfl
+    all_goals exact (c : Empty).elim
+  glue_unique {u} c x y _ := by
+    cases u
+    · exact Subtype.ext rfl
+    all_goals exact (c : Empty).elim
 
-private theorem part6a :
-    ∃ (S : MeetSite) (F : SheafOfCat S),
-      (∀ u : S.OpenSet, IsGroupoid (F.cat u)) ∧ ¬ SatisfiesHomotopyDescent F := by
-  refine ⟨bool2Site, wit6a, ?_, ?_⟩
-  · intro u x y f
-    match u with
-    | (false, false) => exact ⟨(), rfl, rfl⟩
-    | (true, false) => exact ⟨(), rfl, rfl⟩
-    | (false, true) => exact ⟨(), rfl, rfl⟩
-    | (true, true) => exact Empty.elim x
-  · intro hdesc
-    have hst := (part3 bool2Site wit6a).mp hdesc (true, true) ()
-    rcases hst with ⟨st⟩
-    let X : DescObj wit6a.toPresheafOfCat (u := (true, true)) () :=
-      { obj := fun i => match i with | false => () | true => ()
-        phi := fun i j =>
-          match i, j with
-          | false, false => { hom := (), inv := (), hom_inv := rfl, inv_hom := rfl }
-          | false, true => { hom := (), inv := (), hom_inv := rfl, inv_hom := rfl }
-          | true, false => { hom := (), inv := (), hom_inv := rfl, inv_hom := rfl }
-          | true, true => { hom := (), inv := (), hom_inv := rfl, inv_hom := rfl }
-        phi_diag := fun i => by cases i <;> rfl
-        phi_cocycle := fun i j k => by cases i <;> cases j <;> cases k <;> rfl }
-    exact Bool.false_ne_true ((st.strictFam X).compat false true)
+theorem tm_unit (t : TotalMor (indisc Unit)) : t = ⟨(), (), ()⟩ := by
+  cases t; rfl
 
-private def wit6bPresheaf : PresheafOfCat bool2Site where
-  cat u :=
-    match u with
-    | (false, false) => walkingIsoCat
-    | (true, false) => unitCat
-    | (false, true) => unitCat
-    | (true, true) => unitCat
-  res {u v} h :=
-    match u, v with
-    | (false, false), (false, false) => idFunctor walkingIsoCat
-    | (true, false), (true, false) => idFunctor unitCat
-    | (false, true), (false, true) => idFunctor unitCat
-    | (true, true), (true, true) => idFunctor unitCat
-    | (true, false), (false, false) => constWalkFunctor false
-    | (false, true), (false, false) => constWalkFunctor false
-    | (true, true), (true, false) => idFunctor unitCat
-    | (true, true), (false, true) => idFunctor unitCat
-    | (true, true), (false, false) => constWalkFunctor false
-    | (false, false), (true, false) => absurd (h.1 rfl) Bool.false_ne_true
-    | (false, false), (false, true) => absurd (h.2 rfl) Bool.false_ne_true
-    | (false, false), (true, true) => absurd (h.1 rfl) Bool.false_ne_true
-    | (true, false), (false, true) => absurd (h.2 rfl) Bool.false_ne_true
-    | (true, false), (true, true) => absurd (h.2 rfl) Bool.false_ne_true
-    | (false, true), (true, false) => absurd (h.1 rfl) Bool.false_ne_true
-    | (false, true), (true, true) => absurd (h.1 rfl) Bool.false_ne_true
-  res_id_obj u x := by
-    match u with
-    | (false, false) => rfl
-    | (true, false) => rfl
-    | (false, true) => rfl
-    | (true, true) => rfl
-  res_id_map u {x y} f := by
-    match u with
-    | (false, false) => rfl
-    | (true, false) => rfl
-    | (false, true) => rfl
-    | (true, true) => rfl
-  res_comp_obj {u v w} h1 h2 x := by
-    match u, v, w with
-    | (false, false), (false, false), (false, false) => rfl
-    | (true, false), (true, false), (true, false) => rfl
-    | (true, false), (true, false), (false, false) => rfl
-    | (true, false), (false, false), (false, false) => rfl
-    | (false, true), (false, true), (false, true) => rfl
-    | (false, true), (false, true), (false, false) => rfl
-    | (false, true), (false, false), (false, false) => rfl
-    | (true, true), (true, true), (true, true) => rfl
-    | (true, true), (true, true), (true, false) => rfl
-    | (true, true), (true, true), (false, true) => rfl
-    | (true, true), (true, true), (false, false) => rfl
-    | (true, true), (true, false), (true, false) => rfl
-    | (true, true), (true, false), (false, false) => rfl
-    | (true, true), (false, true), (false, true) => rfl
-    | (true, true), (false, true), (false, false) => rfl
-    | (true, true), (false, false), (false, false) => rfl
-    | (false, false), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (false, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (true, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (false, true), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (true, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, true), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, true), (true, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, true), (true, false), (true, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, true), (false, true), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, true), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, true), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-  res_comp_map {u v w} h1 h2 {x y} f := by
-    match u, v, w with
-    | (false, false), (false, false), (false, false) => rfl
-    | (true, false), (true, false), (true, false) => rfl
-    | (true, false), (true, false), (false, false) => rfl
-    | (true, false), (false, false), (false, false) => rfl
-    | (false, true), (false, true), (false, true) => rfl
-    | (false, true), (false, true), (false, false) => rfl
-    | (false, true), (false, false), (false, false) => rfl
-    | (true, true), (true, true), (true, true) => rfl
-    | (true, true), (true, true), (true, false) => rfl
-    | (true, true), (true, true), (false, true) => rfl
-    | (true, true), (true, true), (false, false) => rfl
-    | (true, true), (true, false), (true, false) => rfl
-    | (true, true), (true, false), (false, false) => rfl
-    | (true, true), (false, true), (false, true) => rfl
-    | (true, true), (false, true), (false, false) => rfl
-    | (true, true), (false, false), (false, false) => rfl
-    | (false, false), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (false, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (false, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (true, false), (true, true), _ => exact absurd (h1.2 rfl) Bool.false_ne_true
-    | (false, true), (true, _), _ => exact absurd (h1.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, false), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, false), (true, false), (true, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (false, true), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (false, true), (false, true), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, true), (true, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, true), (true, false), (true, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
-    | (true, true), (false, true), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, true), (false, false), (true, _) => exact absurd (h2.1 rfl) Bool.false_ne_true
-    | (true, true), (false, false), (false, true) => exact absurd (h2.2 rfl) Bool.false_ne_true
+theorem tm_sub (p : Prop) (x y : TotalMor (indisc {_x : Unit // p})) : x = y := by
+  cases x with
+  | mk s t m =>
+  cases y with
+  | mk s' t' m' =>
+  cases s; cases t; cases s'; cases t'; rfl
 
-private def wit6b : SheafOfCat bool2Site where
-  toPresheafOfCat := wit6bPresheaf
-  objSheaf :=
-    { glue := fun {u} c _ =>
-        match u, c with
-        | (true, true), () => ()
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c
-      glue_res := fun {u} c m i => by
-        match u, c, i with
-        | (true, true), (), false => cases (m.fam false); rfl
-        | (true, true), (), true => cases (m.fam true); rfl
-        | (false, _), c, _ => exact Empty.elim c
-        | (true, false), c, _ => exact Empty.elim c
-      glue_unique := fun {u} c x y _ => by
-        match u, c with
-        | (true, true), () => cases x; cases y; rfl
-        | (false, _), c => exact Empty.elim c
-        | (true, false), c => exact Empty.elim c }
-  morSheaf :=
-    { glue := fun {u} c _ =>
-        match u, c with
-        | (true, true), () => TotalMor.mk () () ()
-        | (false, _), c => Empty.elim c
-        | (true, false), c => Empty.elim c
-      glue_res := fun {u} c m i => by
-        match u, c, i with
-        | (true, true), (), false => cases (m.fam false); rfl
-        | (true, true), (), true => cases (m.fam true); rfl
-        | (false, _), c, _ => exact Empty.elim c
-        | (true, false), c, _ => exact Empty.elim c
-      glue_unique := fun {u} c x y _ => by
-        match u, c with
-        | (true, true), () => cases x; cases y; rfl
-        | (false, _), c => exact Empty.elim c
-        | (true, false), c => exact Empty.elim c }
+def morSh (β0 β1 : Bool) : SheafCond (morPresheaf (pcat β0 β1)) where
+  glue {u} c m := by
+    cases u
+    · have e : β0 = β1 := congrArg TotalMor.src (m.compat false true)
+      exact ⟨⟨(), e⟩, ⟨(), e⟩, ()⟩
+    all_goals exact (c : Empty).elim
+  glue_res {u} c m i := by
+    cases u
+    · cases i
+      · exact (tm_unit _).symm
+      · exact (tm_unit _).symm
+    all_goals exact (c : Empty).elim
+  glue_unique {u} c x y _ := by
+    cases u
+    · exact tm_sub _ x y
+    all_goals exact (c : Empty).elim
 
-private theorem part6b :
-    ∃ (S : MeetSite) (F : SheafOfCat S) (u v0 v1 : S.OpenSet) (c : S.Cov u),
+def shf (β0 β1 : Bool) : SheafOfCat site where
+  toPresheafOfCat := pcat β0 β1
+  objSheaf := objSh β0 β1
+  morSheaf := morSh β0 β1
+
+def trivDesc (β0 β1 : Bool) (c : site.Cov Op.top) : DescObj (pcat β0 β1) c where
+  obj i := by cases i <;> exact ()
+  phi _ _ := ⟨(), (), rfl, rfl⟩
+  phi_diag _ := rfl
+  phi_cocycle _ _ _ := rfl
+
+theorem part6a : ∃ (S : MeetSite) (F : SheafOfCat S),
+    (∀ u : S.OpenSet, IsGroupoid (F.cat u)) ∧ ¬ SatisfiesHomotopyDescent F := by
+  refine ⟨site, shf false true, fun u x y f => ⟨(), rfl, rfl⟩, ?_⟩
+  intro hd
+  obtain ⟨d⟩ := hd Op.top ()
+  have v := (d.inv.app 0 (cst (trivDesc false true ()) 0)).vert 0
+  exact Bool.noConfusion (v : {_x : Unit // false = true}).2
+
+theorem part6b : ∃ (S : MeetSite) (F : SheafOfCat S) (u v0 v1 : S.OpenSet) (c : S.Cov u),
       IsBinaryCover S c v0 v1 ∧
       SatisfiesHomotopyDescent F ∧
       ¬ IsGaunt (F.cat (S.meet v0 v1)) ∧
       ¬ IsIsoFibration (F.res (S.meet_le_left v0 v1)) ∧
       ¬ IsIsoFibration (F.res (S.meet_le_right v0 v1)) := by
-  refine ⟨bool2Site, wit6b, (true, true), (true, false), (false, true), (), ?_, ?_, ?_, ?_, ?_⟩
-  · exact ⟨{
-      toBool := fun b => b
-      ofBool := fun b => b
-      left_inv := fun _ => rfl
-      right_inv := fun _ => rfl
-      obj_false := rfl
-      obj_true := rfl }⟩
-  · rw [part3]
-    intro u c
-    match u, c with
-    | (false, _), c => exact Empty.elim c
-    | (true, false), c => exact Empty.elim c
-    | (true, true), () =>
-      refine ⟨{
-        strictFam := fun X =>
-          { fam := X.obj
-            compat := fun i j => by cases i <;> cases j <;> rfl }
-        splitIso := fun X i => idIso (wit6b.cat _) (X.obj i)
-        splitCompat := fun X i j => by cases i <;> cases j <;> rfl }⟩
-  · intro hgaunt
-    have ⟨h, _⟩ := hgaunt ({ hom := (), inv := (), hom_inv := rfl, inv_hom := rfl } :
-      CatIso walkingIsoCat false true)
-    exact Bool.false_ne_true h
-  · rintro ⟨hf⟩
-    exact Bool.false_ne_true (hf.liftObj_eq () true
-      { hom := (), inv := (), hom_inv := rfl, inv_hom := rfl })
-  · rintro ⟨hf⟩
-    exact Bool.false_ne_true (hf.liftObj_eq () true
-      { hom := (), inv := (), hom_inv := rfl, inv_hom := rfl })
+  refine ⟨site, shf false false, Op.top, Op.v0, Op.v1, (), ?_, ?_, ?_, ?_, ?_⟩
+  · exact ⟨{ toBool := fun b => b
+             ofBool := fun b => b
+             left_inv := fun _ => rfl
+             right_inv := fun _ => rfl
+             obj_false := rfl
+             obj_true := rfl }⟩
+  · intro u c
+    cases u
+    · refine joyal_of_es (shf false false) Op.top c (fun X => ?_)
+      refine ⟨⟨(), rfl⟩, ⟨?_⟩⟩
+      exact
+        { hom := ⟨fun _ => (), fun _ _ => rfl⟩
+          inv := ⟨fun _ => (), fun _ _ => rfl⟩
+          hom_inv := descHom_ext _ _ (fun _ => rfl)
+          inv_hom := descHom_ext _ _ (fun _ => rfl) }
+    all_goals exact (c : Empty).elim
+  · intro hg
+    obtain ⟨h, _⟩ := @hg false true ⟨(), (), rfl, rfl⟩
+    exact Bool.noConfusion h
+  · intro hL
+    obtain ⟨L⟩ : Nonempty (IsoFibrationData ((shf false false).res
+      (site.meet_le_left Op.v0 Op.v1))) := hL
+    have h := L.liftObj_eq () true ⟨(), (), rfl, rfl⟩
+    exact Bool.noConfusion (h : false = true)
+  · intro hL
+    obtain ⟨L⟩ : Nonempty (IsoFibrationData ((shf false false).res
+      (site.meet_le_right Op.v0 Op.v1))) := hL
+    have h := L.liftObj_eq () true ⟨(), (), rfl, rfl⟩
+    exact Bool.noConfusion (h : false = true)
 
-end OMA.S_mo_173220
+end OMA.P_mo_173220
 
-theorem OMA.solution : type_of% @OMA.S_mo_173220.main :=
-  ⟨OMA.S_mo_173220.part1,
-   OMA.S_mo_173220.part2,
-   OMA.S_mo_173220.part3,
-   OMA.S_mo_173220.part4,
-   OMA.S_mo_173220.part5,
-   ⟨OMA.S_mo_173220.part6a, OMA.S_mo_173220.part6b⟩⟩
+theorem OMA.solution : type_of% @OMA.S_mo_173220.main := by
+  exact ⟨OMA.P_mo_173220.part1,
+    fun _ F u c => OMA.P_mo_173220.descFF F u c,
+    fun _ F => OMA.P_mo_173220.part3 F,
+    fun _ F hg => OMA.P_mo_173220.part4 F hg,
+    fun _ F u v0 v1 c hb hi => OMA.P_mo_173220.part5 F u v0 v1 c hb hi,
+    OMA.P_mo_173220.part6a, OMA.P_mo_173220.part6b⟩

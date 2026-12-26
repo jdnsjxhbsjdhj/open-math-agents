@@ -1,163 +1,148 @@
 import OMAStatements.S_mo_383070
 
-/-!
-MathOverflow 383070. The finite-diagram argument is a partial-operation
-version of the separation argument for quasivarieties. A failed weak law
-uses only a finite list of graph entries. Conversely, a failure of local
-separation gives a weak law by applying equality guards to the two vertices.
-The domain restrictions and the comparison on morphisms are unchanged.
-Credit: @fallen-blossom
--/
+open OMA.S_mo_383070
 
-open CategoryTheory CategoryTheory.Limits OMA.S_mo_383070
-
-namespace DiagramProof
+namespace OMA.MO383070
 
 universe u
-variable {S : Type u} {L : Signature S} {A B : Alg L}
-  {V : S → Type u} {s : S} {v : ∀ s, V s → Option (A.car s)}
 
-/-- The finite trace of evaluating one term is enough to transport the
-result to any structure realizing that trace. -/
-private theorem trace {t : Term L V s} {x : A.car s} (h : Eval A v t x) :
+variable {S : Type u} {L : Signature S} {A B : Alg L}
+
+private def evalShape {V : S → Type u} (v : ∀ s, V s → Option (A.car s)) :
+    ∀ {s}, Term L V s → A.car s → Prop
+  | _, .var i, z => v _ i = some z
+  | _, .app o t, z => ∃ a, (∀ i, Eval A v (t i) (a i)) ∧ A.graph o a z
+  | _, .guard a b t, z => ∃ w, Eval A v a w ∧ Eval A v b w ∧ Eval A v t z
+
+private theorem eval_shape {V : S → Type u} {v : ∀ s, V s → Option (A.car s)}
+    {s : S} {t : Term L V s} {z : A.car s} (h : Eval A v t z) :
+    evalShape v t z := by
+  cases h with
+  | var h => exact h
+  | app ha hg => exact ⟨_, ha, hg⟩
+  | guard ha hb ht => exact ⟨_, ha, hb, ht⟩
+
+private theorem recordEval {V : S → Type u} {v : ∀ s, V s → Option (A.car s)}
+    {s : S} {t : Term L V s} {x : A.car s} (h : Eval A v t x) :
     ∃ D : List (Fact A), ∀ (B : Alg L) (p : ∀ r, A.car r → Option (B.car r)),
-      (∀ d ∈ D, Respects (B := B) p d) →
-      ∃ b, p s x = some b ∧ Eval B (fun r i => (v r i).bind (p r)) t b := by
+      (∀ d ∈ D, Respects p d) →
+      ∃ z, p s x = some z ∧ Eval B (fun r i => (v r i).bind (p r)) t z := by
+  classical
   induction h with
-  | @var s i x hi =>
-    refine ⟨[.point x], fun B p hp => ?_⟩
-    obtain ⟨z, hz⟩ := hp (.point x) (List.mem_singleton_self _)
-    exact ⟨z, hz, .var (by simp [hi, hz])⟩
-  | @app o t x y args h ih =>
+  | @var r i x hv =>
+    refine ⟨[.point x], ?_⟩
+    intro B p hp
+    obtain ⟨z, hz⟩ := hp (.point x) (by simp)
+    exact ⟨z, hz, .var (by simpa [hv] using hz)⟩
+  | @app o t x y ha hg ih =>
     choose D hD using ih
-    refine ⟨.row o x y h :: (List.ofFn D).flatten, fun B p hp => ?_⟩
-    obtain ⟨a, b, ha, hb, hg⟩ := hp (.row o x y h) (List.mem_cons_self ..)
-    refine ⟨b, hb, .app (x := a) (fun i => ?_) hg⟩
-    obtain ⟨z, hz, he⟩ := hD i B p (fun d hd =>
+    refine ⟨.row o x y hg :: (List.ofFn D).flatten, ?_⟩
+    intro B p hp
+    obtain ⟨a, b, hpa, hpb, hgraph⟩ := hp (.row o x y hg) (by simp)
+    refine ⟨b, hpb, .app (x := a) ?_ hgraph⟩
+    intro i
+    obtain ⟨z, hz, heval⟩ := hD i B p (fun d hd =>
       hp d (List.mem_cons_of_mem _ (List.mem_flatten.mpr
         ⟨D i, List.mem_ofFn.mpr ⟨i, rfl⟩, hd⟩)))
-    exact Option.some.inj (hz.symm.trans (ha i)) ▸ he
-  | @guard s r a b t w z ha hb ht ia ib it =>
-    obtain ⟨Da, ha'⟩ := ia
-    obtain ⟨Db, hb'⟩ := ib
-    obtain ⟨Dt, ht'⟩ := it
-    refine ⟨Da ++ (Db ++ Dt), fun B p hp => ?_⟩
-    obtain ⟨u, hu, eu⟩ := ha' B p (fun d hd => hp d (List.mem_append.mpr (.inl hd)))
-    obtain ⟨q, hq, eq⟩ := hb' B p (fun d hd =>
-      hp d (List.mem_append.mpr (.inr (List.mem_append.mpr (.inl hd)))))
-    obtain ⟨y, hy, ey⟩ := ht' B p (fun d hd =>
-      hp d (List.mem_append.mpr (.inr (List.mem_append.mpr (.inr hd)))))
-    have he : q = u := Option.some.inj (hq.symm.trans hu)
-    subst q
-    exact ⟨y, hy, .guard eu eq ey⟩
+    have heq := Option.some.inj (hz.symm.trans (hpa i))
+    exact heq ▸ heval
+  | guard ha hb ht iha ihb iht =>
+    obtain ⟨D₁, h₁⟩ := iha
+    obtain ⟨D₂, h₂⟩ := ihb
+    obtain ⟨D₃, h₃⟩ := iht
+    refine ⟨D₁ ++ D₂ ++ D₃, ?_⟩
+    intro B p hp
+    obtain ⟨a, hpa, ea⟩ := h₁ B p (fun d hd => hp d (by simp [hd]))
+    obtain ⟨b, hpb, eb⟩ := h₂ B p (fun d hd => hp d (by simp [hd]))
+    obtain ⟨c, hpc, ec⟩ := h₃ B p (fun d hd => hp d (by simp [hd]))
+    have heq := Option.some.inj (hpa.symm.trans hpb)
+    exact ⟨c, hpc, .guard ea (heq.symm ▸ eb) ec⟩
 
-private theorem sound {K : Alg L → Prop} (h : Separated K A)
-    (e : Law L) (valid : ∀ B, K B → Satisfies B e) : Satisfies A e := by
-  intro v x y hx hy
-  by_contra hxy
-  obtain ⟨D, hD⟩ := trace hx
-  obtain ⟨E, hE⟩ := trace hy
-  obtain ⟨B, hB, p, a, b, hp, ha, hb, hn⟩ := h (D ++ E) e.s x y hxy
-  obtain ⟨u, hu, eu⟩ := hD B p (fun d hd => hp d (List.mem_append.mpr (.inl hd)))
-  obtain ⟨w, hw, ew⟩ := hE B p (fun d hd => hp d (List.mem_append.mpr (.inr hd)))
-  exact hn ((Option.some.inj (ha.symm.trans hu)).trans
-    ((valid B hB _ u w eu ew).trans (Option.some.inj (hw.symm.trans hb))))
-
-/-- Name elements by themselves and check one entry by a partial projection. -/
-private def checkEntry (d : Fact A) (t : Term L A.car s) : Term L A.car s :=
-  match d with
+private def addGuard {s : S} (t : Term L A.car s) : Fact A → Term L A.car s
   | .point x => .guard (.var x) (.var x) t
   | .row o x y _ => .guard (.app o (fun i => .var (x i))) (.var y) t
 
-private theorem readVar {p : ∀ r, A.car r → Option (B.car r)} {x : A.car s}
-    {z : B.car s} (h : Eval B p (.var x) z) : p s x = some z := by
-  cases h with
-  | var he => exact he
-
-private def appValues (p : ∀ r, A.car r → Option (B.car r)) :
-    ∀ {r}, Term L A.car r → B.car r → Prop
-  | _, .app o t, y => ∃ a, (∀ i, Eval B p (t i) (a i)) ∧ B.graph o a y
-  | _, _, _ => True
-
-private theorem readApp {p : ∀ r, A.car r → Option (B.car r)} {t : Term L A.car s}
-    {z : B.car s} (h : Eval B p t z) : appValues (A := A) (B := B) p t z := by
-  cases h with
-  | app args hg => exact ⟨_, args, hg⟩
-  | var => trivial
-  | guard => trivial
-
-private theorem check_iff (d : Fact A) (t : Term L A.car s)
-    (p : ∀ r, A.car r → Option (B.car r)) (z : B.car s) :
-    Eval B p (checkEntry d t) z ↔ Respects (B := B) p d ∧ Eval B p t z := by
+private theorem eval_guard {s : S} {t : Term L A.car s}
+    (p : ∀ r, A.car r → Option (B.car r)) (d : Fact A) (z : B.car s) :
+    Eval B p (addGuard t d) z ↔ Respects p d ∧ Eval B p t z := by
   cases d with
   | point x =>
     constructor
-    · intro he
-      cases he with
-      | guard hx _ ht => exact ⟨⟨_, readVar hx⟩, ht⟩
-    · rintro ⟨⟨b, hb⟩, ht⟩
-      exact .guard (.var hb) (.var hb) ht
+    · intro h
+      cases h with
+      | guard hx _ ht =>
+        cases hx with
+        | var hp => exact ⟨⟨_, hp⟩, ht⟩
+    · rintro ⟨⟨_, hp⟩, ht⟩
+      exact .guard (.var hp) (.var hp) ht
   | row o x y h =>
     constructor
-    · intro he
-      cases he with
-      | guard hx hy ht =>
-        have hv := readApp hx
-        rw [appValues] at hv
-        obtain ⟨a, args, hg⟩ := hv
-        exact ⟨⟨a, _, fun i => readVar (args i), readVar hy, hg⟩, ht⟩
+    · intro e
+      obtain ⟨b, h₁, h₂, ht⟩ := eval_shape e
+      obtain ⟨a, ha, hg⟩ := eval_shape h₁
+      exact ⟨⟨a, b, fun i => eval_shape (ha i), eval_shape h₂, hg⟩, ht⟩
     · rintro ⟨⟨a, b, ha, hb, hg⟩, ht⟩
       exact .guard (.app (fun i => .var (ha i)) hg) (.var hb) ht
 
-private theorem encode (D : List (Fact A)) (x : A.car s)
+private theorem eval_diagram {s : S} (x : A.car s) (D : List (Fact A))
     (p : ∀ r, A.car r → Option (B.car r)) (z : B.car s) :
-    Eval B p (D.foldr checkEntry (.var x)) z ↔
-      (∀ d ∈ D, Respects (B := B) p d) ∧ p s x = some z := by
+    Eval B p (D.foldr (fun d t => addGuard t d) (.var x)) z ↔
+      (∀ d ∈ D, Respects p d) ∧ p s x = some z := by
   induction D with
   | nil =>
     simp only [List.foldr_nil, List.not_mem_nil, false_implies, implies_true, true_and]
-    exact ⟨readVar, fun h => .var h⟩
+    exact ⟨fun | .var h => h, Eval.var⟩
   | cons d D ih =>
-    rw [List.foldr_cons, check_iff, ih, List.forall_mem_cons, and_assoc]
+    simp only [List.foldr_cons, eval_guard, ih, List.mem_cons, forall_eq_or_imp, and_assoc]
 
-private theorem named (d : Fact A) : Respects (B := A) (fun _ => some) d := by
-  cases d with
-  | point x => exact ⟨x, rfl⟩
-  | row o x y h => exact ⟨x, y, fun _ => rfl, rfl, h⟩
+private theorem satisfies_of_separated (K : Alg L → Prop) (hA : Separated K A)
+    (e : Law L) (he : ∀ B, K B → Satisfies B e) : Satisfies A e := by
+  intro v x y hx hy
+  by_contra hne
+  obtain ⟨D₁, h₁⟩ := recordEval hx
+  obtain ⟨D₂, h₂⟩ := recordEval hy
+  obtain ⟨B, hB, p, a, b, hp, ha, hb, hab⟩ := hA (D₁ ++ D₂) e.s x y hne
+  obtain ⟨a', ha', ea⟩ := h₁ B p (fun d hd => hp d (by simp [hd]))
+  obtain ⟨b', hb', eb⟩ := h₂ B p (fun d hd => hp d (by simp [hd]))
+  have heq := he B hB _ _ _ ea eb
+  exact hab ((Option.some.inj (ha.symm.trans ha')).trans
+    (heq.trans (Option.some.inj (hb'.symm.trans hb))))
 
-private theorem complete {K : Alg L → Prop}
-    (laws : ∀ e, (∀ B, K B → Satisfies B e) → Satisfies A e) : Separated K A := by
-  intro D s x y hxy
-  by_contra h
-  let e : Law L := ⟨A.car, s, D.foldr checkEntry (.var x), .var y⟩
-  have valid : ∀ B, K B → Satisfies B e := by
+private theorem separated_of_satisfies (K : Alg L → Prop)
+    (hA : ∀ e : Law L, (∀ B, K B → Satisfies B e) → Satisfies A e) : Separated K A := by
+  classical
+  intro D s x y hne
+  by_contra hn
+  let e : Law L :=
+    ⟨A.car, s, D.foldr (fun d t => addGuard t d) (.var x), .var y⟩
+  have he : ∀ B, K B → Satisfies B e := by
     intro B hB p a b ha hb
-    obtain ⟨hD, hx⟩ := (encode (B := B) D x p a).mp ha
+    change Eval B p (D.foldr (fun d t => addGuard t d) (.var x)) a at ha
+    have hpb : p s y = some b := by
+      change Eval B p (.var y) b at hb
+      cases hb with | var h => exact h
+    obtain ⟨hp, hpa⟩ := (eval_diagram x D p a).mp ha
     by_contra hab
-    exact h ⟨B, hB, p, a, b, hD, hx, readVar hb, hab⟩
-  apply hxy
-  exact laws e valid (fun _ => some) x y
-    ((encode (B := A) D x (fun _ => some) x).mpr ⟨fun d _ => named d, rfl⟩) (.var rfl)
+    exact hn ⟨B, hB, p, a, b, hp, hpa, hpb, hab⟩
+  let p : ∀ r, A.car r → Option (A.car r) := fun _ a => some a
+  have hp : ∀ d ∈ D, Respects p d := by
+    intro d _
+    cases d with
+    | point a => exact ⟨a, rfl⟩
+    | row o a b h => exact ⟨a, b, fun _ => rfl, rfl, h⟩
+  exact hne (hA e he p x y ((eval_diagram x D p x).mpr ⟨hp, rfl⟩) (.var rfl))
 
-theorem characterize (K : Alg L → Prop) :
-    (∃ E : Set (Law L), ∀ A, K A ↔ ∀ e ∈ E, Satisfies A e) ↔
-      ∀ A, Separated K A → K A := by
-  constructor
-  · rintro ⟨E, hE⟩ A hA
-    exact (hE A).mpr (fun e he => sound hA e (fun B hb => (hE B).mp hb e he))
-  · intro closed
-    refine ⟨{e | ∀ B, K B → Satisfies B e}, fun A => ⟨?_, ?_⟩⟩
-    · intro ha e he
-      exact he A ha
-    · intro laws
-      exact closed A (complete laws)
-
-end DiagramProof
+end OMA.MO383070
 
 theorem OMA.solution : type_of% @OMA.S_mo_383070.main := by
+  open OMA.MO383070 in
   intro S C _ _ X
   constructor
-  · rintro ⟨L, J, h⟩
-    exact ⟨L, J, (DiagramProof.characterize (Image J)).mp h⟩
-  · rintro ⟨L, J, h⟩
-    exact ⟨L, J, (DiagramProof.characterize (Image J)).mpr h⟩
+  · rintro ⟨L, J, E, hE⟩
+    exact ⟨L, J, fun A hA => (hE A).mpr fun e he =>
+      satisfies_of_separated (Image J) hA e (fun B hB => (hE B).mp hB e he)⟩
+  · rintro ⟨L, J, hJ⟩
+    refine ⟨L, J, {e | ∀ B, Image J B → Satisfies B e}, fun A => ⟨?_, ?_⟩⟩
+    · exact fun hA e he => he A hA
+    · exact fun hA => hJ A (separated_of_satisfies (Image J) hA)
+

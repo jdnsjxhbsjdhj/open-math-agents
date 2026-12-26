@@ -432,59 +432,6 @@ end Rep269437
 theorem OMA.solution : type_of% @OMA.S_oeis_a269437.main := by
   refine ⟨Rep269437.hc, Rep269437.hrec, ?_⟩
   show (1 - PowerSeries.X) ^ 6 * PowerSeries.mk OMA.S_oeis_a269437.terms = (PowerSeries.X * (28 + 54 * PowerSeries.X + 52 * PowerSeries.X ^ 2 - 19 * PowerSeries.X ^ 3 + 6 * PowerSeries.X ^ 4 - PowerSeries.X ^ 5) : PowerSeries ℚ)
-  have km20 : (PowerSeries.C (-20 : ℚ) : PowerSeries ℚ) = (-20 : PowerSeries ℚ) := by
-    rw [map_neg]
-    first
-      | exact congrArg Neg.neg (map_ofNat _ _)
-      | exact congrArg Neg.neg (map_ofNat PowerSeries.C _)
-      | exact_mod_cast congrArg Neg.neg (map_natCast (PowerSeries.C (R := ℚ)) 20)
-      | norm_num
-  have km19 : (PowerSeries.C (-19 : ℚ) : PowerSeries ℚ) = (-19 : PowerSeries ℚ) := by
-    rw [map_neg]
-    first
-      | exact congrArg Neg.neg (map_ofNat _ _)
-      | exact congrArg Neg.neg (map_ofNat PowerSeries.C _)
-      | exact_mod_cast congrArg Neg.neg (map_natCast (PowerSeries.C (R := ℚ)) 19)
-      | norm_num
-  have km6 : (PowerSeries.C (-6 : ℚ) : PowerSeries ℚ) = (-6 : PowerSeries ℚ) := by
-    rw [map_neg]
-    first
-      | exact congrArg Neg.neg (map_ofNat _ _)
-      | exact congrArg Neg.neg (map_ofNat PowerSeries.C _)
-      | exact_mod_cast congrArg Neg.neg (map_natCast (PowerSeries.C (R := ℚ)) 6)
-      | norm_num
-  have km1 : (PowerSeries.C (-1 : ℚ) : PowerSeries ℚ) = (-1 : PowerSeries ℚ) := by simp
-  have k1 : (PowerSeries.C (1 : ℚ) : PowerSeries ℚ) = (1 : PowerSeries ℚ) := by simp
-  have k6 : (PowerSeries.C (6 : ℚ) : PowerSeries ℚ) = (6 : PowerSeries ℚ) := by
-    first
-      | exact map_ofNat _ _
-      | exact map_ofNat PowerSeries.C _
-      | exact_mod_cast map_natCast (PowerSeries.C (R := ℚ)) 6
-      | norm_num
-  have k15 : (PowerSeries.C (15 : ℚ) : PowerSeries ℚ) = (15 : PowerSeries ℚ) := by
-    first
-      | exact map_ofNat _ _
-      | exact map_ofNat PowerSeries.C _
-      | exact_mod_cast map_natCast (PowerSeries.C (R := ℚ)) 15
-      | norm_num
-  have k28 : (PowerSeries.C (28 : ℚ) : PowerSeries ℚ) = (28 : PowerSeries ℚ) := by
-    first
-      | exact map_ofNat _ _
-      | exact map_ofNat PowerSeries.C _
-      | exact_mod_cast map_natCast (PowerSeries.C (R := ℚ)) 28
-      | norm_num
-  have k52 : (PowerSeries.C (52 : ℚ) : PowerSeries ℚ) = (52 : PowerSeries ℚ) := by
-    first
-      | exact map_ofNat _ _
-      | exact map_ofNat PowerSeries.C _
-      | exact_mod_cast map_natCast (PowerSeries.C (R := ℚ)) 52
-      | norm_num
-  have k54 : (PowerSeries.C (54 : ℚ) : PowerSeries ℚ) = (54 : PowerSeries ℚ) := by
-    first
-      | exact map_ofNat _ _
-      | exact map_ofNat PowerSeries.C _
-      | exact_mod_cast map_natCast (PowerSeries.C (R := ℚ)) 54
-      | norm_num
   have el : (1 - PowerSeries.X) ^ 6 * PowerSeries.mk OMA.S_oeis_a269437.terms
       = PowerSeries.C (1 : ℚ) * PowerSeries.mk OMA.S_oeis_a269437.terms
       + PowerSeries.C (-6 : ℚ) * (PowerSeries.mk OMA.S_oeis_a269437.terms * PowerSeries.X ^ 1)
@@ -493,11 +440,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a269437.main := by
       + PowerSeries.C (15 : ℚ) * (PowerSeries.mk OMA.S_oeis_a269437.terms * PowerSeries.X ^ 4)
       + PowerSeries.C (-6 : ℚ) * (PowerSeries.mk OMA.S_oeis_a269437.terms * PowerSeries.X ^ 5)
       + PowerSeries.C (1 : ℚ) * (PowerSeries.mk OMA.S_oeis_a269437.terms * PowerSeries.X ^ 6) := by
-    simp only [km20, km19, km6, km1, k1, k6, k15, k28, k52, k54]
+    simp only [map_neg, map_ofNat, map_one]
     ring
   have er : (PowerSeries.X * (28 + 54 * PowerSeries.X + 52 * PowerSeries.X ^ 2 - 19 * PowerSeries.X ^ 3 + 6 * PowerSeries.X ^ 4 - PowerSeries.X ^ 5) : PowerSeries ℚ)
       = PowerSeries.C (28 : ℚ) * PowerSeries.X ^ 1 + PowerSeries.C (54 : ℚ) * PowerSeries.X ^ 2 + PowerSeries.C (52 : ℚ) * PowerSeries.X ^ 3 + PowerSeries.C (-19 : ℚ) * PowerSeries.X ^ 4 + PowerSeries.C (6 : ℚ) * PowerSeries.X ^ 5 + PowerSeries.C (-1 : ℚ) * PowerSeries.X ^ 6 := by
-    simp only [km20, km19, km6, km1, k1, k6, k15, k28, k52, k54]
+    simp only [map_neg, map_ofNat, map_one]
     ring
   rw [el, er]
   ext n

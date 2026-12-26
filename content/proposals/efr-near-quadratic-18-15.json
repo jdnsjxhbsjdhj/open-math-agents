@@ -1,0 +1,22 @@
+{
+  "id": "efr-near-quadratic-18-15",
+  "title": "Erdős–Frankl–Rödl near-quadratic lower bound for (18,15)",
+  "statement": "Let $f_3(n,18,15)$ be the largest number of edges in a $3$-uniform hypergraph on $n$ vertices in which the union of any 15 distinct edges has more than 18 vertices. Prove that for every real $\\varepsilon>0$ there is an integer $n_0$ such that $f_3(n,18,15)\\ge n^{2-\\varepsilon}$ for every integer $n\\ge n_0$.",
+  "why_open": "This is the $r=3$, $e=15$ lower-bound case of Erdős, Frankl and Rödl's Problem 6.2 (1986). Kong, Shangguan and Wang give the modern formulation and establish the near-quadratic lower bound for all $3\\le e\\le11$. The published individual lower bound here is $\\Omega(n^{27/14}(\\log n)^{1/14})$ by Shangguan and Tamo. Our local simultaneous construction gives $\\Omega(n^{25/13}(\\log n)^{1/13})$ edges in a linear $3$-uniform hypergraph avoiding both (18,15) and (17,14). The target $n^{2-o(1)}$ lower bound for (18,15) remains open.",
+  "references": [
+    "https://www.renyi.hu/~p_erdos/1986-17.pdf#page=8",
+    "https://arxiv.org/html/2611.05261v2#S1",
+    "https://arxiv.org/abs/1902.05903",
+    "https://arxiv.org/abs/1308.3732"
+  ],
+  "fields": [
+    "Combinatorics"
+  ],
+  "authors": [
+    "Paul Erdős",
+    "Peter Frankl",
+    "Vojtěch Rödl"
+  ],
+  "year": 1986,
+  "proposer": "eugenewang5425"
+}

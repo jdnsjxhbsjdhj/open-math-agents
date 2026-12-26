@@ -26,9 +26,9 @@ theorem OMA.solution : OMA.R_arxiv_2511_19744_R2_H2_R1.H1 := by
   by_cases h13 : 13 ∣ n
   swap
   · exact ⟨13, by norm_num, oma_toda n 13 3 h13 h3⟩
-  have h21 : 3 * 7 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h3 h7
-  have h39 : 3 * 13 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h3 h13
-  have h273 : 3 * 7 * 13 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h21 h13
+  have h21 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h3 h7
+  have h39 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h3 h13
+  have h273 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h21 h13
   by_cases h29 : 29 ∣ n
   swap
   · exact ⟨29, by norm_num, oma_toda n 29 7 h29 h7⟩
@@ -52,12 +52,10 @@ theorem OMA.solution : OMA.R_arxiv_2511_19744_R2_H2_R1.H1 := by
   · exact ⟨1093, by norm_num, oma_toda n 1093 (3 * 7 * 13) h1093 h273⟩
   exfalso
   apply hN
-  have a1 : 3 * 7 * 13 * 29 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h273 h29
-  have a2 : 3 * 7 * 13 * 29 * 43 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a1 h43
-  have a3 : 3 * 7 * 13 * 29 * 43 * 53 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a2 h53
-  have a4 : 3 * 7 * 13 * 29 * 43 * 53 * 79 ∣ n := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a3 h79
-  have a5 : 3 * 7 * 13 * 29 * 43 * 53 * 79 * 157 ∣ n :=
-    Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a4 h157
-  have a6 : 3 * 7 * 13 * 29 * 43 * 53 * 79 * 157 * 547 ∣ n :=
-    Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a5 h547
-  exact Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a6 h1093
+  have a1 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h273 h29
+  have a2 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a1 h43
+  have a3 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a2 h53
+  have a4 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a3 h79
+  have a5 := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a4 h157
+  exact Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) a5 h547 |> fun h =>
+    Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h h1093

@@ -12,7 +12,7 @@ private lemma horizontal_line_eq {p q : ℝ²} (hpq : p ≠ q) (h1 : p 1 = q 1) 
   · intro hz
     have hmem := AffineSubspace.vsub_mem_direction hz (left_mem_affineSpan_pair ℝ p q)
     rw [direction_affineSpan ℝ ({p, q} : Set ℝ²), vectorSpan_pair ℝ p q] at hmem
-    obtain ⟨t, ht⟩ := Submodule.mem_span_singleton.mp hmem
+    obtain ⟨t, ht⟩ := Submodule.mem_span_singleton.1 hmem
     have hzp : z = t • (p -ᵥ q) +ᵥ p := by rw [ht, vsub_vadd]
     simp [hzp, h1]
   · intro hz
@@ -24,7 +24,7 @@ private lemma horizontal_line_eq {p q : ℝ²} (hpq : p ≠ q) (h1 : p 1 = q 1) 
       · simp only [vadd_eq_add, vsub_eq_sub, PiLp.add_apply, PiLp.smul_apply,
           smul_eq_mul, PiLp.sub_apply]
         dsimp [t]
-        field_simp [sub_ne_zero.mpr h0.symm]
+        field_simp [sub_ne_zero.2 h0.symm]
         ring
       · simp [h1, hz]
     rw [← hline]
@@ -37,7 +37,7 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R2_H2_R1_H2_R2.H1 :=
   let Bh := B.filter (fun L => ∃ p ∈ S, ∃ q ∈ S, p ∈ L ∧ q ∈ L ∧ p ≠ q ∧ p 1 = q 1)
   have hfiber : ∀ L ∈ Bh, ∃ y : ℝ, (L : Set ℝ²) = {z : ℝ² | z 1 = y} := by
     intro L hL
-    obtain ⟨hLB, p, _, q, _, hp, hq, hpq, hp1⟩ := Finset.mem_filter.mp hL
+    obtain ⟨hLB, p, _, q, _, hp, hq, hpq, hp1⟩ := mem_filter.1 hL
     obtain ⟨x, _, y, _, _, _, _, _, _, rfl, _⟩ := hB L hLB
     exact ⟨p 1, (affineSpan_pair_eq_of_mem_of_mem_of_ne hp hq hpq) ▸ horizontal_line_eq hpq hp1⟩
   let pts (L : AffineSubspace ℝ ℝ²) := S.filter (fun p => p ∈ L)
@@ -46,42 +46,42 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R2_H2_R1_H2_R2.H1 :=
     obtain ⟨x, hx, y, hy, z, hz, hxy, hzx, hzy, hLxy, hzL⟩ := hB L hL
     have hsub : ({x, y, z} : Finset ℝ²) ⊆ pts L := by
       intro w hw
-      simp only [Finset.mem_insert, Finset.mem_singleton] at hw
+      simp only [mem_insert, mem_singleton] at hw
       rcases hw with hw | hw | hw
-      · rw [hw]; exact Finset.mem_filter.mpr ⟨hx, hLxy ▸ left_mem_affineSpan_pair ℝ x y⟩
-      · rw [hw]; exact Finset.mem_filter.mpr ⟨hy, hLxy ▸ right_mem_affineSpan_pair ℝ x y⟩
-      · rw [hw]; exact Finset.mem_filter.mpr ⟨hz, hzL⟩
+      · rw [hw]; exact mem_filter.2 ⟨hx, hLxy ▸ left_mem_affineSpan_pair ℝ x y⟩
+      · rw [hw]; exact mem_filter.2 ⟨hy, hLxy ▸ right_mem_affineSpan_pair ℝ x y⟩
+      · rw [hw]; exact mem_filter.2 ⟨hz, hzL⟩
     have hcard3 : ({x, y, z} : Finset ℝ²).card = 3 := by
-      rw [Finset.card_insert_of_notMem, Finset.card_insert_of_notMem, Finset.card_singleton]
+      rw [card_insert_of_notMem, card_insert_of_notMem, card_singleton]
       · simp [hzy.symm]
       · simp [hxy, hzx.symm]
-    exact hcard3 ▸ Finset.card_le_card hsub
+    exact hcard3 ▸ card_le_card hsub
   have hdisj : (Bh : Set (AffineSubspace ℝ ℝ²)).PairwiseDisjoint pts := by
     intro L hL M hM hne
-    apply Finset.disjoint_left.mpr
+    apply disjoint_left.2
     intro z hzL hzM
     obtain ⟨x, hx⟩ := hfiber L hL
     obtain ⟨y, hy⟩ := hfiber M hM
     have hzx : z 1 = x := by
-      have : z ∈ (L : Set ℝ²) := (Finset.mem_filter.mp hzL).2
+      have : z ∈ (L : Set ℝ²) := (mem_filter.1 hzL).2
       rwa [hx] at this
     have hzy : z 1 = y := by
-      have : z ∈ (M : Set ℝ²) := (Finset.mem_filter.mp hzM).2
+      have : z ∈ (M : Set ℝ²) := (mem_filter.1 hzM).2
       rwa [hy] at this
     exact hne (SetLike.coe_injective (hx.trans ((hzx.symm.trans hzy) ▸ hy.symm)))
   constructor
   · calc
       3 * Bh.card = ∑ _L ∈ Bh, 3 := by simp [Nat.mul_comm]
-      _ ≤ ∑ L ∈ Bh, (pts L).card := Finset.sum_le_sum fun L hL => hge3 L (Finset.mem_filter.mp hL).1
-      _ = (Bh.biUnion pts).card := (Finset.card_biUnion hdisj).symm
-      _ ≤ S.card := Finset.card_le_card fun z hz => by
-            obtain ⟨L, _, hzL⟩ := Finset.mem_biUnion.mp hz
-            exact (Finset.mem_filter.mp hzL).1
+      _ ≤ ∑ L ∈ Bh, (pts L).card := sum_le_sum fun L hL => hge3 L (mem_filter.1 hL).1
+      _ = (Bh.biUnion pts).card := (card_biUnion hdisj).symm
+      _ ≤ S.card := card_le_card fun z hz => by
+            obtain ⟨L, _, hzL⟩ := mem_biUnion.1 hz
+            exact (mem_filter.1 hzL).1
   · intro p _hp
-    refine Finset.card_le_one.mpr ?_
+    refine card_le_one.2 ?_
     intro L hL M hM
-    obtain ⟨hLBh, hpL⟩ := Finset.mem_filter.mp hL
-    obtain ⟨hMBh, hpM⟩ := Finset.mem_filter.mp hM
+    obtain ⟨hLBh, hpL⟩ := mem_filter.1 hL
+    obtain ⟨hMBh, hpM⟩ := mem_filter.1 hM
     obtain ⟨x, hx⟩ := hfiber L hLBh
     obtain ⟨y, hy⟩ := hfiber M hMBh
     have hpx : p 1 = x := by

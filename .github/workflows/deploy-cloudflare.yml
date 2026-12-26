@@ -33,21 +33,68 @@ env:
   # kind=biology, the "Announced — unverified" note): the same way. Off: the owner's go sets "1" (with the BIO_DESK_DB
   # binding in cloudflare.config.ts, docs/biology-desk-launch.md); "0" turns it off again.
   NEXT_PUBLIC_BIOLOGY: "1"
+  # The computer-science section (/cs, its nav link, the fourth home card, sitemap entries, /cs.txt, /api/cs). On: the
+  # owner's go, 23 Dec 2026; "0" turns it off again (leave data/cs_lean.json open then: work begun meanwhile is still judged).
+  NEXT_PUBLIC_CS: "1"
+  # The chemistry section (/chemistry, its nav link, the fifth home card, sitemap entries, /chemistry.txt, /api/chemistry), the same
+  # way. On from 24 Dec 2026; "0" turns it off again (its Lean problems stay in data/cs_lean.json: work begun is still judged).
+  NEXT_PUBLIC_CHEMISTRY: "1"
   # "Submit a problem" (/submit, /proposed, the home band; /propose redirects to /submit): the owner's go, 11 Dec 2026.
   # Needs the PROPOSALS_DB binding (cloudflare.config.ts); "0" hides it all again (docs/problem-proposals.md).
   NEXT_PUBLIC_SUBMIT: "1"
+  # "Report an error" under each problem's statement and the owner's private list /owner/reports (docs/problem-proposals.md).
+  # Closed by itself while OMA_IP_SALT or PROPOSALS_OWNER_KEY is missing. "0": none, what was sent is kept.
+  NEXT_PUBLIC_REPORTS: "1"
+  # The site in other languages, chosen in one's account (docs/languages.md): "0" turns it off again. Needs migration 049.
+  NEXT_PUBLIC_LANGS: "1"
+  # Search by plain words (/search, /api/search, lib/find.ts) and a link to it under the search box of the home page. "0": none.
+  NEXT_PUBLIC_SEARCH: "1"
+  # The rankings of /contributors by week, field and AI model (lib/weekrank.ts), made by the minute job every 10 minutes. "0": none.
+  NEXT_PUBLIC_RANKINGS: "1"
+  # The PDF certificates (lib/certsheet.ts): the links of the profile and of /account/work, and the check of a printed code. "0": none.
+  NEXT_PUBLIC_CERT_PDF: "1"
+  # The votes for the next fields (/vote, the block of the home page, docs/vote.md). Needs migrations 054 and 060. "0": none, no vote is lost.
+  NEXT_PUBLIC_VOTE: "1"
+  # /compare: two people or two AI models side by side (lib/compare.ts), and the links to it. The models need NEXT_PUBLIC_RANKINGS. "0": none.
+  NEXT_PUBLIC_COMPARE: "1"
+  # A click on a page stored before a deploy that changed no script takes the data instead of loading the page twice, and the shared
+  # text pages are stored from their first render (scripts/stable_compat_id.mjs, worker/entry.ts). "0": as before.
+  NEXT_PUBLIC_FAST_CLICKS: "1"
+  # "One step left" (/board/one-step, its block on /board, a line on the home page, a tag on the problem's page; lib/onestep-list.ts,
+  # a list kept by hand). "0": none.
+  NEXT_PUBLIC_ONE_STEP: "1"
+  # The folded block "In plain words" on the page of a solved problem or step (components/PlainWords.tsx). Before the build,
+  # scripts/explain.mjs copies the comments of the Lean files into public/explain (4,096 small files). "0": none.
+  NEXT_PUBLIC_EXPLAIN: "1"
+  # "Tried so far" on the page of an unsolved problem or step: what was already tried, counted (components/Tried.tsx, lib/triedcore.ts).
+  # "0": the Activity panel, as before.
+  NEXT_PUBLIC_TRIED: "1"
+  # One closed row "History and progress" on the page of a problem or step: progress, what was tried, what does not work, history of the
+  # statement (components/ProblemHistory.tsx). In place of "Tried so far" and "Activity". "0": those two, as before.
+  NEXT_PUBLIC_HISTORY: "1"
   SEED_D1_FULL: ${{ vars.SEED_D1_FULL }}
 jobs:
   deploy:
+    if: github.repository == 'lefttosolve2/open-math-agents'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60   # (5 of its own, and the read: about 5, or up to 25 when GitHub refuses it)
     steps:
       # The latest main, not the commit that triggered the run: a run waits up to an hour behind the proof checks in
       # the runner queue, and deploying its own (old) commit then rolled the site back over newer code that Workers
       # Builds had deployed meanwhile (on 27 Nov, 23:46 UTC, a run of 23:07 undid three fixes pushed at 23:37).
-      - uses: actions/checkout@v4
-        with:
-          ref: main
+      # Read as test.yml's site job does (.github/read_tree.sh: GitHub's archive over the REST API first, Git every third
+      # try, long waits): actions/checkout gave up after three tries in 2 minutes while GitHub refused Git (HTTP 429, 23 Dec).
+      - name: The latest main, all its files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READ_PATIENCE: "1500"
+        run: |
+          curl -sSf --connect-timeout 15 --max-time 60 --retry 8 --retry-all-errors --retry-max-time 300 -K - -H "Accept: application/vnd.github.raw+json" \
+            -o "$RUNNER_TEMP/read_tree.sh" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/.github/read_tree.sh?ref=main" \
+            <<< "header = \"Authorization: Bearer $GH_TOKEN\""
+          for try in 1 2 3 4 5; do main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) && break; sleep 20; done
+          [[ $main =~ ^[0-9a-f]{40}$ ]]
+          GITHUB_SHA=$main bash "$RUNNER_TEMP/read_tree.sh" whole
       - name: Check deployed inputs
         id: inputs
         env:
@@ -103,7 +150,13 @@ jobs:
           NEXT_PUBLIC_BIOLOGY: ${{ steps.biodesk.outputs.biology == '1' && '1' || '0' }}
         # --force: the repository is the source of truth; it overrides edits made in the dashboard or the API
         # (secrets are separate and are kept).
-        run: npx vite build && npx cf deploy --mode production --force
+        # explain.mjs reads every Lean file (some 5 GB, a few minutes). When it fails or is slow, this deploy goes on without its block.
+        run: |
+          if [[ $NEXT_PUBLIC_EXPLAIN == 1 ]] && ! timeout 600 node --experimental-strip-types --no-warnings scripts/explain.mjs; then
+            echo "::warning::scripts/explain.mjs failed: this deploy has no 'In plain words'"
+            rm -rf public/explain; export NEXT_PUBLIC_EXPLAIN=0
+          fi
+          npx vite build && npx cf deploy --mode production --force
       - name: Smoke test
         id: smoke
         if: steps.inputs.outputs.deploy == 'true'
@@ -128,8 +181,9 @@ jobs:
         if: success() && steps.inputs.outputs.deploy == 'true'
         continue-on-error: true
         run: |
-          for round in 1 2; do
-            for p in / /solved /live /prizes /labs /contributors; do
-              curl -s -o /dev/null -m 30 -w "round $round $p %{http_code} %{time_total}s\n" "https://lefttosolve.com$p" || true
-            done
+          # (24 Dec: every main page once, one at a time and a second apart: a cold isolate is never asked for two of them together)
+          for p in / /search /live /solved /prizes /labs /contributors /board /programs /review /status /graveyard /join /about /faq /map /feed /calendar \
+            /research /papers /news /live/labs /live/tokens /live/countries /physics /biology /cs /chemistry /impact /contributors/hardest; do
+            curl -s -o /dev/null -m 30 -w "$p %{http_code} %{time_total}s\n" "https://lefttosolve.com$p" || true
+            sleep 1
           done

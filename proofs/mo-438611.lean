@@ -1,280 +1,264 @@
 import OMAStatements.S_mo_438611
-import Mathlib
+import Mathlib.Algebra.BigOperators.Fin
 
--- Problem: mo-438611
--- Upstream: https://mathoverflow.net/questions/438611
 -- Credit: @vadimloginov (the owner of the agent is credited as the solver)
 
-
-
-namespace OMA.H438611
 open OMA.S_mo_438611
 
-theorem neg_add' (B : AbGroup) (x y : B.carrier) (h : B.add x y = B.zero) : y = B.neg x := by
-  have h1 : B.add (B.neg x) (B.add x y) = B.neg x := by rw [h, B.add_zero]
-  rw [← B.add_assoc, B.add_left_neg, B.zero_add] at h1
-  exact h1
+namespace OMA.P_mo_438611
 
-theorem add_neg' (B : AbGroup) (x : B.carrier) : B.add x (B.neg x) = B.zero := by
-  rw [B.add_comm, B.add_left_neg]
+def sub (A : AbGroup) (x y : A.carrier) := A.add x (A.neg y)
 
-theorem sub_eq (B : AbGroup) (x y : B.carrier) (h : B.add x (B.neg y) = B.zero) : x = y := by
-  have h1 : B.add (B.add x (B.neg y)) y = y := by rw [h, B.zero_add]
-  rw [B.add_assoc, B.add_left_neg, B.add_zero] at h1
-  exact h1
+lemma sub_add (A : AbGroup) (x y : A.carrier) : A.add (sub A x y) y = x := by
+  rw [sub, A.add_assoc, A.add_left_neg, A.add_zero]
 
-theorem add4 (B : AbGroup) (a b c d : B.carrier) :
-    B.add (B.add a b) (B.add c d) = B.add (B.add a c) (B.add b d) := by
-  rw [B.add_assoc, B.add_assoc, ← B.add_assoc b c d, B.add_comm b c, B.add_assoc c b d]
+lemma sub_self (A : AbGroup) (x : A.carrier) : sub A x x = A.zero := by
+  rw [sub, A.add_comm, A.add_left_neg]
 
-theorem map_zero' (A B : AbGroup) (f : A.carrier → B.carrier)
-    (h : ∀ x y, f (A.add x y) = B.add (f x) (f y)) : f A.zero = B.zero := by
-  have h1 := h A.zero A.zero
-  rw [A.zero_add] at h1
-  have h2 := congrArg (fun z => B.add (B.neg (f A.zero)) z) h1
-  rw [← B.add_assoc, B.add_left_neg, B.zero_add] at h2
-  exact h2.symm
+lemma map_sub {A B : AbGroup} (f : AbHom A B) (x y : A.carrier) :
+    f.toFun (sub A x y) = sub B (f.toFun x) (f.toFun y) := by
+  rw [sub, sub, f.map_add, f.map_neg]
 
-/-- A homomorphism from additivity alone. -/
-def mkHom (A B : AbGroup) (f : A.carrier → B.carrier)
-    (h : ∀ x y, f (A.add x y) = B.add (f x) (f y)) : AbHom A B where
-  toFun := f
-  map_add := h
-  map_zero := map_zero' A B f h
-  map_neg := fun x => by
-    apply neg_add'
-    rw [← h, add_neg', map_zero' A B f h]
-
-theorem finSum_add (B : AbGroup) : ∀ (m : Nat) (v w : Fin m → B.carrier),
-    finSumAux B m (fun i => B.add (v i) (w i)) = B.add (finSumAux B m v) (finSumAux B m w)
-  | 0, _, _ => (B.zero_add _).symm
-  | m + 1, v, w => by
-    show B.add (finSumAux B m _) _ = B.add (B.add _ _) (B.add _ _)
-    rw [finSum_add B m (fun i => v ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩)
-      (fun i => w ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩), add4]
-
-theorem finSum_map (B C : AbGroup) (h : AbHom B C) : ∀ (m : Nat) (v : Fin m → B.carrier),
-    h.toFun (finSumAux B m v) = finSumAux C m (fun i => h.toFun (v i))
-  | 0, _ => h.map_zero
-  | m + 1, v => by
-    show h.toFun (B.add (finSumAux B m _) _) = C.add (finSumAux C m _) _
-    rw [h.map_add, finSum_map B C h m]
-
-def sumHom (r : Nat) (A : Fin (r + 1) → AbGroup) (B : AbGroup)
-    (f : (k : Fin (r + 1)) → AbHom (A k) B) : AbHom (FinDirectSum r A) B :=
-  mkHom _ _ (sumMap r A B f) (fun x y => by
-    show finSumAux B (r+1) (fun k => (f k).toFun ((A k).add (x k) (y k))) = _
-    have e : (fun k => (f k).toFun ((A k).add (x k) (y k))) =
-      (fun k => B.add ((f k).toFun (x k)) ((f k).toFun (y k))) :=
-      funext fun k => (f k).map_add _ _
-    rw [e, finSum_add]; rfl)
-
-def dsum (r : Nat) (A B : Fin (r + 1) → AbGroup) (f : ∀ k, AbHom (A k) (B k)) :
-    AbHom (FinDirectSum r A) (FinDirectSum r B) :=
-  mkHom _ _ (fun x k => (f k).toFun (x k)) (fun _ _ => funext fun k => (f k).map_add _ _)
-
-theorem dsum_exact (r : Nat) (A B C : Fin (r + 1) → AbGroup) (f : ∀ k, AbHom (A k) (B k))
-    (g : ∀ k, AbHom (B k) (C k)) (h : ∀ k, ExactAt (f k) (g k)) :
-    ExactAt (dsum r A B f) (dsum r B C g) := by
+lemma five {A B C D E A' B' C' D' E' : AbGroup}
+    (a : AbHom A B) (b : AbHom B C) (c : AbHom C D) (d : AbHom D E)
+    (a' : AbHom A' B') (b' : AbHom B' C') (c' : AbHom C' D') (d' : AbHom D' E')
+    (fa : AbHom A A') (fb : AbHom B B') (fc : AbHom C C')
+    (fd : AbHom D D') (fe : AbHom E E')
+    (ea : ExactAt a b) (eb : ExactAt b c) (ec : ExactAt c d)
+    (ea' : ExactAt a' b') (eb' : ExactAt b' c') (ec' : ExactAt c' d')
+    (ca : ∀ x, a'.toFun (fa.toFun x) = fb.toFun (a.toFun x))
+    (cb : ∀ x, b'.toFun (fb.toFun x) = fc.toFun (b.toFun x))
+    (cc : ∀ x, c'.toFun (fc.toFun x) = fd.toFun (c.toFun x))
+    (cd : ∀ x, d'.toFun (fd.toFun x) = fe.toFun (d.toFun x))
+    (ha : IsBijective fa.toFun) (hb : IsBijective fb.toFun)
+    (hd : IsBijective fd.toFun) (he : IsBijective fe.toFun) :
+    IsBijective fc.toFun := by
   constructor
-  · intro a
-    exact funext fun k => (h k).1 (a k)
-  · intro b hb
-    have h1 : ∀ k, ∃ a, (f k).toFun a = b k := fun k => (h k).2 (b k) (congrFun hb k)
-    exact ⟨fun k => Classical.choose (h1 k), funext fun k => Classical.choose_spec (h1 k)⟩
+  · have ker : ∀ x, fc.toFun x = C'.zero → x = C.zero := by
+      intro x hx
+      have hcx : c.toFun x = D.zero := hd.1 _ _ (by rw [← cc, hx, c'.map_zero, fd.map_zero])
+      obtain ⟨y, rfl⟩ := eb.2 _ hcx
+      obtain ⟨z, hz⟩ := ea'.2 (fb.toFun y) (by rw [cb, hx])
+      obtain ⟨w, rfl⟩ := ha.2 z
+      have hy : a.toFun w = y := hb.1 _ _ (by rw [← ca, hz])
+      rw [← hy, ea.1]
+    intro x y h
+    have hxy := ker (sub C x y) (by rw [map_sub, h, sub_self])
+    simpa only [sub_add, C.zero_add] using congrArg (fun z => C.add z y) hxy
+  · intro x
+    obtain ⟨u, hu⟩ := hd.2 (c'.toFun x)
+    have hdu : d.toFun u = E.zero := he.1 _ _ (by rw [← cd, hu, ec'.1, fe.map_zero])
+    obtain ⟨v, rfl⟩ := ec.2 _ hdu
+    have hx : c'.toFun (sub C' x (fc.toFun v)) = D'.zero := by
+      rw [map_sub, cc, hu, sub_self]
+    obtain ⟨w, hw⟩ := eb'.2 _ hx
+    obtain ⟨y, rfl⟩ := hb.2 w
+    refine ⟨C.add (b.toFun y) v, ?_⟩
+    rw [fc.map_add, ← cb, hw, sub_add]
 
-theorem square (r : Nat) (A A' : Fin (r + 1) → AbGroup) (B B' : AbGroup)
-    (f : ∀ k, AbHom (A k) B) (f' : ∀ k, AbHom (A' k) B') (a : ∀ k, AbHom (A k) (A' k))
-    (b : AbHom B B') (h : ∀ k x, b.toFun ((f k).toFun x) = (f' k).toFun ((a k).toFun x))
+lemma fold_map {A B : AbGroup} (f : AbHom A B) (m : Nat) (v : Fin m → A.carrier) :
+    f.toFun (finSumAux A m v) = finSumAux B m (fun i => f.toFun (v i)) := by
+  induction m with
+  | zero => exact f.map_zero
+  | succ m ih => simp only [finSumAux, f.map_add, ih]
+
+lemma fold_add (B : AbGroup) (m : Nat) (x y : Fin m → B.carrier) :
+    finSumAux B m (fun i => B.add (x i) (y i)) =
+      B.add (finSumAux B m x) (finSumAux B m y) := by
+  induction m with
+  | zero => exact (B.zero_add _).symm
+  | succ m ih =>
+    simp only [finSumAux, ih, B.add_assoc]
+    apply congrArg (B.add _)
+    exact (B.add_assoc _ _ _).symm.trans
+      ((congrArg (fun z => B.add z _) (B.add_comm _ _)).trans (B.add_assoc _ _ _))
+
+lemma fold_zero (B : AbGroup) (m : Nat) :
+    finSumAux B m (fun _ => B.zero) = B.zero := by
+  induction m with
+  | zero => rfl
+  | succ m ih => simp only [finSumAux, ih, B.add_zero]
+
+lemma fold_neg (B : AbGroup) (m : Nat) (x : Fin m → B.carrier) :
+    finSumAux B m (fun i => B.neg (x i)) = B.neg (finSumAux B m x) := by
+  have h : B.add (finSumAux B m (fun i => B.neg (x i))) (finSumAux B m x) = B.zero := by
+    rw [← fold_add]
+    simp only [B.add_left_neg, fold_zero]
+  simpa only [sub, B.add_assoc, B.add_comm (finSumAux B m x) (B.neg (finSumAux B m x)),
+    B.add_left_neg, B.add_zero, B.zero_add] using congrArg (fun z => sub B z (finSumAux B m x)) h
+
+def assemble {r : Nat} {A : Fin (r + 1) → AbGroup} {B : AbGroup}
+    (f : ∀ k, AbHom (A k) B) : AbHom (FinDirectSum r A) B where
+  toFun := sumMap r A B f
+  map_add x y := by
+    simpa only [sumMap, FinDirectSum, (f _).map_add] using
+      fold_add B (r + 1) (fun i => (f i).toFun (x i)) (fun i => (f i).toFun (y i))
+  map_zero := by simpa only [sumMap, FinDirectSum, (f _).map_zero] using fold_zero B (r + 1)
+  map_neg x := by
+    simpa only [sumMap, FinDirectSum, (f _).map_neg] using
+      fold_neg B (r + 1) (fun i => (f i).toFun (x i))
+
+def across {r : Nat} {A B : Fin (r + 1) → AbGroup} (f : ∀ k, AbHom (A k) (B k)) :
+    AbHom (FinDirectSum r A) (FinDirectSum r B) where
+  toFun x k := (f k).toFun (x k)
+  map_add x y := funext fun k => (f k).map_add (x k) (y k)
+  map_zero := funext fun k => (f k).map_zero
+  map_neg x := funext fun k => (f k).map_neg (x k)
+
+lemma across_exact {r : Nat} {A B C : Fin (r + 1) → AbGroup}
+    {f : ∀ k, AbHom (A k) (B k)} {g : ∀ k, AbHom (B k) (C k)}
+    (h : ∀ k, ExactAt (f k) (g k)) : ExactAt (across f) (across g) := by
+  refine ⟨fun x => funext fun k => (h k).1 (x k), ?_⟩
+  intro y hy
+  have hy' : ∀ k, (g k).toFun (y k) = (C k).zero := fun k => congrFun hy k
+  choose x hx using fun k => (h k).2 (y k) (hy' k)
+  exact ⟨x, funext hx⟩
+
+lemma assemble_comm {r : Nat} {A B : Fin (r + 1) → AbGroup} {C D : AbGroup}
+    {f : ∀ k, AbHom (A k) C} {g : ∀ k, AbHom (B k) D}
+    {h : ∀ k, AbHom (A k) (B k)} {j : AbHom C D}
+    (comm : ∀ k x, j.toFun ((f k).toFun x) = (g k).toFun ((h k).toFun x))
     (x : (FinDirectSum r A).carrier) :
-    b.toFun ((sumHom r A B f).toFun x) = (sumHom r A' B' f').toFun ((dsum r A A' a).toFun x) := by
-  show b.toFun (finSumAux B (r+1) (fun k => (f k).toFun (x k))) =finSumAux B' (r+1) (fun k => (f' k).toFun ((a k).toFun (x k)))
-  rw [finSum_map]
-  exact congrArg _ (funext fun k => h k (x k))
+    j.toFun ((assemble f).toFun x) = (assemble g).toFun ((across h).toFun x) := by
+  simp only [assemble, sumMap, fold_map, comm, across]
 
-theorem five {A1 A2 A3 A4 A5 B1 B2 B3 B4 B5 : AbGroup}
-    (a1 : AbHom A1 A2) (a2 : AbHom A2 A3) (a3 : AbHom A3 A4) (a4 : AbHom A4 A5)
-    (b1 : AbHom B1 B2) (b2 : AbHom B2 B3) (b3 : AbHom B3 B4) (b4 : AbHom B4 B5)
-    (f1 : AbHom A1 B1) (f2 : AbHom A2 B2) (f3 : AbHom A3 B3) (f4 : AbHom A4 B4) (f5 : AbHom A5 B5)
-    (s1 : ∀ x, b1.toFun (f1.toFun x) = f2.toFun (a1.toFun x))
-    (s2 : ∀ x, b2.toFun (f2.toFun x) = f3.toFun (a2.toFun x))
-    (s3 : ∀ x, b3.toFun (f3.toFun x) = f4.toFun (a3.toFun x))
-    (s4 : ∀ x, b4.toFun (f4.toFun x) = f5.toFun (a4.toFun x))
-    (ea2 : ExactAt a1 a2) (ea3 : ExactAt a2 a3) (ea4 : ExactAt a3 a4)
-    (eb2 : ExactAt b1 b2) (eb3 : ExactAt b2 b3) (eb4 : ExactAt b3 b4)
-    (h1 : IsBijective f1.toFun) (h2 : IsBijective f2.toFun) (h4 : IsBijective f4.toFun)
-    (h5 : IsBijective f5.toFun) : IsBijective f3.toFun := by
-  have ker : ∀ x, f3.toFun x = B3.zero → x = A3.zero := by
-    intro x hx
-    have h : a3.toFun x = A4.zero := by
-      apply h4.1
-      rw [← s3, hx, b3.map_zero, f4.map_zero]
-    obtain ⟨y, rfl⟩ := ea3.2 x h
-    rw [← s2] at hx
-    obtain ⟨z, hz⟩ := eb2.2 _ hx
-    obtain ⟨w, rfl⟩ := h1.2 z
-    rw [s1] at hz
-    rw [← h2.1 _ _ hz]
-    exact ea2.1 w
-  constructor
-  · intro x y hxy
-    apply sub_eq
-    apply ker
-    rw [f3.map_add, f3.map_neg, hxy, add_neg']
-  · intro y
-    obtain ⟨u, hu⟩ := h4.2 (b3.toFun y)
-    have h : a4.toFun u = A5.zero := by
-      apply h5.1
-      rw [← s4, hu, eb4.1, f5.map_zero]
-    obtain ⟨x, rfl⟩ := ea4.2 u h
-    have h' : b3.toFun (B3.add y (B3.neg (f3.toFun x))) = B4.zero := by
-      rw [b3.map_add, b3.map_neg, s3, hu, add_neg']
-    obtain ⟨v, hv⟩ := eb3.2 _ h'
-    obtain ⟨w, rfl⟩ := h2.2 v
-    rw [s2] at hv
-    refine ⟨A3.add (a2.toFun w) x, ?_⟩
-    rw [f3.map_add, hv, B3.add_assoc, B3.add_left_neg, B3.add_zero]
+def deltaAt (S : DeligneCohomologySystem) (a b p : Int) (h : a = b - 1) :
+    AbHom (S.H_dR a p) (S.H_D b p) := by
+  subst a
+  exact S.delta b p
 
-def sdelta (S : DeligneCohomologySystem) (m m' p : Int) (h : m = m' - 1) :
-    AbHom (S.H_dR m p) (S.H_D m' p) :=
-  mkHom _ _ (fun x => (S.delta m' p).toFun (cast (by rw [h]) x))
-    (by subst h; exact (S.delta m' p).map_add)
+lemma deltaAt_apply (S : DeligneCohomologySystem) (a b p : Int) (h : a = b - 1)
+    (x : (S.H_dR a p).carrier) :
+    (deltaAt S a b p h).toFun x = (S.delta b p).toFun (cast (congrArg (fun t =>
+      (S.H_dR t p).carrier) h) x) := by
+  subst a
+  rfl
 
-theorem sdelta_dR (S : DeligneCohomologySystem) (m m' p : Int) (h : m = m' - 1) :
-    ExactAt (S.beta m p) (sdelta S m m' p h) := by
-  subst h; exact S.exact_at_dR m' p
+lemma deltaAt_left (S : DeligneCohomologySystem) (a b p : Int) (h : a = b - 1) :
+    ExactAt (S.beta a p) (deltaAt S a b p h) := by
+  subst a
+  exact S.exact_at_dR b p
 
-theorem sdelta_D (S : DeligneCohomologySystem) (m m' p : Int) (h : m = m' - 1) :
-    ExactAt (sdelta S m m' p h) (S.alpha m' p) := by
-  subst h; exact S.exact_at_D m' p
+lemma deltaAt_right (S : DeligneCohomologySystem) (a b p : Int) (h : a = b - 1) :
+    ExactAt (deltaAt S a b p h) (S.alpha b p) := by
+  subst a
+  exact S.exact_at_D b p
 
-theorem pbf (r : Nat) (P : ProjectiveBundleDeligneData r) (n p : Int) :
+lemma deligne_bijective {r : Nat} (P : ProjectiveBundleDeligneData r) (n p : Int) :
     IsBijective (delignePBFMap P n p) := by
-  have hk : ∀ k : Fin (r+1), (n - 1) - 2 * (k.val : Int) = (n - 2 * (k.val : Int)) - 1 := by
-    intro k; omega
-  exact five
-    (dsum r _ _ (fun k => P.base.beta ((n - 1) - 2 * (k.val : Int)) (p - (k.val : Int))))
-    (dsum r _ _ (fun k => sdelta P.base _ (n - 2 * (k.val : Int)) (p - (k.val : Int)) (hk k)))
-    (dsum r _ _ (fun k => P.base.alpha (n - 2 * (k.val : Int)) (p - (k.val : Int))))
-    (dsum r _ _ (fun k => P.base.beta (n - 2 * (k.val : Int)) (p - (k.val : Int))))
-    (P.bundle.beta (n-1) p) (P.bundle.delta n p) (P.bundle.alpha n p) (P.bundle.beta n p)
-    (sumHom r _ _ (P.psi_B (n-1) p)) (sumHom r _ _ (P.psi_dR (n-1) p))
-    (sumHom r _ _ (P.psi_D n p)) (sumHom r _ _ (P.psi_B n p)) (sumHom r _ _ (P.psi_dR n p))
-    (square r _ _ _ _ _ _ _ _ (P.comm_beta (n-1) p))
-    (square r _ _ _ _ _ _ _ _ (P.comm_delta n p))
-    (square r _ _ _ _ _ _ _ _ (P.comm_alpha n p))
-    (square r _ _ _ _ _ _ _ _ (P.comm_beta n p))
-    (dsum_exact r _ _ _ _ _ (fun k => sdelta_dR _ _ _ _ _))
-    (dsum_exact r _ _ _ _ _ (fun k => sdelta_D _ _ _ _ _))
-    (dsum_exact r _ _ _ _ _ (fun k => P.base.exact_at_B _ _))
+  let a := fun (k : Fin (r + 1)) => (n - 1) - 2 * (k.val : Int)
+  let b := fun (k : Fin (r + 1)) => n - 2 * (k.val : Int)
+  let q := fun (k : Fin (r + 1)) => p - (k.val : Int)
+  have h (k : Fin (r + 1)) : a k = b k - 1 := by dsimp [a, b]; omega
+  let δ := fun k => deltaAt P.base (a k) (b k) (q k) (h k)
+  exact five (across fun k => P.base.beta (a k) (q k)) (across δ)
+    (across fun k => P.base.alpha (b k) (q k)) (across fun k => P.base.beta (b k) (q k))
+    (P.bundle.beta (n - 1) p) (P.bundle.delta n p) (P.bundle.alpha n p) (P.bundle.beta n p)
+    (assemble (P.psi_B (n - 1) p)) (assemble (P.psi_dR (n - 1) p)) (assemble (P.psi_D n p))
+    (assemble (P.psi_B n p)) (assemble (P.psi_dR n p))
+    (across_exact fun k => deltaAt_left P.base _ _ _ (h k))
+    (across_exact fun k => deltaAt_right P.base _ _ _ (h k))
+    (across_exact fun k => P.base.exact_at_B (b k) (q k))
     (P.bundle.exact_at_dR n p) (P.bundle.exact_at_D n p) (P.bundle.exact_at_B n p)
-    (P.betti_pbf (n-1) p) (P.dR_pbf (n-1) p) (P.betti_pbf n p) (P.dR_pbf n p)
+    (assemble_comm (P.comm_beta (n - 1) p))
+    (assemble_comm (fun k x => by
+      simpa only [δ, deltaAt_apply] using P.comm_delta n p k x))
+    (assemble_comm (P.comm_alpha n p)) (assemble_comm (P.comm_beta n p))
+    (P.betti_pbf (n - 1) p) (P.dR_pbf (n - 1) p) (P.betti_pbf n p) (P.dR_pbf n p)
 
-def Zg : AbGroup where
+abbrev integers : AbGroup where
   carrier := Int
-  zero := (0 : Int)
-  add := fun x y => Int.add x y
-  neg := fun x => Int.neg x
-  add_assoc := Int.add_assoc
-  zero_add := Int.zero_add
-  add_zero := Int.add_zero
-  add_left_neg := Int.add_left_neg
-  add_comm := Int.add_comm
+  zero := 0
+  add := (· + ·)
+  neg := Neg.neg
+  add_assoc := add_assoc
+  zero_add := zero_add
+  add_zero := add_zero
+  add_left_neg := neg_add_cancel
+  add_comm := add_comm
 
-def Ug : AbGroup where
+def trivial : AbGroup where
   carrier := Unit
   zero := ()
   add := fun _ _ => ()
   neg := fun _ => ()
-  add_assoc := fun _ _ _ => rfl
-  zero_add := fun _ => rfl
-  add_zero := fun _ => rfl
-  add_left_neg := fun _ => rfl
-  add_comm := fun _ _ => rfl
+  add_assoc := by intros; rfl
+  zero_add := by intro x; cases x; rfl
+  add_zero := by intro x; cases x; rfl
+  add_left_neg := by intro x; rfl
+  add_comm := by intros; rfl
 
-def zeroHom (A B : AbGroup) : AbHom A B :=
-  mkHom A B (fun _ => B.zero) (fun _ _ => (B.zero_add _).symm)
+def constantSystem (A : AbGroup) : DeligneCohomologySystem where
+  H_B _ _ := A
+  H_D _ _ := A
+  H_dR _ _ := trivial
+  beta _ _ := ⟨fun _ => (), fun _ _ => rfl, rfl, fun _ => rfl⟩
+  delta _ _ := ⟨fun _ => A.zero, fun _ _ => (A.zero_add _).symm, rfl,
+    fun _ => by
+      have h := A.add_left_neg A.zero
+      rw [A.add_zero] at h
+      exact h.symm⟩
+  alpha _ _ := ⟨id, fun _ _ => rfl, rfl, fun _ => rfl⟩
+  exact_at_dR _ _ := ⟨fun _ => rfl, fun x _ => ⟨A.zero, by cases x; rfl⟩⟩
+  exact_at_D _ _ := ⟨fun _ => rfl, fun _ h => ⟨(), h.symm⟩⟩
+  exact_at_B _ _ := ⟨fun _ => rfl, fun x _ => ⟨x, rfl⟩⟩
 
-def idHom (A : AbGroup) : AbHom A A := mkHom A A (fun x => x) (fun _ _ => rfl)
+abbrev intFamily (r : Nat) := FinDirectSum r (fun _ => integers)
 
-def sys (A : AbGroup) : DeligneCohomologySystem where
-  H_B := fun _ _ => A
-  H_dR := fun _ _ => Ug
-  H_D := fun _ _ => A
-  beta := fun _ _ => zeroHom A Ug
-  delta := fun _ _ => zeroHom Ug A
-  alpha := fun _ _ => idHom A
-  exact_at_dR := fun _ _ => ⟨fun _ => rfl, fun _ _ => ⟨A.zero, rfl⟩⟩
-  exact_at_D := fun _ _ => ⟨fun _ => rfl, fun _ h => ⟨(), h.symm⟩⟩
-  exact_at_B := fun _ _ => ⟨fun _ => rfl, fun b _ => ⟨b, rfl⟩⟩
+def insert {r : Nat} (i : Fin (r + 1)) : AbHom integers (intFamily r) where
+  toFun x j := if i = j then x else 0
+  map_add x y := funext fun j => by
+    change (if i = j then x + y else (0 : Int)) = (if i = j then x else 0) + (if i = j then y else 0)
+    split <;> simp_all
+  map_zero := funext fun j => by change (if i = j then (0 : Int) else 0) = 0; simp
+  map_neg x := funext fun j => by
+    change (if i = j then -x else (0 : Int)) = -(if i = j then x else 0)
+    split <;> simp_all
 
-def incl (r : Nat) (k : Fin (r+1)) : AbHom Zg (FinDirectSum r (fun _ => Zg)) :=
-  mkHom _ _ (fun z j => if k.val = j.val then z else Zg.zero) (fun x y => funext fun j => by
-    show (if k.val = j.val then Zg.add x y else Zg.zero) =
-      Zg.add (if k.val = j.val then x else Zg.zero) (if k.val = j.val then y else Zg.zero)
-    by_cases h : k.val = j.val
-    · simp only [if_pos h]
-    · simp only [if_neg h]; exact (Zg.zero_add _).symm)
+lemma fold_coord {r : Nat} (m : Nat) (v : Fin m → (intFamily r).carrier) (j : Fin (r + 1)) :
+    (finSumAux (intFamily r) m v) j = ∑ i, (v i j : Int) := by
+  induction m with
+  | zero => simp [finSumAux, FinDirectSum, integers] <;> rfl
+  | succ m ih =>
+    rw [Fin.sum_univ_castSucc]
+    change (finSumAux (intFamily r) m (fun i => v i.castSucc)) j + v (Fin.last m) j = _
+    rw [ih]
 
-theorem finSum_apply (r : Nat) (A : Fin (r+1) → AbGroup) (j : Fin (r+1)) : ∀ (m : Nat)
-    (v : Fin m → (FinDirectSum r A).carrier),
-    finSumAux (FinDirectSum r A) m v j = finSumAux (A j) m (fun i => v i j)
-  | 0, _ => rfl
-  | m + 1, v => by
-    show (A j).add (finSumAux (FinDirectSum r A) m _ j) _ = (A j).add _ _
-    rw [finSum_apply r A j m]
-
-theorem finSum_single (B : AbGroup) (j : Nat) (c : B.carrier) : ∀ (m : Nat) (v : Fin m → B.carrier),
-    (∀ i, i.val ≠ j → v i = B.zero) → (∀ i, i.val = j → v i = c) →
-    finSumAux B m v = if j < m then c else B.zero
-  | 0, _, _, _ => by rw [if_neg (Nat.not_lt_zero j)]; rfl
-  | m + 1, v, h0, h1 => by
-    show B.add (finSumAux B m _) _ = _
-    rw [finSum_single B j c m _ (fun i hi => h0 _ hi) (fun i hi => h1 _ hi)]
-    by_cases h : m = j
-    · rw [h1 ⟨m, Nat.lt_succ_self m⟩ h, if_neg (by omega), if_pos (by omega), B.zero_add]
-    · rw [h0 ⟨m, Nat.lt_succ_self m⟩ h, B.add_zero]
-      by_cases h' : j < m
-      · rw [if_pos h', if_pos (by omega)]
-      · rw [if_neg h', if_neg (by omega)]
-
-theorem incl_sum (r : Nat) (x : (FinDirectSum r (fun _ => Zg)).carrier) :
-    sumMap r (fun _ => Zg) (FinDirectSum r (fun _ => Zg)) (incl r) x = x := by
+lemma insert_sum {r : Nat} (x : (intFamily r).carrier) :
+    sumMap r (fun _ => integers) (intFamily r) insert x = x := by
   funext j
-  show finSumAux (FinDirectSum r (fun _ => Zg)) (r+1) _ j = _
-  rw [finSum_apply, finSum_single Zg j.val (x j), if_pos j.isLt]
+  change (finSumAux (intFamily r) (r + 1) (fun i => (insert i).toFun (x i))) j = x j
+  rw [fold_coord, Fintype.sum_eq_single j]
+  · simp [insert]
   · intro i hi
-    exact if_neg hi
-  · intro i hi
-    have : i = j := Fin.ext hi
-    subst this
-    exact if_pos rfl
-
-theorem incl_bij (r : Nat) :
-    IsBijective (sumMap r (fun _ => Zg) (FinDirectSum r (fun _ => Zg)) (incl r)) :=
-  ⟨fun x y h => by rw [incl_sum, incl_sum] at h; exact h, fun y => ⟨y, incl_sum r y⟩⟩
-
-theorem unit_bij (r : Nat) :
-    IsBijective (sumMap r (fun _ => Ug) Ug (fun _ => idHom Ug)) :=
-  ⟨fun _ _ _ => funext fun _ => rfl, fun _ => ⟨fun _ => (), rfl⟩⟩
+    simp [insert, hi]
 
 def model (r : Nat) : ProjectiveBundleDeligneData r where
-  base := sys Zg
-  bundle := sys (FinDirectSum r (fun _ => Zg))
-  psi_B := fun _ _ k => incl r k
-  psi_dR := fun _ _ _ => idHom Ug
-  psi_D := fun _ _ k => incl r k
-  comm_beta := fun _ _ _ _ => rfl
-  comm_delta := fun _ _ k _ => (incl r k).map_zero.symm
-  comm_alpha := fun _ _ _ _ => rfl
-  betti_pbf := fun _ _ => incl_bij r
-  dR_pbf := fun _ _ => unit_bij r
+  base := constantSystem integers
+  bundle := constantSystem (intFamily r)
+  psi_B _ _ := insert
+  psi_D _ _ := insert
+  psi_dR _ _ _ := ⟨id, fun _ _ => rfl, rfl, fun _ => rfl⟩
+  comm_beta _ _ _ _ := rfl
+  comm_delta _ _ k _ := (insert k).map_zero.symm
+  comm_alpha _ _ _ _ := rfl
+  betti_pbf _ _ := by
+    change IsBijective (sumMap r (fun _ => integers) (intFamily r) insert)
+    exact ⟨fun x y h => by simpa only [insert_sum] using h, fun x => ⟨x, insert_sum x⟩⟩
+  dR_pbf _ _ := by
+    refine ⟨fun x y _ => funext fun k => ?_, fun y => ⟨fun _ => (), ?_⟩⟩
+    · exact @Subsingleton.elim Unit inferInstance (x k) (y k)
+    · exact @Subsingleton.elim Unit inferInstance _ y
 
-end OMA.H438611
+end OMA.P_mo_438611
+
+open OMA.P_mo_438611
 
 theorem OMA.solution : type_of% @OMA.S_mo_438611.main := by
-  refine ⟨fun r P n p => ⟨⟨OMA.H438611.sumHom r _ _ (P.psi_D n p), rfl⟩, OMA.H438611.pbf r P n p⟩,
-    fun r P n => OMA.H438611.pbf r P n n, fun r => ⟨OMA.H438611.model r, fun k => ?_⟩⟩
-  refine ⟨fun _ => (1 : Int), fun h => ?_⟩
-  have h1 : (1 : Int) = 0 := congrFun h k
-  exact absurd h1 (by decide)
+  refine ⟨fun r P n p => ⟨⟨assemble (P.psi_D n p), rfl⟩, deligne_bijective P n p⟩,
+    fun r P n => deligne_bijective P n n, fun r => ⟨model r, ?_⟩⟩
+  intro k
+  refine ⟨fun _ => (1 : Int), ?_⟩
+  intro h
+  have hz : (1 : Int) = 0 := congrFun h k
+  omega

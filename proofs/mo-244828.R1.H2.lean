@@ -24,22 +24,19 @@ private theorem square_bound (n : ℕ) :
 theorem OMA.solution : OMA.R_mo_244828_R1.H2 := by
   intro p hp
   have hr : 1 < (1+p)^2 := by nlinarith
-  have decay := tendsto_pow_const_div_const_pow_of_one_lt 3 hr
-  have small := (tendsto_order.mp decay).2 (1/27 : ℝ) (by norm_num)
-  obtain ⟨n, hn, hn'⟩ := (small.and (eventually_ge_atTop (1:ℕ))).exists
-  have npos : (1 : ℝ) ≤ n := by exact_mod_cast hn'
-  have powpos : 0 < ((1+p)^2)^n := pow_pos (by linarith) _
-  have decay' := (div_lt_iff₀ powpos).1 hn
-  have linear : 2*(n:ℝ)+1 ≤ 3*n := by linarith
-  have cube := pow_le_pow_left₀ (by positivity : 0 ≤ 2*(n:ℝ)+1) linear 3
+  have d := tendsto_pow_const_div_const_pow_of_one_lt 3 hr
+  obtain ⟨n, hn, hn'⟩ :=
+    (((tendsto_order.mp d).2 (1/27 : ℝ) (by norm_num)).and
+      (eventually_ge_atTop (1:ℕ))).exists
+  have decay := (div_lt_iff₀ (by positivity : 0 < ((1+p)^2)^n)).1 hn
   have larger : (2*(n:ℝ)+1)^3 < (1+p)^(2*n) := by
     rw [pow_mul]
-    nlinarith
-  have denom : 0 < (2*(n:ℝ)+1)^3 := by positivity
-  have lower := square_bound n
-  let S : ℝ := ∑ x : Box n, (endpointMass x)^2
-  have spos : 0 < S := by
+    nlinarith [pow_le_pow_left₀ (by positivity : 0 ≤ 2*(n:ℝ)+1)
+      (show 2*(n:ℝ)+1 ≤ 3*n by nlinarith [show (1:ℝ) ≤ n by exact_mod_cast hn']) 3]
+  have spos : 0 < ∑ x : Box n, (endpointMass x)^2 := by
     by_contra! h
-    exact (by linarith : ¬ (1 : ℝ) ≤ 0) (lower.trans (mul_nonpos_of_nonneg_of_nonpos denom.le h))
-  refine ⟨n, ?_⟩
-  exact lt_of_le_of_lt lower (mul_lt_mul_of_pos_right larger spos)
+    have := square_bound n
+    nlinarith [mul_nonpos_of_nonneg_of_nonpos
+      (by positivity : 0 ≤ (2*(n:ℝ)+1)^3) h]
+  exact ⟨n, lt_of_le_of_lt (square_bound n)
+    (mul_lt_mul_of_pos_right larger spos)⟩

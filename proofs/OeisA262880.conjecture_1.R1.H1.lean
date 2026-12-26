@@ -16,9 +16,7 @@ theorem OMA.solution : OMA.R_OeisA262880_conjecture_1_R1.H1 := by
     exact Nat.mul_div_cancel' (Nat.even_mul_succ_self m).two_dvd
   obtain ⟨s, hs⟩ : Odd (d ^ 3) := hodd.pow
   have hs1 : 1 ≤ s := by
-    have : 8 ≤ d ^ 3 := by
-      calc 8 = 2 ^ 3 := by norm_num
-        _ ≤ d ^ 3 := Nat.pow_le_pow_left hd 3
+    have := Nat.pow_le_pow_left hd 3
     omega
   refine ⟨2 * s * w + s + w, d ^ 2 * x, d ^ 2 * y, d ^ 2 * z, by positivity, ?_⟩
   have hTW := hT (2 * s * w + s + w)

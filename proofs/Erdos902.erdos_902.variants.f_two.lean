@@ -3,6 +3,7 @@ import FormalConjectures.ErdosProblems.«902»
 -- Problem: Erdős Problem 902 — f two
 -- Upstream: formal-conjectures FormalConjectures/ErdosProblems/902.lean:130 (declaration Erdos902.erdos_902.variants.f_two)
 /-! Tournament counting: shortened adaptation of @luciusacarr’s merged proof, using the double-counting method in Wilder’s Erdos902Counting.lean. -/
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/75bd84314b597e6617a438cfe53f1d9016529a01/proofs/Erdos902.erdos_902.variants.f_two.lean
 -- Credit: @jaredwilder; original merged proof @luciusacarr
 -- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
 
@@ -22,15 +23,13 @@ theorem OMA.solution : type_of% @Erdos902.erdos_902.variants.f_two := by
       have common (u) (hu : u ≠ v) : ∃ a, G.Adj a v ∧ G.Adj a u := by
         obtain ⟨a, -, ha⟩ := hS {v, u} (card_pair hu.symm)
         exact ⟨a, ha v (by simp), ha u (by simp)⟩
-      obtain ⟨u, hu⟩ := exists_ne v
-      obtain ⟨a, ha, _⟩ := common u hu
+      obtain ⟨a, ha, _⟩ := common _ (exists_ne v).choose_spec
       obtain ⟨b, hb, hba⟩ := common a (noLoop ha)
       obtain ⟨c, hc, hcb⟩ := common b (noLoop hb)
-      have hac : a ≠ c := by
-        rintro rfl
-        exact (hG.2 b a (noLoop hba)).1 hba hcb
-      exact (card_eq_three.2 ⟨a, b, c, (noLoop hba).symm, hac, (noLoop hcb).symm, rfl⟩).symm.le.trans
-        (card_le_card (by simp [insert_subset_iff, ha, hb, hc]))
+      refine two_lt_card_iff.2 ⟨a, b, c, ?_⟩
+      have := hG.2 b a (noLoop hba)
+      simp [ha, hb, hc, (noLoop hba).symm, (noLoop hcb).symm]
+      grind
     have h (x y : Fin m) : edge x y + edge y x + (if x = y then 1 else 0) = 1 := by
       unfold edge
       split_ifs <;> grind [Digraph.IsTournament]

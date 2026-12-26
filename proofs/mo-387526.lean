@@ -1,23 +1,20 @@
 import OMAStatements.S_mo_387526
 
-open OMA.S_mo_387526
+open ZerothHomotopy
 
 theorem OMA.solution : type_of% @OMA.S_mo_387526.main := by
   intro X _ _ _
-  let q := ZerothHomotopy.mk (X := X)
+  let q := mk (X := X)
   have fiber (x : X) : q ⁻¹' {q x} = pathComponent x :=
-    ZerothHomotopy.preimage_singleton_eq_pathComponent x
-  have hf : ∀ y, IsConnected (q ⁻¹' {y}) := by
-    intro y
-    obtain ⟨x, rfl⟩ := ZerothHomotopy.mk_surjective y
+    preimage_singleton_eq_pathComponent x
+  have hf y : IsConnected (q ⁻¹' {y}) := by
+    obtain ⟨x, rfl⟩ := mk_surjective y
     rw [fiber]
     exact isPathConnected_pathComponent.isConnected
-  have hc := ZerothHomotopy.isQuotientMap_mk (X := X)
+  have hc := isQuotientMap_mk (X := X)
   constructor
-  · intro h
-    apply totallyDisconnectedSpace_iff_connectedComponent_singleton.mpr
-    intro y
-    obtain ⟨x, rfl⟩ := ZerothHomotopy.mk_surjective y
+  · refine fun h => totallyDisconnectedSpace_iff_connectedComponent_singleton.mpr fun y => ?_
+    obtain ⟨x, rfl⟩ := mk_surjective y
     change connectedComponent (q x) = {q x}
     rw [← hc.isCoinducing.image_connectedComponent hf, ← Set.image_preimage_eq ({q x} : Set (ZerothHomotopy X)) hc.surjective,
       fiber]

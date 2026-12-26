@@ -17,12 +17,13 @@ theorem sq_inj {G : Type} [Group G] (k : ℕ) (hc : Nat.card G = 2 * k + 1) {x y
 end OMA.LatinOdd
 
 theorem OMA.solution : OMA.R_LatinSquare_oddOrderLatinSquareTransversal_R1.H1 := by
-  rintro n ⟨k, hk⟩ L ⟨G, inst, α, β, γ, hL⟩
-  have hcard : Nat.card G = 2 * k + 1 := by
-    rw [← hk, Nat.card_congr α.symm, Nat.card_eq_fintype_card, Fintype.card_fin]
+  rintro n ⟨k, hk⟩ L ⟨G, _, α, β, γ, hL⟩
+  have hc : Nat.card G = 2 * k + 1 := by
+    simpa [← hk] using Nat.card_congr α.symm
   refine ⟨fun i => β.symm (α i), ?_, ?_⟩
-  · intro i j hij
-    exact α.injective (β.symm.injective hij)
-  · intro i j hij
-    simp only [hL, Equiv.apply_symm_apply] at hij
-    exact α.injective (OMA.LatinOdd.sq_inj k hcard (γ.injective hij))
+  · exact fun i j h => α.injective (β.symm.injective h)
+  · intro i j h
+    apply α.injective
+    apply OMA.LatinOdd.sq_inj k hc
+    apply γ.injective
+    simpa only [hL, Equiv.apply_symm_apply] using h

@@ -1350,6 +1350,16 @@
       ]
     },
     {
+      "id": "erdos-634",
+      "status": "open",
+      "summary": "Prior work: The Lean target here excludes prime tile counts p > 3 with p ≡ 3 (mod 4). Beeson and Roşu report this exclusion as part of their classification of prime tile counts in Theorem 42 and Corollary 43 (source 1, revision 4). Their accompanying Lean formalization contains TriangleTiling.Prime.prime634 and prime634cor (source 2, pinned to the cited release). This is a prior-work reference, not a verdict on this site’s proof or credit. The full Erdős problem asks for all possible tile counts, including composite counts.",
+      "date": "2026-11-10",
+      "sources": [
+        "https://arxiv.org/html/2607.23453v4#S14",
+        "https://github.com/mjbeeson/TriangleTilingPrimeLean/blob/7880520e81b39e48af61ebf59548ccccfe2d8371/TriangleTiling/Laczkovich/PrimeMain.lean"
+      ]
+    },
+    {
       "id": "wp-brumer-stark-conjecture",
       "status": "claimed",
       "title": "Brumer–Stark conjecture",

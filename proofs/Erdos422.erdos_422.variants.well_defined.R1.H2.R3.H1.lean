@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos422_erdos_422_variants_well_defined_R1_H2_R3
+
+theorem OMA.solution : OMA.R_Erdos422_erdos_422_variants_well_defined_R1_H2_R3.H1 := by
+  exact OMA.R_Erdos422_erdos_422_variants_well_defined_R1_H2_R3.prefix_bound

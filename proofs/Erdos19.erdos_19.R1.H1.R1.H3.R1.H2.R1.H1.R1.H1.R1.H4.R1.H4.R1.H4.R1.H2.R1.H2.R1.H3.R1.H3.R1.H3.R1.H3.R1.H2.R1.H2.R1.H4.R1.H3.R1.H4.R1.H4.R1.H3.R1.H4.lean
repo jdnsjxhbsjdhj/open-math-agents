@@ -1,0 +1,382 @@
+import OMAReductions.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1
+
+namespace E19Case5GeometryWhole0
+
+private noncomputable def C : (Nat × Nat × Nat) → Prop :=
+  Classical.choose OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec
+
+private def H1 : Prop := ∀ k ∈ [(26, 3, 5), (26, 9, 18)], C k
+
+private def H2 : Prop := ∀ k ∈ [(26, 6, 9), (26, 5, 12), (116, 17, 0)], C k
+
+private def H3 : Prop := ∀ k ∈ [(26, 9, 10), (116, 5, 5), (26, 9, 9), (116, 3, 3), (26, 17, 0), (116, 6, 18), (116, 6, 24)], C k
+
+private def H4 : Prop := ∀ k ∈ [(26, 3, 9), (26, 5, 9), (206, 3, 0), (116, 5, 12), (116, 6, 17), (26, 5, 20), (116, 5, 20)], C k
+
+private theorem main : H1 → H2 → H3 → H4 → OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.H4 := by
+  intro h1 h2 h3 h4 key hk
+  rw [OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.group4_eq] at hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 3, 5)).mp (h1 (26, 3, 5) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 3, 9)).mp (h4 (26, 3, 9) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 5, 9)).mp (h4 (26, 5, 9) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 5, 12)).mp (h2 (26, 5, 12) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 5, 20)).mp (h4 (26, 5, 20) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 6, 9)).mp (h2 (26, 6, 9) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 9, 9)).mp (h3 (26, 9, 9) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 9, 10)).mp (h3 (26, 9, 10) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 9, 18)).mp (h1 (26, 9, 18) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 17, 0)).mp (h3 (26, 17, 0) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 3, 3)).mp (h3 (116, 3, 3) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 5, 5)).mp (h3 (116, 5, 5) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 5, 12)).mp (h4 (116, 5, 12) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 5, 20)).mp (h4 (116, 5, 20) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 6, 17)).mp (h4 (116, 6, 17) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 6, 18)).mp (h3 (116, 6, 18) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 6, 24)).mp (h3 (116, 6, 24) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 17, 0)).mp (h2 (116, 17, 0) (by decide))
+  · exact (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (206, 3, 0)).mp (h4 (206, 3, 0) (by decide))
+
+end E19Case5GeometryWhole0
+
+namespace E19Case5GeometryWhole1
+
+/-! Check one small group of Case 5 profiles. -/
+
+private def codes26_3_5 : List (Nat × Nat) := [
+  (64,0x178bc5c2e0a87c12090e8cc100a0482064090080412090f02402010500402010082c160100804020a008046201180c03a1b0080402010d004623018060140100804020a008bc5c2e),
+  (64,0x188c4160b05028163419804021b0d8040234198046001008281401008c46201180c032190c01830180502c160a05860142f078602c18050cc020105028022f178cc6601008281401),
+  (64,0xd06c64321c8c87009048243a1d0d068020105028020100804020a00804620a198040233008cc6e090482412360f0d46a09048d46a0100828140100804021b008040201050280201),
+  (64,0x4028640b058741401008903e1f0f87c3e360f0d83c3a0482412090e874341a0d0cc100a05024121d198201432048241206030d412091a8cc100a05028640b0582c160a0502c3a1d),
+  (64,0x806c01800d7ca35e0c5783e1f0f8d8323a0e874341a0f87436150f87c3e1e0f0a8541d0e874341a1e06c362a1e0a8542c150f0361b0c86030291d87c3e190e874340a048243033),
+  (64,0xd946601008d06601b182863630482414091a58c0201b1804036400d8c0362b08602c33050bc300a17858660a178cc660a178b8321808828660100828022f198cc0201050045e2e),
+  (64,0x1980468331b82412351a82802010d8040234050d002010d8040234008c0341b1c8c436340d0c46009048241365088241211008041401008040366198040234050c4160b0502c6801),
+  (64,0x482413650e874341a19820140a1902c17661982c12091a8d4140b0586c160b29068363929024120904d943a1d0d068020105028020100d9866011a004020a00804620a198040365),
+  (64,0xd0cc100a1902c16541982c6a1b29024120904d9434010082802010095066011a02862010095066011a0cc6e350d8d03634180543e1f0f87c3e1f1b0d81209048246a1a198201409),
+  (64,0xd87c3e1f0f8d86c1d0e868141d0e868340a198241209048d46a3304028640b0586c360b290285e1d0e868340a19804020a050045e2f198cc3e1f0f87c6c09048d41409048241365),
+  (64,0xc8601433008041401178cc660100828022f170040201af946bc180f87c6c1a0f87c3e1f1b0d83a1d0d06c3a1d0d068521f0f87c3e360e8746a1b150a83a1db386878541e150a835),
+  (64,0x4824020105004020100d986601008d014310582c140b1a004036519804023419806c60a18d8c120905024696300804036400d8c02180b0cc142f0c0285e16198285e33198285e2e),
+  (64,0xe868340100828140100806cc33008d00201050040231050cc0201b28cc0234198dc12091a8d414010086c02011a02868010086c02011a004601a0d8e4621b1a0686230048241209),
+  (64,0x1880402541980468331b8d436340d8d060090482412350d0cc100a048241209b28743a1a0d0cc100a050c8160bb30cc1609048d46a0a0582c360b05948341b1c948120904826ca1d),
+  (64,0x50c8160b0d86c1652050bc3a1d0d068143300804140a008bc5e3319824123505024120904d94343304028640b05950660b1a86ca4090482413650d004020a00804025419804680a),
+  (64,0x8041401198cc0201050045e2e00806c01800d78301a0e874341b0e874341a148743a350d8a8541d0ed9c343c2a0f0a8541a86c3a1d0d0283a1d0d06814330482412091a8d46608),
+  (64,0x804140100804036619804020a0582c140b00806ca3300804683300d8c1431b1824120a048d2c60100d8c0201b1806c2180b0cc1418050bc2c33050bc6633050bc5c190c0441433),
+  (64,0x5028020100d9866011a004020a00804620a1980403651980468331b82412351a82802010d8040234050d002010d8040234008c0341b1c8c436340d0c46009048241365088241211),
+  (64,0x8d066371a86c681b1a0c02a1f0f87c3e1f0f8d86c090482412350d02014090482413650e874341a04028140bb30cc12091a8d4140b0d82c341b1c824120904d943a1d0d0680201),
+  (64,0x502c361b050743a1a0d0286601008281401178bc66330f87c3e1f1b024123505024120904d9434080502ca8331a86c120904826ca1a00804140100804a833008d0143100804a833),
+  (64,0xd886c6830ceec0100e008040201186bc3e1f1b0683e1f0f87c6c360e8683a1a0d07c3e1f0f8d83a3515076ce1a1a87c3e1f0f8d86c1d0e868141d0e868340a198241209048d46a08),
+  (34,0x3418161641e18050180c080c02802010783c1406030201c0e07804020a008040201008200234)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_3_5 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 3, 5)).mpr
+    (E19Case5Ordered.W026.verify 3 5 codes26_3_5 (by decide +kernel))
+
+private def codes26_9_18 : List (Nat × Nat) := [
+  (64,0x8fca4944a93928952a8fe6e3e7e8d46a531f94ca4951a25128951a2512653294fc9e4f1e25478931f9547e3f1f3f49e351a3f49cfd1a4d46a349a3f47e53298fca63f248fc7e3f1f),
+  (9,0x4a9392a351a9547e3f29)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_9_18 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 9, 18)).mpr
+    (E19Case5Ordered.W026.verify 9 18 codes26_9_18 (by decide +kernel))
+
+private theorem checked : E19Case5GeometryWhole0.H1 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl
+  · exact checked26_3_5
+  · exact checked26_9_18
+
+end E19Case5GeometryWhole1
+
+namespace E19Case5GeometryWhole2
+
+/-! Check one small group of Case 5 profiles. -/
+
+private def codes26_6_9 : List (Nat × Nat) := [
+  (64,0x55b2d88ab62b115ac65c2e16cb6652d96cca6532956ab5a2d156c764b2590c7632ad56b45a2ad56c562ad18cc763b2190c76331986ab55ad168ab55b158aab61b0d62b4622c588c3),
+  (64,0x692ad56c6632ad8ec763aad56ab5eaf57abd68345a2d054aa562b156aa552b156aed76b65b2d96cca653299cce5a2d19cce6733d9ccd64ad168b466b3162b4622a552b158ab55aab),
+  (64,0x623119ad4622b588a95aaa552a95fafd56ab56ab55ac763ab55aab55b2d88ab55aad5aad55b1988c756b1d70d369b4d70ca6532956ab6432156c764b2590c955aad92d255aad56c9),
+  (64,0x56aa552b554aa5aaa954b559cce56ab55ace5daed76d56b35594ca5db5594ca653399cc8643399cce643399ac964b4992a954ad56aa954b2994ca673395aad673399cad6731192c9),
+  (64,0x5b3496cb6693399cb45a2d19ccd64ad168a954ac568c464ad19ac454ac588ab55b1156c4623697abd5eb4d7abd5eaf5a6d969b61b0a954ad56aca54aa594ca54aa594ca6235d5aad),
+  (64,0x5aad5b8ad56aed76d56aaedaaca6537190c8643717abd5eb41a2d05aad562b156ad55abb5dad96cb6653299eb45a33db6b45a2c568d068341a2d054aa562b158ad152c46b3596cb6),
+  (64,0x64b258ec663b218cbd5eaf57ad068b45a0d168b416ab558ac562d05e345a2b65b2c562b4612f57abd5eaf5b2bd5eaf5a6c26f37982c15aad56ab5653296ab565329baad56ab576bb),
+  (64,0x56b399cad6735152b554aa57eab56ab58ec756ab55acb55aad5aab6331d5ac764af57ad158aa552b156ab56cb6652d19cce64b39c4a954ac55aad55aad96ab62ab58cb65b32968c7),
+  (64,0x6733968b46733992cf672d152a958ad19ec464ad19acc54ac5899655aad96c455b1188bd5eaf57ad35aad594ca56aa552b55aafdd0a954afd9cce56ab59cce56ab55aca64ad56aca),
+  (64,0x5aad594ca56aed76b55aafdd0b55aafdb8ad56b715aad56b2990bd5eb4562b55aac55aad5b2d994b467b21a0e568345a2a954ac562b454aa562b158b119ed66b2d96ce4692d96cd2),
+  (64,0x673259ce254aa562ad56aad56cb55b155ac65b2d994b463b2592c76331d8ec863b1986bd5eb45a2b1682f1cad168b45a0d168ad96cb158ad182ea58ac562cf5eaf57abd69af57ad3),
+  (64,0x56b399cce56ab55ace653274ab55ab295ace672b59cd454ad552a95faad56ad56aad8ec756ab55ac76332da8ab55ab556c663ab58ec66331d92c6632c552a958ab55ab65b32968ce),
+  (64,0x6b2d96ce4692d96cd26733968b4673399cc967b399ce25a33152a958ad19ec464ad19acc54ac5899655aad96c455aad8ac4623134cb55ab2994ad54aa56ab55fba152a95fb399cad),
+  (64,0x5b32968c764b258ec663b1d90c76330d62b65b2c562b4752c59eb55ab2994ad5daed6ab55aafdb8ad56b715ab15aad562ad56ad96cca5a33d90a954ac562b454aa562b158b119ed6),
+  (64,0x56b395aa954ad56abf70aa552bf55aad5aad63b1d5aad56b2d56ab56aad8cc763ab55aad63b2992c85eaf5a2b154aa562ad56ad96cca5a33992a954ac55aad55aad96ab62ab58cb6),
+  (64,0x672d168ce64b3d9cb454aa562b467b2568a954ac562b16265956ab65b1156c4626597abd5eaf5a6bd5eb4d6ab5653295aa954ad56abf742a552bf672b55ace56ab55aca64ad56aca),
+  (64,0x68ac5a0bc68b41a2d15b2c562ea58af57abd5eaf5a6b56532976b55aafd7abd68ac56ab15b329a0bc72b45a2d168345a2a954ac562b454aa562b158b119ed66b2d96ce4692d96cd2),
+  (64,0xdfefd5aaddfb2f80ab55ab556c6df6f95aad56ef98cc66330d94c9632dd8cc358b555ad55a32570b858ab55aab55b2d56c556b1b198c652d37ec964efd8dbedf2df7cc661af57ad1),
+  (64,0x58ac568d665b59ad8c6b35b86b45a325acd65a32570b858ac596ab55b2d56ab62b2d8bc4d363318ca652b5acd66ab59abc356ab7878c6aab592b85c70b82d85c2e17eab55ab55aab),
+  (12,0x58b9d63c165715aab16ab57198c)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_6_9 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 6, 9)).mpr
+    (E19Case5Ordered.W026.verify 6 9 codes26_6_9 (by decide +kernel))
+
+private def codes26_5_12 : List (Nat × Nat) := [
+  (64,0x3c9e4f29f3e1f0d66b351a8d6793ca753a76491d4ea72395c4e874379bcf67b401c4f6754aa552a763b248ea7e3b9d8ec6a351d4ea79351a8d46a409e4f27c359a8f29d3a9c8de7b),
+  (64,0x359acd46a359e4f29d4e9d4ea72395c4e874379bcf67b401c4f67b479d52a954aa54f8923b1d924923a9d4ec763e1f0ec763e1d4ea6a351d4ea753c9e50e864c9acd46a359e4f281),
+  (64,0x3e1d4ea6a3a9d4ea864c9acd46b4f9f0f86b359a8d6763b24924753a9c8e5713a1d0de6f3da00e27b3aa54ea953a9d4ea75351a8ea753a9e4f28743264d66a351acf279409e4f279),
+  (22,0xea8635a18ea7437ee0f8923b1d924923a9d4ec763e1f0ec76)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_5_12 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 5, 12)).mpr
+    (E19Case5Ordered.W026.verify 5 12 codes26_5_12 (by decide +kernel))
+
+private def codes116_17_0 : List (Nat × Nat) := [
+  (10,0x5506b1acbc26cbc100bc15856)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_17_0 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 17, 0)).mpr
+    (E19Case5Ordered.W116.verify 17 0 codes116_17_0 (by decide +kernel))
+
+private theorem checked : E19Case5GeometryWhole0.H2 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl | rfl
+  · exact checked26_6_9
+  · exact checked26_5_12
+  · exact checked116_17_0
+
+end E19Case5GeometryWhole2
+
+namespace E19Case5GeometryWhole3
+
+/-! Check one small group of Case 5 profiles. -/
+
+private def codes26_9_10 : List (Nat × Nat) := [
+  (64,0x8a4592b1589a5629134aa562695893f5fafd88bcde70c88432189586bc92a954ac35e4954aa561af24ac3dee95864321902813ce1d0c86435e4f2793c9e50c86bc9e4f27bc32190c),
+  (64,0x79bce051179bce211082465fb0179bf602f379bf602f379c622f168b4592b14792552b0280bcde70280bcde6f38b45a2714793c9e4f279412330280c0a05018140603188bc5a2c95),
+  (64,0x4ac12330280c0a05018140605018140631178e47239138a3c9e4f289c51e4f27940a030280c712a958a4712b1b89a549249862552b0d792552a954a9f8fc7e3f1fa351a4d46a0511),
+  (64,0x8b45a2c7e9392a344a2546894499347de6f392c8e3ef379c5a2d239248e48f391c89e6f379c862d1690c5a2d208e472391f8e27c944a2547894498144604fd7ec41fb018ec06031c),
+  (64,0x7ec0603018e1fa4e7e8d1fa351a8d1fa4e7e8d469351a8d268fd028fbcde7028fbcde72592c1248fd80bf602f379bf602f379c862d168b4862d1681405e6f381405e6f379c5a2d21),
+  (64,0x8a3c9e5024ac72264924a552af24aa552a7e8d3cdfb0179bce2c958a3c92b028b44dfaf34abc92af27b92a344a2512a344a24bcde69f9392a4e4a8f128951e25126051f813f5fb25),
+  (64,0x792562b028b44dfaf3882561af24ac3deef27bc3218f48612895272512a04fd80e6a031c3f46a34f37ec05e6f38b4862d16253ce2cf38b12895027ec063b018e25605018140a3913),
+  (64,0x8643204fd80e6a031c79bf602f379c5a43168b3ce2cf38b409fb018ec0638958140605028e44e28f27946e27024ac72264924c312a9586bc92b0f7ba552b0c79bf602f379c592b14),
+  (64,0x79bcc951e2512a04fd80c76031c4ac0a03028147228f2794092b1c24c463a49862552b0d792552a95861fa351a79bf602f379c5a28f24ac0a2cfd88bcde7104ac35e495793de18f5),
+  (64,0xe5c763b0e4aa561af24ac3dee954abd5e8f3e6405e6f3e7c51e495e773799cb79bce1c9586bc92b0f7bbc9efcae4bd5ebc87a3d38e4a2549c944a8140735013f46a34f380bcde64a),
+  (27,0x73a030179c05e6f379c7799018ec079e95e64063b1de7c51e4f2cd2579fcc)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_9_10 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 9, 10)).mpr
+    (E19Case5Ordered.W026.verify 9 10 codes26_9_10 (by decide +kernel))
+
+private def codes116_5_5 : List (Nat × Nat) := [
+  (64,0x1746418c63174641946519c671946a1706719c6a1946519c6719c65194691706719c621a062184651906719c671946619462184641906519063170621845c1706017c6017c5f1705e1705c1705d1705c),
+  (64,0x190701906719c651946719c651986519c621bc641ac6b1b86b1906e190651946719c6517c5f19c5f17c6c17c5f19c6717c6c17c5f1b45c19c671886c1b0611946419c671946c1b0611ac5f17c6719465),
+  (64,0x19c5f17c6717c5f1b0671b0781e06719c781b06c184671b0611dc771ac6b1ac6b180641c4641c45d19070190741d85d1906018075180641c4641cc741c4711cc5f17c7217c5f17c5f1c47117c6017c63),
+  (64,0x1f06b1ac6e19064180641c4641c45f17c5f1c45f17c6c190671946b1ac6e1b871174641c0641d07c180601ec711c45f17c7a17c5f1b0711b079190701906719c651946719c651986519c781ac6b1b86e),
+  (64,0x1e0781b8781e0611b866185f1171f0171f07c05c654676699a1806717c5f6659919c621b19819c6c6619565d9665462655941b86b1ac6e190641ac6b1b86e1ec801907f190741f07e1f47b1ec7a1f07a),
+  (8,0x1e5f37c9f21e5f37c9f2)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_5_5 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 5, 5)).mpr
+    (E19Case5Ordered.W116.verify 5 5 codes116_5_5 (by decide +kernel))
+
+private def codes26_9_9 : List (Nat × Nat) := [
+  (64,0x7d8cc66fe790ce00ff7cbf9e4f2793fc6afe7ebf1e6f3198cdf2f8793c9f4f77b8cc66f61b3f06a361a8cdf63319be1e4337d3ddf2f8793c9e4f7198cdea337a0cdecf57a3cde4f2),
+  (64,0x808d605011a8d46b068441a0d07833ce0c36828d86b01814046a35198cdf2fe793ca00ff7ebc9ee611b4146c361b409f8351a8cdfb0179bcc66338240e05011ac0a02351a8d466fe),
+  (64,0x7bbd5e836808d9e7061ac1c6d011a8cde4ff7ebc9ee36798cc6af27fbcc66f27b8d5e4f71b4146c351b4146c35809861636828d86d051b416050a1a8d610fd80bcde706834121302),
+  (64,0x7bbd5e8f3793ddeaf4e38da0236798d46d011a8cde4fd793dc6cf3198d5e4f319bc9ee33198d5e4f77abd202f3830d60f011a8cde4ff7ebc9eef3198d5e4ff798cde4f7198cc6af2),
+  (14,0x2031d793ca3af27bbcde4f3793cde4f2)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_9_9 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 9, 9)).mpr
+    (E19Case5Ordered.W026.verify 9 9 codes26_9_9 (by decide +kernel))
+
+private def codes116_3_3 : List (Nat × Nat) := [
+  (64,0xc030300300c0b0380b00c030300300c0b00c000340c02c0c02c0a000000240002006000000200601c0201805000000080000800010040000300c0000c0300c0000c020000200000000000040000400),
+  (64,0x31da031d976404011d9761d70380b0280b0280300c0a60d820441304c120440f0380f0180903c0c030020300b03c0e03c0c02c0c02c0a0401003c040100f03c0000c030000300c0d038040100f03c0c)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_3_3 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 3, 3)).mpr
+    (E19Case5Ordered.W116.verify 3 3 codes116_3_3 (by decide +kernel))
+
+private def codes26_17_0 : List (Nat × Nat) := [
+  (35,0x1f20a92491f0422110c68f892301f1247c491f0f87c3e26c4221109f4f87d3e1f04292109820b05)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_17_0 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 17, 0)).mpr
+    (E19Case5Ordered.W026.verify 17 0 codes26_17_0 (by decide +kernel))
+
+private def codes116_6_18 : List (Nat × Nat) := [
+  (20,0x459163f91e49116465193f8ef459163bd164651e3f8fe478fe)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_6_18 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 6, 18)).mpr
+    (E19Case5Ordered.W116.verify 6 18 codes116_6_18 (by decide +kernel))
+
+private def codes116_6_24 : List (Nat × Nat) := [
+  (2,0x4950c)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_6_24 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 6, 24)).mpr
+    (E19Case5Ordered.W116.verify 6 24 codes116_6_24 (by decide +kernel))
+
+private theorem checked : E19Case5GeometryWhole0.H3 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact checked26_9_10
+  · exact checked116_5_5
+  · exact checked26_9_9
+  · exact checked116_3_3
+  · exact checked26_17_0
+  · exact checked116_6_18
+  · exact checked116_6_24
+
+end E19Case5GeometryWhole3
+
+namespace E19Case5GeometryWhole4
+
+/-! Check one small group of Case 5 profiles. -/
+
+private def codes26_3_9 : List (Nat × Nat) := [
+  (64,0x586c360b05810160b0502814020582c140a02024121b0d82412041982408510500860191086030060c030300a1982c160a050bc300a0103c180a1982c160a05008663328828042e),
+  (64,0xe874341a0d86c64320381c240904824120c0e874341a0d0cc080a05010160b020cc16040582c140a0502c0402050cc1209020cc1204198101209048d46c35048d4660405028140b),
+  (64,0x1b0241209048d43a1d0d068343329828140904824121d0e868341a1984c140a0982c1633058241209048d40c0c1a8d412091a8d4661305028140b0586c360b0584c160b050281452),
+  (64,0xe874341a050743a1a0502412090481830351a8d4661305028260b0586c160b05828140a058bc34071c0743a1a0d028660b05828140b0100866331207c3e1f0f87c3e1f1b0d86c36),
+  (64,0x150743a350e874341a0d0a0361b150a83a1d0e86834282a150502a150a85455160d46a2a150d46a280d86c36280d86c321910860302b0c05830292a09c52290f87c3e1f1b0646c3a),
+  (64,0xf8d4120906028160b0982c120906028160b0202c0809020103e1f0f87c6c360c8d8741d0e868341f0f87c6c191d0743a1a0d06c3a290a87c3e1f0f87c3e1f1b0786c360f0d8742a),
+  (64,0x4824180a0582c080b0202412040481008360f87c6c1a0e87434290f87c6a1d0ed9ca8282a07c3e360d0743a1a050cc12091a828160b0d82c261d0e86814330582c140b010cc661f),
+  (64,0x9824120c0502c16040581012090202408040d0743a1a148d43a1db395050540d0743a1a050cc12091a828160b0d82c261d0e86814330582c140b010cc663504824180a0582c260b),
+  (64,0x502c1e0c06028160b0382c04512881ca202d70d83e1f1b0683a1a0f87c6a1db387c3e360d0743a1a050cc12091a828161b0e874340a1982c160a0580866330f87c6a0904830140b),
+  (27,0x68302c2c8680c1805018300a0583c301a0501c160b0502c0407010300c0c)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_3_9 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 3, 9)).mpr
+    (E19Case5Ordered.W026.verify 3 9 codes26_3_9 (by decide +kernel))
+
+private def codes26_5_9 : List (Nat × Nat) := [
+  (64,0x47238da6d379b51a8d391c91872391acd66b45a2cde6f459c4e26f379c4da7138a28e28a389b4e26f38a21106f37a20da6d44a21106b359ad106d369b512883a1c4d671389acda88),
+  (64,0x391d0de71389c4e275471b4ee773b1d8ec7649248e4723a9d4de72391d4de743a1c8e472391ace87448a44de6f489c4e26f389c4e29038a40e28f3a9c4e272391d4ea6f37a391c8a),
+  (64,0x389bce28f391c8ea6f37a391c8a471b4de6d391c9186f389c4de7136a20de6d3b1d924753b1d4ee773b1d8ec92351a8ea753c9a8f26a35218d46a359acf0793ca4cd6933b1d8ea72),
+  (64,0x389c4de7136a21106f441b512923b1d924753a9d8ed723a9a8d4753c9e50e86c19e526793b1d924753a9c8e571379bce271481c51e75471b4ec76b91d4e4723a9bcde7239230de71),
+  (64,0x37a20da893a9d4ea6a351d4f27943a1b0679499e4ea75391cae26f379c4e29038a3cea8e369d4e4723a9bcde7239230de71389bce28f391c8ea6f37a391c8a471b4de6d391c9186f),
+  (64,0x491d4ea763b5c8ea6a3aa1b06763b248ea75391cae26f379c52075471b4ec76b91d4e4723a9bcde7239230de71379c8e475379bd1c8e45238da6f369c8e48c379c4e26f389b51088),
+  (50,0xea7543218ea743a1bf7875471b4ea743a1bf728637ef376863a9bcde8e472291c6d379b77286461bd1c8e37a38da88441bd106d44a48ec76)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_5_9 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 5, 9)).mpr
+    (E19Case5Ordered.W026.verify 5 9 codes26_5_9 (by decide +kernel))
+
+private def codes206_3_0 : List (Nat × Nat) := [
+  (64,0xc0c08080b08080b0a0f080b09090c0c08080e08080b100f0808080b090e09090908080b080b0d0e0d0d0c08080b0a0809090808070605040302030302020100),
+  (64,0x1d1616231a201e1e2015221a2020151519152120202016161e1a1f1e1a1b1d1c161a1a1b1717191719161a1a16191717181715161615131113111413120e1110),
+  (64,0x11141328120e100c0c1108080b0808030b03290808110b0b09091409020b0b0c0c2808080e0b030f0808280e0b090e090208080e0802032627261a25241a1f1a),
+  (64,0x2611110e2427271f1a1d1d161a1a0b1e20152c1a250920202e26271a25242d1a1d1d161627231a201e1e2520212c231a2720202025200325192b2020032a1311),
+  (3,0x2f2f1a)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked206_3_0 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (206, 3, 0)).mpr
+    (E19Case5Ordered.W206.verify 3 0 codes206_3_0 (by decide +kernel))
+
+private def codes116_5_12 : List (Nat × Nat) := [
+  (64,0x1ac641906b1ac6e1b86b1ac6e294642b4642a464190a2288ad294a5294ad294a5288a21f0a2288a22acab28088220ad294a5288a22d4b31ac6b19064240901c4641908d17c5f17c7117c8e23c5f17c67),
+  (29,0x6e818a91f5ff2a60f2708f240a481488294a2220a5288b5180872345f17c6e1ac6b1ac6e)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_5_12 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 5, 12)).mpr
+    (E19Case5Ordered.W116.verify 5 12 codes116_5_12 (by decide +kernel))
+
+private def codes116_6_17 : List (Nat × Nat) := [
+  (44,0x4591648cfe4792144d1f4590c430fe43d164590f4310c478fe3f91e3f90f43d234890c431214551544d1344d2047d1640cfe478fe44d11)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_6_17 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 6, 17)).mpr
+    (E19Case5Ordered.W116.verify 6 17 codes116_6_17 (by decide +kernel))
+
+private def codes26_5_20 : List (Nat × Nat) := [
+  (14,0xf89251a49407c4927d469249280f89c)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked26_5_20 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (26, 5, 20)).mpr
+    (E19Case5Ordered.W026.verify 5 20 codes26_5_20 (by decide +kernel))
+
+private def codes116_5_20 : List (Nat × Nat) := [
+  (5,0xc51ac6b1acc4)
+]
+
+set_option maxRecDepth 18000 in
+set_option maxHeartbeats 18000000 in
+private def checked116_5_20 :=
+  (Classical.choose_spec OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.certificate_spec (116, 5, 20)).mpr
+    (E19Case5Ordered.W116.verify 5 20 codes116_5_20 (by decide +kernel))
+
+private theorem checked : E19Case5GeometryWhole0.H4 := by
+  intro key hk
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hk
+  rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact checked26_3_9
+  · exact checked26_5_9
+  · exact checked206_3_0
+  · exact checked116_5_12
+  · exact checked116_6_17
+  · exact checked26_5_20
+  · exact checked116_5_20
+
+end E19Case5GeometryWhole4
+
+private theorem E19Case5GeometryWhole0.checked : OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.H4 := E19Case5GeometryWhole0.main E19Case5GeometryWhole1.checked E19Case5GeometryWhole2.checked E19Case5GeometryWhole3.checked E19Case5GeometryWhole4.checked
+
+theorem OMA.solution : OMA.R_Erdos19_erdos_19_R1_H1_R1_H3_R1_H2_R1_H1_R1_H1_R1_H4_R1_H4_R1_H4_R1_H2_R1_H2_R1_H3_R1_H3_R1_H3_R1_H3_R1_H2_R1_H2_R1_H4_R1_H3_R1_H4_R1_H4_R1_H3_R1.H4 := E19Case5GeometryWhole0.checked

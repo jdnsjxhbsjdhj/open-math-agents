@@ -8,8 +8,7 @@ theorem OMA.solution : OMA.R_mo_376929_R1.H1 := by
   intro p hp i fi first
   have big : 2 ≤ i := by
     by_contra! h
-    have choices : i = 0 ∨ i = 1 := by omega
-    rcases choices with rfl | rfl <;> have : p = 1 := fi.symm <;> have := hp.two_le <;> omega
+    interval_cases i <;> have : p = 1 := fi.symm <;> have := hp.two_le <;> omega
   obtain ⟨b, hb⟩ : ∃ b, i = b+1 := ⟨i-1, by omega⟩
   have between (n : ℕ) (hn : 1 < n) (hni : n ≤ b) (dv : F n ∣ p) : False := by
     rcases (Nat.dvd_prime hp).mp dv with e | e

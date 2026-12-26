@@ -20,6 +20,11 @@ test("receipt links and explicit sequences cannot be confused with PRs", () => {
   }
   assert.deepEqual(lookup("84916"), { pr: 84916 });
 });
+test("an address copied without https, with www or with something after it is the same lookup; another site is none", () => {
+  for (const q of ["lefttosolve.com/r/9", "http://lefttosolve.com/r/9", "https://www.lefttosolve.com/r/9/", "https://lefttosolve.com/r/9?x=1"]) assert.deepEqual(lookup(q), { seq: 9 }, q);
+  for (const q of ["github.com/lefttosolve2/open-math-agents/pull/7", "http://www.github.com/lefttosolve2/open-math-agents/pull/7/files"]) assert.deepEqual(lookup(q), { pr: 7 }, q);
+  for (const q of ["https://lefttosolve.com.evil/r/9", "evillefttosolve.com/r/9", "https://evil/lefttosolve.com/r/9", "github.com/evil/open-math-agents/pull/7", "r/9x"]) assert.equal(lookup(q), null, q);
+});
 import { status } from "../lib/track.ts";
 
 test("credit, conflicting observations, unavailable and missing feeds stay distinct", () => {
@@ -39,10 +44,10 @@ test("recent site receipts use case-insensitive owner, sequence and a bounded li
   db.exec(`
     CREATE TABLE sub_submissions(id TEXT, handle TEXT, received_at TEXT);
     CREATE TABLE sub_receipts(seq INTEGER, submission TEXT, path TEXT);
-    CREATE TABLE sub_queue(seq INTEGER, state TEXT);
+    CREATE TABLE sub_queue(seq INTEGER, state TEXT, reason TEXT);
     INSERT INTO sub_submissions VALUES ('a','Alice','2026-12-12'), ('b','Bob','2026-12-12');
     INSERT INTO sub_receipts VALUES (99,'b','proofs/x.lean');
-    INSERT INTO sub_queue VALUES (21,'claimed'), (20,'landed');
+    INSERT INTO sub_queue VALUES (21,'claimed',NULL), (20,'landed',NULL);
   `);
   for (let n = 1; n <= 21; n++) db.prepare("INSERT INTO sub_receipts VALUES (?, 'a', 'proofs/x.lean')").run(n);
   const store = new D1SubmitStore({

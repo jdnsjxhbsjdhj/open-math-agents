@@ -1,87 +1,67 @@
 import OMAStatements.S_mo_142334
-import Mathlib.Analysis.Calculus.Deriv.Prod
 import Mathlib.Analysis.Calculus.MeanValue
-import Mathlib.Tactic
+import Mathlib.Analysis.Calculus.Deriv.Prod
 
 open OMA.S_mo_142334
 
-private def annulusExample : AnnulusForm where
-  normal := fun _ => 1
-  mixed := fun _ => 1
-  tangent := fun _ => 2
-  normal_smooth := contDiff_const
-  mixed_smooth := contDiff_const
-  tangent_smooth := contDiff_const
-  normal_periodic := fun _ _ => rfl
-  mixed_periodic := fun _ _ => rfl
-  tangent_periodic := fun _ _ => rfl
-
-private theorem positive_example : IsBMetric annulusExample := by
-  intro r hr t v hv
-  have he : annulusExample.eval (r,t) v = (v.1 + v.2) ^ 2 + v.2 ^ 2 := by
-    simp [annulusExample, AnnulusForm.eval]
-    ring
-  rw [he]
-  by_cases h : v.2 = 0
-  · have h1 : v.1 ≠ 0 := by
-      intro h1
-      exact hv (Prod.ext h1 h)
-    simp [h, sq_pos_of_ne_zero h1]
-  · exact add_pos_of_nonneg_of_pos (sq_nonneg _) (sq_pos_of_ne_zero h)
-
-private theorem horizontal_deriv {r : ℝ} {V : ℝ → Coordinates}
-    (hV : ContDiff ℝ ⊤ V) (hh : Horizontal annulusExample r V) (t : ℝ) :
-    deriv (fun s => (V s).1) t = -deriv (fun s => (V s).2) t := by
-  have h : (fun s => (V s).1) = (fun s => -(V s).2) := by
-    funext s
-    simpa [Horizontal, annulusExample, eq_neg_iff_add_eq_zero] using hh s
-  rw [h]
-  have hd : DifferentiableAt ℝ (fun s => (V s).2) t :=
-    (hV.differentiable (by simp) t).snd
-  exact hd.hasDerivAt.neg.deriv
-
-private theorem closed_example : IsClosed annulusExample := by
-  intro r hr
-  refine ⟨fun _ => rfl, ?_⟩
-  intro U V hU hUp hV hVp hUh hVh t
-  simp only [annulusExample, boundaryBracket, one_mul]
-  rw [horizontal_deriv hU hUh t, horizontal_deriv hV hVh t]
-  ring
-
-private theorem not_exact_example : ¬ IsExact annulusExample := by
-  rintro ⟨u, hu, hperiod, hpos, h, hEq⟩
-  have hzero : (0 : ℝ) ∈ Set.Icc 0 1 := by norm_num
-  let logu : Coordinates → ℝ := fun p => Real.log (u p)
-  have hangular (t : ℝ) : fderiv ℝ logu (0,t) (0,1) = 1 := by
-    have hdiag := hEq 0 hzero t (1,1)
-    have htang := hEq 0 hzero t (0,1)
-    change annulusExample.eval (0,t) (1,1) =
-      ((1 - 2*0) * 1 + fderiv ℝ logu (0,t) (anchor 0 (1,1))) ^ 2 +
-        h.eval (0,t) (anchor 0 (1,1)) at hdiag
-    change annulusExample.eval (0,t) (0,1) =
-      ((1 - 2*0) * 0 + fderiv ℝ logu (0,t) (anchor 0 (0,1))) ^ 2 +
-        h.eval (0,t) (anchor 0 (0,1)) at htang
-    norm_num [AnnulusForm.eval, annulusExample, anchor] at hdiag htang
-    nlinarith only [hdiag, htang]
-  have hderiv (t : ℝ) : HasDerivAt (fun s => logu (0,s)) 1 t := by
-    have hlog : DifferentiableAt ℝ logu (0,t) :=
-      (Real.differentiableAt_log (hpos 0 hzero t).ne').comp (0,t)
-        (hu.differentiable (by simp) (0,t))
-    have hline : HasDerivAt (fun s : ℝ => ((0 : ℝ), s)) (0,1) t :=
-      (hasDerivAt_const t (0 : ℝ)).prodMk (hasDerivAt_id t)
-    have hd : HasDerivAt (fun s => logu (0,s)) (fderiv ℝ logu (0,t) (0,1)) t :=
-      hlog.hasFDerivAt.comp_hasDerivAt t hline
-    simpa only [hangular t] using hd
-  let F : ℝ → ℝ := fun t => logu (0,t) - t
-  have hF (t : ℝ) : HasDerivAt F 0 t := by
-    change HasDerivAt ((fun s : ℝ => logu (0,s)) - (id : ℝ → ℝ)) 0 t
-    simpa only [sub_self] using (hderiv t).sub (hasDerivAt_id t)
-  have he : F 1 = F 0 :=
-    is_const_of_deriv_eq_zero (fun t => (hF t).differentiableAt) (fun t => (hF t).deriv) 1 0
-  have hp : u (0,1) = u (0,0) := by simpa using hperiod 0 0
-  dsimp [F, logu] at he
-  rw [hp] at he
-  linarith
-
 theorem OMA.solution : type_of% @OMA.S_mo_142334.main := by
-  exact ⟨annulusExample, positive_example, closed_example, not_exact_example⟩
+  let g : AnnulusForm :=
+    { normal := fun _ => 1
+      mixed := fun _ => 1
+      tangent := fun _ => 2
+      normal_smooth := contDiff_const
+      mixed_smooth := contDiff_const
+      tangent_smooth := contDiff_const
+      normal_periodic := fun _ _ => rfl
+      mixed_periodic := fun _ _ => rfl
+      tangent_periodic := fun _ _ => rfl }
+  refine ⟨g, ?_, ?_, ?_⟩
+  · intro r hr t v hv
+    rcases v with ⟨a, b⟩
+    change 0 < 1 * a ^ 2 + 2 * 1 * a * b + 2 * b ^ 2
+    have heq : 1 * a ^ 2 + 2 * 1 * a * b + 2 * b ^ 2 = (a + b) ^ 2 + b ^ 2 := by ring
+    rw [heq]
+    by_cases hb : b = 0
+    · subst b
+      have ha : a ≠ 0 := by
+        intro ha
+        subst a
+        exact hv rfl
+      simpa using sq_pos_of_ne_zero ha
+    · exact add_pos_of_nonneg_of_pos (sq_nonneg _) (sq_pos_of_ne_zero hb)
+  · intro r hr
+    refine ⟨fun _ => rfl, ?_⟩
+    intro U V hUs hUp hVs hVp hU hV t
+    have hU' : (fun s => (U s).1) = fun s => -(U s).2 := by
+      funext s
+      have hh := hU s
+      change 1 * (U s).1 + 1 * (U s).2 = 0 at hh
+      linarith
+    have hV' : (fun s => (V s).1) = fun s => -(V s).2 := by
+      funext s
+      have hh := hV s
+      change 1 * (V s).1 + 1 * (V s).2 = 0 at hh
+      linarith
+    change 1 * (boundaryBracket U V t).1 + 1 * (boundaryBracket U V t).2 = 0
+    simp only [boundaryBracket, hU', hV', deriv.fun_neg]
+    ring
+  · rintro ⟨u, hus, hup, hu, h, he⟩
+    have hr : (0 : ℝ) ∈ Set.Icc (0 : ℝ) 1 := ⟨le_rfl, zero_le_one⟩
+    have hF (t : ℝ) : fderiv ℝ (fun p => Real.log (u p)) (0, t) (0, 1) = 1 := by
+      have hp := he 0 hr t (1, 1)
+      have hm := he 0 hr t (-1, 1)
+      simp [AnnulusForm.eval, anchor, g] at hp hm
+      nlinarith only [hp, hm]
+    have hD (t : ℝ) : HasDerivAt (fun s => Real.log (u (0, s))) 1 t := by
+      have hd : DifferentiableAt ℝ (fun p => Real.log (u p)) (0, t) :=
+        (hus.differentiable (by simp) (0, t)).log (ne_of_gt (hu 0 hr t))
+      have hs : HasDerivAt (fun s : ℝ => ((0 : ℝ), s)) (0, 1) t :=
+        (hasDerivAt_const t (0 : ℝ)).prodMk (hasDerivAt_id' t)
+      simpa only [Function.comp_def, hF t] using hd.hasFDerivAt.comp_hasDerivAt t hs
+    have hsub (t : ℝ) : HasDerivAt (fun s => Real.log (u (0, s)) - s) 0 t := by
+      simpa only [sub_self] using (hD t).fun_sub (hasDerivAt_id' t)
+    have heq := is_const_of_deriv_eq_zero (fun t => (hsub t).differentiableAt)
+      (fun t => (hsub t).deriv) 0 1
+    have hp : Real.log (u (0, 1)) = Real.log (u (0, 0)) := by
+      simpa only [zero_add] using congrArg Real.log (hup 0 0)
+    linarith

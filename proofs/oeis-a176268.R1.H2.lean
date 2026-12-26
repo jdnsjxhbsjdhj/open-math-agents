@@ -35,9 +35,5 @@ theorem OMA.solution : OMA.R_oeis_a176268_R1.H2 := by
   intro t ht A hA
   apply (count_higher_prime_powers _ A hA).trans
   apply (Nat.pow_le_pow_iff_left (n := 2) (by decide)).mp
-  calc
-    (2 * (C*t^3).sqrt)^2 = 4 * (C*t^3).sqrt^2 := by ring
-    _ ≤ 4*(C*t^3) := Nat.mul_le_mul_left _ (Nat.sqrt_le' _)
-    _ = (4*C)*t^3 := by ring
-    _ ≤ t*t^3 := Nat.mul_le_mul_right _ ht
-    _ = (t^2)^2 := by ring
+  nlinarith [Nat.mul_le_mul_left 4 (Nat.sqrt_le' (C*t^3)),
+    Nat.mul_le_mul_right (t^3) ht]

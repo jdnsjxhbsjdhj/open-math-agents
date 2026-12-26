@@ -20,26 +20,14 @@ theorem OMA.mo464445_deg_even {V : Type} [DecidableEq V] (A B : Finset (Sym2 V))
     ext x; simp only [Finset.mem_filter, Finset.mem_symmDiff]; tauto
   rw [hf]
   have := OMA.mo464445_card_sd (A.filter (fun e => v ∈ e)) (B.filter (fun e => v ∈ e))
-  have e2 : Even (2 * ((A.filter (fun e => v ∈ e)) ∩ (B.filter (fun e => v ∈ e))).card) :=
-    even_two_mul _
-  constructor
-  · intro h
-    have : Even ((A.filter (fun e => v ∈ e)).card + (B.filter (fun e => v ∈ e)).card) := by
-      rw [← this]; exact h.add e2
-    exact Nat.even_add.mp this
-  · intro h
-    have h' : Even ((A.filter (fun e => v ∈ e)).card + (B.filter (fun e => v ∈ e)).card) :=
-      Nat.even_add.mpr h
-    rw [← this] at h'
-    exact (Nat.even_add.mp h').mpr e2
+  rw [Nat.even_iff, Nat.even_iff, Nat.even_iff]
+  omega
 
 theorem OMA.mo464445_sub {V : Type} [DecidableEq V] {A B C : Finset (Sym2 V)}
     (hA : A ⊆ C) (hB : B ⊆ C) : symmDiff A B ⊆ C := by
   intro x hx
-  rw [Finset.mem_symmDiff] at hx
-  rcases hx with ⟨h, -⟩ | ⟨h, -⟩
-  · exact hA h
-  · exact hB h
+  rcases Finset.mem_symmDiff.mp hx with ⟨h, -⟩ | ⟨h, -⟩
+  exacts [hA h, hB h]
 
 theorem OMA.solution : type_of% @OMA.S_mo_464445.main := by
   intro V _ _ G _

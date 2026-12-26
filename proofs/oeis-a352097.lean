@@ -1,5 +1,15 @@
 import OMAStatements.S_oeis_a352097
 
+/-!
+A352097, the permutation of composites. Statement by @max-otc.
+Adapted from the proof by @alireza-karimi:
+https://github.com/lefttosolve2/open-math-agents/commit/81242b26d913e36b51e43e70d548dbf3c5701ba8
+
+One obstruction suffices for both cases. If all sufficiently large primes synchronize
+with p on the tail, and none of the corresponding semiprimes occurs, a first joint
+occurrence contradicts greedy minimality. Use a prime outside a proposed cover in
+the first case and a prime inside the omitted number in the second.
+-/
 namespace Proof_S_oeis_a352097
 
 open OMA.S_oeis_a352097
@@ -180,13 +190,7 @@ private lemma injective : Function.Injective b := by
   · exact (aux j i hg he.symm).elim
 
 private lemma eventually_gt (B : ℕ) : ∃ N, ∀ n ≥ N, B < b n := by
-  have hf : (b ⁻¹' Set.Iic B).Finite :=
-    (Set.finite_Iic B).preimage injective.injOn
-  obtain ⟨N, hN⟩ := hf.bddAbove
-  refine ⟨N + 1, fun n hn => lt_of_not_ge ?_⟩
-  intro hb
-  have : n ≤ N := hN (show n ∈ b ⁻¹' Set.Iic B from hb)
-  omega
+  exact Filter.eventually_atTop.1 (Filter.tendsto_atTop.1 injective.nat_tendsto_atTop (B + 1))
 
 private def Missing (k : ℕ) : Prop := ∀ n, b n ≠ k
 
@@ -201,16 +205,7 @@ private lemma composite_term (n : ℕ) : Composite (b n) := (invariant n).1
 
 private lemma pow_above {p : ℕ} (hp : p.Prime) (B : ℕ) :
     ∃ e : ℕ, 0 < e ∧ B < p ^ e := by
-  refine ⟨B + 1, by omega, ?_⟩
-  have h : ∀ n : ℕ, n + 1 < p ^ (n + 1) := by
-    intro n
-    induction n with
-    | zero => simpa using hp.one_lt
-    | succ n ih =>
-      rw [pow_succ]
-      have hm := Nat.mul_le_mul_left (p ^ (n + 1)) hp.two_le
-      omega
-  exact (Nat.lt_succ_self B).trans (h B)
+  exact ⟨B+1, Nat.succ_pos _, (Nat.lt_succ_self B).trans (Nat.lt_pow_self hp.one_lt)⟩
 
 private lemma not_dvd_term_of_lt {q n : ℕ} (h : b n < q) : ¬ q ∣ b n :=
   fun hd => (Nat.not_le.mpr h) (Nat.le_of_dvd (b_pos n) hd)
@@ -288,30 +283,38 @@ private lemma first_fresh_form {q n : ℕ} (hq : q.Prime) (hqk : q ∣ b (n + 2)
     (hq.coprime_iff_not_dvd.mpr (hf (n + 1) (by omega))))
   exact ⟨p, hp, le_antisymm hle (Nat.le_of_dvd (b_pos (n + 2)) hd)⟩
 
-/-- A prime absent from a tail could replace a sufficiently large first
-prime divisor by a power that exceeds all terms before the tail. -/
+/-- If the new term introduces a factor q, greediness has already used
+a smaller eligible prime power times a shared factor. -/
+private lemma swap {r q e n N : ℕ} (hr : r.Prime) (hq : q.Prime)
+    (hi : ¬ r ∣ b n) (hj : ¬ r ∣ b (n+1)) (he : 0 < e)
+    (hb : max 1 (bound N) < r^e) (hl : r^e < q)
+    (hf : ¬ q ∣ b n) (hd : q ∣ b (n+2)) :
+    ∃ j ≥ N, r ∣ b j ∧ b j ∣ b n * r^e := by
+  obtain ⟨t, ht, hti, htk⟩ := shared n
+  have htq : t ≠ q := fun h => hf (h ▸ hti)
+  have hle := Nat.le_of_dvd (b_pos (n+2)) (prime_product_dvd ht hq htq htk hd)
+  have hc := term_candidate ht hti (show 1 < r^e by omega)
+    (((hr.coprime_iff_not_dvd.mpr hi).symm.pow_right e).symm)
+    (((hr.coprime_iff_not_dvd.mpr hj).symm.pow_right e).symm)
+  by_cases h : ∃ j < n+2, b j = t*r^e
+  · obtain ⟨j, _, hj⟩ := h
+    refine ⟨j, ?_, by rw [hj]; exact (dvd_pow_self r he.ne').trans (dvd_mul_left _ t),
+      by rw [hj]; exact mul_dvd_mul hti (dvd_refl _)⟩
+    by_contra! hjN
+    have hjb := le_bound hjN
+    have := Nat.le_mul_of_pos_left (r^e) ht.pos
+    omega
+  push Not at h
+  exact False.elim <| (not_le_of_gt (Nat.mul_lt_mul_of_pos_left hl ht.pos)) (hle.trans (greedy h hc))
+
 private lemma recurring {p : ℕ} (hp : p.Prime) (N : ℕ) :
     ∃ n ≥ N, p ∣ b n := by
   by_contra! hn
   obtain ⟨e, he, hlarge⟩ := pow_above hp (max 1 (bound N))
-  have hep : p ∣ p ^ e := by simpa using Nat.pow_dvd_pow p (show 1 ≤ e by omega)
-  obtain ⟨q, n, hqgt, hq, hnN, hqk, hqfresh⟩ := first_fresh (p ^ e) N
-  obtain ⟨t, ht, hti, htk⟩ := shared n
-  have htq : t ≠ q := fun h => hqfresh n (by omega) (h ▸ hti)
-  have hle := Nat.le_of_dvd (b_pos (n + 2)) (prime_product_dvd ht hq htq htk hqk)
-  have hu : Missing (t * p ^ e) := by
-    intro k hk
-    by_cases h : N ≤ k
-    · exact hn k h (hk ▸ hep.trans (dvd_mul_left (p ^ e) t))
-    · have hb := le_bound (show k < N by omega)
-      have hpowle : p ^ e ≤ t * p ^ e :=
-        Nat.le_of_dvd (Nat.mul_pos ht.pos (pow_pos hp.pos e)) (dvd_mul_left _ _)
-      omega
-  have hc := term_candidate ht hti (show 1 < p ^ e by omega)
-    (((hp.coprime_iff_not_dvd.mpr (hn n hnN)).symm.pow_right e).symm)
-    (((hp.coprime_iff_not_dvd.mpr (hn (n + 1) (by omega))).symm.pow_right e).symm)
-  exact (not_le_of_gt (Nat.mul_lt_mul_of_pos_left hqgt ht.pos))
-    (hle.trans (greedy (fun k _ => hu k) hc))
+  obtain ⟨q, n, hl, hq, hN, hd, hf⟩ := first_fresh (p^e) N
+  obtain ⟨j, hj, hjp, _⟩ := swap hp hq (hn n hN) (hn (n+1) (by omega)) he hlarge hl
+    (hf n (by omega)) hd
+  exact hn j hj hjp
 
 private def Covers (m : ℕ) : Prop := ∃ N, ∀ n ≥ N, ¬ Nat.Coprime m (b n)
 
@@ -422,106 +425,18 @@ private lemma coprime_of_large_prime {m q : ℕ} (hm : 0 < m) (hq : q.Prime)
   (hq.coprime_iff_not_dvd.mpr
     (fun hd => (not_le_of_gt h) (Nat.le_of_dvd hm hd))).symm
 
-private lemma outside_pair {m p q N : ℕ} (hm : 0 < m)
-    (hcover : ∀ n ≥ N, ¬ Nat.Coprime m (b n))
-    (hp : p.Prime) (hq : q.Prime) (hmp : m < p) (hmq : m < q)
-    (hqb : bound N < q) :
-    Missing (p * q) ∧ ∃ K, ∀ n ≥ K, (p ∣ b n ↔ q ∣ b n) := by
-  have hc : Nat.Coprime m (p * q) :=
-    (coprime_of_large_prime hm hp hmp).mul_right (coprime_of_large_prime hm hq hmq)
-  have hmiss : Missing (p * q) := by
-    intro n he
-    by_cases hn : N ≤ n
-    · exact hcover n hn (he ▸ hc)
-    · exact not_dvd_term_of_lt ((le_bound (show n < N by omega)).trans_lt hqb)
-        (he ▸ dvd_mul_left q p)
-  exact ⟨hmiss, pair_couples hp hq hmiss
-    (no_disjoint_covers hm (Nat.mul_pos hp.pos hq.pos) hc ⟨N, hcover⟩)⟩
-
-/-- A tail cannot be covered by the prime factors of a fixed positive integer. -/
-private lemma no_cover {m : ℕ} (hm : 0 < m) : ¬ Covers m := by
-  rintro ⟨N, hN⟩
-  obtain ⟨r, hrg, hr⟩ := Nat.exists_infinite_primes (m + 1)
-  obtain ⟨s, hsg, hs⟩ := Nat.exists_infinite_primes (max r (bound N) + 1)
-  obtain ⟨K, hK⟩ := (outside_pair hm hN hr hs (by omega) (by omega) (by omega)).2
-  -- The two outside primes eventually occur together. A large power of
-  -- one paired with a prime factor of m is therefore unused.
-  obtain ⟨e, he, hE⟩ := pow_above hr (max 1 (bound K))
-  have her : r ∣ r ^ e := by simpa using Nat.pow_dvd_pow r (show 1 ≤ e by omega)
-  have hunused : ∀ t, t.Prime → t ∣ m → Missing (t * r ^ e) := by
-    intro t ht htm j hj
-    have htle := Nat.le_of_dvd hm htm
-    by_cases h : K ≤ j
-    · have hrd : r ∣ b j := hj ▸ her.trans (dvd_mul_left _ _)
-      have hsd : s ∣ t * r ^ e := hj ▸ (hK j h).mp hrd
-      rcases hs.dvd_mul.mp hsd with hst | hsr
-      · have := Nat.le_of_dvd ht.pos hst
-        omega
-      · have := Nat.le_of_dvd hr.pos (hs.dvd_of_dvd_pow hsr)
-        omega
-    · have hb := le_bound (show j < K by omega)
-      have hpowle := Nat.le_of_dvd (Nat.mul_pos ht.pos (pow_pos hr.pos e))
-        (dvd_mul_left (r ^ e) t)
-      omega
-  obtain ⟨L, hL⟩ := eventually_gt (m * r ^ e)
-  let M := max L N
-  have hpairs : ∀ n ≥ M, r ∣ b n ∨ r ∣ b (n + 1) := by
-    intro n hn
-    by_contra! h
-    obtain ⟨t, ht, htm, hti⟩ := common_prime (hN n (by dsimp [M] at hn; omega))
-    have hc := term_candidate ht hti (show 1 < r ^ e by omega)
-      (((hr.coprime_iff_not_dvd.mpr h.1).symm.pow_right e).symm)
-      (((hr.coprime_iff_not_dvd.mpr h.2).symm.pow_right e).symm)
-    have hle := greedy (fun j _ => hunused t ht htm j) hc
-    exact (not_le_of_gt (hL (n + 2) (by dsimp [M] at hn; omega)))
-      (hle.trans (Nat.mul_le_mul_right _ (Nat.le_of_dvd hm htm)))
-  have hback : ∀ n ≥ M, r ∣ b (n + 2) → r ∣ b n := by
-    intro n hn hd
-    exact (hpairs n hn).resolve_right
-      (no_common_prime hr (adjacent (n + 1)).symm hd)
-  obtain ⟨q, hqg, hq⟩ := Nat.exists_infinite_primes
-    (max r (max (bound N) (bound (M + 2))) + 1)
-  obtain ⟨hmiss, J, hJ⟩ :=
-    outside_pair hm hN hr hq (by omega) (by omega) (by omega)
-  obtain ⟨j, hj, hjr⟩ := recurring hr J
-  exact no_first_join hr hq (by omega) (by omega) hmiss hback
-    ⟨j, hjr, (hJ j hj).mp hjr⟩
-
-private lemma missing_implies_multiple {m : ℕ} (hm : 0 < m) (hmiss : Missing m) :
-    ∃ N, ∀ n ≥ N, ¬ Nat.Coprime m (b n) → m ∣ b n :=
-  (missing_dichotomy hm hmiss).resolve_left (no_cover hm)
-
-private lemma composite_surjectivity {m : ℕ} (hm : Composite m) :
-    ∃ n, b n = m := by
-  by_contra! hmiss
-  have hmpos : 0 < m := by have := hm.1; omega
-  obtain ⟨N, hN⟩ := missing_implies_multiple hmpos hmiss
-  obtain ⟨p, hp, hpm⟩ := Nat.exists_prime_and_dvd (ne_of_gt hm.1)
-  have hplt := prime_lt_composite hp hm hpm
-  have pairs : ∀ q, q.Prime → m < q → bound N < q →
-      Missing (p * q) ∧ ∃ K, ∀ n ≥ K, (p ∣ b n ↔ q ∣ b n) := by
-    intro q hq hqm hqb
-    have hmiss' : Missing (p * q) := by
-      intro n hn
-      by_cases h : N ≤ n
-      · have hpd : p ∣ b n := hn ▸ dvd_mul_right p q
-        have hd := hN n h (fun hc => no_common_prime hp hc hpm hpd)
-        have hmp : m ∣ p :=
-          (coprime_of_large_prime hmpos hq hqm).dvd_of_dvd_mul_right (hn ▸ hd)
-        rcases (Nat.dvd_prime hp).mp hmp with he | he
-        · exact (ne_of_gt hm.1) he
-        · omega
-      · exact not_dvd_term_of_lt ((le_bound (show n < N by omega)).trans_lt hqb)
-          (hn ▸ dvd_mul_left q p)
-    exact ⟨hmiss', pair_couples hp hq hmiss'
-      (no_cover (Nat.mul_pos hp.pos hq.pos))⟩
-  obtain ⟨r, hrg, hr⟩ := Nat.exists_infinite_primes (max m (bound N) + 1)
-  obtain ⟨U, hU⟩ := (pairs r hr (by omega) (by omega)).2
+/-- A fixed prime cannot share its eventual pattern with every sufficiently large prime
+while all corresponding semiprimes are missing. The thresholds may depend on q. -/
+private lemma no_synchronization {p B : ℕ} (hp : p.Prime) (hpB : p ≤ B)
+    (pairs : ∀ q : ℕ, q.Prime → B < q →
+      Missing (p * q) ∧ ∃ K, ∀ n ≥ K, (p ∣ b n ↔ q ∣ b n)) : False := by
+  obtain ⟨r, hrg, hr⟩ := Nat.exists_infinite_primes (B + 1)
+  obtain ⟨U, hU⟩ := (pairs r hr (by omega)).2
   obtain ⟨e, he, hE⟩ := pow_above hr (max 1 (bound U))
   have her : r ∣ r ^ e := by simpa using Nat.pow_dvd_pow r (show 1 ≤ e by omega)
   obtain ⟨s, hsg, hs⟩ := Nat.exists_infinite_primes
-    (max (r ^ e) (max m (bound N)) + 1)
-  obtain ⟨V, hV⟩ := (pairs s hs (by omega) (by omega)).2
+    (max (r ^ e) B + 1)
+  obtain ⟨V, hV⟩ := (pairs s hs (by omega)).2
   let W := max U V
   -- A shared prime t provides a smaller candidate with the power of r
   -- if a multiple of p occurs two places after a term without p.
@@ -533,36 +448,58 @@ private lemma composite_surjectivity {m : ℕ} (hm : Composite m) :
     have hpj := no_common_prime hp (adjacent (n + 1)).symm hpk
     have hri : ¬ r ∣ b n := fun hd => hpi ((hU n hnU).mpr hd)
     have hrj : ¬ r ∣ b (n + 1) := fun hd => hpj ((hU (n + 1) (by omega)).mpr hd)
-    obtain ⟨t, ht, hti, htk⟩ := shared n
-    have hmiss'' : Missing (t * r ^ e) := by
-      intro j hj
-      by_cases h : U ≤ j
-      · have hrj' : r ∣ b j := hj ▸ her.trans (dvd_mul_left _ _)
-        have hpj' : p ∣ t * r ^ e := hj ▸ (hU j h).mpr hrj'
-        rcases hp.dvd_mul.mp hpj' with hpt | hpr
-        · exact hpi (hpt.trans hti)
-        · have heq := (hr.dvd_iff_eq hp.ne_one).mp (hp.dvd_of_dvd_pow hpr)
-          omega
-      · have hb := le_bound (show j < U by omega)
-        have hpowle := Nat.le_of_dvd (Nat.mul_pos ht.pos (pow_pos hr.pos e))
-          (dvd_mul_left (r ^ e) t)
-        omega
-    have htsk : t * s ∣ b (n + 2) := by
-      have hsk := (hV (n + 2) (by omega)).mp hpk
-      have hts : t ≠ s := fun h => hpi ((hV n hnV).mpr (h ▸ hti))
-      exact prime_product_dvd ht hs hts htk hsk
-    have hel := term_candidate ht hti (show 1 < r ^ e by omega)
-      (((hr.coprime_iff_not_dvd.mpr hri).symm.pow_right e).symm)
-      (((hr.coprime_iff_not_dvd.mpr hrj).symm.pow_right e).symm)
-    have hle := (Nat.le_of_dvd (b_pos (n + 2)) htsk).trans
-      (greedy (fun j _ => hmiss'' j) hel)
-    exact (not_le_of_gt (Nat.mul_lt_mul_of_pos_left (show r ^ e < s by omega) ht.pos)) hle
+    obtain ⟨j, hj, hjr, hd⟩ := swap hr hs hri hrj he hE (by omega)
+      (fun h => hpi ((hV n hnV).mpr h)) ((hV (n+2) (by omega)).mp hpk)
+    have hpr := (hp.dvd_mul.mp (((hU j hj).mpr hjr).trans hd)).resolve_left hpi
+    have := (hr.dvd_iff_eq hp.ne_one).mp (hp.dvd_of_dvd_pow hpr)
+    omega
   obtain ⟨q, hqg, hq⟩ := Nat.exists_infinite_primes
-    (max m (max (bound N) (bound (W + 2))) + 1)
-  obtain ⟨hmiss', J, hJ⟩ := pairs q hq (by omega) (by omega)
+    (max B (bound (W + 2)) + 1)
+  obtain ⟨hmiss', J, hJ⟩ := pairs q hq (by omega)
   obtain ⟨j, hj, hjp⟩ := recurring hp J
   exact no_first_join hp hq (by omega) (by omega) hmiss' hback
     ⟨j, hjp, (hJ j hj).mp hjp⟩
+
+private lemma no_cover {m : ℕ} (hm : 0 < m) : ¬ Covers m := by
+  rintro ⟨N, hN⟩
+  obtain ⟨p, hpM, hp⟩ := Nat.exists_infinite_primes (m+1)
+  apply no_synchronization (B := max p (bound N)) hp (le_max_left _ _)
+  intro q hq hqB
+  have hc : Nat.Coprime m (p * q) :=
+    (coprime_of_large_prime hm hp (by omega)).mul_right (coprime_of_large_prime hm hq (by omega))
+  have hu : Missing (p * q) := by
+    intro n he
+    by_cases hn : N ≤ n
+    · exact hN n hn (he ▸ hc)
+    · exact not_dvd_term_of_lt ((le_bound (show n < N by omega)).trans_lt (by omega))
+        (he ▸ dvd_mul_left q p)
+  exact ⟨hu, pair_couples hp hq hu
+    (no_disjoint_covers hm (Nat.mul_pos hp.pos hq.pos) hc ⟨N, hN⟩)⟩
+
+private lemma composite_surjectivity {m : ℕ} (hm : Composite m) :
+    ∃ n, b n = m := by
+  by_contra! hmiss
+  have hmpos : 0 < m := by have := hm.1; omega
+  obtain ⟨N, hN⟩ := (missing_dichotomy hmpos hmiss).resolve_left (no_cover hmpos)
+  obtain ⟨p, hp, hpm⟩ := Nat.exists_prime_and_dvd (ne_of_gt hm.1)
+  have hplt := prime_lt_composite hp hm hpm
+  apply no_synchronization (B := max m (bound N)) hp (by omega)
+  intro q hq hqb
+  have hqm : m < q := by omega
+  have hmiss' : Missing (p * q) := by
+    intro n hn
+    by_cases h : N ≤ n
+    · have hpd : p ∣ b n := hn ▸ dvd_mul_right p q
+      have hd := hN n h (fun hc => no_common_prime hp hc hpm hpd)
+      have hmp : m ∣ p :=
+        (coprime_of_large_prime hmpos hq hqm).dvd_of_dvd_mul_right (hn ▸ hd)
+      rcases (Nat.dvd_prime hp).mp hmp with he | he
+      · exact (ne_of_gt hm.1) he
+      · omega
+    · exact not_dvd_term_of_lt ((le_bound (show n < N by omega)).trans_lt (by omega))
+        (hn ▸ dvd_mul_left q p)
+  exact ⟨hmiss', pair_couples hp hq hmiss'
+    (no_cover (Nat.mul_pos hp.pos hq.pos))⟩
 
 lemma bijective_on : Set.BijOn a (Set.Ici 1) {m : ℕ | 1 < m ∧ ¬ m.Prime} := by
   refine ⟨?_, ?_, ?_⟩

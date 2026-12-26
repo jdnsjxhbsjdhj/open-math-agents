@@ -23,9 +23,7 @@ private lemma recurrence (n : ℕ) :
 private lemma cat_pos (n : ℕ) : 0 < catalan n := by
   have h := Nat.centralBinom_pos n
   rw [← succ_mul_catalan_eq_centralBinom n] at h
-  apply Nat.pos_of_ne_zero
-  intro hz
-  simp [hz] at h
+  exact Nat.pos_of_mul_pos_left h
 
 private lemma cat_strict : StrictMono (fun n : ℕ => catalan (n + 1)) := by
   apply strictMono_nat_of_lt_succ
@@ -48,15 +46,8 @@ private lemma mem_used {x : ℕ} (n : ℕ) : x ∈ used n ↔ ∃ j < n, a j = x
   | zero => simp [used]
   | succ n ih =>
     change (x = a n ∨ x ∈ used n) ↔ _
-    rw [ih]
-    constructor
-    · rintro (rfl | ⟨j, hj, hx⟩)
-      · exact ⟨n, Nat.lt_succ_self n, rfl⟩
-      · exact ⟨j, by omega, hx⟩
-    · rintro ⟨j, hj, hx⟩
-      rcases Nat.lt_succ_iff_lt_or_eq.mp hj with h | rfl
-      · exact Or.inr ⟨j, h, hx⟩
-      · exact Or.inl hx.symm
+    simp only [ih,Nat.lt_succ_iff_lt_or_eq,or_and_right,exists_or]
+    simp [or_comm,eq_comm]
 
 private lemma choice_mem (n : ℕ) : a n ∈ candidates n (used n) := by
   induction n using Nat.strong_induction_on with
@@ -72,35 +63,30 @@ private lemma choice_mem (n : ℕ) : a n ∈ candidates n (used n) := by
 private lemma choices_injective : Function.Injective a :=
   .of_lt_imp_ne fun i j hij h => (choice_mem j).2.2 ((mem_used j).mpr ⟨i, hij, h⟩)
 
-private lemma coverage (m : ℕ) : m + 1 ∈ Set.range a := by
-  let idx (k : ℕ) := 6 * (m + 1) * k + (6 * m + 3)
-  have hmono : StrictMono idx := by
-    apply strictMono_nat_of_lt_succ
-    intro k
-    exact Nat.add_lt_add_right
-      (Nat.mul_lt_mul_of_pos_left (Nat.lt_succ_self k) (by omega : 0 < 6 * (m + 1))) _
-  have hd (k : ℕ) : m + 1 ∣ catalan (idx k + 1) := by
-    have hidx : 6 * (m + 1) ∣ (idx k + 1) + 2 := ⟨k + 1, by dsimp [idx]; ring⟩
-    exact (Nat.mul_dvd_mul_iff_left (by decide : 0 < 6)).mp
-      (dvd_trans hidx (denominator_dvd (idx k + 1)))
-  by_contra absent
-  apply Set.infinite_range_of_injective (choices_injective.comp hmono.injective)
-  apply (Set.finite_Iic (m + 1)).subset
-  rintro _ ⟨k, rfl⟩
-  apply Nat.sInf_le
-  refine ⟨Nat.succ_pos m, hd k, ?_⟩
-  intro hu
-  obtain ⟨j, _, hj⟩ := (mem_used _).mp hu
-  exact absent ⟨j, hj⟩
-
-theorem result : Function.Injective a ∧ Set.range a = {m | 0 < m} := by
-  refine ⟨choices_injective, Set.ext fun m => ⟨?_, ?_⟩⟩
-  · rintro ⟨j, rfl⟩
-    exact (choice_mem j).1
-  · cases m
-    · simp
-    · exact fun _ => coverage _
-
 end A309200Proof
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a309200.main := A309200Proof.result
+open A309200Proof OMA.S_oeis_a309200 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a309200.main := by
+  refine ⟨choices_injective,Set.ext fun m => ⟨?_,?_⟩⟩
+  · rintro ⟨j,rfl⟩
+    exact (choice_mem j).1
+  intro (hm : 0 < m)
+  let f := fun k : ℕ => 6*m*(k+1)-3
+  have inc : StrictMono f := by
+    intro x y h
+    unfold f
+    have := Nat.mul_le_mul_left (6*m) (show x+1+1 ≤ y+1 by omega)
+    rw [Nat.mul_succ] at this
+    have := Nat.mul_le_mul_left (6*m) (show 1 ≤ x+1 by omega)
+    omega
+  by_contra no
+  apply Set.infinite_range_of_injective (choices_injective.comp inc.injective)
+  apply (Set.finite_Iic m).subset
+  rintro _ ⟨k,rfl⟩
+  apply Nat.sInf_le
+  refine ⟨hm,?_,fun h => ?_⟩
+  · apply (Nat.mul_dvd_mul_iff_left (by decide : 0 < 6)).mp
+    apply dvd_trans _ (denominator_dvd _)
+    exact ⟨k+1,by unfold f; have := Nat.mul_le_mul_left (6*m) (show 1 ≤ k+1 by omega); omega⟩
+  · obtain ⟨j,_,hj⟩ := (mem_used _).mp h
+    exact no ⟨j,hj⟩

@@ -31,33 +31,31 @@ theorem OMA.solution : OMA.R_oeis_a076614_R1_H1_R2.H1 := by
   intro k e m d q a hd hq _ha hak he hEq
   let s := Finset.Ico m (m + d)
   let p := Nat.nth Nat.Prime
-  have hprefix : S k m ≡ S (k + e) m [MOD q ^ a] :=
+  have hpref : S k m ≡ S (k + e) m [MOD q ^ a] :=
     Nat.ModEq.sum (fun i _ => prime_power_shift (Nat.prime_nth_prime i) hq hak he)
-  have split : S k m + (∑ i ∈ s, p i ^ k) = S k (m + d) :=
+  have hs : S k m + (∑ i ∈ s, p i ^ k) = S k (m + d) :=
     Finset.sum_range_add_sum_Ico _ (by omega)
-  have htail : (∑ i ∈ s, p i ^ k) ≡ 0 [MOD q ^ a] := by
-    apply hprefix.add_left_cancel
-    rw [split, hEq, Nat.add_zero]
-  refine ⟨Nat.modEq_zero_iff_dvd.mp htail, ?_⟩
+  have ht : (∑ i ∈ s, p i ^ k) ≡ 0 [MOD q ^ a] := by
+    apply hpref.add_left_cancel
+    rw [hs, hEq, Nat.add_zero]
+  refine ⟨Nat.modEq_zero_iff_dvd.mp ht, ?_⟩
   intro hk
-  let units := s.filter fun i => p i ≠ q
-  let exception := s.filter fun i => p i = q
-  have hcount : (∑ i ∈ s, p i ^ k) ≡ units.card [MOD q ^ a] := by
-    have hterms (i : ℕ) : p i ^ k ≡ (if p i ≠ q then 1 else 0) [MOD q ^ a] := by
+  let u := s.filter fun i => p i ≠ q
+  have hc : (∑ i ∈ s, p i ^ k) ≡ u.card [MOD q ^ a] := by
+    have h (i : ℕ) : p i ^ k ≡ (if p i ≠ q then 1 else 0) [MOD q ^ a] := by
       split_ifs with h
       · exact unit_power (Nat.prime_nth_prime i) hq h hk
       · rw [not_ne_iff.mp h]
         exact Nat.modEq_zero_iff_dvd.mpr (Nat.pow_dvd_pow q hak)
-    simpa only [units, Finset.sum_boole, Nat.cast_id] using
-      (Nat.ModEq.sum (s := s) fun i _ => hterms i)
-  have hdiv := Nat.modEq_zero_iff_dvd.mp (hcount.symm.trans htail)
-  have hcard : exception.card ≤ 1 := by
-    apply Finset.card_le_one.mpr
-    intro i hi j hj
-    exact Nat.nth_injective Nat.infinite_setOfPred_prime
-      ((Finset.mem_filter.mp hi).2.trans (Finset.mem_filter.mp hj).2.symm)
-  have hsum : exception.card + units.card = d := by
-    simpa [exception, units, s] using s.card_filter_add_card_filter_not (fun i => p i = q)
-  have hu : units.card = d ∨ units.card = d - 1 := by omega
-  exact ⟨hu.elim (fun h => Or.inl (h ▸ hdiv)) (fun h => Or.inr (h ▸ hdiv)),
-    (Nat.le_of_dvd (by omega : 0 < units.card) hdiv).trans (by omega)⟩
+    simpa only [u, Finset.sum_boole, Nat.cast_id] using
+      (Nat.ModEq.sum (s := s) fun i _ => h i)
+  have hdv := Nat.modEq_zero_iff_dvd.mp (hc.symm.trans ht)
+  have hexc : (s.filter fun i => p i = q).card ≤ 1 :=
+    Finset.card_le_one.mpr fun i hi j hj =>
+      Nat.nth_injective Nat.infinite_setOfPred_prime
+        ((Finset.mem_filter.mp hi).2.trans (Finset.mem_filter.mp hj).2.symm)
+  have hsum : (s.filter fun i => p i = q).card + u.card = d := by
+    simpa [u, s] using s.card_filter_add_card_filter_not (fun i => p i = q)
+  have hu : u.card = d ∨ u.card = d - 1 := by omega
+  exact ⟨hu.elim (fun h => Or.inl (h ▸ hdv)) (fun h => Or.inr (h ▸ hdv)),
+    (Nat.le_of_dvd (by omega : 0 < u.card) hdv).trans (by omega)⟩

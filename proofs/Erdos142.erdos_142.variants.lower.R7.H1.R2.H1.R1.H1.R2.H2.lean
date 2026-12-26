@@ -13,7 +13,6 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R7_H1_R2_H1_R1_H1
   have hr : 0 < r := inv_pos.mpr hb0
   let D : ℝ := max 2 (4 * B * (2 : ℝ) ^ b)
   have hDtwo : 2 ≤ D := le_max_left _ _
-  have hD0 : 0 ≤ D := by linarith
   have hDcost : 4 * B * (2 : ℝ) ^ b ≤ D := le_max_right _ _
   let K := B + D ^ b * D / 4
   have hK : 0 ≤ K := by dsimp [K]; positivity
@@ -42,15 +41,12 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R7_H1_R2_H1_R1_H1
       simpa only [mul_rpow (by norm_num : (0 : ℝ) ≤ 2) hu, huPow] using
         (rpow_le_rpow (by positivity : 0 ≤ (m : ℝ) + 1) hcap hb0.le)
     refine ⟨m, ?_⟩
-    calc
-      B * ((m : ℝ) + 1) ^ b ≤ B * ((2 : ℝ) ^ b * x) := mul_le_mul_of_nonneg_left hp hB.le
-      _ ≤ u * x / 4 := by
-        nlinarith only [mul_le_mul_of_nonneg_right (hDcost.trans hlarge) hx]
-      _ ≤ K - u * x / 4 + (m : ℝ) * x := by
-        nlinarith only [hK, mul_le_mul_of_nonneg_right hhalf hx]
+    nlinarith [mul_le_mul_of_nonneg_left hp hB.le,
+      mul_le_mul_of_nonneg_right (hDcost.trans hlarge) hx,
+      mul_le_mul_of_nonneg_right hhalf hx, hK]
   · have huD : u ≤ D := le_of_not_ge hlarge
     have hxD : x ≤ D ^ b := huPow ▸ rpow_le_rpow hu huD hb0.le
-    have hprod : u * x ≤ D * D ^ b := mul_le_mul huD hxD hx hD0
+    have hprod : u * x ≤ D * D ^ b := mul_le_mul huD hxD hx (by linarith)
     refine ⟨0, ?_⟩
     simp only [Nat.cast_zero, zero_add, one_rpow, mul_one, zero_mul, add_zero]
     dsimp [K]

@@ -1,8 +1,8 @@
 import OMAStatements.S_oeis_a127710
 
-namespace OMA.S_oeis_a127710
+open OMA.S_oeis_a127710 Matrix Finset
 
-open Matrix Finset
+namespace P
 
 
 
@@ -12,8 +12,7 @@ def pat (N : ℕ) : Matrix (Fin (N + 1)) (Fin (N + 1)) ℤ :=
 
 lemma pat_lower (N : ℕ) : (pat N).IsLowerTriangular := by
   intro i j hij
-  have h : i < j := OrderDual.toDual_lt_toDual.mp hij
-  have h' : (i : ℕ) < j := h
+  have h : (i : ℕ) < j := OrderDual.toDual_lt_toDual.mp hij
   simp only [pat]
   rw [if_neg]
   omega
@@ -23,7 +22,7 @@ lemma pat_det (N : ℕ) : (pat N).det = 1 := by
   apply Finset.prod_eq_one
   intro i _
   simp only [pat]
-  rw [if_pos ⟨le_rfl, by omega⟩]
+  rw [if_pos (by omega)]
 
 lemma tri_eq (N : ℕ) :
     tri N = diagonal (fun n : Fin (N + 1) => 1 / ((n : ℚ) + 1)) * (pat N).map (Int.castRingHom ℚ) := by
@@ -37,12 +36,11 @@ noncomputable def B (N : ℕ) : Matrix (Fin (N + 1)) (Fin (N + 1)) ℚ :=
   ((pat N)⁻¹).map (Int.castRingHom ℚ) * diagonal (fun k : Fin (N + 1) => (k : ℚ) + 1)
 
 lemma tri_mul_B (N : ℕ) : tri N * B N = 1 := by
-  have hu : IsUnit (pat N).det := by rw [pat_det]; exact isUnit_one
+  have hu : IsUnit (pat N).det := by simp [pat_det]
   have hP : (pat N).map (Int.castRingHom ℚ) * ((pat N)⁻¹).map (Int.castRingHom ℚ) = 1 := by
     rw [← Matrix.map_mul, mul_nonsing_inv _ hu, Matrix.map_one _ (map_zero _) (map_one _)]
   rw [tri_eq, B, Matrix.mul_assoc, ← Matrix.mul_assoc ((pat N).map _), hP, Matrix.one_mul,
-    diagonal_mul_diagonal]
-  rw [← diagonal_one]
+    diagonal_mul_diagonal, ← diagonal_one]
   congr 1
   funext n
   have : (n : ℚ) + 1 ≠ 0 := by positivity
@@ -56,18 +54,18 @@ lemma B_apply (N : ℕ) (n k : Fin (N + 1)) :
   push_cast
   rfl
 
-theorem integral (N : ℕ) (n k : Fin (N + 1)) : ∃ z : ℤ, (tri N)⁻¹ n k = z :=
+lemma integral (N : ℕ) (n k : Fin (N + 1)) : ∃ z : ℤ, (tri N)⁻¹ n k = z :=
   ⟨(pat N)⁻¹ n k * ((k : ℤ) + 1), by rw [inv_eq, B_apply]⟩
 
 lemma ruler_odd (t : ℕ) : ruler (2 * t + 1) = 1 := by
   unfold ruler
-  rw [padicValNat.mul (by norm_num) (by omega), padicValNat.self (by norm_num),
+  rw [padicValNat.mul (by omega) (by omega), padicValNat.self (by omega),
     padicValNat.eq_zero_of_not_dvd (by omega)]
 
 lemma ruler_double (m : ℕ) (hm : 0 < m) : ruler (2 * m) = ruler m + 1 := by
   unfold ruler
-  rw [padicValNat.mul (by norm_num) (by omega), padicValNat.self (by norm_num),
-    padicValNat.mul (by norm_num) (by omega), padicValNat.self (by norm_num)]
+  rw [padicValNat.mul (by omega) (by omega), padicValNat.self (by omega),
+    padicValNat.mul (by omega) (by omega), padicValNat.self (by omega)]
   omega
 
 lemma key (n : ℕ) : ∑ k ∈ Icc ((n + 1) / 2) n, ruler (k + 1) = n + 1 := by
@@ -78,22 +76,18 @@ lemma key (n : ℕ) : ∑ k ∈ Icc ((n + 1) / 2) n, ruler (k + 1) = n + 1 := by
   | succ n ih =>
     rcases Nat.even_or_odd' n with ⟨t, rfl | rfl⟩
     · -- n = 2t
-      rw [show (2 * t + 1 + 1) / 2 = t + 1 by omega]
+      rw [show (2 * t + 1 + 1) / 2 = t + 1 by omega, sum_Icc_succ_top (by omega)]
       rw [show (2 * t + 1) / 2 = t by omega] at ih
-      rw [show 2 * t + 1 = 2 * t + 1 from rfl, sum_Icc_succ_top (by omega)]
       rw [← add_sum_Ioc_eq_sum_Icc (by omega), ← Finset.Icc_add_one_left_eq_Ioc] at ih
       have h2 : ruler (2 * t + 1 + 1) = ruler (t + 1) + 1 := by
-        rw [show 2 * t + 1 + 1 = 2 * (t + 1) by ring]
-        exact ruler_double (t + 1) (by omega)
+        rw [show 2 * t + 1 + 1 = 2 * (t + 1) by omega]; exact ruler_double (t + 1) (by omega)
       rw [h2]
       omega
     · -- n = 2t+1
-      rw [show (2 * t + 1 + 1 + 1) / 2 = t + 1 by omega]
       rw [show (2 * t + 1 + 1) / 2 = t + 1 by omega] at ih
-      rw [sum_Icc_succ_top (by omega), ih]
+      rw [show (2 * t + 1 + 1 + 1) / 2 = t + 1 by omega, sum_Icc_succ_top (by omega), ih]
       have h1 : ruler (2 * t + 1 + 1 + 1) = 1 := by
-        rw [show 2 * t + 1 + 1 + 1 = 2 * (t + 1) + 1 by ring]
-        exact ruler_odd (t + 1)
+        rw [show 2 * t + 1 + 1 + 1 = 2 * (t + 1) + 1 by omega]; exact ruler_odd (t + 1)
       rw [h1]
 
 lemma tri_mulVec (N : ℕ) :
@@ -112,14 +106,13 @@ lemma tri_mulVec (N : ℕ) :
     have := n.isLt
     omega
   rw [hfilter, ← mul_sum]
-  have hk := key (n : ℕ)
   have hk' : ∑ k ∈ Icc (((n : ℕ) + 1) / 2) (n : ℕ), ((ruler (k + 1) : ℕ) : ℚ) = (n : ℚ) + 1 := by
-    exact_mod_cast hk
+    exact_mod_cast key (n : ℕ)
   rw [hk']
   have : (n : ℚ) + 1 ≠ 0 := by positivity
   field_simp
 
-theorem row_sums (N : ℕ) (n : Fin (N + 1)) :
+lemma row_sums (N : ℕ) (n : Fin (N + 1)) :
     ∑ k, (tri N)⁻¹ n k = ((ruler ((n : ℕ) + 1) : ℕ) : ℚ) := by
   have hBA : B N * tri N = 1 := mul_eq_one_comm.mp (tri_mul_B N)
   have h : (tri N)⁻¹ *ᵥ (fun _ => (1 : ℚ)) = fun k : Fin (N + 1) => ((ruler ((k : ℕ) + 1) : ℕ) : ℚ) := by
@@ -127,12 +120,7 @@ theorem row_sums (N : ℕ) (n : Fin (N + 1)) :
   have := congrFun h n
   simpa [mulVec, dotProduct] using this
 
-/-- Barry's two conjectures, for every truncation of the triangle. -/
-theorem conjecture : ∀ N : ℕ, (∀ n k : Fin (N + 1), ∃ z : ℤ, (tri N)⁻¹ n k = z) ∧
-    (∀ n : Fin (N + 1), ∑ k, (tri N)⁻¹ n k = ((ruler ((n : ℕ) + 1) : ℕ) : ℚ)) :=
-  fun N => ⟨integral N, row_sums N⟩
-
-end OMA.S_oeis_a127710
+end P
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a127710.main :=
-  OMA.S_oeis_a127710.conjecture
+  fun N => ⟨P.integral N, P.row_sums N⟩

@@ -364,6 +364,24 @@ another receipt took those bytes at that path meanwhile (then the earlier landin
 once the cause is understood: if it still stops the runner it is claimed alone again after two lapses, and quarantined
 after two more.
 
+## A file its author withdraws
+
+`ACCOUNT_WITHDRAW` "1" since 25 Dec 2026 (with `ACCOUNT_WORK`); "0": no button, and the address answers 404. On /account/work the signed-in author of a file still `queued`, claimed by
+nobody, can take it out of the queue: `POST /api/account/withdraw`, one conditional update (`WITHDRAW_SQL`, lib/withdraw.ts, which asks what the purge asks, `PURGE_ELIG`). It
+ends as `rejected` with a reason that starts with "withdrawn by its author" and the date, and no credit; `/r/<seq>` also says
+`"withdrawn": true`. The receipt is not touched, the path is free at once (its rows of `sub_taken` and `sub_prereq` go in the same transaction), the next earliest receipt moves up, and the file can be sent again under a new receipt.
+
+It is refused for a file that is claimed, accepted, landed, decided or quarantined; that was accepted once and requeued; that any claim
+ever held, even one that gave it back (a push whose answer was lost may have put it on main, and its next claim credits it); and for a statement or reduction that is not on main while another file in the queue needs it.
+
+The queue knows people by GitHub name, which can change hands. So GitHub is asked whether the account, by its permanent number, held the name after the
+file came, and whether the key that signed the file is on the account's list now. Any doubt refuses: a file signed with a key since removed stays.
+
+The public counts show `withdrawn` apart from `rejected` once `migrations/submissions/0022_sub_queue_withdrawn.sql` is applied;
+until then they are among `rejected`, and nothing fails. A withdrawn file is no refusal: anything that counts `state = 'rejected'` for a rate must leave
+these reasons out, as the refusal feed (lib/livefeed.ts), the hours of the work page (lib/work.ts), the accept shadow's figures (lib/acceptshadow.ts), the
+waste rate (`isWaste`) and tools/reject_causes.py do. Undo of the index: `tools/0022_sub_queue_withdrawn_rollback.sql`.
+
 ## The site's own lane (claims back to back while the queue is long)
 
 The batch loop claims from the site once per pass in each of its six shards (`tools/batch_pr.sh` `site_pass`), after

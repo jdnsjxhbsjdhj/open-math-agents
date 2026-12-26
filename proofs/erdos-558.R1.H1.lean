@@ -7,8 +7,8 @@ theorem OMA.solution : OMA.R_erdos_558_R1.H1 := by
   unfold OMA.R_erdos_558_R1.H1
   intro k s t hk hs ht
   have hex : ∃ m, Forces k s t m := by
-    obtain ⟨a, ha⟩ : ∃ a, a = k * s := ⟨_, rfl⟩
-    obtain ⟨b, hb⟩ : ∃ b, b = (t - 1) * (k * 2 ^ a) + 1 := ⟨_, rfl⟩
+    let a := k * s
+    let b := (t - 1) * (k * 2 ^ a) + 1
     refine ⟨a + b, ?_⟩
     intro c
     let A : Finset (Fin (a + b)) := Finset.univ.map (Fin.castAddEmb b)
@@ -22,17 +22,16 @@ theorem OMA.solution : OMA.R_erdos_558_R1.H1 := by
       obtain ⟨i, rfl⟩ := hxA
       obtain ⟨j, hj⟩ := hxB
       have h1 := congrArg Fin.val hj
-      have h2 := i.isLt
       simp at h1
       omega
     haveI : Nonempty (Fin k) := ⟨⟨0, hk⟩⟩
     have hcol : ∀ v ∈ B, ∃ p : Fin k × Finset (Fin (a + b)),
         p.2 ⊆ A ∧ p.2.card = s ∧ ∀ u ∈ p.2, c s(u, v) = p.1 := by
       intro v _
-      have hne : (Finset.univ : Finset (Fin k)).Nonempty := Finset.univ_nonempty
       obtain ⟨i, -, hi⟩ := Finset.exists_le_card_fiber_of_mul_le_card_of_maps_to
         (s := A) (t := Finset.univ) (f := fun u => c s(u, v)) (n := s)
-        (by intro x _; exact Finset.mem_univ _) hne (by simp [hA, ha])
+        (by intro x _; exact Finset.mem_univ _) Finset.univ_nonempty
+        (by simp [hA, a])
       obtain ⟨S, hS, hSc⟩ := Finset.exists_subset_card_eq hi
       exact ⟨(i, S), fun u hu => (Finset.mem_filter.mp (hS hu)).1, hSc,
         fun u hu => (Finset.mem_filter.mp (hS hu)).2⟩
@@ -45,7 +44,10 @@ theorem OMA.solution : OMA.R_erdos_558_R1.H1 := by
       (by
         intro v hv
         exact Finset.mem_product.mpr ⟨Finset.mem_univ _, Finset.mem_powerset.mpr (hg v hv).1⟩)
-      (by rw [hTcard, hB, hb]; exact Nat.lt_succ_of_le (Nat.le_of_eq (Nat.mul_comm _ _)))
+      (by
+        rw [hTcard, hB]
+        dsimp [b]
+        simpa [Nat.mul_comm] using Nat.lt_succ_self ((t - 1) * (k * 2 ^ a)))
     obtain ⟨T, hT, hTc⟩ := Finset.exists_subset_card_eq
       (show t ≤ (B.filter fun x => g x = p).card by omega)
     obtain ⟨v0, hv0⟩ : T.Nonempty := Finset.card_pos.mp (by omega)
@@ -60,5 +62,4 @@ theorem OMA.solution : OMA.R_erdos_558_R1.H1 := by
       have h3 := (hg v hv'.1).2.2
       rw [hv'.2] at h3
       exact h3 u hu
-  have hmem := Nat.sInf_mem hex
-  exact hmem
+  exact Nat.sInf_mem hex

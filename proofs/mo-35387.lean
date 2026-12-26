@@ -14,9 +14,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_35387.main := by
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl fun t _ => ?_
   refine Fintype.sum_equiv (Equiv.addLeft t) _ _ fun lag => ?_
-  change stdAddChar (-(lag * k)) * (signal (t + lag) a * star (signal t b)) =
-    (stdAddChar (-((t + lag) * k)) * signal (t + lag) a) *
-      (star (signal t b) * stdAddChar (t * k))
-  have phase : -(lag * k) = -((t + lag) * k) + t * k := by ring
-  rw [phase, AddChar.map_add_eq_mul]
-  ac_rfl
+  dsimp
+  rw [show -(lag * k) = -((t + lag) * k) + t * k by ring, AddChar.map_add_eq_mul]
+  ring

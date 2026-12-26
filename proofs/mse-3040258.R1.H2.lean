@@ -6,7 +6,6 @@ real variables through its indicator in the first variable. -/
 
 theorem OMA.solution : OMA.R_mse_3040258_R1.H2 := by
   classical
-  show Cardinal.mk ℝ < Cardinal.mk (ℝ → ℝ → ℝ)
   calc Cardinal.mk ℝ < 2 ^ Cardinal.mk ℝ := Cardinal.cantor _
     _ = Cardinal.mk (Set ℝ) := Cardinal.mk_set.symm
     _ ≤ Cardinal.mk (ℝ → ℝ → ℝ) := by

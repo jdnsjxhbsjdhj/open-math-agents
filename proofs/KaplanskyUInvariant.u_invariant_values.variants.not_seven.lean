@@ -1,5 +1,11 @@
 import FormalConjectures.Paper.KaplanskyUInvariant
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/a9d43f3c4508fc0ba564b18dc12dba7e2f2249ba/proofs/KaplanskyUInvariant.u_invariant_values.variants.not_seven.lean (via LTS Wiki)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/a9d43f3c4508fc0ba564b18dc12dba7e2f2249ba/proofs/KaplanskyUInvariant.u_invariant_values.variants.not_five.lean (via LTS Wiki)
+-- The orthogonal-basis argument adapts the dimension-five proof credited to @kintonc,
+-- which attributes its basis and determinant construction to Hayashi.
+-- Original proof by @Dugongue. The shortened proof uses the same Pfister forms and Witt cancellation.
+
 /-!
 # Proof that the u-invariant of a field is never 7
 
@@ -360,294 +366,87 @@ end WittCancel
 end OMA_KaplanskyNotSeven
 
 set_option maxHeartbeats 600000 in
-open QuadraticMap QuadraticForm OMA_KaplanskyNotSeven in
+open QuadraticMap QuadraticForm OMA_KaplanskyNotSeven LinearMap.BilinForm LinearMap Module Matrix Fin in
 theorem OMA.solution : type_of% @KaplanskyUInvariant.u_invariant_values.variants.not_seven := by
   rintro ⟨F, _, _, hmax, hub⟩
   have : Invertible (2 : F) := invertibleOfNonzero (NeZero.ne (2 : F))
   -- Every 8-dimensional diagonal form is isotropic
-  have h8_iso : ∀ w : Fin 8 → F, ∃ z : Fin 8 → F, z ≠ 0 ∧ weightedSumSquares F w z = 0 := by
-    intro w
-    by_contra h
-    push Not at h
-    have h8_mem : 8 ∈ anisotropicDims F :=
-      mem_anisotropicDims_iff.mpr ⟨weightedSumSquares F w,
-        fun x hx => by_contra fun hx0 => h x hx0 hx⟩
-    have := hub h8_mem
+  have h8_iso (w : Fin 8 → F) : ∃ z : Fin 8 → F, z ≠ 0 ∧ weightedSumSquares F w z = 0 := by
+    apply (not_anisotropic_iff_exists _).mp
+    intro h
+    have := hub (mem_anisotropicDims_iff.mpr ⟨weightedSumSquares F w, h⟩)
     omega
-  -- Step 1: Diagonalize an anisotropic 7-dimensional quadratic form
+  -- Diagonalize in an orthogonal basis. As in the dimension-five proof,
+  -- choose a new first vector representing minus the determinant up to a square.
   obtain ⟨Q, hQ⟩ := mem_anisotropicDims_iff.mp hmax
-  obtain ⟨w, ⟨e⟩⟩ := Q.equivalent_weightedSumSquares
-  have hQ0 : (weightedSumSquares F w).Anisotropic := by
-    intro v hv
-    have h0 : Q (e.symm v) = 0 := by
-      rw [← e.map_app (e.symm v)]
-      simpa using hv
-    simpa using hQ _ h0
-  have hm : Module.finrank F (Fin 7 → F) = 7 := by simp
-  generalize Module.finrank F (Fin 7 → F) = m at w hQ0 hm
-  subst hm
-  have hw : ∀ i : Fin 7, w i ≠ 0 := by
-    intro i hi
-    have h0 : weightedSumSquares F w (Pi.single i (1 : F)) = 0 := by
-      simp [weightedSumSquares_apply, Pi.single_apply, hi]
-    exact (one_ne_zero : (1 : F) ≠ 0) (by simpa using congr_fun (hQ0 _ h0) i)
-  set d : F := ∏ i : Fin 7, w i
-  have hd : d ≠ 0 := Finset.prod_ne_zero_iff.mpr fun i _ => hw i
-  -- Step 2: Find v₀ with weightedSumSquares F w v₀ = -d
-  let w₈ : Fin 8 → F := ![w 0, w 1, w 2, w 3, w 4, w 5, w 6, d]
-  obtain ⟨z, hz_ne, hz_eq⟩ := h8_iso w₈
-  have hz_sum : ∑ i : Fin 7, w i * z i.castSucc ^ 2 + d * z 7 ^ 2 = 0 := by
-    have hw₈ : ∀ i : Fin 7, w₈ i.castSucc = w i := fun i => by fin_cases i <;> rfl
-    have hw₈_7 : w₈ (Fin.last 7) = d := rfl
-    have hlast : z (Fin.last 7) = z 7 := rfl
-    rw [weightedSumSquares_apply, Fin.sum_univ_castSucc] at hz_eq
-    simp only [smul_eq_mul] at hz_eq
-    rw [hw₈_7, hlast] at hz_eq
-    have hsum7 : ∑ i : Fin 7, w₈ i.castSucc * (z i.castSucc * z i.castSucc) =
-        ∑ i : Fin 7, w i * z i.castSucc ^ 2 :=
-      Finset.sum_congr rfl fun i _ => by rw [hw₈]; ring
-    rw [hsum7] at hz_eq
-    linear_combination hz_eq
-  have hz7 : z 7 ≠ 0 := by
-    intro hz7_0
-    have hz'_eq : weightedSumSquares F w (fun i : Fin 7 => z i.castSucc) = 0 := by
-      simp only [weightedSumSquares_apply, smul_eq_mul]
-      have hsum7' : ∑ x : Fin 7, w x * (z x.castSucc * z x.castSucc) =
-          ∑ i : Fin 7, w i * z i.castSucc ^ 2 :=
-        Finset.sum_congr rfl fun i _ => by ring
-      rw [hsum7']
-      rw [hz7_0] at hz_sum
-      linear_combination hz_sum
-    have hz'_0 := hQ0 _ hz'_eq
-    apply hz_ne
-    funext i
-    fin_cases i
-    · exact congr_fun hz'_0 0
-    · exact congr_fun hz'_0 1
-    · exact congr_fun hz'_0 2
-    · exact congr_fun hz'_0 3
-    · exact congr_fun hz'_0 4
-    · exact congr_fun hz'_0 5
-    · exact congr_fun hz'_0 6
-    · exact hz7_0
-  let v₀ : Fin 7 → F := fun i => z i.castSucc / z 7
-  have hv₀ : weightedSumSquares F w v₀ = -d := by
-    simp only [weightedSumSquares_apply, smul_eq_mul, v₀]
-    have hmul : (∑ i : Fin 7, w i * (z i.castSucc / z 7 * (z i.castSucc / z 7))) * z 7 ^ 2 =
-        ∑ i : Fin 7, w i * z i.castSucc ^ 2 := by
-      rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      field_simp [hz7]
-    have hnum : ∑ i : Fin 7, w i * z i.castSucc ^ 2 = (-d) * z 7 ^ 2 := by
-      linear_combination hz_sum
-    exact mul_right_cancel₀ (pow_ne_zero 2 hz7) (hmul.trans hnum)
-  -- Step 3: Split off the orthogonal complement W of v₀ and compute det
-  let φ : (Fin 7 → F) →ₗ[F] F :=
-    { toFun := fun x => ∑ i : Fin 7, w i * v₀ i * x i
-      map_add' := fun x y => by simp only [Pi.add_apply, mul_add, Finset.sum_add_distrib]
-      map_smul' := fun a x => by
-        simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
-        refine Finset.sum_congr rfl fun i _ => by ring }
-  have hφv₀ : φ v₀ = -d := by
-    have : φ v₀ = weightedSumSquares F w v₀ := by
-      simp only [φ, LinearMap.coe_mk, AddHom.coe_mk, weightedSumSquares_apply, smul_eq_mul]
-      refine Finset.sum_congr rfl fun i _ => by ring
-    rw [this, hv₀]
-  have hφ_surj : Function.Surjective φ := by
-    intro c
-    refine ⟨(c / (-d)) • v₀, ?_⟩
-    rw [map_smul, smul_eq_mul, hφv₀, div_mul_cancel₀ _ (neg_ne_zero.mpr hd)]
-  let W : Submodule F (Fin 7 → F) := LinearMap.ker φ
-  have hW_rank : Module.finrank F W = 6 := by
-    have h := LinearMap.finrank_range_add_finrank_ker φ
-    have hr : LinearMap.range φ = ⊤ := LinearMap.range_eq_top.mpr hφ_surj
-    rw [hr, finrank_top, Module.finrank_self] at h
-    have h7 : Module.finrank F (Fin 7 → F) = 7 := by simp
-    rw [h7] at h
-    change 1 + Module.finrank F W = 7 at h
-    omega
-  have hQ_orth : ∀ t : F, ∀ y ∈ W,
-      weightedSumSquares F w (t • v₀ + y) = (-d) * t ^ 2 + weightedSumSquares F w y := by
-    intro t y hy
-    have hcross : ∑ i : Fin 7, w i * v₀ i * y i = 0 := LinearMap.mem_ker.mp hy
-    have hsum : weightedSumSquares F w (t • v₀ + y) =
-        t ^ 2 * weightedSumSquares F w v₀ +
-        2 * t * (∑ i : Fin 7, w i * v₀ i * y i) +
-        weightedSumSquares F w y := by
-      simp only [weightedSumSquares_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul,
-        Finset.mul_sum]
-      rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun i _ => by ring
-    rw [hsum, hv₀, hcross]; ring
-  let Q_W : QuadraticForm F W := (weightedSumSquares F w).comp W.subtype
-  obtain ⟨p, ⟨eW⟩⟩ := Q_W.equivalent_weightedSumSquares
-  generalize Module.finrank F W = mW at p eW hW_rank
-  subst hW_rank
-  let E : (Fin 7 → F) →ₗ[F] (Fin 7 → F) :=
-    { toFun := fun x => (x 0) • v₀ + W.subtype (eW.symm (fun j : Fin 6 => x j.succ))
-      map_add' := fun x y => by
-        simp only [Pi.add_apply, add_smul]
-        have : (fun j : Fin 6 => x j.succ + y j.succ) =
-            (fun j : Fin 6 => x j.succ) + (fun j : Fin 6 => y j.succ) := rfl
-        rw [this, map_add, map_add]; abel
-      map_smul' := fun a x => by
-        simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, smul_add, smul_smul]
-        have : (fun j : Fin 6 => a * x j.succ) = a • (fun j : Fin 6 => x j.succ) := rfl
-        rw [this, map_smul, map_smul] }
-  let w₂ : Fin 7 → F := ![-d, p 0, p 1, p 2, p 3, p 4, p 5]
-  have hQE : ∀ x : Fin 7 → F, weightedSumSquares F w (E x) = weightedSumSquares F w₂ x := by
-    intro x
-    have hmem : W.subtype (eW.symm (fun j : Fin 6 => x j.succ)) ∈ W :=
-      (eW.symm (fun j : Fin 6 => x j.succ)).2
-    have h1 := hQ_orth (x 0) _ hmem
-    have h2 : weightedSumSquares F w (W.subtype (eW.symm (fun j : Fin 6 => x j.succ))) =
-        weightedSumSquares F p (fun j : Fin 6 => x j.succ) := by
-      change Q_W (eW.symm (fun j : Fin 6 => x j.succ)) = _
-      exact eW.symm.map_app _
-    have hw2_0 : w₂ 0 = -d := rfl
-    have hw2_succ : ∀ j : Fin 6, w₂ j.succ = p j := fun j => by fin_cases j <;> rfl
-    rw [show E x = (x 0) • v₀ + W.subtype (eW.symm (fun j : Fin 6 => x j.succ)) from rfl, h1, h2]
-    simp only [weightedSumSquares_apply, Fin.sum_univ_succ, smul_eq_mul, hw2_0, hw2_succ]
-    ring
-  have hE_inj : Function.Injective E := by
-    rw [injective_iff_map_eq_zero]
-    intro x hx
-    have h0 : weightedSumSquares F w (E x) = 0 := by rw [hx, map_zero]
-    rw [hQE x] at h0
-    have hmem : W.subtype (eW.symm (fun j : Fin 6 => x j.succ)) ∈ W :=
-      (eW.symm (fun j : Fin 6 => x j.succ)).2
-    have hφx : φ (E x) = (-d) * x 0 := by
-      change φ ((x 0) • v₀ + W.subtype (eW.symm (fun j : Fin 6 => x j.succ))) = _
-      rw [map_add, map_smul, smul_eq_mul, hφv₀, LinearMap.mem_ker.mp hmem, add_zero]
-      ring
-    rw [hx, map_zero] at hφx
-    have hx0 : x 0 = 0 := (mul_eq_zero.mp hφx.symm).resolve_left (neg_ne_zero.mpr hd)
-    have hwy : W.subtype (eW.symm (fun j : Fin 6 => x j.succ)) = 0 := by
-      have : E x = (x 0) • v₀ + W.subtype (eW.symm (fun j : Fin 6 => x j.succ)) := rfl
-      rw [hx0, zero_smul, zero_add] at this
-      exact this.symm.trans hx
-    have heW0 : eW.symm (fun j : Fin 6 => x j.succ) = 0 := Subtype.ext hwy
-    have hxrest : (fun j : Fin 6 => x j.succ) = 0 := by
-      have := congrArg eW heW0
-      simpa using this
-    funext i
-    refine Fin.cases hx0 (fun j => congr_fun hxrest j) i
-  have hE_bij : Function.Bijective E :=
-    ⟨hE_inj, LinearMap.injective_iff_surjective.mp hE_inj⟩
-  let eE : (Fin 7 → F) ≃ₗ[F] (Fin 7 → F) := LinearEquiv.ofBijective E hE_bij
-  let M : Matrix (Fin 7) (Fin 7) F := LinearMap.toMatrix' E
-  have hc₀ : M.det ≠ 0 := by
-    have hM_mul : M * LinearMap.toMatrix' (eE.symm : (Fin 7 → F) →ₗ[F] (Fin 7 → F)) = 1 := by
-      rw [← LinearMap.toMatrix'_mul]
-      have hcomp : E.comp (eE.symm : (Fin 7 → F) →ₗ[F] (Fin 7 → F)) = LinearMap.id :=
-        LinearMap.ext fun x => eE.apply_symm_apply x
-      rw [show E * (eE.symm : (Fin 7 → F) →ₗ[F] (Fin 7 → F)) = LinearMap.id from hcomp,
-        LinearMap.toMatrix'_id]
-    have hdet_mul := congrArg Matrix.det hM_mul
-    rw [Matrix.det_mul, Matrix.det_one] at hdet_mul
-    exact left_ne_zero_of_mul_eq_one hdet_mul
-  have hgram : M.transpose * Matrix.diagonal w * M = Matrix.diagonal w₂ := by
-    have hpol : ∀ x y : Fin 7 → F,
-        ∑ k : Fin 7, w k * E x k * E y k = ∑ k : Fin 7, w₂ k * x k * y k := by
-      intro x y
-      have hxy := hQE (x + y)
-      have hx := hQE x
-      have hy := hQE y
-      have hdiff : weightedSumSquares F w (E (x + y)) -
-          weightedSumSquares F w (E x) - weightedSumSquares F w (E y) =
-          weightedSumSquares F w₂ (x + y) - weightedSumSquares F w₂ x -
-          weightedSumSquares F w₂ y := by rw [hxy, hx, hy]
-      have hL : weightedSumSquares F w (E (x + y)) -
-          weightedSumSquares F w (E x) - weightedSumSquares F w (E y) =
-          2 * ∑ k : Fin 7, w k * E x k * E y k := by
-        rw [map_add]
-        simp only [weightedSumSquares_apply, Pi.add_apply, smul_eq_mul, Finset.mul_sum]
-        rw [← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
-        refine Finset.sum_congr rfl fun k _ => by ring
-      have hR : weightedSumSquares F w₂ (x + y) -
-          weightedSumSquares F w₂ x - weightedSumSquares F w₂ y =
-          2 * ∑ k : Fin 7, w₂ k * x k * y k := by
-        simp only [weightedSumSquares_apply, Pi.add_apply, smul_eq_mul, Finset.mul_sum]
-        rw [← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
-        refine Finset.sum_congr rfl fun k _ => by ring
-      rw [hL, hR] at hdiff
-      exact mul_left_cancel₀ (NeZero.ne (2 : F)) hdiff
-    ext i j
-    have hij := hpol (Pi.single i (1 : F)) (Pi.single j (1 : F))
-    have hM_col : ∀ a k : Fin 7, E (Pi.single a (1 : F)) k = M k a := by
-      intro a k
-      simp [M, LinearMap.toMatrix'_apply]
-    simp only [Matrix.mul_apply, Matrix.transpose_apply, Matrix.diagonal_apply]
-    have hL' : (∑ x : Fin 7, (∑ x_1 : Fin 7, M x_1 i *
-        (if x_1 = x then w x_1 else 0)) * M x j) =
-        ∑ k : Fin 7, w k * E (Pi.single i (1 : F)) k * E (Pi.single j (1 : F)) k := by
-      refine Finset.sum_congr rfl fun k _ => ?_
-      rw [Finset.sum_eq_single k (fun a _ ha => by simp [ha]) (fun hk => absurd (Finset.mem_univ k) hk)]
-      simp only [ite_true, hM_col i k, hM_col j k]; ring
-    have hR' : (if i = j then w₂ i else 0) =
-        ∑ k : Fin 7, w₂ k * (Pi.single i (1 : F) : Fin 7 → F) k *
-          (Pi.single j (1 : F) : Fin 7 → F) k := by
-      rw [Finset.sum_eq_single i]
-      · by_cases h : i = j <;> simp [h]
-      · intro k _ hk; simp [Pi.single_apply, hk]
-      · intro hi; exact absurd (Finset.mem_univ i) hi
-    rw [hL', hR', hij]
-  have hdet_gram := congrArg Matrix.det hgram
-  rw [Matrix.det_mul, Matrix.det_mul, Matrix.det_transpose, Matrix.det_diagonal,
-    Matrix.det_diagonal] at hdet_gram
-  have hprod_w : (∏ i : Fin 7, w i) = d := rfl
-  have hprod_w2 : (∏ i : Fin 7, w₂ i) = (-d) * (p 0 * p 1 * p 2 * p 3 * p 4 * p 5) := by
-    simp [Fin.prod_univ_seven, w₂, mul_assoc]
-  rw [hprod_w, hprod_w2] at hdet_gram
-  set c₀ := M.det
-  have hp_sq : p 0 * p 1 * p 2 * p 3 * p 4 * p 5 = -(c₀ ^ 2) := by
-    have h1 : d * (p 0 * p 1 * p 2 * p 3 * p 4 * p 5) = d * (-(c₀ ^ 2)) := by
-      linear_combination hdet_gram
-    exact mul_left_cancel₀ hd h1
-  -- Step 4: Rescale to anisotropic ⟨1, b₀, b₁, b₂, b₃, b₄, b₅⟩ with b₀...b₅ = -t²
-  let b : Fin 6 → F := fun i => p i / (-d)
-  set t : F := c₀ / d ^ 3
-  have ht : t ≠ 0 := div_ne_zero hc₀ (pow_ne_zero 3 hd)
+  let B := associated (R := F) Q
+  have hsymm := QuadraticForm.associated_isSymm F Q
+  have hdet_u (u : Basis (Fin 7) F _) (hu : B.IsOrthoᵢ u) : (toMatrix u B).det = ∏ i, Q (u i) := by
+    rw [← det_diagonal]; congr 1; ext i j; rcases eq_or_ne i j with rfl | h
+    · simp [B, associated_eq_self_apply]
+    · simp [hu h, h]
+  have hrep (u : Basis (Fin 7) F _) (hu : B.IsOrthoᵢ u) y :=
+    DFunLike.congr_fun (Q.basisRepr_eq_of_iIsOrtho u hu) y
+  have hne (u : Basis (Fin 7) F _) i : Q (u i) ≠ 0 := fun h => u.ne_zero i (hQ _ h)
+  obtain ⟨r, hr⟩ := finrank_fin_fun F ▸ exists_orthogonal_basis hsymm
+  set d := ∏ i : Fin 7, Q (r i)
+  have hd : d ≠ 0 := Finset.prod_ne_zero_iff.mpr fun i _ => hne r i
+  obtain ⟨z, hz, hQz⟩ := h8_iso (cons d (Q ∘ r))
+  set x₀ := r.equivFun.symm (tail z)
+  have hQx : Q x₀ = -(d * (z 0 * z 0)) := (hrep r hr _).trans <| by
+    rw [weightedSumSquares_apply, sum_univ_succ] at hQz
+    simpa [weightedSumSquares_apply, tail] using eq_neg_of_add_eq_zero_right hQz
+  have hz0 : z 0 ≠ 0 := fun h0 => hz <| funext <| Fin.cases h0 <| congr_fun <|
+    r.equivFun.symm.map_eq_zero_iff.mp <| hQ x₀ (by simp [hQx, h0])
+  have hx₀ : B x₀ x₀ ≠ 0 := by rw [associated_eq_self_apply, hQx]; simp [hd, hz0]
+  have hW : finrank F (ker (B x₀)) = 6 := by
+    have h := Dual.finrank_ker_add_one_of_ne_zero (f := B x₀) (fun h => hx₀ (by simp [h]))
+    simpa using h
+  obtain ⟨c', hc'⟩ := hW ▸ exists_orthogonal_basis (hsymm.domRestrict _)
+  let c : Basis (Fin 7) F _ := Basis.mkFinCons x₀ c'
+    (fun a x hx h => by simpa [mem_ker.mp hx, hx₀] using congrArg (B x₀) h)
+    (fun x => ⟨-B x₀ x / B x₀ x₀, by simp [div_mul_cancel₀ _ hx₀]⟩)
+  have hc : B.IsOrthoᵢ c := by
+    rw [Basis.coe_mkFinCons]; intro i j
+    cases i using Fin.cases <;> cases j using Fin.cases <;> intro h
+    · exact (h rfl).elim
+    · exact (c' _).2
+    · exact hsymm.isRefl _ _ (c' _).2
+    · exact hc' (ne_of_apply_ne _ h)
+  -- Changing basis multiplies the determinant by a square. The remaining
+  -- six coefficients therefore have product equal to the negative of a square.
+  have hdet := congrArg det (toMatrix_mul_basis_toMatrix r c B)
+  rw [det_mul, det_mul, det_transpose, hdet_u r hr, hdet_u c hc] at hdet
+  conv_rhs at hdet => rw [prod_univ_seven, show c 0 = x₀ by simp [c], hQx]
+  set q := fun i => Q (c i)
+  have hn i : q i ≠ 0 := hne c i
+  set δ := (r.toMatrix c).det / z 0
+  have hp : q 1 * q 2 * q 3 * q 4 * q 5 * q 6 = -(δ ^ 2) := by
+    dsimp [δ]
+    field_simp [hz0]
+    exact mul_left_cancel₀ hd (by linear_combination hdet)
+  let b : Fin 6 → F := fun i => q i.succ / q 0
+  have hb_ne (i : Fin 6) : b i ≠ 0 := div_ne_zero (hn _) (hn _)
+  set t := δ / q 0 ^ 3
   have hb_prod : b 0 * b 1 * b 2 * b 3 * b 4 * b 5 = -(t ^ 2) := by
-    simp only [b, t]
-    have h6 : (-d) ^ 6 = d ^ 6 := by ring
-    calc p 0 / (-d) * (p 1 / (-d)) * (p 2 / (-d)) * (p 3 / (-d)) * (p 4 / (-d)) * (p 5 / (-d))
-        = (p 0 * p 1 * p 2 * p 3 * p 4 * p 5) / (-d) ^ 6 := by ring
-      _ = -(c₀ ^ 2) / d ^ 6 := by rw [hp_sq, h6]
-      _ = -((c₀ / d ^ 3) ^ 2) := by ring
-  have hb_ne : ∀ i : Fin 6, b i ≠ 0 := by
-    intro i hi
-    have h0 : b 0 * b 1 * b 2 * b 3 * b 4 * b 5 = 0 := by
-      fin_cases i
-      · change b 0 = 0 at hi; simp [hi]
-      · change b 1 = 0 at hi; simp [hi]
-      · change b 2 = 0 at hi; simp [hi]
-      · change b 3 = 0 at hi; simp [hi]
-      · change b 4 = 0 at hi; simp [hi]
-      · change b 5 = 0 at hi; simp [hi]
-    rw [hb_prod] at h0
-    exact neg_ne_zero.mpr (pow_ne_zero 2 ht) h0
+    change q 1 / q 0 * (q 2 / q 0) * (q 3 / q 0) * (q 4 / q 0) * (q 5 / q 0) *
+      (q 6 / q 0) = -((δ / q 0 ^ 3) ^ 2)
+    field_simp [hn]
+    linear_combination hp
+  have ht : t ≠ 0 := fun h => by simp [h, hb_ne] at hb_prod
   let γ : QuadraticForm F (Fin 6 → F) := weightedSumSquares F b
-  have h1γ_aniso : ∀ (x₀ : F) (y : Fin 6 → F), x₀ ^ 2 + γ y = 0 → x₀ = 0 ∧ y = 0 := by
-    intro x₀ y hxy
-    let x : Fin 7 → F := Fin.cons x₀ y
-    have hQx : weightedSumSquares F w (E x) = 0 := by
-      rw [hQE x]
-      have hrew : weightedSumSquares F w₂ x = (-d) * (x₀ ^ 2 + γ y) := by
-        have hw2_0 : w₂ 0 = -d := rfl
-        have hw2_succ : ∀ j : Fin 6, w₂ j.succ = p j := fun j => by fin_cases j <;> rfl
-        rw [weightedSumSquares_apply, Fin.sum_univ_succ, weightedSumSquares_apply]
-        simp only [smul_eq_mul, hw2_0, hw2_succ, x, b, Fin.cons_zero, Fin.cons_succ]
-        rw [mul_add, Finset.mul_sum]
-        congr 1
-        · ring
-        · refine Finset.sum_congr rfl fun j _ => ?_
-          field_simp [neg_ne_zero.mpr hd]
-      rw [hrew, hxy, mul_zero]
-    have hx0 : x = 0 := hE_inj ((hQ0 _ hQx).trans (map_zero E).symm)
-    refine ⟨by simpa [x] using congr_fun hx0 0, ?_⟩
-    funext j
-    simpa [x] using congr_fun hx0 j.succ
+  have h1γ_aniso (a : F) (y : Fin 6 → F) (hxy : a ^ 2 + γ y = 0) : a = 0 ∧ y = 0 := by
+    have hγ : q 0 * γ y = ∑ i : Fin 6, q i.succ * (y i * y i) := by
+      simp only [γ, weightedSumSquares_apply, b, smul_eq_mul, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      field_simp [hn]
+    have h := c.equivFun.symm.map_eq_zero_iff.mp <| hQ _ <| (hrep c hc (cons a y)).trans <| by
+      rw [weightedSumSquares_apply, sum_univ_succ]
+      simp only [cons_zero, cons_succ, smul_eq_mul]
+      change q 0 * (a * a) + (∑ i : Fin 6, q i.succ * (y i * y i)) = 0
+      rw [← hγ]
+      linear_combination q 0 * hxy
+    exact ⟨by simpa using congr_fun h 0, funext fun i => by simpa using congr_fun h i.succ⟩
   -- Step 5: Decompose ⟨1, -1⟩ ⊥ γ ≅ ⟨1, -1⟩ ⊥ γ' via two 2-fold Pfister forms
   set s : F := b 0 * b 1 * b 2
   have hs : s ≠ 0 := mul_ne_zero (mul_ne_zero (hb_ne 0) (hb_ne 1)) (hb_ne 2)

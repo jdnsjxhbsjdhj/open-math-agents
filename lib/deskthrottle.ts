@@ -65,6 +65,22 @@ export async function readCapped(req: { body: ReadableStream<Uint8Array> | null 
   return new TextDecoder("utf-8", { fatal: false }).decode(all).replace(/\uFFFD$/, "");
 }
 
+/**
+ * The body of `req` as JSON, reading at most `maxBytes` bytes (readCapped); null when there is none, it is not JSON, or
+ * it does not fit. A route that checks a token or a signature reads the body before it knows the caller, so its read is
+ * bounded here instead of taking a body of any size into memory first. Typed as `req.json()` is, so a route that
+ * reads a few fields of the answer keeps the shape it declares itself.
+ */
+export async function jsonCapped<T = any>(req: { body: ReadableStream<Uint8Array> | null }, maxBytes: number): Promise<T | null> {
+  const text = await readCapped(req, maxBytes).catch(() => "");
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
 /** The Workers Rate Limiting binding of each kind (cloudflare.config.ts: simple.limit = BIO_LIMITS[kind].max, period 60). */
 export const BIO_RL_BINDINGS: Record<keyof typeof BIO_LIMITS, string> = {
   next: "BIO_RL_NEXT",

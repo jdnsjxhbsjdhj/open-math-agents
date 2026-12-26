@@ -129,35 +129,39 @@ lemma order4 {S : Finset (EuclideanSpace ℝ (Fin 2))}
     rw [e1]
     exact mul_pos (pow_pos (by linarith) 2) hw
 
+def good (T : Finset (EuclideanSpace ℝ (Fin 2))) (q₀ q₁ q₂ q₃ : EuclideanSpace ℝ (Fin 2))
+    (lam₁ lam₂ : ℝ) : Prop :=
+  T = {q₀, q₁, q₂, q₃} ∧
+  0 < lam₁ ∧ lam₁ < lam₂ ∧ lam₂ < 1 ∧
+  AffineMap.lineMap q₀ q₃ lam₁ = q₁ ∧
+  AffineMap.lineMap q₀ q₃ lam₂ = q₂ ∧
+  0 < (q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2 ∧
+  (∀ z : EuclideanSpace ℝ (Fin 2),
+    ((q₁ 0 - z 0) ^ 2 + (q₁ 1 - z 1) ^ 2 =
+      (1 - lam₁) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
+      lam₁ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
+      lam₁ * (1 - lam₁) * ((q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2)) ∧
+    ((q₂ 0 - z 0) ^ 2 + (q₂ 1 - z 1) ^ 2 =
+      (1 - lam₂) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
+      lam₂ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
+      lam₂ * (1 - lam₂) * ((q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2)) ∧
+    (lam₂ * (1 - lam₂) *
+      ((1 - lam₁) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
+      lam₁ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
+      ((q₁ 0 - z 0) ^ 2 + (q₁ 1 - z 1) ^ 2)) =
+      lam₁ * (1 - lam₁) *
+      ((1 - lam₂) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
+      lam₂ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
+      ((q₂ 0 - z 0) ^ 2 + (q₂ 1 - z 1) ^ 2))))
+
 lemma one {S : Finset (EuclideanSpace ℝ (Fin 2))} {L : AffineSubspace ℝ (EuclideanSpace ℝ (Fin 2))}
     (hL : L ∈ linesWithPointsFor 4 (S : Set (EuclideanSpace ℝ (Fin 2)))) :
     ∃ q₀ q₁ q₂ q₃ : EuclideanSpace ℝ (Fin 2), ∃ lam₁ lam₂ : ℝ,
-    S.filter (fun p => p ∈ L) = {q₀, q₁, q₂, q₃} ∧
-    0 < lam₁ ∧ lam₁ < lam₂ ∧ lam₂ < 1 ∧
-    AffineMap.lineMap (q₀) (q₃) (lam₁) = q₁ ∧
-    AffineMap.lineMap (q₀) (q₃) (lam₂) = q₂ ∧
-    0 < (q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2 ∧
-    (∀ z : EuclideanSpace ℝ (Fin 2),
-    ((q₁ 0 - z 0) ^ 2 + (q₁ 1 - z 1) ^ 2 =
-    (1 - lam₁) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₁ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    lam₁ * (1 - lam₁) * ((q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2)) ∧
-    ((q₂ 0 - z 0) ^ 2 + (q₂ 1 - z 1) ^ 2 =
-    (1 - lam₂) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₂ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    lam₂ * (1 - lam₂) * ((q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2)) ∧
-    (lam₂ * (1 - lam₂) *
-    ((1 - lam₁) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₁ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    ((q₁ 0 - z 0) ^ 2 + (q₁ 1 - z 1) ^ 2)) =
-    lam₁ * (1 - lam₁) *
-    ((1 - lam₂) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₂ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    ((q₂ 0 - z 0) ^ 2 + (q₂ 1 - z 1) ^ 2)))) := by
+    good (S.filter (fun p => p ∈ L)) q₀ q₁ q₂ q₃ lam₁ lam₂ := by
   obtain ⟨q₀, q₁, q₂, q₃, lam₁, lam₂, hF, h1, h2, h3, e1, e2, hpos⟩ := order4 hL
-  refine ⟨q₀, q₁, q₂, q₃, lam₁, lam₂, hF, h1, h2, h3, e1, e2, hpos,
-    fun z => ⟨stew _ _ _ _ e1 z, stew _ _ _ _ e2 z, ?_⟩⟩
-  linear_combination -(lam₂ * (1 - lam₂)) * stew _ _ _ _ e1 z + lam₁ * (1 - lam₁) * stew _ _ _ _ e2 z
+  exact ⟨q₀, q₁, q₂, q₃, lam₁, lam₂, hF, h1, h2, h3, e1, e2, hpos,
+    fun z => ⟨stew _ _ _ _ e1 z, stew _ _ _ _ e2 z, by
+      linear_combination -(lam₂ * (1 - lam₂)) * stew _ _ _ _ e1 z + lam₁ * (1 - lam₁) * stew _ _ _ _ e2 z⟩⟩
 
 end OMA.R43H1Proof
 
@@ -166,28 +170,8 @@ open OMA.R43H1Proof in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R43.H1 := by
   intro S B hB
   have key : ∀ L : AffineSubspace ℝ (EuclideanSpace ℝ (Fin 2)),
-      ∃ q₀ q₁ q₂ q₃ : EuclideanSpace ℝ (Fin 2), ∃ lam₁ lam₂ : ℝ, L ∈ B → S.filter (fun p => p ∈ L) = {q₀, q₁, q₂, q₃} ∧
-    0 < lam₁ ∧ lam₁ < lam₂ ∧ lam₂ < 1 ∧
-    AffineMap.lineMap (q₀) (q₃) (lam₁) = q₁ ∧
-    AffineMap.lineMap (q₀) (q₃) (lam₂) = q₂ ∧
-    0 < (q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2 ∧
-    (∀ z : EuclideanSpace ℝ (Fin 2),
-    ((q₁ 0 - z 0) ^ 2 + (q₁ 1 - z 1) ^ 2 =
-    (1 - lam₁) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₁ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    lam₁ * (1 - lam₁) * ((q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2)) ∧
-    ((q₂ 0 - z 0) ^ 2 + (q₂ 1 - z 1) ^ 2 =
-    (1 - lam₂) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₂ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    lam₂ * (1 - lam₂) * ((q₃ 0 - q₀ 0) ^ 2 + (q₃ 1 - q₀ 1) ^ 2)) ∧
-    (lam₂ * (1 - lam₂) *
-    ((1 - lam₁) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₁ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    ((q₁ 0 - z 0) ^ 2 + (q₁ 1 - z 1) ^ 2)) =
-    lam₁ * (1 - lam₁) *
-    ((1 - lam₂) * ((q₀ 0 - z 0) ^ 2 + (q₀ 1 - z 1) ^ 2) +
-    lam₂ * ((q₃ 0 - z 0) ^ 2 + (q₃ 1 - z 1) ^ 2) -
-    ((q₂ 0 - z 0) ^ 2 + (q₂ 1 - z 1) ^ 2)))) := by
+      ∃ q₀ q₁ q₂ q₃ : EuclideanSpace ℝ (Fin 2), ∃ lam₁ lam₂ : ℝ,
+      L ∈ B → good (S.filter (fun p => p ∈ L)) q₀ q₁ q₂ q₃ lam₁ lam₂ := by
     intro L
     by_cases hL : L ∈ B
     · obtain ⟨q₀, q₁, q₂, q₃, lam₁, lam₂, h⟩ := one (hB L hL)

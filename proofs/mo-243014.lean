@@ -1,30 +1,15 @@
 import OMAStatements.S_mo_243014
-import Mathlib
-open OMA.S_mo_243014
-open NumberField
+open OMA.S_mo_243014 NumberField
 
-theorem OMA.solution : type_of% @OMA.S_mo_243014.main := by
+-- Extend each embedding of F to M, push the units of F into M, and pull linear independence back along restriction.
+theorem OMA.solution : type_of% @OMA.S_mo_243014.main := fun p _ F M _ _ _ _ _ _ _ hdeg ⟨u, hu⟩ => by
   classical
-  intro p hp F M _ _ _ _ _ _ _ hdeg h
-  have hd := Module.finrank_mul_finrank ℚ F M
-  rw [hdeg] at hd
-  obtain ⟨u,hu⟩ := h
-  let f := IsScalarTower.toAlgHom ℚ F M
-  let g := NumberField.RingOfIntegers.mapAlgHom f
-  let v := fun i => Units.map g.toMonoidHom (u i)
-  have extn (s : E p F) : ∃ t : E p M, ∀ x : F, t (f x) = s x := by
-    letI : Algebra F (AlgebraicClosure (Padic p)) := s.toRingHom.toAlgebra
-    let t := IsAlgClosed.lift (R := F) (S := M) (M := AlgebraicClosure (Padic p))
-    exact ⟨t.toRingHom.toRatAlgHom, fun x => t.commutes x⟩
-  choose e he using extn
-  let L : (E p M → C p) →ₗ[Padic p] (E p F → C p) := { toFun := fun a s => a (e s), map_add' := by intros; rfl, map_smul' := by intros; rfl }
-  have hv : IndepUnits p M (Module.finrank ℚ F - 1) := by
-    refine ⟨v, LinearIndependent.of_comp L ?_⟩
-    convert hu using 1
-    congr 1
-    funext i s
-    change lg p (e s (f ((u i).val : F))) = _
-    rw [he]
-  have hh := Nat.le_findGreatest (P := IndepUnits p M) (show Module.finrank ℚ F - 1 ≤ Module.finrank ℚ M - 1 by omega) hv
+  have := hdeg ▸ Module.finrank_mul_finrank ℚ F M
+  have (s : E p F) : ∃ t : E p M, ∀ x : 𝓞 F, t (algebraMap (𝓞 F) (𝓞 M) x) = s x :=
+    letI := s.toAlgebra
+    let t := IsAlgClosed.lift (M := AlgebraicClosure (Padic p)) (S := M) (R := F)
+    ⟨t.toRingHom.toRatAlgHom, fun x => t.commutes x⟩
+  choose e he using this
+  have := Nat.le_findGreatest (P := IndepUnits p M) (n := Module.finrank ℚ M - 1) (by omega) ⟨fun i => Units.map (algebraMap (𝓞 F) (𝓞 M)) (u i), .of_comp ({ toFun a s := a (e s), map_add' _ _ := rfl, map_smul' _ _ := rfl } : (E p M → C p) →ₗ[Padic p] (E p F → C p)) (by simpa [Function.comp_def, he] using hu)⟩
   unfold logRank
   grind

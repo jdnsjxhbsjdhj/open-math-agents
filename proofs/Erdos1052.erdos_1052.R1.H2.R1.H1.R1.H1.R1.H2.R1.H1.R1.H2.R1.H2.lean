@@ -107,6 +107,17 @@ private theorem standard_decreasing {p k : ℕ} (hk : 2 ≤ k) (hkp : k ≤ p) :
   apply (div_le_div_iff₀ (by linarith) (by linarith)).2
   nlinarith
 
+private theorem step_big {p c B : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
+    (hB : 2 ≤ B) (hBp : B ≤ p)
+    (hnum : (1+1/(c:ℚ))*(((B:ℚ)+1)/(B-1)) ≤ pathWeight c) :
+    (1+1/(c:ℚ))*pathWeight p ≤ pathWeight c := by
+  have upper := (path_bounds hp h3p h7p).2
+  have hc0 : (0:ℚ) ≤ 1+1/(c:ℚ) :=
+    add_nonneg (by norm_num) (div_nonneg zero_le_one (Nat.cast_nonneg c))
+  calc (1+1/(c:ℚ))*pathWeight p ≤ (1+1/(c:ℚ))*(((B:ℚ)+1)/(B-1)) :=
+        mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing hB hBp)) hc0
+    _ ≤ pathWeight c := hnum
+
 /- For each distinct odd prime c, its successor factor may be charged to at most
 one prime p. Here 5 already occurs in the component of 2, so it has no such p. -/
 set_option maxRecDepth 8192 in
@@ -121,9 +132,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc11 : c = 11
   · subst c
     by_cases large : 109 ≤ p
-    · calc (1+1/(11:ℚ))*pathWeight p ≤ (1+1/(11:ℚ))*(((109:ℚ)+1)/(109-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 11 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 10 := by omega
       have e : p = 11*j-1 := by omega
@@ -133,9 +142,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc23 : c = 23
   · subst c
     by_cases large : 229 ≤ p
-    · calc (1+1/(23:ℚ))*pathWeight p ≤ (1+1/(23:ℚ))*(((229:ℚ)+1)/(229-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 23 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 10 := by omega
       have e : p = 23*j-1 := by omega
@@ -145,9 +152,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc31 : c = 31
   · subst c
     by_cases large : 433 ≤ p
-    · calc (1+1/(31:ℚ))*pathWeight p ≤ (1+1/(31:ℚ))*(((433:ℚ)+1)/(433-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 31 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 14 := by omega
       have e : p = 31*j-1 := by omega
@@ -157,9 +162,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc43 : c = 43
   · subst c
     by_cases large : 601 ≤ p
-    · calc (1+1/(43:ℚ))*pathWeight p ≤ (1+1/(43:ℚ))*(((601:ℚ)+1)/(601-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 43 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 14 := by omega
       have e : p = 43*j-1 := by omega
@@ -169,9 +172,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc47 : c = 47
   · subst c
     by_cases large : 563 ≤ p
-    · calc (1+1/(47:ℚ))*pathWeight p ≤ (1+1/(47:ℚ))*(((563:ℚ)+1)/(563-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 47 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 12 := by omega
       have e : p = 47*j-1 := by omega
@@ -181,9 +182,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc53 : c = 53
   · subst c
     by_cases large : 317 ≤ p
-    · calc (1+1/(53:ℚ))*pathWeight p ≤ (1+1/(53:ℚ))*(((317:ℚ)+1)/(317-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 53 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 6 := by omega
       have e : p = 53*j-1 := by omega
@@ -193,9 +192,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc61 : c = 61
   · subst c
     by_cases large : 853 ≤ p
-    · calc (1+1/(61:ℚ))*pathWeight p ≤ (1+1/(61:ℚ))*(((853:ℚ)+1)/(853-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 61 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 14 := by omega
       have e : p = 61*j-1 := by omega
@@ -205,9 +202,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc71 : c = 71
   · subst c
     by_cases large : 283 ≤ p
-    · calc (1+1/(71:ℚ))*pathWeight p ≤ (1+1/(71:ℚ))*(((283:ℚ)+1)/(283-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 71 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 4 := by omega
       have e : p = 71*j-1 := by omega
@@ -217,9 +212,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc127 : c = 127
   · subst c
     by_cases large : 761 ≤ p
-    · calc (1+1/(127:ℚ))*pathWeight p ≤ (1+1/(127:ℚ))*(((761:ℚ)+1)/(761-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 127 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 6 := by omega
       have e : p = 127*j-1 := by omega
@@ -229,9 +222,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc137 : c = 137
   · subst c
     by_cases large : 547 ≤ p
-    · calc (1+1/(137:ℚ))*pathWeight p ≤ (1+1/(137:ℚ))*(((547:ℚ)+1)/(547-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 137 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 4 := by omega
       have e : p = 137*j-1 := by omega
@@ -241,9 +232,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc191 : c = 191
   · subst c
     by_cases large : 4201 ≤ p
-    · calc (1+1/(191:ℚ))*pathWeight p ≤ (1+1/(191:ℚ))*(((4201:ℚ)+1)/(4201-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 191 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 22 := by omega
       have e : p = 191*j-1 := by omega
@@ -253,9 +242,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc211 : c = 211
   · subst c
     by_cases large : 2531 ≤ p
-    · calc (1+1/(211:ℚ))*pathWeight p ≤ (1+1/(211:ℚ))*(((2531:ℚ)+1)/(2531-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 211 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 12 := by omega
       have e : p = 211*j-1 := by omega
@@ -265,9 +252,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc257 : c = 257
   · subst c
     by_cases large : 3083 ≤ p
-    · calc (1+1/(257:ℚ))*pathWeight p ≤ (1+1/(257:ℚ))*(((3083:ℚ)+1)/(3083-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 257 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 12 := by omega
       have e : p = 257*j-1 := by omega
@@ -277,9 +262,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc281 : c = 281
   · subst c
     by_cases large : 1123 ≤ p
-    · calc (1+1/(281:ℚ))*pathWeight p ≤ (1+1/(281:ℚ))*(((1123:ℚ)+1)/(1123-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 281 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 4 := by omega
       have e : p = 281*j-1 := by omega
@@ -289,9 +272,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc421 : c = 421
   · subst c
     by_cases large : 5051 ≤ p
-    · calc (1+1/(421:ℚ))*pathWeight p ≤ (1+1/(421:ℚ))*(((5051:ℚ)+1)/(5051-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 421 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 12 := by omega
       have e : p = 421*j-1 := by omega
@@ -301,9 +282,7 @@ theorem path_step {p c : ℕ} (hp : p.Prime) (h3p : p ≠ 3) (h7p : p ≠ 7)
   by_cases hc487 : c = 487
   · subst c
     by_cases large : 5843 ≤ p
-    · calc (1+1/(487:ℚ))*pathWeight p ≤ (1+1/(487:ℚ))*(((5843:ℚ)+1)/(5843-1)) := by
-             exact mul_le_mul_of_nonneg_left (upper.trans (standard_decreasing (by decide) large)) (by norm_num)
-           _ ≤ pathWeight 487 := by decide +kernel
+    · exact step_big hp h3p h7p (by decide) large (by decide +kernel)
     · obtain ⟨j,hj⟩ := hd
       have jbound : j < 12 := by omega
       have e : p = 487*j-1 := by omega

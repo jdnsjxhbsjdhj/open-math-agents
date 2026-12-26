@@ -1,6 +1,5 @@
 import OMAStatements.S_oeis_a131397
 
-open OMA.S_oeis_a131397
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a131397.main := by
   intro d hzero h

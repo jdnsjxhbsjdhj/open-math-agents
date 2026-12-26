@@ -14,11 +14,4 @@ theorem a098034_digits : Nat.digits 10 1111111111131111131111111111175 =
   norm_num
 
 theorem OMA.solution : OMA.R_oeis_a098034_R1.H1 := by
-  unfold OMA.R_oeis_a098034_R1.H1
-  refine ⟨⟨by norm_num, ?_, ?_⟩, ?_⟩
-  · rw [sumSqDigits, a098034_digits]
-    norm_num
-  · rw [prodSqDigits, a098034_digits]
-    norm_num
-  · rw [a098034_digits]
-    simp
+  norm_num [OMA.R_oeis_a098034_R1.H1, IsInsolite, sumSqDigits, prodSqDigits, a098034_digits]

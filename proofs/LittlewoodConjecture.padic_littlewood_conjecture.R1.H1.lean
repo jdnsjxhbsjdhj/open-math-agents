@@ -25,21 +25,20 @@ theorem liminf_zero (u : ℕ → ℝ) (h0 : ∀ n, 0 ≤ u n)
 
 theorem OMA.solution : OMA.R_LittlewoodConjecture_padic_littlewood_conjecture_R1.H1 := by
   intro α p hp h
-  have : Fact p.Prime := ⟨hp⟩
-  have hle : ∀ n : ℕ, ((padicNorm p n : ℚ) : ℝ) ≤ 1 := by
-    intro n
-    exact_mod_cast padicNorm.of_nat (p := p) n
-  have hnn : ∀ n : ℕ, (0 : ℝ) ≤ ((padicNorm p n : ℚ) : ℝ) := by
-    intro n
-    exact_mod_cast padicNorm.nonneg (p := p) (n : ℚ)
+  haveI : Fact p.Prime := ⟨hp⟩
   apply liminf_zero
   · intro n
-    exact mul_nonneg (mul_nonneg (Nat.cast_nonneg n) (hnn n)) (distToNearestInt_nonneg _)
+    exact mul_nonneg (mul_nonneg (Nat.cast_nonneg n)
+      (by exact_mod_cast padicNorm.nonneg (p := p) (n : ℚ)))
+      (distToNearestInt_nonneg _)
   · intro ε hε
     refine (h ε hε).mono fun n hn => lt_of_le_of_lt ?_ hn
-    have h1 : (n : ℝ) * ((padicNorm p n : ℚ) : ℝ) ≤ (n : ℝ) * 1 :=
-      mul_le_mul_of_nonneg_left (hle n) (Nat.cast_nonneg n)
-    calc (n : ℝ) * ((padicNorm p n : ℚ) : ℝ) * distToNearestInt (n * α)
-        ≤ (n : ℝ) * 1 * distToNearestInt (n * α) :=
-          mul_le_mul_of_nonneg_right h1 (distToNearestInt_nonneg _)
+    calc
+      (n : ℝ) * ((padicNorm p n : ℚ) : ℝ) * distToNearestInt (n * α)
+          ≤ (n : ℝ) * 1 * distToNearestInt (n * α) :=
+        mul_le_mul_of_nonneg_right
+          (mul_le_mul_of_nonneg_left
+            (by exact_mod_cast padicNorm.of_nat (p := p) n)
+            (Nat.cast_nonneg n))
+          (distToNearestInt_nonneg _)
       _ = n * distToNearestInt (n * α) := by ring

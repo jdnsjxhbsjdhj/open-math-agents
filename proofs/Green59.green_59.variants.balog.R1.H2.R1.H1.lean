@@ -46,10 +46,6 @@ end Green59BalogH1
 
 theorem OMA.solution : OMA.R_Green59_green_59_variants_balog_R1_H2_R1.H1 := by
   intro ε hε
-  have top : Tendsto (fun M : ℝ => (⌊2 * M⌋₊ : ℝ)) atTop atTop := by
-    have h := (tendsto_natCast_atTop_atTop (R := ℝ)).comp
-      (tendsto_nat_floor_atTop.comp (tendsto_id.const_mul_atTop (show (0 : ℝ) < 2 by norm_num)))
-    exact h
   have dens : Tendsto (fun n : ℕ => (Nat.primeCounting n : ℝ) / n) atTop (nhds 0) := by
     have top' : Tendsto (fun n : ℕ => (n : ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
     have bound := top'.eventually (Chebyshev.eventually_primeCounting_le (by norm_num : (0 : ℝ) < 1))
@@ -63,8 +59,8 @@ theorem OMA.solution : OMA.R_Green59_green_59_variants_balog_R1_H2_R1.H1 := by
     exact h.trans_eq (by simp only [div_eq_mul_inv]; ring)
   have small := dens.eventually (gt_mem_nhds (show (0 : ℝ) < ε / 4 by positivity))
   have nat_small : ∀ᶠ M : ℝ in atTop, (Nat.primeCounting ⌊2 * M⌋₊ : ℝ) / (⌊2 * M⌋₊ : ℝ) < ε / 4 := by
-    have := tendsto_nat_floor_atTop.comp (tendsto_id.const_mul_atTop (show (0 : ℝ) < 2 by norm_num))
-    exact this.eventually small
+    have h := tendsto_nat_floor_atTop.comp (tendsto_id.const_mul_atTop (show (0 : ℝ) < 2 by norm_num))
+    exact h.eventually small
   filter_upwards [nat_small, eventually_ge_atTop (2 : ℝ)] with M hM hM2 Y hY
   intro I P
   set a := ⌊M⌋₊ with ha
@@ -85,26 +81,23 @@ theorem OMA.solution : OMA.R_Green59_green_59_variants_balog_R1_H2_R1.H1 := by
     obtain ⟨hp1, hp2⟩ := Finset.mem_filter.mp hp
     exact Nat.mem_primesLE.mpr ⟨(Finset.mem_Ioc.mp hp1).2, hp2⟩
   have hπ : (Nat.primeCounting b : ℝ) < ε / 4 * b := by
-    have := (div_lt_iff₀ hbpos).mp hM
-    exact this
+    exact (div_lt_iff₀ hbpos).mp hM
   have hIcard : (b : ℝ) ≤ 4 * (I.card : ℝ) := by
     rw [hcard]; linarith
   have step : ∀ p ∈ P, (((I.filter fun m => p ∣ m).card : ℕ) : ℝ) ≤
       (I.card : ℝ) * (p : ℝ)⁻¹ + 1 := by
     intro p hp
     have pr := (Finset.mem_filter.mp hp).2
-    have := Green59BalogH1.count_le a b p hab pr.pos
+    have h := Green59BalogH1.count_le a b p hab pr.pos
     rw [hcard]
-    calc _ ≤ ((b : ℝ) - a) / p + 1 := this
+    calc _ ≤ ((b : ℝ) - a) / p + 1 := h
       _ = _ := by rw [div_eq_mul_inv]
   calc (∑ p ∈ P, (((I.filter fun m => p ∣ m).card : ℕ) : ℝ))
       ≤ ∑ p ∈ P, ((I.card : ℝ) * (p : ℝ)⁻¹ + 1) := Finset.sum_le_sum step
     _ = (I.card : ℝ) * (∑ p ∈ P, (p : ℝ)⁻¹) + P.card := by
         rw [Finset.sum_add_distrib, ← Finset.mul_sum]; simp
     _ ≤ (I.card : ℝ) * (∑ p ∈ P, (p : ℝ)⁻¹) + ε * I.card := by
-        have : (P.card : ℝ) ≤ ε * I.card := by
-          have hIpos : 0 ≤ (I.card : ℝ) := Nat.cast_nonneg _
-          have := mul_le_mul_of_nonneg_left hIcard (show (0:ℝ) ≤ ε / 4 by positivity)
-          linarith
+        have hIpos : 0 ≤ (I.card : ℝ) := Nat.cast_nonneg _
+        have := mul_le_mul_of_nonneg_left hIcard (show (0 : ℝ) ≤ ε / 4 by positivity)
         linarith
     _ = ((∑ p ∈ P, (p : ℝ)⁻¹) + ε) * I.card := by ring

@@ -1,0 +1,3 @@
+import OMAReductions.R_CarmichaelTotient_carchimaelTotient_bound_R2
+
+theorem OMA.solution : OMA.R_CarmichaelTotient_carchimaelTotient_bound_R2.H1 := OMA.R_CarmichaelTotient_carchimaelTotient_bound_R2.h1_proved

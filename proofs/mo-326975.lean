@@ -1,570 +1,483 @@
 import OMAStatements.S_mo_326975
-import Mathlib
-
-/-
-Positive 2-summing and disjoint 2-summing operators do not coincide: an operator `T` on the
-Banach lattice `X` of bounded real functions on `ℕ × ℕ` (with values in `X`) that is disjoint
-2-summing but not positive 2-summing.
-
-The index set is split into blocks `{b} × ℕ`. Block `b` has a size `n b = (m b)^2`, chosen so
-that the harmonic sum `H b = ∑_{k < n b} 1/(k+1)` is at least `(b+1) 4^b`, and a constant
-`c b = 2^(-b) / m b`, so that `(c b)^2 * n b = 4^(-b)`. With the weights `v k = 1/√(k+1)`,
-
-  `(T x)(b, l) = c b * ∑_{k < n b} x(b, k + l) * v k`  for `l < n b`,  and `0` for `l ≥ n b`.
-
-Two facts about the weights: `∑_{k ∈ B} v k ≤ 2 √|B|` for every finite set `B` (`sum_v_le`), and
-`∑_{k < n} (v k)^2` is the harmonic sum.
-
-`T` is disjoint 2-summing (`disjointSumming_T`, constant 4). If `|x| ≤ M` everywhere, then by the
-first fact `(T x)(b, l)^2 ≤ 4 M^2 (c b)^2 cnt x b`, where `cnt x b` is the number of non-zero
-entries of `x` among the first `2 n b` positions of block `b` (`sq_Tfun_le`). Hence
-`‖T x‖^2 ≤ ∑_b 4 M^2 (c b)^2 cnt x b`. For pairwise disjoint `x_1, …, x_k` the supports are
-disjoint, so `∑_i cnt x_i b ≤ 2 n b` (`sum_cnt_le`), and summing over `i` gives
-`∑_i ‖T x_i‖^2 ≤ ∑_b 8 M^2 4^(-b) ≤ 16 M^2` (`sum_norm_sq_le`). Finally one may take for `M` the
-supremum on the right-hand side of the definition, because the evaluations at points are
-functionals of norm at most one.
-
-`T` is not positive 2-summing (`not_positiveSumming_T`). In block `b` take the `n b` positive
-vectors `xb b l`, `l < n b`: the weights `v` shifted by `l`. Then `(T (xb b l))(b, l) = c b * H b`
-(`T_xb`), so `∑_l ‖T (xb b l)‖^2 ≥ n b (c b)^2 (H b)^2 = 4^(-b) (H b)^2`. At every point the squares
-of the `xb b l` add up to at most `H b` (`sum_sq_xb_le`), so by the Cauchy-Schwarz inequality
-`∑_l φ(xb b l)^2 ≤ H b` for every functional `φ` of norm at most one (`weak_sq_le`). A constant
-`C` in the definition would therefore give `4^(-b) H b ≤ C^2` for all `b`, while
-`4^(-b) H b ≥ b + 1`.
--/
 
 open scoped BoundedContinuousFunction
+open BoundedContinuousFunction
+open OMA.S_mo_326975
 
-namespace MO326975
+namespace OMA.Mo326975
 
-open Finset OMA.S_mo_326975
+private noncomputable def weight (j : ℕ) : ℝ :=
+  Real.sqrt (j + 1) - Real.sqrt j
 
-/-- The index set: pairs (block, position). -/
-abbrev I : Type := ℕ × ℕ
+private theorem weight_nonneg (j : ℕ) : 0 ≤ weight j := by
+  exact sub_nonneg.mpr (Real.sqrt_le_sqrt (by linarith))
 
-/-- The Banach lattice of bounded real functions on `I`. -/
-abbrev X : Type := I →ᵇ ℝ
+private theorem weight_mul (j : ℕ) :
+    weight j * (Real.sqrt (j + 1) + Real.sqrt j) = 1 := by
+  unfold weight
+  nlinarith [Real.sq_sqrt (show 0 ≤ (j : ℝ) + 1 by positivity),
+    Real.sq_sqrt (show 0 ≤ (j : ℝ) by positivity)]
 
-instance : IsOrderedModule ℝ X where
-  smul_le_smul_of_nonneg_left := fun _ ha _ _ hfg t => mul_le_mul_of_nonneg_left (hfg t) ha
-  smul_le_smul_of_nonneg_right := fun _ hf _ _ hab t => mul_le_mul_of_nonneg_right hab (hf t)
+private theorem weight_antitone : Antitone weight := by
+  intro i j hij
+  have h : Real.sqrt (i + 1) + Real.sqrt i ≤ Real.sqrt (j + 1) + Real.sqrt j :=
+    add_le_add (Real.sqrt_le_sqrt (by exact_mod_cast Nat.succ_le_succ hij))
+      (Real.sqrt_le_sqrt (by exact_mod_cast hij))
+  have hi : 0 < Real.sqrt (i + 1) + Real.sqrt i :=
+    add_pos_of_pos_of_nonneg (Real.sqrt_pos.mpr (by positivity)) (Real.sqrt_nonneg _)
+  apply (mul_le_mul_iff_left₀ hi).mp
+  calc
+    _ ≤ weight j * (Real.sqrt (j + 1) + Real.sqrt j) :=
+      mul_le_mul_of_nonneg_left h (weight_nonneg j)
+    _ = _ := (weight_mul j).trans (weight_mul i).symm
 
-/-- The weights `1 / √(k+1)`. -/
-noncomputable def v (k : ℕ) : ℝ := (Real.sqrt ((k : ℝ) + 1))⁻¹
+private theorem sum_weight (d : ℕ) : ∑ j : Fin d, weight j = Real.sqrt d := by
+  rw [Fin.sum_univ_eq_sum_range]
+  simpa only [weight, ← Nat.cast_succ, Nat.cast_zero, Real.sqrt_zero, sub_zero] using
+    Finset.sum_range_sub (fun j : ℕ => Real.sqrt j) d
 
-lemma v_pos (k : ℕ) : 0 < v k := by
-  unfold v; positivity
+private theorem fin_le_of_strictMono {n : ℕ} {f : Fin n → ℕ} (hf : StrictMono f)
+    (j : Fin n) : j.val ≤ f j := by
+  cases n with
+  | zero => exact Fin.elim0 j
+  | succ n =>
+    induction j using Fin.induction with
+    | zero => exact Nat.zero_le _
+    | succ j ih =>
+      have h := hf (Fin.castSucc_lt_succ (i := j))
+      exact Nat.succ_le_of_lt (lt_of_le_of_lt ih h)
 
-lemma v_sq (k : ℕ) : v k * v k = 1 / ((k : ℝ) + 1) := by
-  unfold v
-  rw [← mul_inv, Real.mul_self_sqrt (by positivity), one_div]
+-- Among sets of a given cardinality, the initial segment has the largest weight.
+private theorem sum_weight_le {d : ℕ} (s : Finset (Fin d)) :
+    ∑ j ∈ s, weight j ≤ Real.sqrt s.card := by
+  classical
+  let e := s.orderIsoOfFin rfl
+  rw [← Finset.sum_attach, ← sum_weight s.card]
+  calc
+    _ = ∑ j : Fin s.card, weight (e j).1 := by
+      exact ((e.toEquiv).sum_comp (fun j : s => weight j.1)).symm
+    _ ≤ _ := Finset.sum_le_sum fun j _ =>
+      weight_antitone (fin_le_of_strictMono (Fin.val_strictMono.comp e.strictMono) j)
 
-lemma v_anti {a b : ℕ} (h : a ≤ b) : v b ≤ v a := by
-  unfold v
-  have ha : (0 : ℝ) < Real.sqrt ((a : ℝ) + 1) := by positivity
-  have hab : Real.sqrt ((a : ℝ) + 1) ≤ Real.sqrt ((b : ℝ) + 1) := by
-    apply Real.sqrt_le_sqrt
-    have : (a : ℝ) ≤ b := by exact_mod_cast h
-    linarith
-  exact inv_anti₀ ha hab
+private noncomputable def mass (d : ℕ) : ℝ := ∑ j : Fin d, weight j ^ 2
 
-/-- The sum of the weights over any set of `a` indices is at most `2 √a`. -/
-lemma sum_v_le (B : Finset ℕ) : ∑ k ∈ B, v k ≤ 2 * Real.sqrt (B.card) := by
-  induction B using Finset.induction_on_max with
-  | empty => simp
-  | insert a s hs ih =>
-    have hnot : a ∉ s := fun h => lt_irrefl a (hs a h)
-    rw [Finset.sum_insert hnot, Finset.card_insert_of_notMem hnot]
-    have hcard : s.card ≤ a := by
-      have hsub : s ⊆ Finset.range a := fun x hx => Finset.mem_range.2 (hs x hx)
-      simpa using Finset.card_le_card hsub
-    have h1 : v a ≤ v s.card := v_anti hcard
-    have h2 : v s.card + 2 * Real.sqrt (s.card) ≤ 2 * Real.sqrt ((s.card + 1 : ℕ)) := by
-      unfold v
-      push_cast
-      set t : ℝ := (s.card : ℝ)
-      have ht : 0 ≤ t := Nat.cast_nonneg _
-      have hs1 : 0 < Real.sqrt (t + 1) := by positivity
-      have hsq1 : Real.sqrt (t + 1) ^ 2 = t + 1 := Real.sq_sqrt (by linarith)
-      have hsq0 : Real.sqrt t ^ 2 = t := Real.sq_sqrt ht
-      have hs0 : 0 ≤ Real.sqrt t := Real.sqrt_nonneg _
-      have hle : Real.sqrt t ≤ Real.sqrt (t + 1) := Real.sqrt_le_sqrt (by linarith)
-      rw [inv_eq_one_div, div_add' _ _ _ hs1.ne', div_le_iff₀ hs1]
-      nlinarith
-    linarith
+private theorem mass_nonneg (d : ℕ) : 0 ≤ mass d :=
+  Finset.sum_nonneg fun _ _ => sq_nonneg _
 
-/-- Block sizes: `m b` with a long enough harmonic sum. -/
-lemma exists_m (b : ℕ) : ∃ m : ℕ, 1 ≤ m ∧
-    ((b : ℝ) + 1) * 4 ^ b ≤ ∑ k ∈ range (m ^ 2), 1 / ((k : ℝ) + 1) := by
-  have h := Real.tendsto_sum_range_one_div_nat_succ_atTop.eventually_ge_atTop
-    (((b : ℝ) + 1) * 4 ^ b)
-  obtain ⟨N, hN⟩ := Filter.eventually_atTop.1 h
-  refine ⟨N + 1, by omega, hN _ ?_⟩
+private theorem harmonic_le_mass (j : ℕ) :
+    1 / ((j : ℝ) + 1) ≤ 4 * weight j ^ 2 := by
+  have h := Real.sqrt_le_sqrt (show (j : ℝ) ≤ j + 1 by linarith)
+  have h₁ : 1 ≤ weight j * (2 * Real.sqrt (j + 1)) := by
+    calc
+      1 = weight j * (Real.sqrt (j + 1) + Real.sqrt j) := (weight_mul j).symm
+      _ ≤ _ := mul_le_mul_of_nonneg_left (by linarith) (weight_nonneg j)
+  have h₂ := (sq_le_sq₀ (show (0 : ℝ) ≤ 1 by norm_num) (le_trans zero_le_one h₁)).2 h₁
+  apply (div_le_iff₀ (by positivity : 0 < (j : ℝ) + 1)).2
+  rw [mul_pow, mul_pow, Real.sq_sqrt (by positivity : 0 ≤ (j : ℝ) + 1)] at h₂
   nlinarith
 
-noncomputable def m (b : ℕ) : ℕ := Classical.choose (exists_m b)
-
-lemma m_pos (b : ℕ) : 1 ≤ m b := (Classical.choose_spec (exists_m b)).1
-
-lemma m_spec (b : ℕ) : ((b : ℝ) + 1) * 4 ^ b ≤ ∑ k ∈ range (m b ^ 2), 1 / ((k : ℝ) + 1) :=
-  (Classical.choose_spec (exists_m b)).2
-
-/-- The size of block `b`. -/
-noncomputable def n (b : ℕ) : ℕ := m b ^ 2
-
-/-- The normalising constant of block `b`: `2^(-b) / m b`, so that `c b ^ 2 * n b = 4^(-b)`. -/
-noncomputable def c (b : ℕ) : ℝ := (1 / 2) ^ b / (m b : ℝ)
-
-lemma m_pos' (b : ℕ) : (0 : ℝ) < m b := by exact_mod_cast m_pos b
-
-lemma c_pos (b : ℕ) : 0 < c b := by
-  unfold c; have := m_pos' b; positivity
-
-lemma c_sq_mul_n (b : ℕ) : c b ^ 2 * (n b : ℝ) = (1 / 4) ^ b := by
-  unfold c n
-  have := m_pos' b
-  push_cast
-  field_simp
-  rw [← pow_mul, mul_comm, pow_mul]; norm_num
-
-lemma sqrt_n (b : ℕ) : Real.sqrt (n b) = m b := by
-  unfold n; push_cast
-  exact Real.sqrt_sq (m_pos' b).le
-
-/-- The values of the operator. -/
-noncomputable def Tfun (x : X) (q : I) : ℝ :=
-  if q.2 < n q.1 then c q.1 * ∑ k ∈ range (n q.1), x (q.1, k + q.2) * v k else 0
-
-/-- The basic estimate: the value at `(b, l)` is controlled by the number of non-zero entries
-of `x` in the window `l, …, l + n b - 1` of block `b`. -/
-lemma abs_Tfun_le (x : X) (M : ℝ) (hM : ∀ q, |x q| ≤ M) (q : I) :
-    |Tfun x q| ≤ c q.1 * M * (2 * Real.sqrt
-      ((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card) := by
-  have hM0 : 0 ≤ M := le_trans (abs_nonneg _) (hM q)
-  unfold Tfun
-  split_ifs with hq
-  · rw [abs_mul, abs_of_pos (c_pos _), mul_assoc]
-    apply mul_le_mul_of_nonneg_left _ (c_pos _).le
-    calc |∑ k ∈ range (n q.1), x (q.1, k + q.2) * v k|
-        ≤ ∑ k ∈ range (n q.1), |x (q.1, k + q.2) * v k| := Finset.abs_sum_le_sum_abs _ _
-      _ = ∑ k ∈ (range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0),
-            |x (q.1, k + q.2) * v k| := by
-          symm
-          apply Finset.sum_filter_of_ne
-          intro k _ hk h0
-          apply hk
-          rw [h0, zero_mul, abs_zero]
-      _ ≤ ∑ k ∈ (range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0), M * v k := by
-          apply Finset.sum_le_sum
-          intro k _
-          rw [abs_mul, abs_of_pos (v_pos k)]
-          exact mul_le_mul_of_nonneg_right (hM _) (v_pos k).le
-      _ = M * ∑ k ∈ (range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0), v k := by
-          rw [Finset.mul_sum]
-      _ ≤ M * (2 * Real.sqrt
-            ((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card) :=
-          mul_le_mul_of_nonneg_left (sum_v_le _) hM0
-  · rw [abs_zero]
-    have := c_pos q.1
-    positivity
-
-lemma abs_Tfun_le_norm (x : X) (q : I) : |Tfun x q| ≤ 2 * ‖x‖ := by
-  have h := abs_Tfun_le x ‖x‖ (fun q => by simpa using x.norm_coe_le_norm q) q
-  refine h.trans ?_
-  have hcard : (((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card : ℝ) ≤ n q.1 := by
-    exact_mod_cast (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
-  have hsqrt : Real.sqrt
-      ((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card ≤ m q.1 := by
-    rw [← sqrt_n]; exact Real.sqrt_le_sqrt hcard
-  have hc : c q.1 * (m q.1 : ℝ) ≤ 1 := by
-    unfold c
-    rw [div_mul_cancel₀ _ (m_pos' q.1).ne']
-    exact pow_le_one₀ (by norm_num) (by norm_num)
-  have hx := norm_nonneg x
-  have hc0 := (c_pos q.1).le
-  calc c q.1 * ‖x‖ * (2 * Real.sqrt
-        ((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card)
-      ≤ c q.1 * ‖x‖ * (2 * (m q.1 : ℝ)) := by gcongr
-    _ = 2 * ‖x‖ * (c q.1 * (m q.1 : ℝ)) := by ring
-    _ ≤ 2 * ‖x‖ * 1 := by gcongr
-    _ = 2 * ‖x‖ := by ring
-
-lemma Tfun_add (x y : X) (q : I) : Tfun (x + y) q = Tfun x q + Tfun y q := by
-  unfold Tfun
-  split_ifs
-  · simp only [BoundedContinuousFunction.coe_add, Pi.add_apply, add_mul, Finset.sum_add_distrib,
-      mul_add]
-  · simp
-
-lemma Tfun_smul (a : ℝ) (x : X) (q : I) : Tfun (a • x) q = a * Tfun x q := by
-  unfold Tfun
-  split_ifs
-  · simp only [BoundedContinuousFunction.coe_smul, smul_eq_mul, Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro k _; ring
-  · simp
-
-/-- The operator `T`. -/
-noncomputable def T : X →L[ℝ] X :=
-  LinearMap.mkContinuous
-    { toFun := fun x => BoundedContinuousFunction.ofNormedAddCommGroupDiscrete (Tfun x) (2 * ‖x‖)
-        (fun q => by simpa using abs_Tfun_le_norm x q)
-      map_add' := fun x y => by
-        ext q
-        simp [Tfun_add]
-      map_smul' := fun a x => by
-        ext q
-        simp [Tfun_smul] }
-    2
-    (fun x => by
-      rw [BoundedContinuousFunction.norm_le (by positivity)]
-      intro q
-      simpa using abs_Tfun_le_norm x q)
-
-lemma T_apply (x : X) (q : I) : T x q = Tfun x q := rfl
-
-/-! ### `T` is disjoint 2-summing -/
-
-/-- The number of non-zero entries of `x` among the first `2 * n b` positions of block `b`. -/
-noncomputable def cnt (x : X) (b : ℕ) : ℕ :=
-  ((range (2 * n b)).filter (fun pos => x (b, pos) ≠ 0)).card
-
-lemma cnt_le (x : X) (b : ℕ) : cnt x b ≤ 2 * n b :=
-  (Finset.card_filter_le _ _).trans_eq (Finset.card_range _)
-
-lemma sq_Tfun_le (x : X) (M : ℝ) (hM : ∀ q, |x q| ≤ M) (q : I) :
-    Tfun x q ^ 2 ≤ 4 * M ^ 2 * c q.1 ^ 2 * (cnt x q.1 : ℝ) := by
-  have hM0 : 0 ≤ M := le_trans (abs_nonneg _) (hM q)
-  by_cases hq : q.2 < n q.1
-  · have h := abs_Tfun_le x M hM q
-    have hcard : ((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card ≤ cnt x q.1 := by
-      apply Finset.card_le_card_of_injOn (fun k => k + q.2)
-      · intro k hk
-        have hk' := Finset.mem_filter.1 (Finset.mem_coe.1 hk)
-        have hk1 : k < n q.1 := Finset.mem_range.1 hk'.1
-        have hk2 : k + q.2 < 2 * n q.1 := by omega
-        exact Finset.mem_coe.2 (Finset.mem_filter.2 ⟨Finset.mem_range.2 hk2, hk'.2⟩)
-      · intro k₁ _ k₂ _ h12
-        simpa using h12
-    have hcard' : (((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card : ℝ)
-        ≤ (cnt x q.1 : ℝ) := by exact_mod_cast hcard
-    set K : ℝ := (((range (n q.1)).filter (fun k => x (q.1, k + q.2) ≠ 0)).card : ℝ)
-    have hK : 0 ≤ K := Nat.cast_nonneg _
-    have hc := (c_pos q.1).le
-    have h2 : Tfun x q ^ 2 ≤ (c q.1 * M * (2 * Real.sqrt K)) ^ 2 := by
-      rw [← sq_abs (Tfun x q)]
-      exact pow_le_pow_left₀ (abs_nonneg _) h 2
-    have h3 : (c q.1 * M * (2 * Real.sqrt K)) ^ 2 = 4 * M ^ 2 * c q.1 ^ 2 * K := by
-      rw [mul_pow, mul_pow, mul_pow, Real.sq_sqrt hK]; ring
-    rw [h3] at h2
-    refine h2.trans ?_
-    have : 0 ≤ 4 * M ^ 2 * c q.1 ^ 2 := by positivity
-    exact mul_le_mul_of_nonneg_left hcard' this
-  · have h0 : Tfun x q = 0 := by unfold Tfun; rw [if_neg hq]
-    rw [h0, zero_pow two_ne_zero]
-    have : (0 : ℝ) ≤ (cnt x q.1 : ℝ) := Nat.cast_nonneg _
-    positivity
-
-lemma disjoint_apply {k : ℕ} (x : Fin k → X) (hd : ∀ i j, i ≠ j → |x i| ⊓ |x j| = 0)
-    (i j : Fin k) (hij : i ≠ j) (q : I) : x i q = 0 ∨ x j q = 0 := by
-  have h := congrArg (fun f : X => f q) (hd i j hij)
-  simp only [BoundedContinuousFunction.coe_inf, BoundedContinuousFunction.coe_abs,
-    Pi.inf_apply, Pi.abs_apply, BoundedContinuousFunction.coe_zero, Pi.zero_apply] at h
-  rcases le_total |x i q| |x j q| with hle | hle
-  · left
-    rw [inf_eq_left.2 hle] at h
-    exact abs_eq_zero.1 h
-  · right
-    rw [inf_eq_right.2 hle] at h
-    exact abs_eq_zero.1 h
-
-lemma sum_cnt_le {k : ℕ} (x : Fin k → X) (hd : ∀ i j, i ≠ j → |x i| ⊓ |x j| = 0) (b : ℕ) :
-    ∑ i, cnt (x i) b ≤ 2 * n b := by
-  unfold cnt
-  simp_rw [Finset.card_filter]
-  rw [Finset.sum_comm]
-  calc ∑ pos ∈ range (2 * n b), ∑ i : Fin k, (if x i (b, pos) ≠ 0 then 1 else 0)
-      ≤ ∑ pos ∈ range (2 * n b), 1 := by
-        apply Finset.sum_le_sum
-        intro pos _
-        rw [← Finset.card_filter]
-        apply Finset.card_le_one.2
-        intro i hi j hj
-        by_contra hij
-        rcases disjoint_apply x hd i j hij (b, pos) with h | h
-        · exact (Finset.mem_filter.1 hi).2 h
-        · exact (Finset.mem_filter.1 hj).2 h
-    _ = 2 * n b := by simp
-
-lemma sum_norm_sq_le {k : ℕ} (x : Fin k → X) (hd : ∀ i j, i ≠ j → |x i| ⊓ |x j| = 0)
-    (M : ℝ) (hM : ∀ i q, |x i q| ≤ M) :
-    ∑ i, ‖T (x i)‖ ^ 2 ≤ 16 * M ^ 2 := by
-  set g : Fin k → ℕ → ℝ := fun i b => 4 * M ^ 2 * c b ^ 2 * (cnt (x i) b : ℝ) with hg
-  have hg0 : ∀ i b, 0 ≤ g i b := fun i b => by
-    have : (0 : ℝ) ≤ (cnt (x i) b : ℝ) := Nat.cast_nonneg _
-    simp only [hg]; positivity
-  have hgeo : Summable (fun b : ℕ => 8 * M ^ 2 * (1 / 4 : ℝ) ^ b) :=
-    (summable_geometric_of_lt_one (by norm_num) (by norm_num)).mul_left _
-  have hgle : ∀ i b, g i b ≤ 8 * M ^ 2 * (1 / 4 : ℝ) ^ b := fun i b => by
-    have h1 : (cnt (x i) b : ℝ) ≤ 2 * (n b : ℝ) := by exact_mod_cast cnt_le (x i) b
-    have h2 : 0 ≤ 4 * M ^ 2 * c b ^ 2 := by positivity
-    calc g i b ≤ 4 * M ^ 2 * c b ^ 2 * (2 * (n b : ℝ)) := mul_le_mul_of_nonneg_left h1 h2
-      _ = 8 * M ^ 2 * (c b ^ 2 * (n b : ℝ)) := by ring
-      _ = 8 * M ^ 2 * (1 / 4 : ℝ) ^ b := by rw [c_sq_mul_n]
-  have hsum : ∀ i, Summable (g i) := fun i =>
-    Summable.of_nonneg_of_le (hg0 i) (hgle i) hgeo
-  have hnorm : ∀ i, ‖T (x i)‖ ^ 2 ≤ ∑' b, g i b := fun i => by
-    have ht0 : 0 ≤ ∑' b, g i b := tsum_nonneg (hg0 i)
-    have h1 : ‖T (x i)‖ ≤ Real.sqrt (∑' b, g i b) := by
-      rw [BoundedContinuousFunction.norm_le (Real.sqrt_nonneg _)]
-      intro q
-      rw [Real.norm_eq_abs, T_apply]
-      apply Real.abs_le_sqrt
-      exact (sq_Tfun_le (x i) M (hM i) q).trans ((hsum i).le_tsum q.1 (fun j _ => hg0 i j))
-    calc ‖T (x i)‖ ^ 2 ≤ Real.sqrt (∑' b, g i b) ^ 2 := pow_le_pow_left₀ (norm_nonneg _) h1 2
-      _ = ∑' b, g i b := Real.sq_sqrt ht0
-  have hcol : ∀ b, ∑ i, g i b ≤ 8 * M ^ 2 * (1 / 4 : ℝ) ^ b := fun b => by
-    have h1 : ((∑ i, cnt (x i) b : ℕ) : ℝ) ≤ 2 * (n b : ℝ) := by
-      exact_mod_cast sum_cnt_le x hd b
-    have h2 : 0 ≤ 4 * M ^ 2 * c b ^ 2 := by positivity
-    calc ∑ i, g i b = 4 * M ^ 2 * c b ^ 2 * ((∑ i, cnt (x i) b : ℕ) : ℝ) := by
-          simp only [hg]; rw [← Finset.mul_sum]; push_cast; rfl
-      _ ≤ 4 * M ^ 2 * c b ^ 2 * (2 * (n b : ℝ)) := mul_le_mul_of_nonneg_left h1 h2
-      _ = 8 * M ^ 2 * (c b ^ 2 * (n b : ℝ)) := by ring
-      _ = 8 * M ^ 2 * (1 / 4 : ℝ) ^ b := by rw [c_sq_mul_n]
-  calc ∑ i, ‖T (x i)‖ ^ 2 ≤ ∑ i, ∑' b, g i b := Finset.sum_le_sum (fun i _ => hnorm i)
-    _ = ∑' b, ∑ i, g i b := (Summable.tsum_finsetSum (fun i _ => hsum i)).symm
-    _ ≤ ∑' b : ℕ, 8 * M ^ 2 * (1 / 4 : ℝ) ^ b :=
-        Summable.tsum_le_tsum hcol (summable_sum (fun i _ => hsum i)) hgeo
-    _ = 8 * M ^ 2 * (1 - 1 / 4 : ℝ)⁻¹ := by
-        rw [tsum_mul_left, tsum_geometric_of_lt_one (by norm_num) (by norm_num)]
-    _ ≤ 16 * M ^ 2 := by
-        have : 0 ≤ M ^ 2 := sq_nonneg M
-        norm_num
-        nlinarith
-
-/-- Evaluation at a point is a functional of norm at most one. -/
-lemma norm_eval_le (q : I) : ‖BoundedContinuousFunction.evalCLM ℝ q (β := ℝ)‖ ≤ 1 :=
-  ContinuousLinearMap.opNorm_le_bound _ zero_le_one
-    (fun f => by simpa using f.norm_coe_le_norm q)
-
-lemma bddAbove_weak {k : ℕ} (x : Fin k → X) :
-    BddAbove (Set.range fun φ : {φ : X →L[ℝ] ℝ // ‖φ‖ ≤ 1} =>
-      Real.sqrt (∑ i, |φ.1 (x i)| ^ 2)) := by
-  refine ⟨Real.sqrt (∑ i, ‖x i‖ ^ 2), ?_⟩
-  rintro _ ⟨φ, rfl⟩
-  apply Real.sqrt_le_sqrt
-  apply Finset.sum_le_sum
-  intro i _
-  have h1 : |φ.1 (x i)| ≤ ‖x i‖ := by
-    have := φ.1.le_opNorm (x i)
-    rw [Real.norm_eq_abs] at this
-    refine this.trans ?_
-    calc ‖φ.1‖ * ‖x i‖ ≤ 1 * ‖x i‖ := mul_le_mul_of_nonneg_right φ.2 (norm_nonneg _)
-      _ = ‖x i‖ := one_mul _
-  exact pow_le_pow_left₀ (abs_nonneg _) h1 2
-
-theorem disjointSumming_T : DisjointSumming 2 T := by
-  refine ⟨4, fun k x hd => ?_⟩
-  simp only [Real.rpow_two, ← Real.sqrt_eq_rpow]
-  set S : ℝ := ⨆ φ : {φ : X →L[ℝ] ℝ // ‖φ‖ ≤ 1}, Real.sqrt (∑ i, |φ.1 (x i)| ^ 2) with hS
-  have hS0 : 0 ≤ S := Real.iSup_nonneg (fun φ => Real.sqrt_nonneg _)
-  have hM : ∀ i q, |x i q| ≤ S := fun i q => by
-    have h1 := le_ciSup (bddAbove_weak x) ⟨BoundedContinuousFunction.evalCLM ℝ q, norm_eval_le q⟩
-    refine le_trans ?_ h1
-    apply Real.le_sqrt_of_sq_le
-    simp only [BoundedContinuousFunction.evalCLM_apply]
-    exact Finset.single_le_sum (f := fun j => |x j q| ^ 2) (fun j _ => by positivity)
-      (Finset.mem_univ i)
-  have h := sum_norm_sq_le x hd S hM
-  calc Real.sqrt (∑ i, ‖T (x i)‖ ^ 2) ≤ Real.sqrt (16 * S ^ 2) := Real.sqrt_le_sqrt h
-    _ = 4 * S := by
-        rw [show 16 * S ^ 2 = (4 * S) ^ 2 by ring, Real.sqrt_sq (by positivity)]
-
-/-! ### `T` is not positive 2-summing -/
-
-/-- The harmonic sum of block `b`. -/
-noncomputable def H (b : ℕ) : ℝ := ∑ k ∈ range (n b), 1 / ((k : ℝ) + 1)
-
-lemma H_ge (b : ℕ) : ((b : ℝ) + 1) * 4 ^ b ≤ H b := m_spec b
-
-lemma H_pos (b : ℕ) : 0 < H b := lt_of_lt_of_le (by positivity) (H_ge b)
-
-lemma v_le_one (k : ℕ) : v k ≤ 1 := by
-  have h := v_anti (Nat.zero_le k)
-  have h0 : v 0 = 1 := by unfold v; simp
-  rwa [h0] at h
-
-/-- The test vectors: the weights `v`, shifted by `l`, in block `b`. -/
-noncomputable def xfun (b l : ℕ) (q : I) : ℝ :=
-  if q.1 = b ∧ l ≤ q.2 ∧ q.2 < l + n b then v (q.2 - l) else 0
-
-lemma xfun_nonneg (b l : ℕ) (q : I) : 0 ≤ xfun b l q := by
-  unfold xfun
-  split_ifs
-  · exact (v_pos _).le
-  · exact le_rfl
-
-lemma xfun_le_one (b l : ℕ) (q : I) : xfun b l q ≤ 1 := by
-  unfold xfun
-  split_ifs
-  · exact v_le_one _
-  · exact zero_le_one
-
-noncomputable def xb (b l : ℕ) : X :=
-  BoundedContinuousFunction.ofNormedAddCommGroupDiscrete (xfun b l) 1 (fun q => by
-    rw [Real.norm_eq_abs, abs_of_nonneg (xfun_nonneg b l q)]
-    exact xfun_le_one b l q)
-
-lemma xb_apply (b l : ℕ) (q : I) : xb b l q = xfun b l q := rfl
-
-lemma xb_nonneg (b l : ℕ) : 0 ≤ xb b l := fun q => xfun_nonneg b l q
-
-/-- The value of `T (xb b l)` at `(b, l)` is `c b * H b`. -/
-lemma T_xb (b l : ℕ) (hl : l < n b) : T (xb b l) (b, l) = c b * H b := by
-  rw [T_apply]
-  unfold Tfun H
-  rw [if_pos hl]
-  congr 1
-  apply Finset.sum_congr rfl
-  intro k hk
-  have hk' : k < n b := Finset.mem_range.1 hk
-  rw [xb_apply]
-  unfold xfun
-  rw [if_pos ⟨rfl, by omega, by omega⟩]
-  simp only [Nat.add_sub_cancel]
-  exact v_sq k
-
-lemma norm_T_xb (b l : ℕ) (hl : l < n b) : c b * H b ≤ ‖T (xb b l)‖ := by
-  have h := (T (xb b l)).norm_coe_le_norm (b, l)
-  rw [T_xb b l hl, Real.norm_eq_abs, abs_of_nonneg (mul_nonneg (c_pos b).le (H_pos b).le)] at h
-  exact h
-
-/-- At every point, the squares of the test vectors add up to at most `H b`. -/
-lemma sum_sq_xb_le (b : ℕ) (q : I) : ∑ l ∈ range (n b), xb b l q ^ 2 ≤ H b := by
-  unfold H
-  have hstep : ∀ l ∈ range (n b), xb b l q ^ 2 =
-      if q.1 = b ∧ l ≤ q.2 ∧ q.2 < l + n b then 1 / (((q.2 - l : ℕ) : ℝ) + 1) else 0 := by
-    intro l _
-    rw [xb_apply]
-    unfold xfun
-    split_ifs
-    · rw [sq, v_sq]
-    · simp
-  rw [Finset.sum_congr rfl hstep, ← Finset.sum_filter]
-  have hinj : Set.InjOn (fun l : ℕ => q.2 - l)
-      ((range (n b)).filter (fun l => q.1 = b ∧ l ≤ q.2 ∧ q.2 < l + n b) : Set ℕ) := by
-    intro l₁ h₁ l₂ h₂ h12
-    have h₁' := (Finset.mem_filter.1 (Finset.mem_coe.1 h₁)).2
-    have h₂' := (Finset.mem_filter.1 (Finset.mem_coe.1 h₂)).2
-    have h12' : q.2 - l₁ = q.2 - l₂ := h12
-    omega
-  rw [← Finset.sum_image (f := fun k : ℕ => 1 / ((k : ℝ) + 1)) hinj]
-  apply Finset.sum_le_sum_of_subset_of_nonneg
-  · intro k hk
-    obtain ⟨l, hl, rfl⟩ := Finset.mem_image.1 hk
-    have hl' := (Finset.mem_filter.1 hl).2
-    exact Finset.mem_range.2 (by omega)
-  · intro k _ _
-    positivity
-
-/-- For a functional of norm at most one, the squares of its values on the test vectors add up
-to at most `H b`. -/
-lemma weak_sq_le (b : ℕ) (φ : X →L[ℝ] ℝ) (hφ : ‖φ‖ ≤ 1) :
-    ∑ l ∈ range (n b), φ (xb b l) ^ 2 ≤ H b := by
-  set S : ℝ := ∑ l ∈ range (n b), φ (xb b l) ^ 2 with hS
-  have hS0 : 0 ≤ S := Finset.sum_nonneg (fun l _ => sq_nonneg _)
-  have hH0 : 0 ≤ H b := (H_pos b).le
-  have h1 : S = φ (∑ l ∈ range (n b), φ (xb b l) • xb b l) := by
-    rw [map_sum]
-    apply Finset.sum_congr rfl
-    intro l _
-    rw [map_smul, smul_eq_mul, sq]
-  have h2 : ‖∑ l ∈ range (n b), φ (xb b l) • xb b l‖ ≤ Real.sqrt S * Real.sqrt (H b) := by
-    rw [BoundedContinuousFunction.norm_le (by positivity)]
-    intro q
-    rw [Real.norm_eq_abs, ← Real.sqrt_mul hS0]
-    apply Real.abs_le_sqrt
-    have hval : (∑ l ∈ range (n b), φ (xb b l) • xb b l) q =
-        ∑ l ∈ range (n b), φ (xb b l) * xb b l q := by
-      simp
-    rw [hval]
-    calc (∑ l ∈ range (n b), φ (xb b l) * xb b l q) ^ 2
-        ≤ (∑ l ∈ range (n b), φ (xb b l) ^ 2) * ∑ l ∈ range (n b), xb b l q ^ 2 :=
-          Finset.sum_mul_sq_le_sq_mul_sq _ _ _
-      _ ≤ S * H b := mul_le_mul_of_nonneg_left (sum_sq_xb_le b q) hS0
-  have h3 : S ≤ Real.sqrt S * Real.sqrt (H b) := by
-    calc S = φ (∑ l ∈ range (n b), φ (xb b l) • xb b l) := h1
-      _ ≤ |φ (∑ l ∈ range (n b), φ (xb b l) • xb b l)| := le_abs_self _
-      _ ≤ ‖φ‖ * ‖∑ l ∈ range (n b), φ (xb b l) • xb b l‖ := by
-          rw [← Real.norm_eq_abs]; exact φ.le_opNorm _
-      _ ≤ 1 * ‖∑ l ∈ range (n b), φ (xb b l) • xb b l‖ :=
-          mul_le_mul_of_nonneg_right hφ (norm_nonneg _)
-      _ ≤ Real.sqrt S * Real.sqrt (H b) := by rw [one_mul]; exact h2
-  by_cases hz : S = 0
-  · rw [hz]; exact hH0
-  · have hSpos : 0 < S := lt_of_le_of_ne hS0 (Ne.symm hz)
-    have hsq : 0 < Real.sqrt S := Real.sqrt_pos.2 hSpos
-    have h4 : Real.sqrt S * Real.sqrt S ≤ Real.sqrt S * Real.sqrt (H b) := by
-      rw [Real.mul_self_sqrt hS0]; exact h3
-    have h5 : Real.sqrt S ≤ Real.sqrt (H b) := le_of_mul_le_mul_left h4 hsq
-    exact (Real.sqrt_le_sqrt_iff hH0).1 h5
-
-theorem not_positiveSumming_T : ¬ PositiveSumming 2 T := by
-  rintro ⟨C, hC⟩
-  obtain ⟨b, hb⟩ := exists_nat_gt (C ^ 2)
-  have h := hC (n b) (fun l => xb b l) (fun l => xb_nonneg b l)
-  simp only [Real.rpow_two, ← Real.sqrt_eq_rpow] at h
-  set S : ℝ := ⨆ φ : {φ : X →L[ℝ] ℝ // ‖φ‖ ≤ 1},
-    Real.sqrt (∑ i : Fin (n b), |φ.1 (xb b i)| ^ 2) with hS
-  have hS0 : 0 ≤ S := Real.iSup_nonneg (fun φ => Real.sqrt_nonneg _)
-  have hSle : S ≤ Real.sqrt (H b) := by
-    have hne : Nonempty {φ : X →L[ℝ] ℝ // ‖φ‖ ≤ 1} :=
-      ⟨⟨(0 : X →L[ℝ] ℝ), (norm_zero (E := X →L[ℝ] ℝ)).le.trans zero_le_one⟩⟩
-    apply ciSup_le
-    intro φ
-    apply Real.sqrt_le_sqrt
-    have h1 := weak_sq_le b φ.1 φ.2
-    rw [← Fin.sum_univ_eq_sum_range (fun l => φ.1 (xb b l) ^ 2)] at h1
-    simpa only [sq_abs] using h1
-  have hH0 := (H_pos b).le
-  -- lower bound for the left-hand side
-  have hlow : (1 / 4 : ℝ) ^ b * H b ^ 2 ≤ ∑ i : Fin (n b), ‖T (xb b i)‖ ^ 2 := by
-    have h1 : ∀ i : Fin (n b), (c b * H b) ^ 2 ≤ ‖T (xb b i)‖ ^ 2 := fun i =>
-      pow_le_pow_left₀ (mul_nonneg (c_pos b).le hH0) (norm_T_xb b i i.2) 2
-    calc (1 / 4 : ℝ) ^ b * H b ^ 2 = ∑ _i : Fin (n b), (c b * H b) ^ 2 := by
-          rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_pow,
-            ← c_sq_mul_n]
-          ring
-      _ ≤ ∑ i : Fin (n b), ‖T (xb b i)‖ ^ 2 := Finset.sum_le_sum (fun i _ => h1 i)
-  -- upper bound from the assumed inequality
-  have hup : Real.sqrt (∑ i : Fin (n b), ‖T (xb b i)‖ ^ 2) ≤ |C| * Real.sqrt (H b) := by
-    calc Real.sqrt (∑ i : Fin (n b), ‖T (xb b i)‖ ^ 2) ≤ C * S := h
-      _ ≤ |C| * S := mul_le_mul_of_nonneg_right (le_abs_self C) hS0
-      _ ≤ |C| * Real.sqrt (H b) := mul_le_mul_of_nonneg_left hSle (abs_nonneg C)
-  have hup2 : ∑ i : Fin (n b), ‖T (xb b i)‖ ^ 2 ≤ C ^ 2 * H b := by
-    have hnn : 0 ≤ ∑ i : Fin (n b), ‖T (xb b i)‖ ^ 2 :=
-      Finset.sum_nonneg (fun i _ => sq_nonneg _)
-    have := pow_le_pow_left₀ (Real.sqrt_nonneg _) hup 2
-    rwa [Real.sq_sqrt hnn, mul_pow, sq_abs, Real.sq_sqrt hH0] at this
-  have hfin : (1 / 4 : ℝ) ^ b * H b ≤ C ^ 2 := by
-    have h1 : (1 / 4 : ℝ) ^ b * H b ^ 2 ≤ C ^ 2 * H b := hlow.trans hup2
-    have h2 : ((1 / 4 : ℝ) ^ b * H b) * H b ≤ C ^ 2 * H b := by
-      calc ((1 / 4 : ℝ) ^ b * H b) * H b = (1 / 4 : ℝ) ^ b * H b ^ 2 := by ring
-        _ ≤ C ^ 2 * H b := h1
-    exact le_of_mul_le_mul_right h2 (H_pos b)
-  have hbig : (b : ℝ) + 1 ≤ (1 / 4 : ℝ) ^ b * H b := by
-    have h1 := H_ge b
-    have h2 : (1 / 4 : ℝ) ^ b * (((b : ℝ) + 1) * 4 ^ b) = (b : ℝ) + 1 := by
-      rw [mul_comm ((b : ℝ) + 1), ← mul_assoc, ← mul_pow]
-      norm_num
-    calc (b : ℝ) + 1 = (1 / 4 : ℝ) ^ b * (((b : ℝ) + 1) * 4 ^ b) := h2.symm
-      _ ≤ (1 / 4 : ℝ) ^ b * H b := mul_le_mul_of_nonneg_left h1 (by positivity)
+private theorem exists_large_mass (A : ℝ) : ∃ d : ℕ, A < mass (d + 1) := by
+  obtain ⟨d, hd⟩ := Filter.eventually_atTop.mp
+    (Filter.tendsto_atTop.mp Real.tendsto_sum_range_one_div_nat_succ_atTop (4 * A + 1))
+  refine ⟨d, ?_⟩
+  have h := hd (d + 1) (Nat.le_succ d)
+  have h' : (∑ j ∈ Finset.range (d + 1), 1 / ((j : ℝ) + 1)) ≤ 4 * mass (d + 1) := by
+    unfold mass
+    rw [Fin.sum_univ_eq_sum_range (fun j => weight j ^ 2), Finset.mul_sum]
+    exact Finset.sum_le_sum fun j _ => harmonic_le_mass j
   linarith
 
-end MO326975
+private noncomputable def decay (n : ℕ) : ℝ := (1 / 2) ^ n
 
+private theorem decay_pos (n : ℕ) : 0 < decay n := by
+  unfold decay
+  positivity
+
+private theorem decay_le_one (n : ℕ) : decay n ≤ 1 :=
+  pow_le_one₀ (by norm_num) (by norm_num)
+
+private theorem summable_decay : Summable decay :=
+  summable_geometric_of_lt_one (by norm_num) (by norm_num)
+
+private theorem tsum_decay : ∑' n, decay n = 2 := by
+  unfold decay
+  rw [tsum_geometric_of_lt_one (by norm_num) (by norm_num)]
+  norm_num
+
+private abbrev Block (d : ℕ → ℕ) (n : ℕ) := Fin (d n + 1)
+
+private abbrev Index (d : ℕ → ℕ) := Σ n : ℕ, Block d n
+
+section Blocks
+
+variable (d : ℕ → ℕ)
+
+local instance : TopologicalSpace (Index d) := ⊥
+local instance : DiscreteTopology (Index d) := ⟨rfl⟩
+
+private abbrev Space := (Index d) →ᵇ ℝ
+
+private noncomputable def scale (n : ℕ) : ℝ :=
+  Real.sqrt (decay n / ((d n : ℝ) + 1))
+
+private noncomputable def row (f : Space d) (k : Index d) : ℝ :=
+  scale d k.1 * ∑ j : Block d k.1, weight (j + k.2).val * f ⟨k.1, j⟩
+
+private noncomputable def share (f : Space d) (n : ℕ) : ℝ :=
+  ((Finset.univ.filter fun j : Block d n => f ⟨n, j⟩ ≠ 0).card : ℝ) / ((d n : ℝ) + 1)
+
+private theorem share_nonneg (f : Space d) (n : ℕ) : 0 ≤ share d f n := by
+  unfold share
+  positivity
+
+private theorem share_le_one (f : Space d) (n : ℕ) : share d f n ≤ 1 := by
+  rw [share, div_le_one (by positivity)]
+  have h := Finset.card_le_univ (Finset.univ.filter fun j : Block d n => f ⟨n, j⟩ ≠ 0)
+  rw [Fintype.card_fin] at h
+  exact_mod_cast h
+
+private theorem sum_rotated_weight_le {n : ℕ} (a : Block d n) (s : Finset (Block d n)) :
+    ∑ j ∈ s, weight (j + a).val ≤ Real.sqrt s.card := by
+  let e := (Equiv.addRight a).toEmbedding
+  have h := sum_weight_le (s.map e)
+  rw [Finset.sum_map, Finset.card_map] at h
+  exact h
+
+private theorem row_le (f : Space d) (k : Index d) :
+    ‖row d f k‖ ≤ ‖f‖ * Real.sqrt (decay k.1 * share d f k.1) := by
+  classical
+  let s := Finset.univ.filter fun j : Block d k.1 => f ⟨k.1, j⟩ ≠ 0
+  have hsum : (∑ j : Block d k.1, weight (j + k.2).val * f ⟨k.1, j⟩) =
+      ∑ j ∈ s, weight (j + k.2).val * f ⟨k.1, j⟩ := by
+    rw [Finset.sum_filter]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    by_cases h : f ⟨k.1, j⟩ = 0 <;> simp [h]
+  have hscale : 0 ≤ scale d k.1 := Real.sqrt_nonneg _
+  rw [row, hsum, norm_mul, Real.norm_of_nonneg hscale]
+  calc
+    _ ≤ scale d k.1 * (∑ j ∈ s, weight (j + k.2).val * ‖f ⟨k.1, j⟩‖) := by
+      apply mul_le_mul_of_nonneg_left _ hscale
+      simpa only [norm_mul, Real.norm_of_nonneg (weight_nonneg _)] using
+        (norm_sum_le s (fun j => weight (j + k.2).val * f ⟨k.1, j⟩))
+    _ ≤ scale d k.1 * (∑ j ∈ s, weight (j + k.2).val * ‖f‖) :=
+      mul_le_mul_of_nonneg_left
+        (Finset.sum_le_sum fun j _ =>
+          mul_le_mul_of_nonneg_left (norm_coe_le_norm f _) (weight_nonneg _)) hscale
+    _ ≤ scale d k.1 * (Real.sqrt s.card * ‖f‖) := by
+      rw [← Finset.sum_mul]
+      exact mul_le_mul_of_nonneg_left
+        (mul_le_mul_of_nonneg_right (sum_rotated_weight_le d k.2 s) (norm_nonneg f)) hscale
+    _ = _ := by
+      rw [← mul_assoc, mul_comm _ ‖f‖, scale, ← Real.sqrt_mul (div_nonneg (decay_pos _).le (by positivity))]
+      congr 2
+      unfold share
+      dsimp [s]
+      ring
+
+private theorem row_le_norm (f : Space d) (k : Index d) : ‖row d f k‖ ≤ ‖f‖ := by
+  refine (row_le d f k).trans ?_
+  have h : Real.sqrt (decay k.1 * share d f k.1) ≤ 1 := by
+    rw [← Real.sqrt_one]
+    exact Real.sqrt_le_sqrt
+      (mul_le_one₀ (decay_le_one _) (share_nonneg d f _) (share_le_one d f _))
+  simpa using mul_le_mul_of_nonneg_left h (norm_nonneg f)
+
+private noncomputable def operator : Space d →L[ℝ] Space d :=
+  LinearMap.mkContinuous
+    { toFun := fun f => ofNormedAddCommGroupDiscrete (row d f) ‖f‖ (row_le_norm d f)
+      map_add' := by
+        intro f g
+        ext k
+        change row d (f + g) k = row d f k + row d g k
+        simp only [row, BoundedContinuousFunction.add_apply, mul_add, Finset.sum_add_distrib]
+      map_smul' := by
+        intro a f
+        ext k
+        change row d (a • f) k = a * row d f k
+        simp only [row, BoundedContinuousFunction.smul_apply, smul_eq_mul, Finset.mul_sum]
+        apply Finset.sum_congr rfl
+        intro j _
+        ring } 1 (by
+          intro f
+          simpa only [one_mul] using
+            (BoundedContinuousFunction.norm_le (norm_nonneg f)).2 (row_le_norm d f))
+
+private theorem operator_apply (f : Space d) (k : Index d) : operator d f k = row d f k := rfl
+
+set_option maxHeartbeats 1000000 in
+private theorem sq_norm_operator_le (f : Space d) (M : ℝ) (hM : ‖f‖ ≤ M) :
+    ‖operator d f‖ ^ 2 ≤ ∑' n, decay n * share d f n * M ^ 2 := by
+  let a := fun n => decay n * share d f n * M ^ 2
+  have ha (n : ℕ) : 0 ≤ a n :=
+    mul_nonneg (mul_nonneg (decay_pos n).le (share_nonneg d f n)) (sq_nonneg _)
+  have hs : Summable a := by
+    refine (summable_decay.mul_right (M ^ 2)).of_nonneg_of_le ha fun n => ?_
+    dsimp [a]
+    exact mul_le_mul_of_nonneg_right
+      (mul_le_of_le_one_right (decay_pos n).le (share_le_one d f n)) (sq_nonneg _)
+  have ht : 0 ≤ ∑' n, a n := tsum_nonneg ha
+  apply (Real.le_sqrt (norm_nonneg _) ht).1
+  apply (BoundedContinuousFunction.norm_le (Real.sqrt_nonneg _)).2
+  intro k
+  apply (Real.le_sqrt (norm_nonneg _) ht).2
+  rw [operator_apply]
+  have h := (sq_le_sq₀ (norm_nonneg _) (mul_nonneg (norm_nonneg f) (Real.sqrt_nonneg _))).2
+    (row_le d f k)
+  rw [mul_pow, Real.sq_sqrt (mul_nonneg (decay_pos _).le (share_nonneg d f _)), mul_comm] at h
+  refine h.trans ((mul_le_mul_of_nonneg_left ?_ ?_).trans
+    (hs.le_tsum k.1 (fun n _ => ha n)))
+  · exact (sq_le_sq₀ (norm_nonneg f) ((norm_nonneg f).trans hM)).2 hM
+  · exact mul_nonneg (decay_pos _).le (share_nonneg d f _)
+
+private theorem sum_share_le {m : ℕ} (x : Fin m → Space d)
+    (hx : ∀ i j, i ≠ j → |x i| ⊓ |x j| = 0) (n : ℕ) :
+    ∑ i, share d (x i) n ≤ 1 := by
+  classical
+  let s := fun i : Fin m => Finset.univ.filter fun j : Block d n => x i ⟨n, j⟩ ≠ 0
+  have hdis : (↑(Finset.univ : Finset (Fin m)) : Set (Fin m)).PairwiseDisjoint s := by
+    intro i _ j _ hij
+    apply Finset.disjoint_left.mpr
+    intro k hi hj
+    have hab := congrArg (fun f : Space d => f ⟨n, k⟩) (hx i j hij)
+    change min |x i ⟨n, k⟩| |x j ⟨n, k⟩| = 0 at hab
+    rcases min_choice |x i ⟨n, k⟩| |x j ⟨n, k⟩| with h | h
+    · exact (Finset.mem_filter.mp hi).2 (abs_eq_zero.mp (h.symm.trans hab))
+    · exact (Finset.mem_filter.mp hj).2 (abs_eq_zero.mp (h.symm.trans hab))
+  have h := Finset.card_le_univ (Finset.univ.biUnion s)
+  rw [Finset.card_biUnion hdis, Fintype.card_fin] at h
+  change (∑ i, ((s i).card : ℝ) / ((d n : ℝ) + 1)) ≤ 1
+  rw [← Finset.sum_div, div_le_one (by positivity)]
+  exact_mod_cast h
+
+private abbrev DualBall := {φ : Space d →L[ℝ] ℝ // ‖φ‖ ≤ 1}
+
+private noncomputable def zeroDual : DualBall d :=
+  ⟨0, (norm_zero (E := Space d →L[ℝ] ℝ)).le.trans zero_le_one⟩
+
+private instance : Nonempty (DualBall d) := ⟨zeroDual d⟩
+
+private noncomputable def weakTwo {m : ℕ} (x : Fin m → Space d) : ℝ :=
+  ⨆ φ : DualBall d, Real.sqrt (∑ i, (φ.1 (x i)) ^ 2)
+
+private theorem dual_square_bound (φ : DualBall d) (f : Space d) :
+    (φ.1 f) ^ 2 ≤ ‖f‖ ^ 2 := by
+  have h : ‖φ.1 f‖ ≤ ‖f‖ :=
+    (φ.1.le_opNorm f).trans (mul_le_of_le_one_left (norm_nonneg f) φ.2)
+  have hs : ‖φ.1 f‖ ^ 2 ≤ ‖f‖ ^ 2 :=
+    (sq_le_sq₀ (norm_nonneg (φ.1 f)) (norm_nonneg f)).2 h
+  rwa [Real.norm_eq_abs, sq_abs] at hs
+
+private theorem weakTwo_bdd {m : ℕ} (x : Fin m → Space d) :
+    BddAbove (Set.range fun φ : DualBall d => Real.sqrt (∑ j, (φ.1 (x j)) ^ 2)) := by
+  refine ⟨Real.sqrt (∑ j, ‖x j‖ ^ 2), ?_⟩
+  rintro _ ⟨φ, rfl⟩
+  exact Real.sqrt_le_sqrt (Finset.sum_le_sum fun j _ => dual_square_bound d φ (x j))
+
+private theorem weakTwo_nonneg {m : ℕ} (x : Fin m → Space d) : 0 ≤ weakTwo d x :=
+  (Real.sqrt_nonneg _).trans (le_ciSup (weakTwo_bdd d x) (zeroDual d))
+
+private noncomputable def evalDual (k : Index d) : DualBall d := by
+  let ev : Space d →L[ℝ] ℝ := evalCLM ℝ k
+  refine ⟨ev, ev.opNorm_le_bound zero_le_one fun f => ?_⟩
+  change ‖f k‖ ≤ 1 * ‖f‖
+  rw [one_mul]
+  exact norm_coe_le_norm f k
+
+private theorem norm_le_weakTwo {m : ℕ} (x : Fin m → Space d) (i : Fin m) :
+    ‖x i‖ ≤ weakTwo d x := by
+  apply (BoundedContinuousFunction.norm_le (weakTwo_nonneg d x)).2
+  intro k
+  let a (j : Fin m) : ℝ := x j k
+  have hs : 0 ≤ ∑ j, a j ^ 2 := Finset.sum_nonneg fun _ _ => sq_nonneg _
+  have hsingle : a i ^ 2 ≤ ∑ j, a j ^ 2 :=
+    Finset.single_le_sum (fun j _ => sq_nonneg (a j)) (Finset.mem_univ i)
+  have h : ‖a i‖ ≤ Real.sqrt (∑ j, a j ^ 2) := by
+    apply (Real.le_sqrt (norm_nonneg (a i)) hs).2
+    rwa [Real.norm_eq_abs, sq_abs]
+  exact h.trans (le_ciSup (weakTwo_bdd d x) (evalDual d k))
+
+private theorem rpow_two (a : ℝ) : a ^ (2 : ℝ) = a ^ (2 : ℕ) := by
+  exact_mod_cast Real.rpow_natCast a 2
+
+set_option maxHeartbeats 1000000 in
+private theorem disjoint_operator : DisjointSumming 2 (operator d) := by
+  refine ⟨2, fun m x hx => ?_⟩
+  simp only [rpow_two, ← Real.sqrt_eq_rpow, sq_abs]
+  change Real.sqrt (∑ i, ‖operator d (x i)‖ ^ 2) ≤ 2 * weakTwo d x
+  let M := weakTwo d x
+  let a (i : Fin m) (n : ℕ) := decay n * share d (x i) n * M ^ 2
+  have ha (i : Fin m) (n : ℕ) : 0 ≤ a i n :=
+    mul_nonneg (mul_nonneg (decay_pos n).le (share_nonneg d _ n)) (sq_nonneg _)
+  have hs (i : Fin m) : Summable (a i) := by
+    refine (summable_decay.mul_right (M ^ 2)).of_nonneg_of_le (ha i) fun n => ?_
+    dsimp [a]
+    exact mul_le_mul_of_nonneg_right
+      (mul_le_of_le_one_right (decay_pos n).le (share_le_one d _ n)) (sq_nonneg _)
+  apply (Real.sqrt_le_iff).2
+  refine ⟨mul_nonneg (by norm_num) (weakTwo_nonneg d x), ?_⟩
+  change (∑ i, ‖operator d (x i)‖ ^ 2) ≤ (2 * M) ^ 2
+  calc
+    _ ≤ ∑ i, ∑' n, a i n := Finset.sum_le_sum fun i _ =>
+      sq_norm_operator_le d (x i) M (norm_le_weakTwo d x i)
+    _ = ∑' n, ∑ i, a i n := (Summable.tsum_finsetSum (fun i _ => hs i)).symm
+    _ ≤ ∑' n, decay n * M ^ 2 := by
+      have h (n : ℕ) : (∑ i, a i n) ≤ decay n * M ^ 2 := by
+        dsimp [a]
+        rw [← Finset.sum_mul, ← Finset.mul_sum]
+        exact mul_le_mul_of_nonneg_right
+          (mul_le_of_le_one_right (decay_pos n).le (sum_share_le d x hx n)) (sq_nonneg _)
+      have hg := summable_decay.mul_right (M ^ 2)
+      exact (hg.of_nonneg_of_le (fun n => Finset.sum_nonneg fun i _ => ha i n) h).tsum_mono hg h
+    _ = 2 * M ^ 2 := by rw [tsum_mul_right, tsum_decay]
+    _ ≤ _ := by nlinarith [sq_nonneg M]
+
+private theorem weight_le_one (j : ℕ) : weight j ≤ 1 := by
+  simpa [weight] using weight_antitone (Nat.zero_le j)
+
+-- The test vectors are all cyclic shifts of the weight vector in one block.
+private noncomputable def sample (n : ℕ) (i : Block d n) : Space d :=
+  ofNormedAddCommGroupDiscrete
+    (fun k : Index d => if h : k.1 = n then
+      weight (Fin.cast (congrArg (fun t => d t + 1) h) k.2 + i).val else 0)
+    1 (by
+      intro k
+      split
+      · rw [Real.norm_of_nonneg (weight_nonneg _)]
+        exact weight_le_one _
+      · simp)
+
+private theorem sample_apply_same (n : ℕ) (i j : Block d n) :
+    sample d n i ⟨n, j⟩ = weight (j + i).val := by
+  change (if h : n = n then
+    weight (Fin.cast (congrArg (fun t => d t + 1) h) j + i).val else 0) = _
+  simp
+
+private theorem sample_apply_ne (n : ℕ) (i : Block d n) (k : Index d) (hk : k.1 ≠ n) :
+    sample d n i k = 0 := by
+  change (if h : k.1 = n then
+    weight (Fin.cast (congrArg (fun t => d t + 1) h) k.2 + i).val else 0) = _
+  exact dif_neg hk
+
+private theorem sample_nonneg (n : ℕ) (i : Block d n) : 0 ≤ sample d n i := by
+  intro k
+  change 0 ≤ sample d n i k
+  obtain ⟨b, j⟩ := k
+  by_cases h : b = n
+  · subst b
+    rw [sample_apply_same]
+    exact weight_nonneg _
+  · rw [sample_apply_ne d n i ⟨b, j⟩ h]
+
+private theorem rotated_mass (n : ℕ) (j : Block d n) :
+    (∑ i : Block d n, weight (i + j).val ^ 2) = mass (d n + 1) :=
+  Equiv.sum_comp (Equiv.addRight j) (fun i : Block d n => weight i.val ^ 2)
+
+private theorem sample_coord_bound (n : ℕ) (k : Index d) :
+    ∑ i : Block d n, sample d n i k ^ 2 ≤ mass (d n + 1) := by
+  obtain ⟨b, j⟩ := k
+  by_cases h : b = n
+  · subst b
+    simp_rw [sample_apply_same, add_comm j]
+    exact (rotated_mass d n j).le
+  · simp_rw [sample_apply_ne d n _ ⟨b, j⟩ h, zero_pow (by decide : (2 : ℕ) ≠ 0),
+      Finset.sum_const_zero]
+    exact mass_nonneg _
+
+set_option maxHeartbeats 1000000 in
+private theorem weakTwo_sample_le (n : ℕ) :
+    weakTwo d (sample d n) ≤ Real.sqrt (mass (d n + 1)) := by
+  apply ciSup_le
+  intro φ
+  let S := ∑ i : Block d n, (φ.1 (sample d n i)) ^ 2
+  let H := mass (d n + 1)
+  have hS : 0 ≤ S := Finset.sum_nonneg fun _ _ => sq_nonneg _
+  apply Real.sqrt_le_sqrt
+  change S ≤ H
+  let f : Space d := ∑ i : Block d n, φ.1 (sample d n i) • sample d n i
+  have hf : φ.1 f = S := by
+    simp only [f, S, map_sum, map_smul, smul_eq_mul, pow_two]
+  have hfn : ‖f‖ ≤ Real.sqrt (S * H) := by
+    apply (BoundedContinuousFunction.norm_le (Real.sqrt_nonneg _)).2
+    intro k
+    apply (Real.le_sqrt (norm_nonneg _) (mul_nonneg hS (mass_nonneg _))).2
+    rw [Real.norm_eq_abs, sq_abs]
+    simp only [f, BoundedContinuousFunction.sum_apply, BoundedContinuousFunction.smul_apply,
+      smul_eq_mul]
+    exact (Finset.sum_mul_sq_le_sq_mul_sq _ _ _).trans
+      (mul_le_mul_of_nonneg_left (sample_coord_bound d n k) hS)
+  have hnorm := (φ.1.le_opNorm f).trans (mul_le_of_le_one_left (norm_nonneg f) φ.2)
+  rw [Real.norm_eq_abs, hf, abs_of_nonneg hS] at hnorm
+  have hsq := (Real.le_sqrt hS (mul_nonneg hS (mass_nonneg _))).1 (hnorm.trans hfn)
+  by_contra! h
+  have hpos : 0 < S := (mass_nonneg _).trans_lt h
+  exact (not_lt_of_ge hsq) (by simpa only [pow_two] using (mul_lt_mul_of_pos_left h hpos))
+
+private theorem sample_norm_lower (n : ℕ) (i : Block d n) :
+    scale d n * mass (d n + 1) ≤ ‖operator d (sample d n i)‖ := by
+  have h := (operator d (sample d n i)).norm_coe_le_norm ⟨n, i⟩
+  rw [operator_apply, Real.norm_eq_abs] at h
+  refine le_trans ?_ ((le_abs_self _).trans h)
+  simp only [row, sample_apply_same, ← pow_two, rotated_mass, le_refl]
+
+private theorem sample_sum_lower (n : ℕ) :
+    decay n * mass (d n + 1) ^ 2 ≤ ∑ i : Block d n, ‖operator d (sample d n i)‖ ^ 2 := by
+  calc
+    _ = ∑ _ : Block d n, (scale d n * mass (d n + 1)) ^ 2 := by
+      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
+        Nat.cast_add, Nat.cast_one, mul_pow, scale]
+      rw [Real.sq_sqrt (div_nonneg (decay_pos _).le (by positivity))]
+      field_simp
+    _ ≤ _ := Finset.sum_le_sum fun i _ =>
+      (sq_le_sq₀ (mul_nonneg (Real.sqrt_nonneg _) (mass_nonneg _)) (norm_nonneg _)).2
+        (sample_norm_lower d n i)
+
+set_option maxHeartbeats 1000000 in
+private theorem not_positive_operator
+    (hd : ∀ n : ℕ, ((n : ℝ) + 1) / decay n < mass (d n + 1)) :
+    ¬ PositiveSumming 2 (operator d) := by
+  rintro ⟨C, hC⟩
+  obtain ⟨n, hn⟩ := exists_nat_gt (|C| ^ 2)
+  let H := mass (d n + 1)
+  have hH : 0 < H :=
+    (div_pos (by positivity) (decay_pos n)).trans (hd n)
+  have h := hC (d n + 1) (sample d n) (sample_nonneg d n)
+  simp only [rpow_two, ← Real.sqrt_eq_rpow, sq_abs] at h
+  change Real.sqrt (∑ i : Block d n, ‖operator d (sample d n i)‖ ^ 2) ≤
+    C * weakTwo d (sample d n) at h
+  have h' := h.trans ((mul_le_mul_of_nonneg_right (le_abs_self C)
+    (weakTwo_nonneg d _)).trans (mul_le_mul_of_nonneg_left (weakTwo_sample_le d n) (abs_nonneg C)))
+  have hs := (Real.sqrt_le_iff.mp h').2
+  rw [mul_pow, Real.sq_sqrt hH.le] at hs
+  have hbound := (sample_sum_lower d n).trans hs
+  have hstrict : ((n : ℝ) + 1) < decay n * H := by
+    simpa only [mul_comm] using (div_lt_iff₀ (decay_pos n)).1 (hd n)
+  have hratio : decay n * H ≤ |C| ^ 2 := by
+    apply (mul_le_mul_iff_left₀ hH).mp
+    calc
+      _ = decay n * H ^ 2 := by ring
+      _ ≤ |C| ^ 2 * H := hbound
+  linarith
+
+local instance : IsOrderedModule ℝ (Space d) where
+  smul_le_smul_of_nonneg_left := by
+    intro a ha f g h k
+    exact mul_le_mul_of_nonneg_left (h k) ha
+  smul_le_smul_of_nonneg_right := by
+    intro f hf a b h k
+    exact mul_le_mul_of_nonneg_right h (hf k)
+
+private theorem block_counterexample
+    (hd : ∀ n : ℕ, ((n : ℝ) + 1) / decay n < mass (d n + 1))
+    (h : type_of% @OMA.S_mo_326975.main) : False := by
+  have hiff := h 2 (by norm_num) (Space d) (Space d) (operator d)
+  exact not_positive_operator d hd (hiff.mpr (disjoint_operator d))
+
+end Blocks
+
+end OMA.Mo326975
+
+open OMA.Mo326975 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_326975.main) := by
   intro h
-  exact MO326975.not_positiveSumming_T
-    ((h 2 (by norm_num) MO326975.X MO326975.X MO326975.T).2 MO326975.disjointSumming_T)
+  choose d hd using fun n : ℕ => exists_large_mass (((n : ℝ) + 1) / decay n)
+  exact block_counterexample d hd h

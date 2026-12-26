@@ -9,18 +9,11 @@ open scoped BigOperators
 
 theorem OMA.solution : OMA.R_Erdos1029_erdos_1029_R1_H1_R1_H2_R3.H1 := by
   intro K I Γ p x hΓ hx hp i hi
-  have key : ∀ t : ℝ, 0 ≤ t → t ≤ 1 / 2 → exp (-2 * t) ≤ 1 - t := by
-    intro t ht0 ht1
-    have h1 : 2 * t + 1 ≤ exp (2 * t) := add_one_le_exp (2 * t)
-    have h2 : exp (-2 * t) * exp (2 * t) = 1 := by
-      rw [← exp_add]; simp
-    have h3 : 0 < exp (-2 * t) := exp_pos _
-    nlinarith
-  calc p i ≤ x i * exp (-2 * ∑ j ∈ Γ i, x j) := hp i hi
-    _ ≤ x i * ∏ j ∈ Γ i, (1 - x j) := by
-      apply mul_le_mul_of_nonneg_left _ (hx i hi).1
-      rw [Finset.mul_sum, exp_sum]
-      apply Finset.prod_le_prod (fun j _ => (exp_pos _).le)
-      intro j hj
-      have hjI := hΓ i hi hj
-      exact key (x j) (hx j hjI).1 (hx j hjI).2
+  refine (hp i hi).trans (mul_le_mul_of_nonneg_left ?_ (hx i hi).1)
+  rw [Finset.mul_sum, exp_sum]
+  apply Finset.prod_le_prod (fun j _ => (exp_pos _).le)
+  intro j hj
+  obtain ⟨h0, h1⟩ := hx j (hΓ i hi hj)
+  have h2 : exp (-2 * x j) * exp (2 * x j) = 1 := by
+    rw [← exp_add]; simp
+  nlinarith [add_one_le_exp (2 * x j), exp_pos (-2 * x j)]

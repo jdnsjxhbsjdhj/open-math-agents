@@ -1,34 +1,21 @@
 import OMAStatements.S_mo_103053
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_103053.main := by
-  intro X _ K hK stations hst D hD
   classical
-  obtain ⟨t, htK, htf, hcov⟩ := finite_cover_balls_of_compact hK (half_pos hD)
-  refine ⟨htf.toFinset \ stations, ?_, ?_, ?_⟩
-  · intro x hx
-    simp only [Finset.coe_sdiff, Set.Finite.coe_toFinset, Set.mem_diff] at hx
-    exact htK hx.1
-  · rw [Finset.disjoint_coe]; exact Finset.disjoint_sdiff
-  · intro sites cell
-    have hsites : sites = (stations : Set X) ∪ t := by
-      simp only [sites, Finset.coe_sdiff, Set.Finite.coe_toFinset, Set.union_diff_self]
-    have hclose : ∀ x ∈ K, ∀ s ∈ sites, x ∈ cell s → dist x s ≤ D / 2 := by
-      intro x hx s _ hxs
-      obtain ⟨y, hy, hxy⟩ := Set.mem_iUnion₂.mp (hcov hx)
-      have hy' : y ∈ sites := by rw [hsites]; exact Or.inr hy
-      have := hxs.2 y hy'
-      rw [Metric.mem_ball] at hxy
-      linarith
-    refine ⟨fun x hx => ?_, fun s hs x hx => hclose x hx.1 s hs hx, fun s hs x hx y hy => ?_⟩
-    · let F : Finset X := stations ∪ htf.toFinset
-      obtain ⟨y, hy, _⟩ := Set.mem_iUnion₂.mp (hcov hx)
-      have hne : F.Nonempty := ⟨y, by simp [F, hy]⟩
-      obtain ⟨s, hsF, hsmin⟩ := F.exists_min_image (dist x) hne
-      have hFs : ∀ z, z ∈ F ↔ z ∈ sites := by
-        intro z; rw [hsites]; simp [F]
-      refine ⟨s, (hFs s).mp hsF, hx, fun z hz => hsmin z ((hFs z).mpr hz)⟩
-    · have h1 := hclose x hx.1 s hs hx
-      have h2 := hclose y hy.1 s hs hy
-      calc dist x y ≤ dist x s + dist y s := dist_triangle_right _ _ _
-        _ ≤ D := by linarith
+  intro X _ K hK S hS D hD
+  obtain ⟨t, ht, hf, hc⟩ := hK.finite_cover_balls (half_pos hD)
+  refine ⟨hf.toFinset \ S, fun x hx => ht (hf.mem_toFinset.1 (Finset.mem_sdiff.1 hx).1),
+    Set.disjoint_left.2 fun x hx hy => (Finset.mem_sdiff.1 hy).2 hx, ?_⟩
+  intro U C
+  have hG : ∀ x ∈ K, ∃ c ∈ U, dist x c < D / 2 := fun x hx => by
+    obtain ⟨c, hct, hxc⟩ := Set.mem_iUnion₂.1 (hc hx)
+    exact ⟨c, by by_cases h : c ∈ S <;> simp [U, h, hct], Metric.mem_ball.1 hxc⟩
+  have hb : ∀ s ∈ U, ∀ x ∈ C s, dist x s ≤ D / 2 := fun s _ x hx => by
+    obtain ⟨c, hcU, hxc⟩ := hG x hx.1
+    exact (hx.2 c hcU).trans hxc.le
+  refine ⟨fun x hx => ?_, hb, fun s hs x hx y hy => by
+    linarith [hb s hs x hx, hb s hs y hy, dist_triangle_right x y s]⟩
+  obtain ⟨c, hcU, _⟩ := hG x hx
+  obtain ⟨s, hs, hm⟩ := Finset.exists_min_image (S ∪ hf.toFinset \ S) (dist x)
+    ⟨c, by simpa [U] using hcU⟩
+  exact ⟨s, by simpa [U] using hs, hx, fun u hu => hm u (by simpa [U] using hu)⟩

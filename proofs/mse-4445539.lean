@@ -1,5 +1,8 @@
 import OMAStatements.S_mse_4445539
 
+-- Credit: @Ico-NLE (#75551), following the first proof by @RiverMint78 (#73936).
+-- Source: https://math.stackexchange.com/questions/4445539
+
 /-!
 # A fixed ball in the sum of an open set and a curve of unit length
 
@@ -7,7 +10,7 @@ Formalization of Terry Tao's 2023 multiscale argument on MathOverflow.
 https://mathoverflow.net/a/445176
 
 A compact inner approximation supplies occupied cells in a fine grid. At each
-coarser scale a finite averaging argument chooses shifts that cover whole cells
+coarser scale, averaging over all shift tuples gives a cover of whole cells
 with a controlled loss of density. Torus shifts lift to at most four planar
 shifts each. A closed walk visits the shifts, and its length stays within the
 budget at every scale. Smoothly parametrizing the walk and adding one segment
@@ -172,135 +175,74 @@ lemma loop_over_shifts (w shifts : List R2) (hw : w.sum = 0) (r : ℝ)
         exact mem_insert_of_mem _ ⟨z, walk_append_left w [-v] hz, rfl⟩
       · simpa only [hs, zero_add] using walk_append_right s u (himage x hx z hz)
 
--- Average the number of still-uncovered points over all torus shifts.
-lemma sum_miss_count {G : Type*} [Fintype G] [AddCommGroup G] [DecidableEq G] (x : G)
-    (B : Finset G) :
-    (∑ g : G, if x - g ∈ B then (0 : ℝ) else 1) = Fintype.card G - (B.card : ℝ) := by
-  classical
-  let e : G ≃ G :=
-    { toFun := fun g => x - g
-      invFun := fun g => x - g
-      left_inv := fun g => sub_sub_cancel x g
-      right_inv := fun g => sub_sub_cancel x g }
-  calc
-    _ = ∑ g : G, if g ∈ B then (0 : ℝ) else 1 :=
-      e.sum_comp (fun g => if g ∈ B then (0 : ℝ) else 1)
-    _ = _ := by
-      rw [sum_ite]
-      simp only [sum_const_zero, zero_add, sum_const, nsmul_eq_mul, mul_one]
-      have h : univ.filter (fun g => g ∉ B) = (Finset.univ : Finset G) \ B := by ext; simp
-      rw [h, card_sdiff_of_subset (subset_univ _), card_univ, Nat.cast_sub (card_le_univ B)]
-
-lemma greedy_shifts {I G : Type*} [Fintype I] [Fintype G] [AddCommGroup G] [DecidableEq G]
-    (B : I → Finset G) (good : Finset I) (p : ℝ) (hp : p ≤ 1)
-    (hg : ∀ i ∈ good, p * Fintype.card G ≤ (B i).card) (j : ℕ) :
-    ∃ shifts : List G, shifts.length = j ∧
-      (((good.product univ).filter
-        (fun x : I × G => ∀ g ∈ shifts, x.2 - g ∉ B x.1)).card : ℝ) ≤
-        (1 - p) ^ j * (Fintype.card G : ℝ) * Fintype.card I := by
-  classical
-  let M (shifts : List G) := (good.product (univ : Finset G)).filter
-    (fun x : I × G => ∀ g ∈ shifts, x.2 - g ∉ B x.1)
-  have hM (shifts : List G) : M shifts ⊆ good.product univ := filter_subset _ _
-  change ∃ shifts, shifts.length = j ∧ ((M shifts).card : ℝ) ≤ _
-  induction j with
-  | zero =>
-    refine ⟨[], rfl, ?_⟩
-    simp only [pow_zero, one_mul]
-    calc
-      _ ≤ (good.card : ℝ) * Fintype.card G := by
-        exact_mod_cast (Finset.card_le_card (hM [])).trans_eq (by simp)
-      _ ≤ _ := by
-        rw [mul_comm (Fintype.card G : ℝ)]
-        gcongr
-        exact_mod_cast card_le_univ good
-  | succ j ih =>
-    obtain ⟨L, hL, hLcard⟩ := ih
-    have hf (g : G) : M (g :: L) = (M L).filter (fun x => x.2 - g ∉ B x.1) := by
-      ext x
-      simp [M, and_left_comm, and_comm]
-    have hsum (g : G) : ((M (g :: L)).card : ℝ) =
-        ∑ x ∈ M L, if x.2 - g ∈ B x.1 then 0 else 1 := by
-      rw [hf, sum_ite]
-      simp
-    have haveg : ∃ g : G, ((M (g :: L)).card : ℝ) ≤ ((M L).card : ℝ) * (1 - p) := by
-      suffices hs : (∑ g : G, ((M (g :: L)).card : ℝ)) ≤
-          ∑ _ : G, ((M L).card : ℝ) * (1 - p) by
-        obtain ⟨g, -, h⟩ := exists_le_of_sum_le (s := (univ : Finset G)) univ_nonempty hs
-        exact ⟨g, h⟩
-      simp_rw [hsum]
-      rw [sum_comm]
-      simp_rw [sum_miss_count]
-      rw [sum_const, nsmul_eq_mul, card_univ, ← mul_assoc, mul_comm (Fintype.card G : ℝ),
-        mul_assoc]
-      calc
-        _ ≤ ∑ _ ∈ M L, (Fintype.card G : ℝ) * (1 - p) := by
-          apply sum_le_sum
-          intro x hx
-          have hx' := (mem_product.mp (hM L hx)).1
-          linarith [hg _ hx']
-        _ = _ := by simp
-    obtain ⟨g, hg'⟩ := haveg
-    refine ⟨g :: L, by simp [hL], hg'.trans ?_⟩
-    calc
-      _ ≤ ((1 - p) ^ j * (Fintype.card G : ℝ) * Fintype.card I) * (1 - p) :=
-        mul_le_mul_of_nonneg_right hLcard (sub_nonneg.mpr hp)
-      _ = _ := by rw [pow_succ]; ring
-
 lemma cover_blocks {I G : Type*} [Fintype I] [Fintype G] [AddCommGroup G]
-    (B : I → Finset G) (p : ℝ) (hp : 0 ≤ p) (hp₁ : p ≤ 1) (j : ℕ)
+    (B : I → Finset G) (p : ℝ) (j : ℕ)
     (hj : (1 - p) ^ j * (Fintype.card G : ℝ) ≤ p) :
     ∃ L : List G, L.length = j ∧ ∃ C : Finset I,
-      (∑ i : I, (B i).card / (Fintype.card G : ℝ)) ≤ (C.card : ℝ) + (2 * p) * Fintype.card I ∧
+      (∑ i : I, (B i).card / (Fintype.card G : ℝ)) ≤ (C.card : ℝ) + p * Fintype.card I ∧
       ∀ i ∈ C, ∀ x : G, ∃ g ∈ L, x - g ∈ B i := by
   classical
-  let good := univ.filter (fun i => p * Fintype.card G ≤ ((B i).card : ℝ))
-  have hG : (0 : ℝ) < Fintype.card G := by exact_mod_cast Fintype.card_pos
-  obtain ⟨L, hL, hM⟩ :=
-    greedy_shifts B good p hp₁ (fun i hi => (mem_filter.mp hi).2) j
-  let full := good.filter (fun i => ∀ x : G, ∃ g ∈ L, x - g ∈ B i)
-  refine ⟨L, hL, full, ?_, fun i hi => (mem_filter.mp hi).2⟩
-  have hgood :
-      (∑ i : I, (B i).card / (Fintype.card G : ℝ)) ≤ (good.card : ℝ) + p * Fintype.card I := by
-    calc
-      _ ≤ ∑ i : I, ((if i ∈ good then (1 : ℝ) else 0) + p) := by
-        apply sum_le_sum
-        intro i _
-        by_cases hi : i ∈ good
-        · have hi₁ : (B i).card ≤ Fintype.card G := card_le_univ _
-          have hd : (B i).card / (Fintype.card G : ℝ) ≤ 1 := by
-            rw [div_le_iff₀ hG, one_mul]
-            exact_mod_cast hi₁
-          simp [hi]
-          linarith
-        · have hd : ¬ p * Fintype.card G ≤ ((B i).card : ℝ) := by simpa [good] using hi
-          simp only [hi, if_false, zero_add]
-          exact (div_le_iff₀ hG).mpr (le_of_lt (lt_of_not_ge hd))
-      _ = _ := by
-        simp [sum_add_distrib, nsmul_eq_mul, mul_comm p]
-  have hbad : ((good \ full).card : ℝ) ≤ p * Fintype.card I := by
-    let H := (good.product (univ : Finset G)).filter
-      (fun x => ∀ g ∈ L, x.2 - g ∉ B x.1)
-    have hx (i : I) (hi : i ∈ good \ full) : ∃ x : G, ∀ g ∈ L, x - g ∉ B i := by
-      have h := (mem_sdiff.mp hi).2
-      simp only [full, mem_filter, (mem_sdiff.mp hi).1, true_and] at h
-      push Not at h
-      exact h
-    let f (i : I) : G := if hi : i ∈ good \ full then (hx i hi).choose else 0
-    have hcard : (good \ full).card ≤ H.card := by
-      refine card_le_card_of_injOn (fun i => (i, f i)) ?_ ?_
-      · intro i hi
-        change i ∈ good \ full at hi
-        exact mem_filter.mpr ⟨mem_product.mpr ⟨(mem_sdiff.mp hi).1, mem_univ _⟩,
-          by simpa only [f, dif_pos hi] using (hx i hi).choose_spec⟩
-      · intro i _ k _ e
-        exact congrArg Prod.fst e
-    exact (by exact_mod_cast hcard : ((good \ full).card : ℝ) ≤ H.card) |>.trans <|
-      hM.trans (mul_le_mul_of_nonneg_right hj (Nat.cast_nonneg _))
-  have hsplit :
-      ((good \ full).card : ℝ) + (full.card : ℝ) = good.card := by
-    exact_mod_cast card_sdiff_add_card_eq_card (filter_subset _ _)
-  linarith
+  let N : ℝ := Fintype.card G
+  have hN : 0 < N := by unfold N; exact_mod_cast Fintype.card_pos
+  let d (i : I) : ℝ := (B i).card / N
+  let full (i : I) (f : Fin j → G) := ∀ x : G, ∃ k, x - f k ∈ B i
+  -- The fraction of tuples covering block i is at least its density minus p.
+  have hmean (i : I) : (∑ _ : Fin j → G, (d i - p)) ≤
+      ∑ f : Fin j → G, if full i f then (1 : ℝ) else 0 := by
+    by_cases h : p ≤ d i
+    · let C := Finset.univ.filter (full i)
+      -- Each coordinate of a tuple missing x must lie in the translate x − Bᶜ.
+      let miss (x : G) := ((B i)ᶜ).map (Equiv.subLeft x).toEmbedding
+      have hsub : Cᶜ ⊆ Finset.univ.biUnion
+          (fun x : G => Fintype.piFinset (fun _ : Fin j => miss x)) := by
+        intro f hf
+        have hf' : ¬ full i f := by simpa [C] using hf
+        unfold full at hf'
+        push Not at hf'
+        obtain ⟨x, hx⟩ := hf'
+        refine mem_biUnion.mpr ⟨x, mem_univ _, Fintype.mem_piFinset.mpr fun k => ?_⟩
+        exact Finset.mem_map.mpr ⟨x - f k, Finset.mem_compl.mpr (hx k), sub_sub_cancel x (f k)⟩
+      have hcard : Cᶜ.card ≤ Fintype.card G * (Fintype.card G - (B i).card) ^ j := by
+        refine (Finset.card_le_card hsub).trans (card_biUnion_le.trans ?_)
+        simp [miss, Finset.card_compl]
+      have hB : ((B i).card : ℝ) ≤ N := Nat.cast_le.mpr (card_le_univ (B i))
+      have hmiss : (Cᶜ.card : ℝ) ≤ N ^ j * p := by
+        calc
+          _ ≤ N * (N - (B i).card) ^ j := by
+            have hc : (Cᶜ.card : ℝ) ≤ ↑(Fintype.card G * (Fintype.card G - (B i).card) ^ j) :=
+              Nat.cast_le.mpr hcard
+            rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_sub (card_le_univ _)] at hc
+            exact hc
+          _ ≤ N * (N * (1 - p)) ^ j := by
+            refine mul_le_mul_of_nonneg_left ?_ hN.le
+            apply pow_le_pow_left₀ (sub_nonneg.mpr hB)
+            linarith only [(le_div_iff₀ hN).mp h]
+          _ = N ^ j * ((1 - p) ^ j * N) := by rw [mul_pow]; ring
+          _ ≤ _ := mul_le_mul_of_nonneg_left hj (pow_nonneg hN.le _)
+      have hsplit : (C.card : ℝ) + Cᶜ.card = N ^ j := by
+        rw [← Nat.cast_add, card_add_card_compl, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]
+      have hd : d i ≤ 1 := (div_le_one hN).mpr hB
+      rw [sum_const, nsmul_eq_mul, card_univ, Fintype.card_fun, Fintype.card_fin,
+        Nat.cast_pow, sum_boole]
+      change N ^ j * (d i - p) ≤ (C.card : ℝ)
+      linarith only [hmiss, hsplit, mul_le_mul_of_nonneg_left hd (pow_nonneg hN.le j)]
+    · refine le_trans (b := (0 : ℝ)) ?_ ?_
+      · exact sum_nonpos fun _ _ => sub_nonpos.mpr (le_of_not_ge h)
+      · exact sum_nonneg fun _ _ => by split <;> simp
+  -- Interchange the finite sums and retain a tuple at least as good as the average.
+  have hall : (∑ _ : Fin j → G, ∑ i : I, (d i - p)) ≤
+      ∑ f : Fin j → G, ∑ i : I, if full i f then (1 : ℝ) else 0 := by
+    conv_lhs => rw [sum_comm]
+    conv_rhs => rw [sum_comm]
+    exact sum_le_sum fun i _ => hmean i
+  obtain ⟨f, -, hf⟩ := exists_le_of_sum_le univ_nonempty hall
+  refine ⟨List.ofFn f, by simp, univ.filter (fun i => full i f), ?_, ?_⟩
+  · rw [sum_sub_distrib, sum_const, nsmul_eq_mul, card_univ, sum_boole,
+      sub_le_iff_le_add, mul_comm _ p] at hf
+    exact hf
+  · intro i hi x
+    obtain ⟨k, hk⟩ := (show full i f from (mem_filter.mp hi).2) x
+    exact ⟨f k, (List.mem_ofFn' f (f k)).mpr ⟨k, rfl⟩, hk⟩
 
 -- Each coarse grid cell is a product of cyclic grids at the finer scale.
 abbrev Grid (q : ℕ) := Fin 2 → Fin q
@@ -455,24 +397,17 @@ lemma cell_shift {q m : ℕ} [NeZero m] (i : Grid q) (k s : Grid m) {x : R2}
     (hx : x ∈ cell (q * m) (refineGrid q m (i,k))) :
     ∃ carry : Fin 2 → Bool, x - physicalShift q m s carry ∈
       cell (q * m) (refineGrid q m (i,k-s)) := by
-  let carry (d : Fin 2) : Bool := decide (m ≤ ((k-s) d).val + (s d).val)
+  let carry (d : Fin 2) : Bool := decide (¬ s d ≤ k d)
   refine ⟨carry, ?_⟩
   have hcoords (d : Fin 2) : ((k d).val : ℝ) =
       ((k-s) d).val + ((s d).val : ℝ) - (if carry d then (m : ℝ) else 0) := by
-    have h := congrArg (fun f : Grid m => (f d).val) (sub_add_cancel k s)
-    change (((k-s) d) + s d).val = (k d).val at h
-    rw [Fin.val_add] at h
-    have h₁ := ((k-s) d).isLt
-    have h₂ := (s d).isLt
-    by_cases hle : m ≤ ((k-s) d).val + (s d).val
-    · rw [Nat.mod_eq_sub_mod hle, Nat.mod_eq_of_lt (by omega)] at h
-      have heq : (k d).val + m = ((k-s) d).val + (s d).val := by omega
-      have her : ((k d).val : ℝ) + m = ((k-s) d).val + ((s d).val : ℝ) := by exact_mod_cast heq
-      simp only [carry, decide_eq_true_eq, if_pos hle]
-      linarith only [her]
-    · rw [Nat.mod_eq_of_lt (by omega)] at h
-      simp only [carry, decide_eq_true_eq, if_neg hle, sub_zero]
-      exact_mod_cast h.symm
+    -- The carry records exactly when modular subtraction wraps around.
+    have h := congrArg (fun z : ℤ => (z : ℝ))
+      (Fin.intCast_val_sub_eq_sub_add_ite (k d) (s d))
+    by_cases hd : s d ≤ k d <;>
+      simp only [Pi.sub_apply, carry, decide_eq_true_eq, hd, not_true_eq_false, not_false_eq_true,
+        if_true, if_false, Int.cast_add, Int.cast_sub, Int.cast_natCast] at h ⊢ <;>
+      norm_num at h <;> linarith only [h]
   have heq (d : Fin 2) (c : ℝ) :
       (((refineGrid q m (i,k-s) d).val : ℝ) + c) / ((q*m : ℕ) : ℝ) +
         physicalShift q m s carry d =
@@ -533,9 +468,6 @@ lemma denominator_pos (n : ℕ) : 0 < denominator n := by
   omega
 
 lemma loss_nonneg (n : ℕ) : 0 ≤ loss n := by unfold loss; positivity
-
-lemma loss_le_one (n : ℕ) : loss n ≤ 1 := by
-  exact pow_le_one₀ (by norm_num) (by norm_num)
 
 lemma loss_succ (n : ℕ) : loss (n + 1) = loss n / 2 := by
   unfold loss
@@ -706,7 +638,7 @@ lemma norm_physicalShifts {q m : ℕ} (hq : 0 < q) (hm : 0 < m) (L : List (Grid 
 def CoverState (A : Set R2) (n : ℕ) : Prop :=
   ∃ B : Finset (Grid (denominator n)), ∃ w : List R2,
     w.sum = 0 ∧ walkLength w ≤ lengthCap n ∧
-    (1 : ℝ) / 100 - 4 * loss n ≤ (B.card : ℝ) / (denominator n : ℝ)^2 ∧
+    (1 : ℝ) / 100 - 2 * loss n ≤ (B.card : ℝ) / (denominator n : ℝ)^2 ∧
     ∀ i ∈ B, ∀ x ∈ cell (denominator n) i, ∃ z ∈ walkPoints w, x - z ∈ A
 
 lemma initial_state {A : Set R2} (hA : IsOpen A) (hunit : A ⊆ unitSquare)
@@ -782,19 +714,16 @@ lemma lift_state {A : Set R2} (n : ℕ) (h : CoverState A (n+1)) :
     rw [card_grid, Nat.cast_pow]
     exact enough_shifts n
   obtain ⟨L, hL, C, hC, hfull⟩ :=
-    cover_blocks (cellFiber q m B) (loss n) (loss_nonneg n) (loss_le_one n) (shiftCount n) hshifts
+    cover_blocks (cellFiber q m B) (loss n) (shiftCount n) hshifts
   obtain ⟨u, hu, hul, hU⟩ :=
     loop_over_shifts w (physicalShifts q m L) hw (2 / (q : ℝ)) (norm_physicalShifts hq hm L)
   refine ⟨C, u, hu, length_after_shifts n L w u hL hwl hul, ?_,
     coverage_after_shifts hq hm B C L hB hfull hU⟩
-  have hd := density_after_shifts hq B C (2 * loss n) hC
-  change (1 : ℝ) / 100 - 4 * loss (n+1) ≤ (B.card : ℝ) / ((q*m : ℕ) : ℝ)^2 at hBd
-  change (1 : ℝ) / 100 - 4 * loss n ≤ (C.card : ℝ) / (q : ℝ)^2
+  have hd := density_after_shifts hq B C (loss n) hC
+  change (1 : ℝ) / 100 - 2 * loss (n+1) ≤ (B.card : ℝ) / ((q*m : ℕ) : ℝ)^2 at hBd
+  change (1 : ℝ) / 100 - 2 * loss n ≤ (C.card : ℝ) / (q : ℝ)^2
   rw [loss_succ] at hBd
-  apply (add_le_add_iff_right (2 * loss n)).mp
-  calc
-    _ = (1 : ℝ) / 100 - 4 * (loss n / 2) := by ring
-    _ ≤ _ := hBd.trans hd
+  linarith only [hBd, hd]
 
 end OMA.Mse4445539
 

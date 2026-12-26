@@ -1,28 +1,12 @@
 import OMAStatements.S_mo_486789
-import Mathlib
-open OMA.S_mo_486789
-open scoped ContDiff
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_486789.main) := by
-  intro h
-  let L := 2 * Real.pi
-  have hL : 0 < L := by dsimp [L]; positivity
-  have hc (c : ℝ) : SmoothCircle L (fun _ => c) := ⟨contDiff_const, fun _ => rfl⟩
-  obtain ⟨w, hw, hp, he⟩ := h L hL (fun _ => 1) (fun _ => 0) (hc 1) (hc 0)
-  have hd := hw.1.differentiable (by norm_num)
-  obtain ⟨x, _, hx⟩ := exists_deriv_eq_zero hL hw.1.continuous.continuousOn (by simpa using (hw.2 0).symm)
-  let u := fun y : ℝ => Real.sin (y - x)
-  have hu : SmoothCircle L u := by
-    refine ⟨by dsimp [u]; fun_prop, ?_⟩
-    intro y
-    dsimp [u,L]
-    rw [add_sub_right_comm, Real.sin_add_two_pi]
-  have hdu (y : ℝ) : HasDerivAt u (Real.cos (y-x)) y := by
-    simpa [u] using ((hasDerivAt_id y).sub_const x).sin
-  have hfun : deriv u = fun y => Real.cos (y-x) := funext fun y => (hdu y).deriv
-  have hh := he u hu x
-  have hd' : DifferentiableAt ℝ (deriv u) x := by rw [hfun]; fun_prop
-  have prod := ((hd x).hasDerivAt.mul hd'.hasDerivAt).deriv
-  change deriv (fun y => w y * deriv u y) x = _ at prod
-  rw [prod, hx, (hdu x).deriv] at hh
-  simp at hh
-  nlinarith [hp x]
+
+open OMA.S_mo_486789 Real
+
+-- b = 1, f = 0, L = 2 pi: at a critical point x of w (Rolle), the test function sin (y - x) forces w x = 0.
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_486789.main) := fun h => by
+  have hc (c : ℝ) : SmoothCircle (2 * π) (fun _ => c) := ⟨contDiff_const, fun _ => rfl⟩
+  obtain ⟨w, hw, hp, he⟩ := h _ two_pi_pos _ _ (hc 1) (hc 0)
+  obtain ⟨x, -, hx⟩ := exists_deriv_eq_zero two_pi_pos hw.1.continuous.continuousOn (by simpa using (hw.2 0).symm)
+  have := he (fun y => sin (y - x)) ⟨by fun_prop, fun y => by simp [add_sub_right_comm]⟩ x
+  rw [show deriv (fun y => sin (y - x)) = fun y => cos (y - x) from funext fun y => by simp, deriv_fun_mul (hw.1.differentiable (by simp) x) (by fun_prop)] at this
+  simp [hx, (hp x).ne] at this

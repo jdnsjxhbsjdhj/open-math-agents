@@ -15,10 +15,11 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R4_H1_R7_H2_R1_H2
   set L := Real.log (p : ℝ)
   have hA : 0 < L ^ (1 + δ) := Real.rpow_pos_of_pos hL _
   have hB : 0 < L ^ δ := Real.rpow_pos_of_pos hL _
-  have hsplit : L ^ (1 + 2 * δ) = L ^ (1 + δ) * L ^ δ := by
-    rw [← Real.rpow_add hL]; ring_nf
-  have hp0 : (0 : ℝ) ≤ (p : ℝ) := Nat.cast_nonneg p
   have hC : C ≤ L ^ δ := le_trans (le_max_left _ _) hLd
-  rw [hsplit, div_le_div_iff₀ (mul_pos hA hB) hA]
-  have : C * (p : ℝ) ≤ L ^ δ * (p : ℝ) := mul_le_mul_of_nonneg_right hC hp0
-  nlinarith [mul_le_mul_of_nonneg_left this hA.le]
+  rw [show L ^ (1 + 2 * δ) = L ^ (1 + δ) * L ^ δ by
+    rw [← Real.rpow_add hL]
+    congr 1
+    ring]
+  rw [div_le_div_iff₀ (mul_pos hA hB) hA]
+  nlinarith [mul_le_mul_of_nonneg_left
+    (mul_le_mul_of_nonneg_right hC (Nat.cast_nonneg p)) hA.le]

@@ -21,6 +21,66 @@ New here: the evaluation for `z = 19` (5207 states).
 
 namespace OMA.P_Erdos1052_core_T2_H2_H1
 
+private def a0 : List ℕ := [1663,151,127,13,7,3,5]
+private def a1 : List ℕ := [2887,607,37,19,31,103]
+private def a2 : List ℕ := [151,127,13,7,3,5]
+private def a3 : List ℕ := [1663,607,37,19,31,103]
+private def a4 : List ℕ := [127,13,7,3,5]
+private def a5 : List ℕ := [151,37,19,31,103]
+private def a6 : List ℕ := [127,37,19,31,103]
+private def a7 : List ℕ := [7,3,5]
+private def a8 : List ℕ := [13,19,31,103]
+private def a9 : List ℕ := [3,5]
+private def a10 : List ℕ := [7,19,31,103]
+private def a11 : List ℕ := [19,31,103]
+private def a12 : List ℕ := [2887,1663,151,127,13,7,3,5]
+private def a13 : List ℕ := [8191,4831,1663,151,127,13,7,3,5]
+private def a14 : List ℕ := [4831,2887,607,37,19,31,103]
+private def a15 : List ℕ := [5737,4831,607,37,19,31,103]
+private def a16 : List ℕ := [92383,91807,52813,26407,16381,11551,8191,3301,2887,151,127,13,7,3,5]
+private def a17 : List ℕ := [5737,4831,1663,607,37,19,31,103]
+private def a18 : List ℕ := [7,13,127,151,2887,3301]
+private def a19 : List ℕ := [131071,92383,52813,26407,16381,11551,8191,3301,2887,151,127,13,7,3,5]
+private def a20 : List ℕ := [91807,5737,4831,1663,607,37,19,31,103]
+private def a21 : List ℕ := [52813,26407,16381,11551,8191,3301,2887,151,127,13,7,3,5]
+private def a22 : List ℕ := [26407,16381,11551,8191,3301,2887,151,127,13,7,3,5]
+private def a23 : List ℕ := [52813,5737,4831,1663,607,37,19,31,103]
+private def a24 : List ℕ := [11551,8191,3301,2887,151,127,13,7,3,5]
+private def a25 : List ℕ := [8191,3583,2887,73,61,37,31,7,3,5]
+private def a26 : List ℕ := [1951,1063,1021,853,607,487,223,151,127,19,13]
+private def a27 : List ℕ := [2887,73,61,37,31,7,3,5]
+private def a28 : List ℕ := [61,37,31,7,3,5]
+private def a29 : List ℕ := [37,31,7,3,5]
+private def a30 : List ℕ := [19,13]
+private def a31 : List ℕ := [1213,1063,607,487,127,61,37,31,7,3,5]
+private def a32 : List ℕ := [223,151,73,19,13]
+private def a33 : List ℕ := [7,31,37,61,127]
+private def a34 : List ℕ := [2887,1213,607,487,127,61,37,31,7,3,5]
+private def a35 : List ℕ := [1777,1063,223,151,73,19,13]
+private def a36 : List ℕ := [1213,607,487,127,61,37,31,7,3,5]
+private def a37 : List ℕ := [1063,223,151,73,19,13]
+private def a38 : List ℕ := [607,487,127,61,37,31,7,3,5]
+private def a39 : List ℕ := [607,127,61,37,31,7,3,5]
+private def a40 : List ℕ := [853,487,223,151,73,19,13]
+private def a41 : List ℕ := [73,61,37,31,7,3,5]
+private def a42 : List ℕ := [1213,607,487,151,61,37,31,7,3,5]
+private def a43 : List ℕ := [1063,223,127,73,19,13]
+private def a44 : List ℕ := [7,31,37,61,151]
+private def a45 : List ℕ := [1063,607,487,151,61,37,31,7,3,5]
+private def a46 : List ℕ := [223,127,73,19,13]
+private def a47 : List ℕ := [607,151,61,37,31,7,3,5]
+private def a48 : List ℕ := [853,487,223,127,73,19,13]
+private def a49 : List ℕ := [2887,1783,1213,991,607,223,127,73,37,31,7,3,5]
+private def a50 : List ℕ := [151,61,19,13]
+private def a51 : List ℕ := [7,31,37,73,127]
+private def a52 : List ℕ := [991,607,223,127,73,37,31,7,3,5]
+private def a53 : List ℕ := [1213,151,61,19,13]
+private def a54 : List ℕ := [1783,1213,607,223,127,73,37,31,7,3,5]
+private def a55 : List ℕ := [991,151,61,19,13]
+private def a56 : List ℕ := [607,223,127,73,37,31,7,3,5]
+private def a57 : List ℕ := [1213,991,151,61,19,13]
+private def a58 : List ℕ := [223,127,73,37,31,7,3,5]
+
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (facts path_bound tail_bound exists_child two_mul_le B_step B_anti
   B_nonneg one_add_le_B kernel_balance_one two_pow_of_no_odd_prime five_dvd_two_pow_add_one prime_dvd_prime_pow
   zleaf_form zleaf_bound)
@@ -959,328 +1019,328 @@ theorem forb_12 {P : Finset ℕ} (hF : ForbOK P) : ¬ ∀ c ∈ ([7, 31, 37, 73,
 
 -- Core 0: [7, 13, 127, 151, 1663, 2887], Y0 = [19, 31, 103]
 set_option maxHeartbeats 0 in
-theorem cg_c0_root : search 19 [([11551, 2887, 1663, 151, 127, 13, 7, 3, 5], [8191, 5737, 4831, 607, 37, 19, 31, 103], 11551), ([1663, 151, 127, 13, 7, 3, 5], [2887, 607, 37, 19, 31, 103], 1663), ([151, 127, 13, 7, 3, 5], [1663, 607, 37, 19, 31, 103], 1201), ([127, 13, 7, 3, 5], [151, 37, 19, 31, 103], 127), ([13, 7, 3, 5], [127, 37, 19, 31, 103], 97), ([7, 3, 5], [13, 19, 31, 103], 13), ([3, 5], [7, 19, 31, 103], 5)] 100000 [3, 5] [19, 31, 103] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c0_root : search 19 [([11551, 2887, 1663, 151, 127, 13, 7, 3, 5], [8191, 5737, 4831, 607, 37, 19, 31, 103], 11551), (a0, a1, 1663), (a2, a3, 1201), (a4, a5, 127), ([13, 7, 3, 5], a6, 97), (a7, a8, 13), (a9, a10, 5)] 100000 a9 a11 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c0_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
     (hK : ∀ k ∈ ([7, 13, 127, 151, 1663, 2887] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 31, 103] 3 → False := by
+    St P a9 a11 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c0_root
   exact List.forall_mem_cons.mpr ⟨hole_forb (forb_0 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_inY (hK 2887 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 1663 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 151 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 13 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩
 
 -- Core 1: [7, 13, 127, 151, 1663, 4831], Y0 = [19, 31, 103]
 set_option maxHeartbeats 0 in
-theorem cg_c1_root : search 19 [([2887, 1663, 151, 127, 13, 7, 3, 5], [4831, 607, 37, 19, 31, 103], 2887), ([8191, 4831, 1663, 151, 127, 13, 7, 3, 5], [2887, 607, 37, 19, 31, 103], 8191), ([1663, 151, 127, 13, 7, 3, 5], [4831, 2887, 607, 37, 19, 31, 103], 3325), ([151, 127, 13, 7, 3, 5], [1663, 607, 37, 19, 31, 103], 1201), ([127, 13, 7, 3, 5], [151, 37, 19, 31, 103], 127), ([13, 7, 3, 5], [127, 37, 19, 31, 103], 97), ([7, 3, 5], [13, 19, 31, 103], 13), ([3, 5], [7, 19, 31, 103], 5)] 100000 [3, 5] [19, 31, 103] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c1_root : search 19 [(a12, [4831, 607, 37, 19, 31, 103], 2887), (a13, a1, 8191), (a0, a14, 3325), (a2, a3, 1201), (a4, a5, 127), ([13, 7, 3, 5], a6, 97), (a7, a8, 13), (a9, a10, 5)] 100000 a9 a11 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c1_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
     (hK : ∀ k ∈ ([7, 13, 127, 151, 1663, 4831] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 31, 103] 3 → False := by
+    St P a9 a11 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c1_root
   exact List.forall_mem_cons.mpr ⟨hole_inY (hK 4831 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_forb (forb_1 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_inY (hK 4831 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 1663 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 151 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 13 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩⟩
 
 -- Core 2: [7, 13, 127, 151, 1663, 5737], Y0 = [19, 31, 103]
 set_option maxHeartbeats 0 in
-theorem cg_c2_root : search 19 [([2887, 1663, 151, 127, 13, 7, 3, 5], [5737, 4831, 607, 37, 19, 31, 103], 2887), ([8191, 4831, 1663, 151, 127, 13, 7, 3, 5], [2887, 607, 37, 19, 31, 103], 8191), ([4831, 1663, 151, 127, 13, 7, 3, 5], [8191, 2887, 607, 37, 19, 31, 103], 9661), ([8191, 5737, 1663, 151, 127, 13, 7, 3, 5], [4831, 2887, 607, 37, 19, 31, 103], 8191), ([1663, 151, 127, 13, 7, 3, 5], [5737, 4831, 2887, 607, 37, 19, 31, 103], 3325), ([151, 127, 13, 7, 3, 5], [1663, 607, 37, 19, 31, 103], 1201), ([127, 13, 7, 3, 5], [151, 37, 19, 31, 103], 127), ([13, 7, 3, 5], [127, 37, 19, 31, 103], 97), ([7, 3, 5], [13, 19, 31, 103], 13), ([3, 5], [7, 19, 31, 103], 5)] 100000 [3, 5] [19, 31, 103] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c2_root : search 19 [(a12, a15, 2887), (a13, a1, 8191), ([4831, 1663, 151, 127, 13, 7, 3, 5], [8191, 2887, 607, 37, 19, 31, 103], 9661), ([8191, 5737, 1663, 151, 127, 13, 7, 3, 5], a14, 8191), (a0, [5737, 4831, 2887, 607, 37, 19, 31, 103], 3325), (a2, a3, 1201), (a4, a5, 127), ([13, 7, 3, 5], a6, 97), (a7, a8, 13), (a9, a10, 5)] 100000 a9 a11 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c2_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
     (hK : ∀ k ∈ ([7, 13, 127, 151, 1663, 5737] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 31, 103] 3 → False := by
+    St P a9 a11 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c2_root
   exact List.forall_mem_cons.mpr ⟨hole_inY (hK 5737 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_missN (hK 5737 (by decide)) (by decide) (by decide), List.forall_mem_cons.mpr ⟨hole_missN (hK 5737 (by decide)) (by decide) (by decide), List.forall_mem_cons.mpr ⟨hole_forb (forb_2 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_inY (hK 5737 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 1663 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 151 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 13 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
 
 -- Core 3: [7, 13, 127, 151, 2887, 3301], Y0 = [19, 31, 103]
 set_option maxHeartbeats 0 in
-theorem cg_c3_0 : search 19 [] 100000 [92383, 91807, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [5737, 4831, 1663, 607, 37, 19, 31, 103] 92383
-    (opens [92383, 91807, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) (succProd [92383, 91807, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) ([92383, 91807, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] : List ℕ).prod (cands 19 [92383, 91807, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] 92383) = true := by
+theorem cg_c3_0 : search 19 [] 100000 a16 a17 92383
+    (opens a16) (succProd a16) (a16 : List ℕ).prod (cands 19 a16 92383) = true := by
   decide +kernel
 
 theorem dg_c3_0 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 13, 127, 151, 2887, 3301] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [92383, 91807, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [5737, 4831, 1663, 607, 37, 19, 31, 103] 92383 → False := by
+    (hK : ∀ k ∈ (a18 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a16 a17 92383 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c3_0
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c3_1 : search 19 [] 100000 [131071, 92383, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [91807, 5737, 4831, 1663, 607, 37, 19, 31, 103] 131071
-    (opens [131071, 92383, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) (succProd [131071, 92383, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) ([131071, 92383, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] : List ℕ).prod (cands 19 [131071, 92383, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] 131071) = true := by
+theorem cg_c3_1 : search 19 [] 100000 a19 a20 131071
+    (opens a19) (succProd a19) (a19 : List ℕ).prod (cands 19 a19 131071) = true := by
   decide +kernel
 
 theorem dg_c3_1 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 13, 127, 151, 2887, 3301] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [131071, 92383, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [91807, 5737, 4831, 1663, 607, 37, 19, 31, 103] 131071 → False := by
+    (hK : ∀ k ∈ (a18 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a19 a20 131071 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c3_1
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c3_2 : search 19 [([131071, 92383, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5], [91807, 5737, 4831, 1663, 607, 37, 19, 31, 103], 131071)] 100000 [52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [91807, 5737, 4831, 1663, 607, 37, 19, 31, 103] 52813
-    (opens [52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) (succProd [52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) ([52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] : List ℕ).prod (cands 19 [52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] 52813) = true := by
+theorem cg_c3_2 : search 19 [(a19, a20, 131071)] 100000 a21 a20 52813
+    (opens a21) (succProd a21) (a21 : List ℕ).prod (cands 19 a21 52813) = true := by
   decide +kernel
 
 theorem dg_c3_2 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 13, 127, 151, 2887, 3301] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [91807, 5737, 4831, 1663, 607, 37, 19, 31, 103] 52813 → False := by
+    (hK : ∀ k ∈ (a18 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a21 a20 52813 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c3_2
   exact List.forall_mem_cons.mpr ⟨dg_c3_1 C hK hF, fun _ h => absurd h List.not_mem_nil⟩
 
 set_option maxHeartbeats 0 in
-theorem cg_c3_3 : search 19 [] 100000 [26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [52813, 5737, 4831, 1663, 607, 37, 19, 31, 103] 52813
-    (opens [26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) (succProd [26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) ([26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] : List ℕ).prod (cands 19 [26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] 52813) = true := by
+theorem cg_c3_3 : search 19 [] 100000 a22 a23 52813
+    (opens a22) (succProd a22) (a22 : List ℕ).prod (cands 19 a22 52813) = true := by
   decide +kernel
 
 theorem dg_c3_3 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 13, 127, 151, 2887, 3301] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [52813, 5737, 4831, 1663, 607, 37, 19, 31, 103] 52813 → False := by
+    (hK : ∀ k ∈ (a18 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a22 a23 52813 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c3_3
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c3_4 : search 19 [([92383, 91807, 52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5], [5737, 4831, 1663, 607, 37, 19, 31, 103], 92383), ([52813, 26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5], [91807, 5737, 4831, 1663, 607, 37, 19, 31, 103], 52813), ([26407, 16381, 11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5], [52813, 5737, 4831, 1663, 607, 37, 19, 31, 103], 52813)] 100000 [11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [5737, 4831, 1663, 607, 37, 19, 31, 103] 11551
-    (opens [11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) (succProd [11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5]) ([11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] : List ℕ).prod (cands 19 [11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] 11551) = true := by
+theorem cg_c3_4 : search 19 [(a16, a17, 92383), (a21, a20, 52813), (a22, a23, 52813)] 100000 a24 a17 11551
+    (opens a24) (succProd a24) (a24 : List ℕ).prod (cands 19 a24 11551) = true := by
   decide +kernel
 
 theorem dg_c3_4 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 13, 127, 151, 2887, 3301] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5] [5737, 4831, 1663, 607, 37, 19, 31, 103] 11551 → False := by
+    (hK : ∀ k ∈ (a18 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a24 a17 11551 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c3_4
   exact List.forall_mem_cons.mpr ⟨dg_c3_0 C hK hF, List.forall_mem_cons.mpr ⟨dg_c3_2 C hK hF, List.forall_mem_cons.mpr ⟨dg_c3_3 C hK hF, fun _ h => absurd h List.not_mem_nil⟩⟩⟩
 
 set_option maxHeartbeats 0 in
-theorem cg_c3_root : search 19 [([2887, 1663, 151, 127, 13, 7, 3, 5], [5737, 4831, 607, 37, 19, 31, 103], 5773), ([1663, 151, 127, 13, 7, 3, 5], [2887, 607, 37, 19, 31, 103], 1663), ([4831, 3301, 2887, 151, 127, 13, 7, 3, 5], [1663, 607, 37, 19, 31, 103], 4831), ([5737, 3301, 2887, 151, 127, 13, 7, 3, 5], [4831, 1663, 607, 37, 19, 31, 103], 5737), ([11551, 8191, 3301, 2887, 151, 127, 13, 7, 3, 5], [5737, 4831, 1663, 607, 37, 19, 31, 103], 11551), ([2887, 151, 127, 13, 7, 3, 5], [3301, 1663, 607, 37, 19, 31, 103], 2887), ([151, 127, 13, 7, 3, 5], [2887, 1663, 607, 37, 19, 31, 103], 2401), ([127, 13, 7, 3, 5], [151, 37, 19, 31, 103], 127), ([13, 7, 3, 5], [127, 37, 19, 31, 103], 97), ([7, 3, 5], [13, 19, 31, 103], 13), ([3, 5], [7, 19, 31, 103], 5)] 100000 [3, 5] [19, 31, 103] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c3_root : search 19 [(a12, a15, 5773), (a0, a1, 1663), ([4831, 3301, 2887, 151, 127, 13, 7, 3, 5], a3, 4831), ([5737, 3301, 2887, 151, 127, 13, 7, 3, 5], [4831, 1663, 607, 37, 19, 31, 103], 5737), (a24, a17, 11551), ([2887, 151, 127, 13, 7, 3, 5], [3301, 1663, 607, 37, 19, 31, 103], 2887), (a2, [2887, 1663, 607, 37, 19, 31, 103], 2401), (a4, a5, 127), ([13, 7, 3, 5], a6, 97), (a7, a8, 13), (a9, a10, 5)] 100000 a9 a11 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c3_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 13, 127, 151, 2887, 3301] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 31, 103] 3 → False := by
+    (hK : ∀ k ∈ (a18 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a9 a11 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c3_root
   exact List.forall_mem_cons.mpr ⟨hole_missN (hK 3301 (by decide)) (by decide) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 2887 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_forb (forb_3 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_forb (forb_4 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨dg_c3_4 C hK hF, List.forall_mem_cons.mpr ⟨hole_inY (hK 3301 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 2887 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 151 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 13 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
 
 -- Core 4: [7, 31, 37, 61, 73], Y0 = [19, 13]
 set_option maxHeartbeats 0 in
-theorem cg_c4_0 : search 19 [] 100000 [8191, 3583, 2887, 73, 61, 37, 31, 7, 3, 5] [1951, 1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13] 8191
-    (opens [8191, 3583, 2887, 73, 61, 37, 31, 7, 3, 5]) (succProd [8191, 3583, 2887, 73, 61, 37, 31, 7, 3, 5]) ([8191, 3583, 2887, 73, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [8191, 3583, 2887, 73, 61, 37, 31, 7, 3, 5] 8191) = true := by
+theorem cg_c4_0 : search 19 [] 100000 a25 a26 8191
+    (opens a25) (succProd a25) (a25 : List ℕ).prod (cands 19 a25 8191) = true := by
   decide +kernel
 
 theorem dg_c4_0 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
     (hK : ∀ k ∈ ([7, 31, 37, 61, 73] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [8191, 3583, 2887, 73, 61, 37, 31, 7, 3, 5] [1951, 1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13] 8191 → False := by
+    St P a25 a26 8191 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c4_0
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c4_1 : search 19 [([8191, 3583, 2887, 73, 61, 37, 31, 7, 3, 5], [1951, 1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13], 8191)] 100000 [2887, 73, 61, 37, 31, 7, 3, 5] [1951, 1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13] 2887
-    (opens [2887, 73, 61, 37, 31, 7, 3, 5]) (succProd [2887, 73, 61, 37, 31, 7, 3, 5]) ([2887, 73, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [2887, 73, 61, 37, 31, 7, 3, 5] 2887) = true := by
+theorem cg_c4_1 : search 19 [(a25, a26, 8191)] 100000 a27 a26 2887
+    (opens a27) (succProd a27) (a27 : List ℕ).prod (cands 19 a27 2887) = true := by
   decide +kernel
 
 theorem dg_c4_1 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
     (hK : ∀ k ∈ ([7, 31, 37, 61, 73] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [2887, 73, 61, 37, 31, 7, 3, 5] [1951, 1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13] 2887 → False := by
+    St P a27 a26 2887 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c4_1
   exact List.forall_mem_cons.mpr ⟨dg_c4_0 C hK hF, fun _ h => absurd h List.not_mem_nil⟩
 
 set_option maxHeartbeats 0 in
-theorem cg_c4_root : search 19 [([853, 73, 61, 37, 31, 7, 3, 5], [607, 487, 223, 151, 127, 19, 13], 853), ([1021, 73, 61, 37, 31, 7, 3, 5], [853, 607, 487, 223, 151, 127, 19, 13], 1021), ([1063, 73, 61, 37, 31, 7, 3, 5], [1021, 853, 607, 487, 223, 151, 127, 19, 13], 1063), ([1951, 73, 61, 37, 31, 7, 3, 5], [1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13], 1951), ([2887, 73, 61, 37, 31, 7, 3, 5], [1951, 1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13], 2887), ([61, 37, 31, 7, 3, 5], [73, 19, 13], 61), ([37, 31, 7, 3, 5], [61, 19, 13], 37), ([31, 7, 3, 5], [37, 19, 13], 31), ([7, 3, 5], [31, 19, 13], 25), ([3, 5], [7, 19, 13], 5)] 100000 [3, 5] [19, 13] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c4_root : search 19 [([853, 73, 61, 37, 31, 7, 3, 5], [607, 487, 223, 151, 127, 19, 13], 853), ([1021, 73, 61, 37, 31, 7, 3, 5], [853, 607, 487, 223, 151, 127, 19, 13], 1021), ([1063, 73, 61, 37, 31, 7, 3, 5], [1021, 853, 607, 487, 223, 151, 127, 19, 13], 1063), ([1951, 73, 61, 37, 31, 7, 3, 5], [1063, 1021, 853, 607, 487, 223, 151, 127, 19, 13], 1951), (a27, a26, 2887), (a28, [73, 19, 13], 61), (a29, [61, 19, 13], 37), ([31, 7, 3, 5], [37, 19, 13], 31), (a7, [31, 19, 13], 25), (a9, [7, 19, 13], 5)] 100000 a9 a30 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c4_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
     (hK : ∀ k ∈ ([7, 31, 37, 61, 73] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 13] 3 → False := by
+    St P a9 a30 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c4_root
   exact List.forall_mem_cons.mpr ⟨hole_forb (forb_5 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_forb (forb_6 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_forb (forb_7 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_forb (forb_8 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨dg_c4_1 C hK hF, List.forall_mem_cons.mpr ⟨hole_inY (hK 73 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 61 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 37 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 31 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
 
 -- Core 5: [7, 31, 37, 61, 127], Y0 = [19, 13]
 set_option maxHeartbeats 0 in
-theorem cg_c5_0 : search 19 [] 100000 [1213, 1063, 607, 487, 127, 61, 37, 31, 7, 3, 5] [223, 151, 73, 19, 13] 1213
-    (opens [1213, 1063, 607, 487, 127, 61, 37, 31, 7, 3, 5]) (succProd [1213, 1063, 607, 487, 127, 61, 37, 31, 7, 3, 5]) ([1213, 1063, 607, 487, 127, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [1213, 1063, 607, 487, 127, 61, 37, 31, 7, 3, 5] 1213) = true := by
+theorem cg_c5_0 : search 19 [] 100000 a31 a32 1213
+    (opens a31) (succProd a31) (a31 : List ℕ).prod (cands 19 a31 1213) = true := by
   decide +kernel
 
 theorem dg_c5_0 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [1213, 1063, 607, 487, 127, 61, 37, 31, 7, 3, 5] [223, 151, 73, 19, 13] 1213 → False := by
+    (hK : ∀ k ∈ (a33 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a31 a32 1213 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c5_0
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c5_1 : search 19 [] 100000 [2887, 1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] [1777, 1063, 223, 151, 73, 19, 13] 2887
-    (opens [2887, 1213, 607, 487, 127, 61, 37, 31, 7, 3, 5]) (succProd [2887, 1213, 607, 487, 127, 61, 37, 31, 7, 3, 5]) ([2887, 1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [2887, 1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] 2887) = true := by
+theorem cg_c5_1 : search 19 [] 100000 a34 a35 2887
+    (opens a34) (succProd a34) (a34 : List ℕ).prod (cands 19 a34 2887) = true := by
   decide +kernel
 
 theorem dg_c5_1 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [2887, 1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] [1777, 1063, 223, 151, 73, 19, 13] 2887 → False := by
+    (hK : ∀ k ∈ (a33 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a34 a35 2887 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c5_1
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c5_2 : search 19 [([2887, 1213, 607, 487, 127, 61, 37, 31, 7, 3, 5], [1777, 1063, 223, 151, 73, 19, 13], 2887)] 100000 [1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] [1063, 223, 151, 73, 19, 13] 1213
-    (opens [1213, 607, 487, 127, 61, 37, 31, 7, 3, 5]) (succProd [1213, 607, 487, 127, 61, 37, 31, 7, 3, 5]) ([1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] 1213) = true := by
+theorem cg_c5_2 : search 19 [(a34, a35, 2887)] 100000 a36 a37 1213
+    (opens a36) (succProd a36) (a36 : List ℕ).prod (cands 19 a36 1213) = true := by
   decide +kernel
 
 theorem dg_c5_2 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [1213, 607, 487, 127, 61, 37, 31, 7, 3, 5] [1063, 223, 151, 73, 19, 13] 1213 → False := by
+    (hK : ∀ k ∈ (a33 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a36 a37 1213 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c5_2
   exact List.forall_mem_cons.mpr ⟨dg_c5_1 C hK hF, fun _ h => absurd h List.not_mem_nil⟩
 
 set_option maxHeartbeats 0 in
-theorem cg_c5_3 : search 19 [([1213, 1063, 607, 487, 127, 61, 37, 31, 7, 3, 5], [223, 151, 73, 19, 13], 1213), ([1213, 607, 487, 127, 61, 37, 31, 7, 3, 5], [1063, 223, 151, 73, 19, 13], 1213)] 100000 [607, 487, 127, 61, 37, 31, 7, 3, 5] [223, 151, 73, 19, 13] 607
-    (opens [607, 487, 127, 61, 37, 31, 7, 3, 5]) (succProd [607, 487, 127, 61, 37, 31, 7, 3, 5]) ([607, 487, 127, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [607, 487, 127, 61, 37, 31, 7, 3, 5] 607) = true := by
+theorem cg_c5_3 : search 19 [(a31, a32, 1213), (a36, a37, 1213)] 100000 a38 a32 607
+    (opens a38) (succProd a38) (a38 : List ℕ).prod (cands 19 a38 607) = true := by
   decide +kernel
 
 theorem dg_c5_3 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [607, 487, 127, 61, 37, 31, 7, 3, 5] [223, 151, 73, 19, 13] 607 → False := by
+    (hK : ∀ k ∈ (a33 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a38 a32 607 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c5_3
   exact List.forall_mem_cons.mpr ⟨dg_c5_0 C hK hF, List.forall_mem_cons.mpr ⟨dg_c5_2 C hK hF, fun _ h => absurd h List.not_mem_nil⟩⟩
 
 set_option maxHeartbeats 0 in
-theorem cg_c5_4 : search 19 [] 100000 [607, 127, 61, 37, 31, 7, 3, 5] [853, 487, 223, 151, 73, 19, 13] 607
-    (opens [607, 127, 61, 37, 31, 7, 3, 5]) (succProd [607, 127, 61, 37, 31, 7, 3, 5]) ([607, 127, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [607, 127, 61, 37, 31, 7, 3, 5] 607) = true := by
+theorem cg_c5_4 : search 19 [] 100000 a39 a40 607
+    (opens a39) (succProd a39) (a39 : List ℕ).prod (cands 19 a39 607) = true := by
   decide +kernel
 
 theorem dg_c5_4 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [607, 127, 61, 37, 31, 7, 3, 5] [853, 487, 223, 151, 73, 19, 13] 607 → False := by
+    (hK : ∀ k ∈ (a33 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a39 a40 607 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c5_4
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c5_root : search 19 [([73, 61, 37, 31, 7, 3, 5], [127, 19, 13], 73), ([151, 127, 61, 37, 31, 7, 3, 5], [73, 19, 13], 151), ([223, 127, 61, 37, 31, 7, 3, 5], [151, 73, 19, 13], 223), ([607, 487, 127, 61, 37, 31, 7, 3, 5], [223, 151, 73, 19, 13], 607), ([607, 127, 61, 37, 31, 7, 3, 5], [853, 487, 223, 151, 73, 19, 13], 607), ([61, 37, 31, 7, 3, 5], [127, 73, 19, 13], 121), ([37, 31, 7, 3, 5], [61, 19, 13], 37), ([31, 7, 3, 5], [37, 19, 13], 31), ([7, 3, 5], [31, 19, 13], 25), ([3, 5], [7, 19, 13], 5)] 100000 [3, 5] [19, 13] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c5_root : search 19 [(a41, [127, 19, 13], 73), ([151, 127, 61, 37, 31, 7, 3, 5], [73, 19, 13], 151), ([223, 127, 61, 37, 31, 7, 3, 5], [151, 73, 19, 13], 223), (a38, a32, 607), (a39, a40, 607), (a28, [127, 73, 19, 13], 121), (a29, [61, 19, 13], 37), ([31, 7, 3, 5], [37, 19, 13], 31), (a7, [31, 19, 13], 25), (a9, [7, 19, 13], 5)] 100000 a9 a30 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c5_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 13] 3 → False := by
+    (hK : ∀ k ∈ (a33 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a9 a30 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c5_root
   exact List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_forb (forb_9 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_forb (forb_10 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨dg_c5_3 C hK hF, List.forall_mem_cons.mpr ⟨dg_c5_4 C hK hF, List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 61 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 37 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 31 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
 
 -- Core 6: [7, 31, 37, 61, 151], Y0 = [19, 13]
 set_option maxHeartbeats 0 in
-theorem cg_c6_0 : search 19 [] 100000 [1213, 607, 487, 151, 61, 37, 31, 7, 3, 5] [1063, 223, 127, 73, 19, 13] 1213
-    (opens [1213, 607, 487, 151, 61, 37, 31, 7, 3, 5]) (succProd [1213, 607, 487, 151, 61, 37, 31, 7, 3, 5]) ([1213, 607, 487, 151, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [1213, 607, 487, 151, 61, 37, 31, 7, 3, 5] 1213) = true := by
+theorem cg_c6_0 : search 19 [] 100000 a42 a43 1213
+    (opens a42) (succProd a42) (a42 : List ℕ).prod (cands 19 a42 1213) = true := by
   decide +kernel
 
 theorem dg_c6_0 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 151] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [1213, 607, 487, 151, 61, 37, 31, 7, 3, 5] [1063, 223, 127, 73, 19, 13] 1213 → False := by
+    (hK : ∀ k ∈ (a44 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a42 a43 1213 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c6_0
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c6_1 : search 19 [] 100000 [1063, 607, 487, 151, 61, 37, 31, 7, 3, 5] [223, 127, 73, 19, 13] 1063
-    (opens [1063, 607, 487, 151, 61, 37, 31, 7, 3, 5]) (succProd [1063, 607, 487, 151, 61, 37, 31, 7, 3, 5]) ([1063, 607, 487, 151, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [1063, 607, 487, 151, 61, 37, 31, 7, 3, 5] 1063) = true := by
+theorem cg_c6_1 : search 19 [] 100000 a45 a46 1063
+    (opens a45) (succProd a45) (a45 : List ℕ).prod (cands 19 a45 1063) = true := by
   decide +kernel
 
 theorem dg_c6_1 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 151] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [1063, 607, 487, 151, 61, 37, 31, 7, 3, 5] [223, 127, 73, 19, 13] 1063 → False := by
+    (hK : ∀ k ∈ (a44 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a45 a46 1063 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c6_1
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c6_2 : search 19 [] 100000 [607, 151, 61, 37, 31, 7, 3, 5] [853, 487, 223, 127, 73, 19, 13] 607
-    (opens [607, 151, 61, 37, 31, 7, 3, 5]) (succProd [607, 151, 61, 37, 31, 7, 3, 5]) ([607, 151, 61, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [607, 151, 61, 37, 31, 7, 3, 5] 607) = true := by
+theorem cg_c6_2 : search 19 [] 100000 a47 a48 607
+    (opens a47) (succProd a47) (a47 : List ℕ).prod (cands 19 a47 607) = true := by
   decide +kernel
 
 theorem dg_c6_2 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 151] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [607, 151, 61, 37, 31, 7, 3, 5] [853, 487, 223, 127, 73, 19, 13] 607 → False := by
+    (hK : ∀ k ∈ (a44 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a47 a48 607 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c6_2
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c6_root : search 19 [([73, 61, 37, 31, 7, 3, 5], [151, 127, 19, 13], 145), ([151, 127, 61, 37, 31, 7, 3, 5], [73, 19, 13], 151), ([127, 61, 37, 31, 7, 3, 5], [151, 73, 19, 13], 127), ([223, 151, 61, 37, 31, 7, 3, 5], [127, 73, 19, 13], 223), ([1063, 607, 487, 151, 61, 37, 31, 7, 3, 5], [223, 127, 73, 19, 13], 1063), ([1213, 607, 487, 151, 61, 37, 31, 7, 3, 5], [1063, 223, 127, 73, 19, 13], 1213), ([607, 151, 61, 37, 31, 7, 3, 5], [853, 487, 223, 127, 73, 19, 13], 607), ([61, 37, 31, 7, 3, 5], [151, 127, 73, 19, 13], 121), ([37, 31, 7, 3, 5], [61, 19, 13], 37), ([31, 7, 3, 5], [37, 19, 13], 31), ([7, 3, 5], [31, 19, 13], 25), ([3, 5], [7, 19, 13], 5)] 100000 [3, 5] [19, 13] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c6_root : search 19 [(a41, [151, 127, 19, 13], 145), ([151, 127, 61, 37, 31, 7, 3, 5], [73, 19, 13], 151), ([127, 61, 37, 31, 7, 3, 5], [151, 73, 19, 13], 127), ([223, 151, 61, 37, 31, 7, 3, 5], [127, 73, 19, 13], 223), (a45, a46, 1063), (a42, a43, 1213), (a47, a48, 607), (a28, [151, 127, 73, 19, 13], 121), (a29, [61, 19, 13], 37), ([31, 7, 3, 5], [37, 19, 13], 31), (a7, [31, 19, 13], 25), (a9, [7, 19, 13], 5)] 100000 a9 a30 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c6_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 61, 151] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 13] 3 → False := by
+    (hK : ∀ k ∈ (a44 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a9 a30 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c6_root
   exact List.forall_mem_cons.mpr ⟨hole_inY (hK 151 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_forb (forb_9 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨hole_inY (hK 151 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_forb (forb_11 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨dg_c6_1 C hK hF, List.forall_mem_cons.mpr ⟨dg_c6_0 C hK hF, List.forall_mem_cons.mpr ⟨dg_c6_2 C hK hF, List.forall_mem_cons.mpr ⟨hole_inY (hK 151 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 61 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 37 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 31 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩
 
 -- Core 7: [7, 31, 37, 73, 127], Y0 = [19, 13]
 set_option maxHeartbeats 0 in
-theorem cg_c7_0 : search 19 [] 100000 [2887, 1783, 1213, 991, 607, 223, 127, 73, 37, 31, 7, 3, 5] [151, 61, 19, 13] 2887
-    (opens [2887, 1783, 1213, 991, 607, 223, 127, 73, 37, 31, 7, 3, 5]) (succProd [2887, 1783, 1213, 991, 607, 223, 127, 73, 37, 31, 7, 3, 5]) ([2887, 1783, 1213, 991, 607, 223, 127, 73, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [2887, 1783, 1213, 991, 607, 223, 127, 73, 37, 31, 7, 3, 5] 2887) = true := by
+theorem cg_c7_0 : search 19 [] 100000 a49 a50 2887
+    (opens a49) (succProd a49) (a49 : List ℕ).prod (cands 19 a49 2887) = true := by
   decide +kernel
 
 theorem dg_c7_0 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 73, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [2887, 1783, 1213, 991, 607, 223, 127, 73, 37, 31, 7, 3, 5] [151, 61, 19, 13] 2887 → False := by
+    (hK : ∀ k ∈ (a51 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a49 a50 2887 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c7_0
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c7_1 : search 19 [] 100000 [991, 607, 223, 127, 73, 37, 31, 7, 3, 5] [1213, 151, 61, 19, 13] 991
-    (opens [991, 607, 223, 127, 73, 37, 31, 7, 3, 5]) (succProd [991, 607, 223, 127, 73, 37, 31, 7, 3, 5]) ([991, 607, 223, 127, 73, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [991, 607, 223, 127, 73, 37, 31, 7, 3, 5] 991) = true := by
+theorem cg_c7_1 : search 19 [] 100000 a52 a53 991
+    (opens a52) (succProd a52) (a52 : List ℕ).prod (cands 19 a52 991) = true := by
   decide +kernel
 
 theorem dg_c7_1 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 73, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [991, 607, 223, 127, 73, 37, 31, 7, 3, 5] [1213, 151, 61, 19, 13] 991 → False := by
+    (hK : ∀ k ∈ (a51 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a52 a53 991 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c7_1
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c7_2 : search 19 [] 100000 [1783, 1213, 607, 223, 127, 73, 37, 31, 7, 3, 5] [991, 151, 61, 19, 13] 1783
-    (opens [1783, 1213, 607, 223, 127, 73, 37, 31, 7, 3, 5]) (succProd [1783, 1213, 607, 223, 127, 73, 37, 31, 7, 3, 5]) ([1783, 1213, 607, 223, 127, 73, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [1783, 1213, 607, 223, 127, 73, 37, 31, 7, 3, 5] 1783) = true := by
+theorem cg_c7_2 : search 19 [] 100000 a54 a55 1783
+    (opens a54) (succProd a54) (a54 : List ℕ).prod (cands 19 a54 1783) = true := by
   decide +kernel
 
 theorem dg_c7_2 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 73, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [1783, 1213, 607, 223, 127, 73, 37, 31, 7, 3, 5] [991, 151, 61, 19, 13] 1783 → False := by
+    (hK : ∀ k ∈ (a51 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a54 a55 1783 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c7_2
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c7_3 : search 19 [] 100000 [607, 223, 127, 73, 37, 31, 7, 3, 5] [1213, 991, 151, 61, 19, 13] 1213
-    (opens [607, 223, 127, 73, 37, 31, 7, 3, 5]) (succProd [607, 223, 127, 73, 37, 31, 7, 3, 5]) ([607, 223, 127, 73, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [607, 223, 127, 73, 37, 31, 7, 3, 5] 1213) = true := by
+theorem cg_c7_3 : search 19 [] 100000 a56 a57 1213
+    (opens a56) (succProd a56) (a56 : List ℕ).prod (cands 19 a56 1213) = true := by
   decide +kernel
 
 theorem dg_c7_3 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 73, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [607, 223, 127, 73, 37, 31, 7, 3, 5] [1213, 991, 151, 61, 19, 13] 1213 → False := by
+    (hK : ∀ k ∈ (a51 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a56 a57 1213 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c7_3
   exact fun _ h => absurd h List.not_mem_nil
 
 set_option maxHeartbeats 0 in
-theorem cg_c7_4 : search 19 [([2887, 1783, 1213, 991, 607, 223, 127, 73, 37, 31, 7, 3, 5], [151, 61, 19, 13], 2887), ([991, 607, 223, 127, 73, 37, 31, 7, 3, 5], [1213, 151, 61, 19, 13], 991)] 100000 [991, 607, 223, 127, 73, 37, 31, 7, 3, 5] [151, 61, 19, 13] 991
-    (opens [991, 607, 223, 127, 73, 37, 31, 7, 3, 5]) (succProd [991, 607, 223, 127, 73, 37, 31, 7, 3, 5]) ([991, 607, 223, 127, 73, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [991, 607, 223, 127, 73, 37, 31, 7, 3, 5] 991) = true := by
+theorem cg_c7_4 : search 19 [(a49, a50, 2887), (a52, a53, 991)] 100000 a52 a50 991
+    (opens a52) (succProd a52) (a52 : List ℕ).prod (cands 19 a52 991) = true := by
   decide +kernel
 
 theorem dg_c7_4 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 73, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [991, 607, 223, 127, 73, 37, 31, 7, 3, 5] [151, 61, 19, 13] 991 → False := by
+    (hK : ∀ k ∈ (a51 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a52 a50 991 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c7_4
   exact List.forall_mem_cons.mpr ⟨dg_c7_0 C hK hF, List.forall_mem_cons.mpr ⟨dg_c7_1 C hK hF, fun _ h => absurd h List.not_mem_nil⟩⟩
 
 set_option maxHeartbeats 0 in
-theorem cg_c7_5 : search 19 [([991, 607, 223, 127, 73, 37, 31, 7, 3, 5], [151, 61, 19, 13], 991), ([1783, 1213, 607, 223, 127, 73, 37, 31, 7, 3, 5], [991, 151, 61, 19, 13], 1783), ([607, 223, 127, 73, 37, 31, 7, 3, 5], [1213, 991, 151, 61, 19, 13], 1213)] 100000 [223, 127, 73, 37, 31, 7, 3, 5] [151, 61, 19, 13] 223
-    (opens [223, 127, 73, 37, 31, 7, 3, 5]) (succProd [223, 127, 73, 37, 31, 7, 3, 5]) ([223, 127, 73, 37, 31, 7, 3, 5] : List ℕ).prod (cands 19 [223, 127, 73, 37, 31, 7, 3, 5] 223) = true := by
+theorem cg_c7_5 : search 19 [(a52, a50, 991), (a54, a55, 1783), (a56, a57, 1213)] 100000 a58 a50 223
+    (opens a58) (succProd a58) (a58 : List ℕ).prod (cands 19 a58 223) = true := by
   decide +kernel
 
 theorem dg_c7_5 {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 73, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [223, 127, 73, 37, 31, 7, 3, 5] [151, 61, 19, 13] 223 → False := by
+    (hK : ∀ k ∈ (a51 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a58 a50 223 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c7_5
   exact List.forall_mem_cons.mpr ⟨dg_c7_4 C hK hF, List.forall_mem_cons.mpr ⟨dg_c7_2 C hK hF, List.forall_mem_cons.mpr ⟨dg_c7_3 C hK hF, fun _ h => absurd h List.not_mem_nil⟩⟩⟩
 
 set_option maxHeartbeats 0 in
-theorem cg_c7_root : search 19 [([73, 61, 37, 31, 7, 3, 5], [127, 19, 13], 73), ([61, 37, 31, 7, 3, 5], [73, 19, 13], 61), ([151, 127, 73, 37, 31, 7, 3, 5], [61, 19, 13], 151), ([223, 127, 73, 37, 31, 7, 3, 5], [151, 61, 19, 13], 223), ([73, 37, 31, 7, 3, 5], [127, 61, 19, 13], 73), ([37, 31, 7, 3, 5], [73, 61, 19, 13], 73), ([31, 7, 3, 5], [37, 19, 13], 31), ([7, 3, 5], [31, 19, 13], 25), ([3, 5], [7, 19, 13], 5)] 100000 [3, 5] [19, 13] 3
-    (opens [3, 5]) (succProd [3, 5]) ([3, 5] : List ℕ).prod (cands 19 [3, 5] 3) = true := by
+theorem cg_c7_root : search 19 [(a41, [127, 19, 13], 73), (a28, [73, 19, 13], 61), ([151, 127, 73, 37, 31, 7, 3, 5], [61, 19, 13], 151), (a58, a50, 223), ([73, 37, 31, 7, 3, 5], [127, 61, 19, 13], 73), (a29, [73, 61, 19, 13], 73), ([31, 7, 3, 5], [37, 19, 13], 31), (a7, [31, 19, 13], 25), (a9, [7, 19, 13], 5)] 100000 a9 a30 3
+    (opens a9) (succProd a9) (a9 : List ℕ).prod (cands 19 a9 3) = true := by
   decide +kernel
 
 theorem dg_c7_root {m K K' : ℕ} {P : Finset ℕ} (C : Ctx 19 P m K K')
-    (hK : ∀ k ∈ ([7, 31, 37, 73, 127] : List ℕ), k ∈ P) (hF : ForbOK P) :
-    St P [3, 5] [19, 13] 3 → False := by
+    (hK : ∀ k ∈ (a51 : List ℕ), k ∈ P) (hF : ForbOK P) :
+    St P a9 a30 3 → False := by
   refine chunk_sound C _ (holes_ok ?_) _ _ _ _ (by norm_num) cg_c7_root
   exact List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 73 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_forb (forb_12 hF) (by decide +kernel), List.forall_mem_cons.mpr ⟨dg_c7_5 C hK hF, List.forall_mem_cons.mpr ⟨hole_inY (hK 127 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 73 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 37 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 31 (by decide)) (by decide), List.forall_mem_cons.mpr ⟨hole_inY (hK 7 (by decide)) (by decide), fun _ h => absurd h List.not_mem_nil⟩⟩⟩⟩⟩⟩⟩⟩⟩
 

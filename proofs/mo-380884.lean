@@ -1,68 +1,27 @@
 import OMAStatements.S_mo_380884
-import Mathlib
-open OMA.S_mo_380884 MeasureTheory Filter Topology
-open scoped Manifold ContDiff
+open OMA.S_mo_380884 MeasureTheory Topology
 
+-- Abstract step: energies that vary by a small relative error, uniformly in f, have a continuous infimum.
+theorem OMA.L {T F} [TopologicalSpace T] (x : F) (E : T → F → ℝ) (H : ∀ t, ∀ ε > 0, ∀ᶠ s in 𝓝 t, ∀ f, ‖E s f - E t f‖ ≤ ε * E t f) : Continuous fun t => ⨅ f, E t f := by
+  have := Nonempty.intro x
+  have P t f : 0 ≤ E t f := by simpa using (H t 1 one_pos).self_of_nhds f
+  have B t f := ciInf_le ⟨0, Set.forall_mem_range.2 (P t)⟩ f
+  refine continuous_iff_continuousAt.2 fun t => Metric.tendsto_nhds.2 fun δ h => ?_
+  obtain ⟨ε, p, q⟩ := exists_pos_mul_lt h (⨅ f, E t f)
+  filter_upwards [H t ε p] with s k
+  refine (abs_sub_le_iff.2 ⟨?_, sub_le_comm.1 (le_ciInf fun f => ?_)⟩).trans_lt q
+  · rw [sub_le_iff_le_add', ← mul_one_add, Real.iInf_mul_of_nonneg (by positivity)]
+    exact le_ciInf fun f => by linarith [B s f, abs_le.1 (k f)]
+  · obtain _ | _ := le_total ε 1 <;> nlinarith [B t f, P s f, Real.iInf_nonneg (P t), abs_le.1 (k f)]
+
+-- The coefficient hypothesis and ellipticity give exactly such a relative error for the Dirichlet energies.
 theorem OMA.solution : type_of% @OMA.S_mo_380884.main := by
-  intro n m hn hm M N _ _ _ _ _ _ _ _ _ _ _ μ _ _ A B g hg hell hc f₀ h₀ hi
-  let F := {f : C(M,N) // ContMDiff 𝓘(ℝ, V n) 𝓘(ℝ, V m) ∞ f ∧ f.Homotopic f₀}
-  letI : Nonempty F := ⟨⟨f₀,h₀,ContinuousMap.Homotopic.refl f₀⟩⟩
-  let E := fun t (f : F) => ∫ x, density A B (g t) f.val x ∂μ
-  let L := fun t => ⨅ f, E t f
-  change Continuous L
-  apply continuous_iff_continuousAt.mpr
-  intro t
-  obtain ⟨c,hcpos,hbound⟩ := hell t
-  have pos : 0 ≤ L t := by
-    apply le_ciInf
-    intro f
-    apply integral_nonneg
-    intro x
-    apply div_nonneg _ (by norm_num)
-    apply Finset.sum_nonneg
-    intro j _
-    apply le_trans _ (hbound x _)
-    positivity
-  apply Metric.tendsto_nhds.mpr
-  intro ε hε
-  let k := min (1/2 : ℝ) (ε / (2*(L t+1)))
-  have hk : 0 < k := lt_min (by norm_num) (div_pos hε (by linarith))
-  have hk1 : k ≤ 1/2 := min_le_left ..
-  have hkε : k * (2*(L t+1)) ≤ ε := (le_div_iff₀ (by linarith : 0 < 2*(L t+1))).mp (min_le_right ..)
-  filter_upwards [hc t (k*c) (mul_pos hk hcpos)] with s hs
-  have hq (x : M) (v : Fin n → ℝ) := (abs_le.mp (hs x v))
-  have q (x : M) (v : Fin n → ℝ) : (1-k)*coeff (g t x) v ≤ coeff (g s x) v ∧ coeff (g s x) v ≤ (1+k)*coeff (g t x) v := by
-    have h := mul_le_mul_of_nonneg_left (hbound x v) hk.le
-    constructor <;> nlinarith [(hq x v).1,(hq x v).2]
-  have cmp (f : F) : (1-k)*E t f ≤ E s f ∧ E s f ≤ (1+k)*E t f := by
-    dsimp only [E]
-    rw [← integral_const_mul, ← integral_const_mul]
-    constructor
-    · apply integral_mono ((hi t _ f.property.1).const_mul _) (hi s _ f.property.1)
-      intro x
-      simp only [density, mul_div_assoc', Finset.mul_sum]
-      apply div_le_div_of_nonneg_right _ (by norm_num)
-      exact Finset.sum_le_sum fun j _ => (q x _).1
-    · apply integral_mono (hi s _ f.property.1) ((hi t _ f.property.1).const_mul _)
-      intro x
-      simp only [density, mul_div_assoc', Finset.mul_sum]
-      apply div_le_div_of_nonneg_right _ (by norm_num)
-      exact Finset.sum_le_sum fun j _ => (q x _).2
-  have lower (u) : BddBelow (Set.range (E u)) := by
-    obtain ⟨d,hd,h⟩ := hell u
-    refine ⟨0, ?_⟩
-    rintro _ ⟨f,rfl⟩
-    apply integral_nonneg
-    intro x
-    apply div_nonneg _ (by norm_num)
-    apply Finset.sum_nonneg
-    intro j _
-    apply le_trans _ (h x _)
-    positivity
-  have lo : (1-k)*L t ≤ L s := le_ciInf fun f => le_trans (mul_le_mul_of_nonneg_left (ciInf_le (lower t) f) (by linarith)) (cmp f).1
-  have up : L s ≤ (1+k)*L t := by
-    change L s ≤ (1+k)*(⨅ f, E t f)
-    rw [Real.mul_iInf_of_nonneg (by linarith : 0 ≤ 1+k)]
-    exact le_ciInf fun f => (ciInf_le (lower s) f).trans (cmp f).2
-  rw [Real.dist_eq, abs_lt]
-  constructor <;> nlinarith [mul_nonneg hk.le pos]
+  intro n m _ _ M N _ _ _ _ _ _ _ _ _ _ _ μ _ _ A B g _ e c f₀ h₀ I
+  refine L ⟨f₀, h₀, .refl _⟩ _ fun t ε h => ?_
+  obtain ⟨d, p, k⟩ := e t
+  filter_upwards [c t (ε*d) (by positivity)] with s q f
+  rw [← integral_sub (I s _ f.2.1) (I t _ f.2.1), ← integral_const_mul]
+  refine norm_integral_le_of_norm_le ((I t _ f.2.1).const_mul ε) (.of_forall fun x => ?_)
+  simp only [density, ← sub_div, ← Finset.sum_sub_distrib, norm_div, Real.norm_two, mul_div_assoc', Finset.mul_sum]
+  gcongr
+  exact norm_sum_le_of_le _ fun j _ => (q x _).trans (by grw [mul_assoc, k])

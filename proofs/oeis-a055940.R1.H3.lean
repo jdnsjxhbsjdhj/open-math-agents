@@ -10,7 +10,4 @@ theorem OMA.solution : OMA.R_oeis_a055940_R1.H3 := by
     nlinarith
   refine (Set.Infinite.image increasing.injective.injOn infinite).mono ?_
   rintro _ ⟨m, ⟨hp, hq⟩, rfl⟩
-  have hm : m ≠ 0 := by
-    rintro rfl
-    norm_num at hp
-  exact isTerm m (Nat.pos_of_ne_zero hm) hp hq
+  exact isTerm m (by have := hp.two_le; omega) hp hq

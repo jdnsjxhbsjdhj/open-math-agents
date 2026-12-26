@@ -1,68 +1,28 @@
 import OMAStatements.S_mo_103880
-import Mathlib.Tactic.Linarith
 
-open scoped BigOperators
-open OMA.S_mo_103880
-
+-- Row i of inv(A) A = 1 bounds |B i j| |A j j| by the off-diagonal sum; summing against w and
+-- comparing with the certificate rows, after splitting off the index i, gives the claim by linarith.
+open OMA.S_mo_103880 in
 theorem OMA.solution : type_of% @OMA.S_mo_103880.main := by
   intro n A hA cert i
-  obtain ⟨w, hwi, hw, hi, hrest⟩ := cert i
-  let B := A⁻¹
-  let x (j : Fin n) := |B i j|
-  let g (k : Fin n) := ∑ j, offDiagAbs A k j * w j
-  have inv : B * A = 1 := Matrix.nonsing_inv_mul A hA
-  have balance (j : Fin n) (hj : j ≠ i) : x j * |A j j| ≤ ∑ k, x k * offDiagAbs A k j := by
-    have hz : (∑ k, B i k * A k j) = 0 := by
-      simpa [Matrix.mul_apply, Matrix.one_apply, Ne.symm hj] using
-        congrArg (fun M : Matrix (Fin n) (Fin n) ℝ => M i j) inv
-    have hsplit := Finset.sum_erase_add Finset.univ (fun k => B i k * A k j) (Finset.mem_univ j)
-    have hoff : (∑ k ∈ Finset.univ.erase j, B i k * A k j) = -(B i j * A j j) := by
-      linarith
-    have heq : (∑ k ∈ Finset.univ.erase j, x k * offDiagAbs A k j) =
-        ∑ k, x k * offDiagAbs A k j := by
-      rw [← Finset.sum_erase_add Finset.univ (fun k => x k * offDiagAbs A k j) (Finset.mem_univ j)]
-      simp [offDiagAbs]
-    calc
-      x j * |A j j| = |∑ k ∈ Finset.univ.erase j, B i k * A k j| := by
-        rw [hoff, abs_neg, abs_mul]
-      _ ≤ ∑ k ∈ Finset.univ.erase j, |B i k * A k j| := Finset.abs_sum_le_sum_abs ..
-      _ = ∑ k ∈ Finset.univ.erase j, x k * offDiagAbs A k j := by
-        apply Finset.sum_congr rfl
-        intro k hk
-        rw [abs_mul, offDiagAbs, if_neg (Finset.mem_erase.mp hk).1]
-      _ = ∑ k, x k * offDiagAbs A k j := heq
-  have upper : (∑ j, x j * (|A j j| * w j)) ≤ ∑ k, x k * g k := by
-    calc
-      (∑ j, x j * (|A j j| * w j)) ≤ ∑ j, (∑ k, x k * offDiagAbs A k j) * w j := by
-        apply Finset.sum_le_sum
-        intro j _
-        by_cases hj : j = i
-        · simp [hj, hwi]
-        · rw [← mul_assoc]
-          exact mul_le_mul_of_nonneg_right (balance j hj) (hw j)
-      _ = ∑ k, x k * g k := by
-        simp only [g, Finset.sum_mul, Finset.mul_sum, mul_assoc]
-        exact Finset.sum_comm
-  have lower (k : Fin n) :
-      x k * g k + (if k = i then 0 else x k) ≤
-        x k * (|A k k| * w k) + (if k = i then x k else 0) := by
-    by_cases hk : k = i
-    · subst k
-      simpa [hwi] using mul_le_mul_of_nonneg_left hi (abs_nonneg (B i i))
-    · have hp := mul_le_mul_of_nonneg_left (hrest k hk) (abs_nonneg (B i k))
-      simpa [hk, x, mul_add, add_comm] using hp
-  have hsum := Finset.sum_le_sum (s := Finset.univ) (fun k _ => lower k)
-  simp only [Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, if_true] at hsum
-  have hoff : (∑ k, if k = i then 0 else x k) = ∑ j ∈ Finset.univ.erase i, x j := by
-    calc
-      (∑ k, if k = i then 0 else x k) = ∑ k ∈ Finset.univ.erase i, (if k = i then 0 else x k) := by
-        rw [← Finset.sum_erase_add Finset.univ (fun k => if k = i then 0 else x k)
-          (Finset.mem_univ i)]
-        simp
-      _ = ∑ j ∈ Finset.univ.erase i, x j := by
-        apply Finset.sum_congr rfl
-        intro k hk
-        exact if_neg (Finset.mem_erase.mp hk).1
-  rw [hoff] at hsum
-  change (∑ j ∈ Finset.univ.erase i, x j) ≤ x i
+  obtain ⟨w, hwi, hw, hi, hr⟩ := cert i
+  have h1 : ∑ j, |A⁻¹ i j| * (|A j j| * w j) ≤ ∑ k, |A⁻¹ i k| * ∑ j, offDiagAbs A k j * w j := by
+    simp only [Finset.mul_sum, ← mul_assoc]
+    rw [Finset.sum_comm]
+    refine Finset.sum_le_sum fun j _ => ?_
+    rw [← Finset.sum_mul]
+    rcases eq_or_ne j i with rfl | hj
+    · simp [hwi]
+    refine mul_le_mul_of_nonneg_right ?_ (hw j)
+    have h0 : ∑ k, A⁻¹ i k * A k j = 0 := by
+      simpa [Matrix.mul_apply, Matrix.one_apply, hj.symm] using congrFun (congrFun (Matrix.nonsing_inv_mul A hA) i) j
+    calc |A⁻¹ i j| * |A j j| = |∑ k, A⁻¹ i k * if k = j then 0 else A k j| := by
+          simp [mul_ite, Finset.sum_ite, Finset.filter_ne', Finset.sum_erase_eq_sub, h0, abs_mul]
+      _ ≤ _ := (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun k _ => by
+          unfold offDiagAbs; split_ifs <;> simp [abs_mul])
+  have h2 := Finset.sum_le_sum fun k (hk : k ∈ Finset.univ.erase i) =>
+    mul_le_mul_of_nonneg_left (hr k (Finset.ne_of_mem_erase hk)) (abs_nonneg (A⁻¹ i k))
+  have h3 := mul_le_mul_of_nonneg_left hi (abs_nonneg (A⁻¹ i i))
+  rw [← Finset.add_sum_erase _ _ (Finset.mem_univ i), ← Finset.add_sum_erase _ _ (Finset.mem_univ i), hwi] at h1
+  simp only [mul_add, Finset.sum_add_distrib, mul_one] at h2
   linarith

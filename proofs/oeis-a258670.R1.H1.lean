@@ -17,8 +17,8 @@ theorem OMA.a258670_pow_four_le (n : ℕ) (hn : 4 ≤ n) : n ^ 4 ≤ Nat.factori
 
 theorem OMA.solution : OMA.R_oeis_a258670_R1.H1 := by
   intro h
-  have key : ∀ n : ℕ, n ≥ 4 → (1 : ℝ) * (n : ℝ) ^ 4 ≤ ((Nat.factorial (2 * n) : ℕ) : ℝ) := by
-    intro n hn
-    rw [one_mul]
-    exact_mod_cast OMA.a258670_pow_four_le n hn
-  exact h (fun n => Nat.factorial (2 * n)) ⟨1, one_pos, 4, key⟩
+  exact h (fun n => Nat.factorial (2 * n))
+    ⟨1, by norm_num, 4, by
+      intro n hn
+      rw [one_mul]
+      exact_mod_cast OMA.a258670_pow_four_le n hn⟩

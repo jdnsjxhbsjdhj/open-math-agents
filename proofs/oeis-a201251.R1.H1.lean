@@ -4,7 +4,6 @@ theorem OMA.solution : OMA.R_oeis_a201251_R1.H1 := by
   intro h p q hp hq hpq hgap
   have h50 := h p q hp hq hpq hgap
   have hq0 : q ≠ 0 := by omega
-  have hqpos : (0:ℝ) < (q:ℝ) := by exact_mod_cast Nat.pos_of_ne_zero hq0
   have hpow : (3:ℝ) ^ (Nat.log 3 q) ≤ (q:ℝ) := by
     exact_mod_cast Nat.pow_log_le_self 3 hq0
   have hlog3 : (1:ℝ) < Real.log 3 := by

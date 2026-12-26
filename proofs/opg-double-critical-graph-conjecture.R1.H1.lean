@@ -31,65 +31,52 @@ theorem OMA.solution : OMA.R_opg_double_critical_graph_conjecture_R1.H1 := by
         simp [ha, hb]
       · have hb : b = u := hne a b hab ha
         simp [ha, hb])
-    have := c.colorable.chromaticNumber_le
-    rw [h3] at this
-    norm_num at this
+    have h := c.colorable.chromaticNumber_le
+    rw [h3] at h
+    norm_num at h
+  have next : ∀ a b, G.Adj a b → ∃ c, G.Adj b c ∧ c ≠ a := by
+    intro a b hab
+    obtain ⟨p, q, hpq, hpa, hqa⟩ := star a
+    rcases key a b p q hab hpq with h | h | h | h
+    · exact (hpa h).elim
+    · subst p
+      exact ⟨q, by simpa using hpq, hqa⟩
+    · exact (hqa h).elim
+    · subst q
+      exact ⟨p, hpq.symm, hpa⟩
   by_cases he : ∃ u v, G.Adj u v
-  swap
-  · push Not at he
+  · obtain ⟨u, v, huv⟩ := he
+    have hne_uv := G.ne_of_adj huv
+    obtain ⟨w, hvw, hwu⟩ := next u v huv
+    obtain ⟨x, hux, hxv⟩ := next v u huv.symm
+    have hxw : x = w := by
+      rcases key v w u x hvw hux with h | h | h | h
+      · exact absurd h hne_uv
+      · exact absurd h hwu.symm
+      · exact absurd h hxv
+      · exact h
+    subst hxw
+    have hall : ∀ y, y = u ∨ y = v ∨ y = x := by
+      intro y
+      by_contra hy
+      push Not at hy
+      obtain ⟨hyu, hyv, hyx⟩ := hy
+      obtain ⟨p⟩ := hd.1.preconnected y u
+      obtain ⟨z, hyz⟩ : ∃ z, G.Adj y z := by
+        cases p with
+        | nil => exact absurd rfl hyu
+        | cons h _ => exact ⟨_, h⟩
+      have k1 := key u v y z huv hyz
+      have k2 := key v x y z hvw hyz
+      have k3 := key u x y z hux hyz
+      have hux' : u ≠ x := G.ne_of_adj hux
+      grind
     ext a b
     simp only [top_adj]
     constructor
     · exact fun hab => G.ne_of_adj hab
     · intro hab
-      exfalso
-      obtain ⟨p⟩ := hd.1.preconnected a b
-      cases p with
-      | nil => exact hab rfl
-      | cons hadj _ => exact he _ _ hadj
-  obtain ⟨u, v, huv⟩ := he
-  have hne_uv : u ≠ v := G.ne_of_adj huv
-  obtain ⟨w, hvw, hwu⟩ : ∃ w, G.Adj v w ∧ w ≠ u := by
-    obtain ⟨a, b, hab, hau, hbu⟩ := star u
-    rcases key u v a b huv hab with h | h | h | h
-    · exact absurd h hau
-    · subst h; exact ⟨b, hab, hbu⟩
-    · exact absurd h hbu
-    · subst h; exact ⟨a, hab.symm, hau⟩
-  obtain ⟨x, hux, hxv⟩ : ∃ x, G.Adj u x ∧ x ≠ v := by
-    obtain ⟨a, b, hab, hav, hbv⟩ := star v
-    rcases key u v a b huv hab with h | h | h | h
-    · subst h; exact ⟨b, hab, hbv⟩
-    · exact absurd h hav
-    · subst h; exact ⟨a, hab.symm, hav⟩
-    · exact absurd h hbv
-  have hne_vw : v ≠ w := G.ne_of_adj hvw
-  have hxw : x = w := by
-    rcases key v w u x hvw hux with h | h | h | h
-    · exact absurd h hne_uv
-    · exact absurd h hwu.symm
-    · exact absurd h hxv
-    · exact h
-  subst hxw
-  have hall : ∀ y, y = u ∨ y = v ∨ y = x := by
-    intro y
-    by_contra hy
-    push Not at hy
-    obtain ⟨hyu, hyv, hyx⟩ := hy
-    obtain ⟨p⟩ := hd.1.preconnected y u
-    obtain ⟨z, hyz⟩ : ∃ z, G.Adj y z := by
-      cases p with
-      | nil => exact absurd rfl hyu
-      | cons h _ => exact ⟨_, h⟩
-    · have k1 := key u v y z huv hyz
-      have k2 := key v x y z hvw hyz
-      have k3 := key u x y z hux hyz
-      have hux' : u ≠ x := G.ne_of_adj hux
-      grind
-  ext a b
-  simp only [top_adj]
-  constructor
-  · exact fun hab => G.ne_of_adj hab
-  · intro hab
-    rcases hall a with rfl | rfl | rfl <;> rcases hall b with rfl | rfl | rfl <;>
-      first | exact absurd rfl hab | assumption | exact huv.symm | exact hvw.symm | exact hux.symm
+      rcases hall a with rfl | rfl | rfl <;> rcases hall b with rfl | rfl | rfl <;>
+        first | exact absurd rfl hab | assumption | exact huv.symm | exact hvw.symm | exact hux.symm
+  · push Not at he
+    exact OMA.R_opg_double_critical_graph_conjecture_R1.eq_top_of_no_adj G hd.1 he

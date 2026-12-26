@@ -7,13 +7,11 @@ import OMAReductions.R_oeis_a354499_R1
 theorem OMA.solution : OMA.R_oeis_a354499_R1.H2 := by
   show OMA.S_oeis_a354499.a 326 = 18
   unfold OMA.S_oeis_a354499.a
-  have h18 : (18 : ℕ) ∈ {k : ℕ | ¬ ((2 * k + 1) ^ 2 + 2 * 326).Prime} := by
-    show ¬ ((2 * 18 + 1) ^ 2 + 2 * 326).Prime
-    norm_num
+  have h18 : (18 : ℕ) ∈ {k : ℕ | ¬ ((2 * k + 1) ^ 2 + 2 * 326).Prime} := by norm_num
   apply le_antisymm (Nat.sInf_le h18)
   apply le_csInf ⟨18, h18⟩
   intro k hk
   by_contra hlt
-  push Not at hlt
+  have : k < 18 := by omega
   simp only [Set.mem_setOf_eq] at hk
   interval_cases k <;> norm_num at hk

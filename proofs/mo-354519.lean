@@ -1,67 +1,42 @@
 import OMAStatements.S_mo_354519
 
-/-!
-Choose the negative term of the Weyl factor exactly at roots in S.
-A pair of a subset and a weight occurrence contributes only when its
-shifted weight is the target. Its sign records the parity of S.
--/
-
 -- Credit: @fallen-blossom
 
-namespace BlockCharacters
+open OMA.S_mo_354519
+open AddMonoidAlgebra
 
-open OMA.S_mo_354519 AddMonoidAlgebra
-open scoped Classical
-
-private theorem sign (n : ℕ) :
-    (-1 : ℤ)^n = (if n % 2 = 0 then 1 else 0) - (if n % 2 = 1 then 1 else 0) := by
-  have h := Nat.mod_add_div n 2
-  calc
-    (-1 : ℤ)^n = (-1 : ℤ)^(n % 2 + 2 * (n / 2)) := by rw [h]
-    _ = _ := by
-      rw [pow_add, pow_mul, show (-1 : ℤ)^2 = 1 by decide, one_pow, mul_one]
-      rcases (show n % 2 = 0 ∨ n % 2 = 1 by omega) with e | e <;> simp [e]
-
-private theorem product (S : Finset Target) :
-    (∏ a ∈ S, single (-a) (-1 : ℤ)) = single (-(∑ a ∈ S, a)) ((-1 : ℤ)^S.card) := by
-  induction S using Finset.induction_on with
-  | empty =>
-    simp only [Finset.prod_empty, Finset.sum_empty, neg_zero, Finset.card_empty, pow_zero]
-    exact AddMonoidAlgebra.one_def
-  | @insert a S ha ih =>
-    rw [Finset.prod_insert ha, Finset.sum_insert ha, Finset.card_insert_of_notMem ha, ih,
-      single_mul_single, pow_succ', neg_add]
-
-private theorem denominator (R : Finset Target) :
-    (∏ a ∈ R, (1 - single (-a) (1 : ℤ))) =
-      ∑ S ∈ R.powerset, single (-(∑ a ∈ S, a)) ((-1 : ℤ)^S.card) := by
-  simp only [sub_eq_add_neg, ← AddMonoidAlgebra.single_neg]
-  rw [Finset.prod_one_add (f := fun a => single (-a) (-1 : ℤ))]
-  exact Finset.sum_congr rfl (fun S _ => product S)
-
-private theorem term (S : Finset Target) (x v : Target) :
-    (single (-(∑ a ∈ S, a)) ((-1 : ℤ)^S.card) * single x 1).coeff v =
-      (if S.card % 2 = 0 ∧ x - ∑ a ∈ S, a = v then 1 else 0) -
-      (if S.card % 2 = 1 ∧ x - ∑ a ∈ S, a = v then 1 else 0) := by
-  rw [single_mul_single, mul_one, coeff_single, Finsupp.single_apply, add_comm, ← sub_eq_add_neg]
-  by_cases h : x - ∑ a ∈ S, a = v
-  · simp only [h, if_true, and_true]
-    exact sign _
-  · simp [h]
-
-end BlockCharacters
-
-open OMA.S_mo_354519 AddMonoidAlgebra
-open scoped Classical
+private theorem mo354519_expand (s : Finset Target) :
+    (∏ a ∈ s, (1 - single (-a) (1 : ℤ))) =
+      ∑ t ∈ s.powerset, single (-∑ a ∈ t, a) ((-1 : ℤ) ^ t.card) := by
+  classical
+  simp only [sub_eq_neg_add, ← single_neg, Finset.prod_add, Finset.prod_const_one,
+    mul_one, prod_single, ← Finset.sum_neg_distrib, Finset.prod_const]
 
 theorem OMA.solution : type_of% @OMA.S_mo_354519.main := by
+  classical
   intro g n m ι _ w v
-  unfold multiplicity choices
-  dsimp only
-  rw [BlockCharacters.denominator, Finset.sum_mul]
-  simp_rw [Finset.mul_sum]
-  rw [← Finset.sum_product', coeff_sum, Finsupp.finsetSum_apply,
-    ← Finset.sum_boole, ← Finset.sum_boole, ← Finset.sum_sub_distrib]
+  let s := (roots g n m).powerset ×ˢ (Finset.univ : Finset ι)
+  let hit : Finset Target × ι → Prop := fun p =>
+    restrictWeight g n m (w p.2) - ∑ a ∈ p.1, a = v
+  have hexpand : multiplicity g n m w v =
+      ∑ p ∈ s, if hit p then (-1 : ℤ) ^ p.1.card else 0 := by
+    unfold multiplicity
+    rw [mo354519_expand]
+    simp only [Finset.sum_mul, Finset.mul_sum, single_mul_single, mul_one, coeff_sum,
+      Finsupp.finsetSum_apply, coeff_single_apply]
+    rw [show s = (roots g n m).powerset ×ˢ Finset.univ from rfl, Finset.sum_product]
+    simp only [hit, sub_eq_add_neg, add_comm]
+    exact Finset.sum_comm
+  rw [hexpand]
+  have hcount (k : ℕ) : ((choices g n m w v k).card : ℤ) =
+      ∑ p ∈ s, if p.1.card % 2 = k ∧ hit p then (1 : ℤ) else 0 := by
+    change (((s.filter fun p => p.1.card % 2 = k ∧ hit p).card : ℤ)) = _
+    rw [← Finset.sum_filter]
+    simp
+  rw [hcount, hcount, ← Finset.sum_sub_distrib]
   apply Finset.sum_congr rfl
   intro p _
-  exact BlockCharacters.term p.1 (restrictWeight g n m (w p.2)) v
+  by_cases h : hit p
+  · rcases Nat.mod_two_eq_zero_or_one p.1.card with hp | hp <;>
+      rw [neg_one_pow_eq_pow_mod_two] <;> simp [h, hp]
+  · simp [h]

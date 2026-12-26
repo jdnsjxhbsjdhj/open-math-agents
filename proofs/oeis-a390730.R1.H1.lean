@@ -1,35 +1,32 @@
 import OMAReductions.R_oeis_a390730_R1
-import Mathlib
 
-namespace OMAFaddatA390730
+-- uses note #956334
+-- Finite certificate by @qihongl.
 
-open OMA.S_oeis_a390730
+open Finset OMA.S_oeis_a390730
 
-def Sl : List ℕ := [0, 1, 2, 3, 4, 6, 8, 9, 10, 12, 14]
+private def roots : Finset ℕ := {0, 1, 2, 3, 4, 6, 8, 9, 10}
 
-theorem Sl_sub (m : ℕ) (hm : m ∈ Sl) : m ∈ S := by
-  simp only [Sl, List.mem_cons, List.not_mem_nil, or_false] at hm
-  show 2 * m = 0 ∨ IsPractical (2 * m)
-  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+-- Direct root check adapted from @faddat's original proof.
+-- Source: https://github.com/lefttosolve2/open-math-agents/pull/213599
+private theorem roots_mem {r : ℕ} (hr : r ∈ roots) : r ∈ S := by
+  simp [roots] at hr
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact Or.inl rfl
   all_goals exact Or.inr (by unfold IsPractical; decide +kernel)
 
-def rowB (n : ℕ) : Bool :=
-  !(decide (n % 4 = 0 ∨ n % 4 = 1 ∨ n % 6 = 2 ∨ n % 6 = 4)) ||
-    Sl.any (fun w => Sl.any (fun x => Sl.any (fun y => Sl.any (fun z => n == w ^ 2 + x ^ 2 + y ^ 2 + z ^ 2))))
+private def pairs : Finset ℕ :=
+  roots.biUnion fun x => roots.image fun y => x ^ 2 + y ^ 2
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 100000 in
-theorem table : (List.range 201).all rowB = true := by decide +kernel
-
-end OMAFaddatA390730
-
-open OMAFaddatA390730 in
+set_option maxRecDepth 4096 in
 theorem OMA.solution : OMA.R_oeis_a390730_R1.H1 := by
-  intro n hn hc
-  have h := List.all_eq_true.mp table n (List.mem_range.mpr (by omega))
-  simp only [rowB, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, List.any_eq_true,
-    beq_iff_eq] at h
-  rcases h with h | ⟨w, hw, x, hx, y, hy, z, hz, he⟩
-  · exact absurd hc h
-  · exact ⟨w, Sl_sub w hw, x, Sl_sub x hx, y, Sl_sub y hy, z, Sl_sub z hz, he⟩
+  have covers : ∀ j : Fin 201,
+      (j.val % 4 = 0 ∨ j.val % 4 = 1 ∨ j.val % 6 = 2 ∨ j.val % 6 = 4) →
+      ∃ a ∈ pairs, ∃ b ∈ pairs, j.val = a + b := by decide
+  intro n hn residue
+  obtain ⟨a, ha, b, hb, eq⟩ := covers ⟨n, by omega⟩ residue
+  simp only [pairs, mem_biUnion, mem_image] at ha hb
+  obtain ⟨w, hw, x, hx, rfl⟩ := ha
+  obtain ⟨y, hy, z, hz, rfl⟩ := hb
+  exact ⟨w, roots_mem hw, x, roots_mem hx, y, roots_mem hy, z, roots_mem hz,
+    eq.trans (Nat.add_assoc _ _ _).symm⟩

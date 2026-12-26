@@ -1,150 +1,97 @@
 import OMAReductions.R_CollatzConjecture_collatz_conjecture_R3_H1_R2_H2_R1_H2_R1
+import Mathlib
 
 -- Credit: @Oceanswave
 
-/-!
-# Proof of `CollatzConjecture.collatz_conjecture.R3.H1.R2.H2.R1.H2.R1.H1`
+/-! Density lift for `CollatzConjecture.collatz_conjecture.R3.H1.R2.H2.R1.H2.R1.H1`.
 
-We prove the 2-adic valuation density-zero lifting theorem:
-1. By strong induction, every positive integer factors as `n = 2 ^ k * m` with `Odd m` and
-   `0 < m`; repeated halving gives `P (2 ^ k * m) → P m`.
-2. Given `d > 0`, set `K := 4 * d`, so `4 * d ≤ 2 ^ K` (using `k < 2 ^ k`).
-3. Apply the odd density-zero hypothesis at `2 * K * d` to get `N`. For any `X ≥ N` and any
-   `S ⊆ [1, X)` satisfying `P`, split `S` into:
-   - `S_div`: multiples of `2 ^ K` in `S`, which lie in the image of `Finset.range (X / 2 ^ K)`
-     under `q ↦ 2 ^ K * (q + 1)`, so `S_div.card ≤ X / 2 ^ K` and `4 * d * S_div.card ≤ X`.
-   - Elements `n = 2 ^ k * m` with `k < K` and `m ∈ S_odd := (Finset.range X).filter (Odd ∧ P)`,
-     giving at most `K * S_odd.card` elements, with `2 * K * d * S_odd.card < X`.
-4. Combining both bounds yields `2 * (d * S.card) < 2 * X`, hence `d * S.card < X`.
--/
+Let `C z = #{n ∈ [1, z) | P n}` and `Co z` count the odd ones. An even `2 * k ∈ [1, z)` with
+`P (2 * k)` gives `k ∈ [1, (z + 1) / 2)` with `P k`, so `C z ≤ Co z + C ((z + 1) / 2)`.
+With `4 * d * Co z < z` for `z ≥ M` (`M = N₀ + 3`), strong induction gives
+`4 * d * C z ≤ 3 * z + 4 * d * M` for all `z`; then `d * C X < X` once `X > 4 * d * M`. -/
 
-private lemma exists_two_pow_mul_odd (n : ℕ) (hn : 0 < n) :
-    ∃ k m : ℕ, Odd m ∧ 2 ^ k * m = n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    by_cases he : Even n
-    · obtain ⟨r, hr⟩ := he
-      have hr_pos : 0 < r := by omega
-      have hr_lt : r < n := by omega
-      obtain ⟨k, m, hm, hkm⟩ := ih r hr_lt hr_pos
-      refine ⟨k + 1, m, hm, ?_⟩
-      calc 2 ^ (k + 1) * m = 2 * (2 ^ k * m) := by ring
-        _ = 2 * r := by rw [hkm]
-        _ = n := by omega
-    · refine ⟨0, n, ?_, by simp⟩
-      rw [Nat.odd_iff]
-      have hne : n % 2 ≠ 0 := fun h => he ⟨n / 2, by omega⟩
-      omega
+section CollatzProof
 
-private lemma lt_two_pow (k : ℕ) : k < 2 ^ k := by
-  induction k with
-  | zero => decide
-  | succ k ih =>
-    rw [pow_succ]
-    omega
+open Classical
 
-theorem OMA.solution :
-    OMA.R_CollatzConjecture_collatz_conjecture_R3_H1_R2_H2_R1_H2_R1.H1 := by
-  classical
-  intro P hhalf hodd d hd
-  have hpow : ∀ k m : ℕ, 0 < m → P (2 ^ k * m) → P m := by
-    intro k
-    induction k with
-    | zero =>
-      intro m _ hpm
-      rw [pow_zero, one_mul] at hpm
-      exact hpm
-    | succ k ih =>
-      intro m hm hpm
-      have h2m : P (2 * m) := by
-        apply ih (2 * m) (by omega)
-        have heq : 2 ^ k * (2 * m) = 2 ^ (k + 1) * m := by ring
-        rw [heq]
-        exact hpm
-      exact hhalf m hm h2m
-  let K : ℕ := 4 * d
-  have hKpos : 0 < K := by omega
-  have hKpow : 4 * d ≤ 2 ^ K := le_of_lt (lt_two_pow K)
-  obtain ⟨N, hN⟩ := hodd (2 * K * d) (Nat.mul_pos (Nat.mul_pos (by decide : 0 < 2) hKpos) hd)
-  refine ⟨N, fun X hX S hS => ?_⟩
-  let S_div : Finset ℕ := S.filter (fun n => 2 ^ K ∣ n)
-  let S_odd : Finset ℕ := (Finset.range X).filter (fun m => Odd m ∧ P m)
-  have hdiv_sub : S_div ⊆ (Finset.range (X / 2 ^ K)).image (fun q => 2 ^ K * (q + 1)) := by
+namespace OMA.P_CollatzConjecture_collatz_conjecture_R3_H1_R2_H2_R1_H2_R1_H1
+
+theorem halveC (P : ℕ → Prop) [DecidablePred P] (hP : ∀ n : ℕ, 0 < n → P (2 * n) → P n)
+    (z : ℕ) :
+    ((Finset.Ico 1 z).filter P).card ≤
+      ((Finset.Ico 1 z).filter (fun n => Odd n ∧ P n)).card +
+        ((Finset.Ico 1 ((z + 1) / 2)).filter P).card := by
+  have hsp : (((Finset.Ico 1 z).filter P).filter (fun n => Odd n)).card +
+      (((Finset.Ico 1 z).filter P).filter (fun n => ¬ Odd n)).card =
+      ((Finset.Ico 1 z).filter P).card :=
+    Finset.card_filter_add_card_filter_not _
+  have hodd : (((Finset.Ico 1 z).filter P).filter (fun n => Odd n)).card ≤
+      ((Finset.Ico 1 z).filter (fun n => Odd n ∧ P n)).card := by
+    apply Finset.card_le_card
     intro n hn
-    rw [Finset.mem_filter] at hn
-    obtain ⟨hnX, hn0, _⟩ := hS n hn.1
-    obtain ⟨r, hr⟩ := hn.2
-    have hr_pos : 1 ≤ r := by
-      by_contra h0
-      have hr0 : r = 0 := by omega
-      rw [hr0, mul_zero] at hr
-      omega
-    have hr_le : r ≤ X / 2 ^ K := by
-      rw [Nat.le_div_iff_mul_le (pow_pos (by decide : 0 < 2) K)]
-      rw [mul_comm r (2 ^ K)]
-      omega
-    refine Finset.mem_image.mpr ⟨r - 1, Finset.mem_range.mpr (by omega), ?_⟩
-    have hreq : r - 1 + 1 = r := by omega
-    rw [hreq, hr]
-  have hdiv_card : S_div.card ≤ X / 2 ^ K :=
-    (Finset.card_le_card hdiv_sub).trans
-      (Finset.card_image_le.trans (by rw [Finset.card_range]))
-  have hS_sub :
-      S ⊆ S_div ∪ (Finset.range K).biUnion (fun k => S_odd.image (fun m => 2 ^ k * m)) := by
-    intro n hn
-    obtain ⟨hnX, hn0, hnP⟩ := hS n hn
-    by_cases hdiv : 2 ^ K ∣ n
-    · exact Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨hn, hdiv⟩)
-    · refine Finset.mem_union_right _ ?_
-      obtain ⟨k, m, hm_odd, hkm⟩ := exists_two_pow_mul_odd n hn0
-      have hkK : k < K := by
-        by_contra hge
-        have hKk : K ≤ k := by omega
-        exact hdiv (dvd_trans (Nat.pow_dvd_pow 2 hKk) ⟨m, hkm.symm⟩)
-      have hm0 : 0 < m := by
-        by_contra h0
-        have hm_zero : m = 0 := by omega
-        rw [hm_zero, mul_zero] at hkm
-        omega
-      have hmX : m < X := by
-        have h1 : 1 ≤ 2 ^ k := Nat.one_le_pow k 2 (by decide)
-        calc m = 1 * m := (one_mul m).symm
-          _ ≤ 2 ^ k * m := Nat.mul_le_mul_right m h1
-          _ = n := hkm
-          _ < X := hnX
-      have hmP : P m := hpow k m hm0 (by rw [hkm]; exact hnP)
-      have hm_mem : m ∈ S_odd := Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hmX, hm_odd, hmP⟩
-      exact Finset.mem_biUnion.mpr
-        ⟨k, Finset.mem_range.mpr hkK, Finset.mem_image.mpr ⟨m, hm_mem, hkm⟩⟩
-  have hbi_card :
-      ((Finset.range K).biUnion (fun k => S_odd.image (fun m => 2 ^ k * m))).card ≤
-        K * S_odd.card := by
-    calc ((Finset.range K).biUnion (fun k => S_odd.image (fun m => 2 ^ k * m))).card
-        ≤ ∑ k ∈ Finset.range K, (S_odd.image (fun m => 2 ^ k * m)).card :=
-          Finset.card_biUnion_le
-      _ ≤ ∑ _k ∈ Finset.range K, S_odd.card :=
-          Finset.sum_le_sum fun _ _ => Finset.card_image_le
-      _ = K * S_odd.card := by rw [Finset.sum_const, Finset.card_range, smul_eq_mul]
-  have hS_card : S.card ≤ S_div.card + K * S_odd.card :=
-    (Finset.card_le_card hS_sub).trans
-      ((Finset.card_union_le _ _).trans (Nat.add_le_add_left hbi_card _))
-  have hodd_bound : 2 * K * d * S_odd.card < X := by
-    apply hN X hX S_odd
-    intro m hm
-    rw [Finset.mem_filter, Finset.mem_range] at hm
-    exact ⟨hm.1, hm.2.1, hm.2.2⟩
-  have hdiv_bound : 4 * d * S_div.card ≤ X := by
-    calc 4 * d * S_div.card
-        ≤ 4 * d * (X / 2 ^ K) := Nat.mul_le_mul_left (4 * d) hdiv_card
-      _ ≤ 2 ^ K * (X / 2 ^ K) := Nat.mul_le_mul_right (X / 2 ^ K) hKpow
-      _ ≤ X := Nat.mul_div_le X (2 ^ K)
-  have hdiv2 : 2 * (d * S_div.card) ≤ X := by
-    have h4 : 4 * d * S_div.card = 2 * (2 * (d * S_div.card)) := by ring
-    omega
-  have hmul : 2 * (d * S.card) ≤ 2 * (d * S_div.card) + 2 * K * d * S_odd.card := by
-    have h1 : 2 * (d * S.card) ≤ 2 * (d * (S_div.card + K * S_odd.card)) :=
-      Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left d hS_card)
-    have h2 : 2 * (d * (S_div.card + K * S_odd.card)) =
-        2 * (d * S_div.card) + 2 * K * d * S_odd.card := by ring
-    omega
+    simp only [Finset.mem_filter] at hn ⊢
+    exact ⟨hn.1.1, hn.2, hn.1.2⟩
+  have heven : (((Finset.Ico 1 z).filter P).filter (fun n => ¬ Odd n)).card ≤
+      ((Finset.Ico 1 ((z + 1) / 2)).filter P).card := by
+    calc (((Finset.Ico 1 z).filter P).filter (fun n => ¬ Odd n)).card
+        ≤ (((Finset.Ico 1 ((z + 1) / 2)).filter P).image (fun k => 2 * k)).card := by
+          apply Finset.card_le_card
+          intro n hn
+          simp only [Finset.mem_filter, Finset.mem_Ico, Finset.mem_image] at hn ⊢
+          obtain ⟨⟨⟨h1, h2⟩, hPn⟩, hne⟩ := hn
+          obtain ⟨k, rfl⟩ : ∃ k, n = 2 * k := by
+            rw [Nat.not_odd_iff_even] at hne
+            obtain ⟨k, hk⟩ := hne
+            exact ⟨k, by omega⟩
+          exact ⟨k, ⟨⟨by omega, by omega⟩, hP k (by omega) hPn⟩, rfl⟩
+      _ ≤ ((Finset.Ico 1 ((z + 1) / 2)).filter P).card := Finset.card_image_le
   omega
+
+theorem key (P : ℕ → Prop) [DecidablePred P] (hP : ∀ n : ℕ, 0 < n → P (2 * n) → P n)
+    (d M : ℕ) (hM : 3 ≤ M)
+    (hO : ∀ z : ℕ, M ≤ z → 4 * (d * ((Finset.Ico 1 z).filter (fun n => Odd n ∧ P n)).card) < z) :
+    ∀ z : ℕ, 4 * (d * ((Finset.Ico 1 z).filter P).card) ≤ 3 * z + 4 * (d * M) := by
+  intro z
+  induction z using Nat.strong_induction_on with
+  | _ z ih =>
+    by_cases hz : z < M
+    · have hc : ((Finset.Ico 1 z).filter P).card ≤ M := by
+        calc ((Finset.Ico 1 z).filter P).card ≤ (Finset.Ico 1 z).card := Finset.card_filter_le _ _
+          _ = z - 1 := Nat.card_Ico 1 z
+          _ ≤ M := by omega
+      have := Nat.mul_le_mul_left d hc
+      omega
+    · have h1 := halveC P hP z
+      have h2 := ih ((z + 1) / 2) (by omega)
+      have h3 := hO z (by omega)
+      have h4 := Nat.mul_le_mul_left d h1
+      rw [Nat.mul_add] at h4
+      omega
+
+end OMA.P_CollatzConjecture_collatz_conjecture_R3_H1_R2_H2_R1_H2_R1_H1
+
+open OMA.P_CollatzConjecture_collatz_conjecture_R3_H1_R2_H2_R1_H2_R1_H1 in
+theorem OMA.solution : OMA.R_CollatzConjecture_collatz_conjecture_R3_H1_R2_H2_R1_H2_R1.H1 := by
+  intro P hP hdens d hd
+  obtain ⟨N₀, hN₀⟩ := hdens (4 * d) (by omega)
+  have hO : ∀ z : ℕ, N₀ + 3 ≤ z →
+      4 * (d * ((Finset.Ico 1 z).filter (fun n => Odd n ∧ P n)).card) < z := by
+    intro z hz
+    have h := hN₀ z (by omega) ((Finset.Ico 1 z).filter (fun n => Odd n ∧ P n)) (by
+      intro n hn
+      simp only [Finset.mem_filter, Finset.mem_Ico] at hn
+      exact ⟨hn.1.2, hn.2.1, hn.2.2⟩)
+    rw [Nat.mul_assoc] at h
+    exact h
+  have hkey := key P hP d (N₀ + 3) (by omega) hO
+  refine ⟨4 * (d * (N₀ + 3)) + 1, fun X hX S hS => ?_⟩
+  have hsub : S ⊆ (Finset.Ico 1 X).filter P := by
+    intro n hn
+    obtain ⟨h1, h2, h3⟩ := hS n hn
+    simp only [Finset.mem_filter, Finset.mem_Ico]
+    exact ⟨⟨h2, h1⟩, h3⟩
+  have hc := Nat.mul_le_mul_left d (Finset.card_le_card hsub)
+  have h4 := hkey X
+  omega
+
+end CollatzProof

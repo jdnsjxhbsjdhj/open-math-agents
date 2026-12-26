@@ -60,10 +60,8 @@ theorem OMA.solution : OMA.R_Erdos670_erdos_670_R1.H1 := by
   have hdiam : dist a b ≤ Metric.diam (A : Set (EuclideanSpace ℝ (Fin d))) :=
     Metric.dist_le_diam_of_mem A.finite_toSet.isBounded ha hb
   have hD : dist (f i) (f j) ≤ Metric.diam (A : Set (EuclideanSpace ℝ (Fin d))) := by
-    rw [hab]; exact hdiam
-  rw [Nat.cast_sub hk1, Nat.cast_one] at hij
+    rw [hab]
+    exact hdiam
   have h2 := mul_le_mul_of_nonneg_left hD hkpos.le
-  have h1 : (k : ℝ) * ((1 - ε) * (n : ℝ) ^ 2) ≤
-      (k : ℝ) * Metric.diam (A : Set (EuclideanSpace ℝ (Fin d))) := by
-    nlinarith [mul_nonneg (sub_nonneg.2 hke.le) (sq_nonneg (n : ℝ))]
-  exact le_of_mul_le_mul_left h1 hkpos
+  rw [Nat.cast_sub hk1, Nat.cast_one] at hij
+  nlinarith [mul_nonneg (sub_nonneg.mpr hke.le) (sq_nonneg (n : ℝ))]

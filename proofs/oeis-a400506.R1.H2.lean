@@ -12,12 +12,9 @@ theorem OMA.solution : OMA.R_oeis_a400506_R1.H2 := by
   intro u a hle hu
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hu ?_ ?_
   · intro N
-    apply div_nonneg
-    · exact Finset.sum_nonneg fun i _ => Nat.cast_nonneg _
-    · exact Finset.sum_nonneg fun i _ => Nat.cast_nonneg _
+    positivity
   · intro N
     apply div_le_div_of_nonneg_right
-    · apply Finset.sum_le_sum
-      intro i _
-      exact Nat.cast_le.mpr (hle (i + 1) (Nat.succ_pos i))
-    · exact Finset.sum_nonneg fun i _ => Nat.cast_nonneg _
+    · gcongr
+      exact_mod_cast hle _ (Nat.succ_pos _)
+    · positivity

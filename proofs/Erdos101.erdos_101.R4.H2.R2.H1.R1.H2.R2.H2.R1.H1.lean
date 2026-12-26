@@ -65,36 +65,31 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R2_H1_R1_H2_R2_H2_R1.H1 :=
   let b := a / ((d : ℝ) + 1)
   have hb : 0 < b := by unfold b; positivity
   refine ⟨b, hb, ?_⟩
-  intro V T hV _ _ hT F hF hd _ hsec
-  obtain ⟨D, hD, hdiv, hcover⟩ := factor_cover F hF
-  have hbound : (D.card : ℝ) * (b * V.card) < a * V.card := by
+  intro V T v _ _ t F f m _ s
+  obtain ⟨D, h, g, r⟩ := factor_cover F f
+  have z : (D.card : ℝ) * (b * V.card) < a * V.card := by
     rw [← mul_assoc]
-    apply mul_lt_mul_of_pos_right _ (by exact_mod_cast hV)
+    apply mul_lt_mul_of_pos_right _ (by exact_mod_cast v)
     calc
-      _ < ((d : ℝ) + 1) * b := by
-        apply mul_lt_mul_of_pos_right _ hb
-        exact lt_of_le_of_lt (by exact_mod_cast hD.trans hd : (D.card : ℝ) ≤ d)
-          (lt_add_one _)
+      _ < ((d : ℝ) + 1) * b :=
+        mul_lt_mul_of_pos_right ((Nat.cast_le.mpr (h.trans m)).trans_lt
+          (lt_add_one _)) hb
       _ = a := mul_div_cancel₀ _ (by positivity)
-  let hits := fun (L : AffineSubspace ℝ ℝ²) (P : PlanePoly) =>
+  let R := fun (L : AffineSubspace ℝ ℝ²) (P : PlanePoly) =>
     ∃ q ∈ V, q ∈ L ∧ eval (fun i => q i) P = 0
-  let good := fun (p : ℝ²) (P : PlanePoly) =>
+  let S := fun (p : ℝ²) (P : PlanePoly) =>
     ∃ C : Finset (AffineSubspace ℝ ℝ²), b * V.card ≤ C.card ∧
-      ∀ L ∈ C, p ∈ L ∧ L ∈ linesWithPointsFor 4 (V : Set ℝ²) ∧ hits L P
-  have hp : ∀ p ∈ T, ∃ P ∈ D, good p P := by
-    intro p hpt
-    obtain ⟨C, hC, hl⟩ := hsec p hpt
-    have hline : ∀ L ∈ C, ∃ P ∈ D, hits L P := by
-      intro L hL
-      obtain ⟨q, hq, hql, hz⟩ := (hl L hL).2.2
-      obtain ⟨P, hP, hpq⟩ := hcover (fun i => q i) hz
-      exact ⟨P, hP, q, hq, hql, hpq⟩
-    obtain ⟨P, hP, B, hB, hsize, hhit⟩ :=
-      common_factor C D hits _ (hbound.trans_le hC) hline
-    exact ⟨P, hP, B, hsize, fun L hL =>
-      ⟨(hl L (hB hL)).1, (hl L (hB hL)).2.1, hhit L hL⟩⟩
-  obtain ⟨P, hP, U, hU, hsize, hgood⟩ :=
-    common_factor T D good _ (hbound.trans_le hT) hp
-  obtain ⟨hirr, hdvd⟩ := hdiv P hP
-  exact ⟨P, hirr, hdvd, (totalDegree_le_of_dvd_of_isDomain hdvd hF).trans hd,
-    U, hU, hsize, hgood⟩
+      ∀ L ∈ C, p ∈ L ∧ L ∈ linesWithPointsFor 4 (V : Set ℝ²) ∧ R L P
+  have w : ∀ p ∈ T, ∃ P ∈ D, S p P := by
+    intro p hp
+    obtain ⟨C, c, l⟩ := s p hp
+    have u : ∀ L ∈ C, ∃ P ∈ D, R L P := by
+      intro L e
+      obtain ⟨q, i, j, k⟩ := (l L e).2.2
+      obtain ⟨P, x, y⟩ := r _ k
+      exact ⟨P, x, q, i, j, y⟩
+    obtain ⟨P, x, B, i, j, k⟩ := common_factor C D R _ (z.trans_le c) u
+    exact ⟨P, x, B, j, fun L e => ⟨(l L (i e)).1, (l L (i e)).2.1, k L e⟩⟩
+  obtain ⟨P, x, U, i, j, k⟩ := common_factor T D S _ (z.trans_le t) w
+  obtain ⟨y, q⟩ := g P x
+  exact ⟨P, y, q, (totalDegree_le_of_dvd_of_isDomain q f).trans m, U, i, j, k⟩

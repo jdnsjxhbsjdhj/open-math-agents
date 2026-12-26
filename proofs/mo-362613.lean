@@ -1,187 +1,133 @@
 import OMAStatements.S_mo_362613
 import Mathlib
 
-namespace OMA.MO362613
-
+namespace OMA.P_mo_362613
 open OMA.S_mo_362613
 
-open OMA.S_mo_362613
+theorem ext' {M N : Mat2} (h1 : M.a = N.a) (h2 : M.b = N.b) (h3 : M.c = N.c) (h4 : M.d = N.d) :
+    M = N := by
+  cases M; cases N; simp_all
 
-theorem main' : 
-    (∀ (k : Nat) (Θ : Mat2), 1 < k → HasHodgeTateSenWeights Θ k → IsHodgeTate Θ) ∧
-    (∀ (Θ : Mat2), HasHodgeTateSenWeights Θ 1 → HasFiniteMonodromy Θ → IsHodgeTate Θ) ∧
-    (∀ (Θ : Mat2), HasHodgeTateSenWeights Θ 1 → (IsHodgeTate Θ ↔ Θ = Mat2.zero)) ∧
-    ¬ (∀ (Θ : Mat2), HasHodgeTateSenWeights Θ 1 → IsTriangulineWeight1 Θ → IsHodgeTate Θ)
-    := by
-  have MA : ∀ A B C : OMA.S_mo_362613.Mat2, OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul A B) C = OMA.S_mo_362613.Mat2.mul A (OMA.S_mo_362613.Mat2.mul B C) := by
-    intro A B C
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
-  have IL : ∀ A : OMA.S_mo_362613.Mat2, OMA.S_mo_362613.Mat2.mul OMA.S_mo_362613.Mat2.id A = A := by
-    intro A
-    cases A
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
-  have MR : ∀ A : OMA.S_mo_362613.Mat2, OMA.S_mo_362613.Mat2.mul A OMA.S_mo_362613.Mat2.id = A := by
-    intro A
-    cases A
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
-  have ZL : ∀ A : OMA.S_mo_362613.Mat2, OMA.S_mo_362613.Mat2.mul OMA.S_mo_362613.Mat2.zero A = OMA.S_mo_362613.Mat2.zero := by
-    intro A
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
-  have ZR : ∀ A : OMA.S_mo_362613.Mat2, OMA.S_mo_362613.Mat2.mul A OMA.S_mo_362613.Mat2.zero = OMA.S_mo_362613.Mat2.zero := by
-    intro A
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
-  have NIL : ∀ T : OMA.S_mo_362613.Mat2, T.a + T.d = 0 → T.a * T.d - T.b * T.c = 0 → OMA.S_mo_362613.Mat2.mul T T = OMA.S_mo_362613.Mat2.zero := by
-    intro T h1 h2
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · linear_combination T.a * h1 - h2
-    · linear_combination T.b * h1
-    · linear_combination T.c * h1
-    · linear_combination T.d * h1 - h2
-  have K1 : ∀ T : OMA.S_mo_362613.Mat2, OMA.S_mo_362613.HasHodgeTateSenWeights T 1 → T.a + T.d = 0 ∧ T.a * T.d - T.b * T.c = 0 := by
-    intro T hw
-    obtain ⟨ht, hd⟩ := hw
-    have e : T.a + T.d = ((1 : Nat) : Rat) - 1 := ht
-    exact ⟨by rw [e]; norm_num, hd⟩
-  have HT0 : OMA.S_mo_362613.IsHodgeTate OMA.S_mo_362613.Mat2.zero := by
-    unfold OMA.S_mo_362613.IsHodgeTate
-    obtain ⟨z, hz⟩ : ∃ z : Int, (z : Rat) = 0 := ⟨0, by norm_num⟩
-    refine ⟨OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.id, z, z, IL _, IL _, ?_⟩
-    rw [hz]
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.diag, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
-  have Z3 : ∀ T : OMA.S_mo_362613.Mat2, T.a + T.d = 0 → T.a * T.d - T.b * T.c = 0 → OMA.S_mo_362613.IsHodgeTate T → T = OMA.S_mo_362613.Mat2.zero := by
-    intro T h1 h2 hT
-    obtain ⟨P, Q, w1, w2, hPQ, _, hD⟩ := hT
-    have hN := NIL T h1 h2
-    have hDD : OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.diag (w1 : Rat) (w2 : Rat)) (OMA.S_mo_362613.Mat2.diag (w1 : Rat) (w2 : Rat)) = OMA.S_mo_362613.Mat2.zero := by
-      rw [← hD]
-      calc OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul Q T) P) (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul Q T) P)
-          = OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul Q (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul T (OMA.S_mo_362613.Mat2.mul P Q)) T)) P := by simp only [MA]
-        _ = OMA.S_mo_362613.Mat2.zero := by rw [hPQ, MR, hN, ZR, ZL]
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.diag, OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.mk.injEq] at hDD
-    obtain ⟨e1, _, _, e4⟩ := hDD
-    have s1 : (w1 : Rat) * (w1 : Rat) = 0 := by linarith
-    have s2 : (w2 : Rat) * (w2 : Rat) = 0 := by linarith
-    have z1 : (w1 : Rat) = 0 := mul_self_eq_zero.mp s1
-    have z2 : (w2 : Rat) = 0 := mul_self_eq_zero.mp s2
-    have hT2 : T = OMA.S_mo_362613.Mat2.mul P (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul Q T) P) Q) := by
-      calc T = OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul P Q) T) (OMA.S_mo_362613.Mat2.mul P Q) := by rw [hPQ, IL, MR]
-        _ = OMA.S_mo_362613.Mat2.mul P (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.mul Q T) P) Q) := by simp only [MA]
-    rw [hT2, hD, z1, z2]
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.diag, OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
-  have PWR : ∀ (T : OMA.S_mo_362613.Mat2), OMA.S_mo_362613.Mat2.mul T T = OMA.S_mo_362613.Mat2.zero → ∀ m : Nat, OMA.S_mo_362613.Mat2.pow (OMA.S_mo_362613.Mat2.add OMA.S_mo_362613.Mat2.id T) m = ⟨1 + (m : Rat) * T.a, (m : Rat) * T.b, (m : Rat) * T.c, 1 + (m : Rat) * T.d⟩ := by
-    intro T hN m
-    simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.mk.injEq] at hN
-    obtain ⟨n1, n2, n3, n4⟩ := hN
-    induction m with
-    | zero =>
-      simp only [OMA.S_mo_362613.Mat2.pow, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-      refine ⟨?_, ?_, ?_, ?_⟩ <;> norm_num
-    | succ m ih =>
-      rw [show OMA.S_mo_362613.Mat2.pow (OMA.S_mo_362613.Mat2.add OMA.S_mo_362613.Mat2.id T) (m + 1) = OMA.S_mo_362613.Mat2.mul (OMA.S_mo_362613.Mat2.pow (OMA.S_mo_362613.Mat2.add OMA.S_mo_362613.Mat2.id T) m) (OMA.S_mo_362613.Mat2.add OMA.S_mo_362613.Mat2.id T) from rfl, ih]
-      simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.add, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-      push_cast
-      refine ⟨?_, ?_, ?_, ?_⟩
-      · linear_combination (m : Rat) * n1
-      · linear_combination (m : Rat) * n2
-      · linear_combination (m : Rat) * n3
-      · linear_combination (m : Rat) * n4
-  have H1 : ∀ (k : Nat) (T : OMA.S_mo_362613.Mat2), 1 < k → OMA.S_mo_362613.HasHodgeTateSenWeights T k → OMA.S_mo_362613.IsHodgeTate T := by
-    intro k T hk hw
-    obtain ⟨ht, hd⟩ := hw
-    obtain ⟨w, hw⟩ : ∃ w : Int, (w : Rat) = (k : Rat) - 1 := ⟨(k : Int) - 1, by norm_num⟩
-    obtain ⟨z, hz⟩ : ∃ z : Int, (z : Rat) = 0 := ⟨0, by norm_num⟩
-    have hk1 : (1 : Rat) < (k : Rat) := by exact_mod_cast hk
-    rcases T with ⟨a, b, c, d⟩
-    have h1 : a + d = (k : Rat) - 1 := ht
-    have h2 : a * d - b * c = 0 := hd
-    have hs : a + d ≠ 0 := by
-      intro h0
-      linarith
-    unfold OMA.S_mo_362613.IsHodgeTate
-    by_cases hb : b = 0
-    · by_cases hc : c = 0
-      · subst hb
-        subst hc
-        have h3 : a * d = 0 := by linarith
-        rcases mul_eq_zero.mp h3 with h4 | h4
-        · subst h4
-          refine ⟨OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.id, z, w, IL _, IL _, ?_⟩
-          rw [hz, hw]
-          simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.diag, OMA.S_mo_362613.Mat2.mk.injEq]
-          refine ⟨?_, ?_, ?_, ?_⟩ <;> linarith
-        · subst h4
-          refine ⟨OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.id, w, z, IL _, IL _, ?_⟩
-          rw [hz, hw]
-          simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.diag, OMA.S_mo_362613.Mat2.mk.injEq]
-          refine ⟨?_, ?_, ?_, ?_⟩ <;> linarith
-      · have hb' : b = a * d / c := by
-          field_simp
-          linarith
-        subst hb'
-        refine ⟨⟨a, -d, c, c⟩, ⟨1 / (a + d), d / (c * (a + d)), -1 / (a + d), a / (c * (a + d))⟩, w, z, ?_, ?_, ?_⟩
-        · simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-          refine ⟨?_, ?_, ?_, ?_⟩ <;> (field_simp <;> ring)
-        · simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-          refine ⟨?_, ?_, ?_, ?_⟩ <;> (field_simp <;> ring)
-        · rw [hz, hw, ← h1]
-          simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.diag, OMA.S_mo_362613.Mat2.mk.injEq]
-          refine ⟨?_, ?_, ?_, ?_⟩ <;> (field_simp <;> ring)
-    · have hc' : c = a * d / b := by
-        field_simp
-        linarith
-      subst hc'
-      refine ⟨⟨b, b, d, -a⟩, ⟨a / (b * (a + d)), 1 / (a + d), d / (b * (a + d)), -1 / (a + d)⟩, w, z, ?_, ?_, ?_⟩
-      · simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-        refine ⟨?_, ?_, ?_, ?_⟩ <;> (field_simp <;> ring)
-      · simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq]
-        refine ⟨?_, ?_, ?_, ?_⟩ <;> (field_simp <;> ring)
-      · rw [hz, hw, ← h1]
-        simp only [OMA.S_mo_362613.Mat2.mul, OMA.S_mo_362613.Mat2.diag, OMA.S_mo_362613.Mat2.mk.injEq]
-        refine ⟨?_, ?_, ?_, ?_⟩ <;> (field_simp <;> ring)
-  refine ⟨H1, ?_, ?_, ?_⟩
-  · intro T hw hF
-    obtain ⟨h1, h2⟩ := K1 T hw
-    obtain ⟨m, hm, hp⟩ := hF
-    rw [PWR T (NIL T h1 h2) m] at hp
-    simp only [OMA.S_mo_362613.Mat2.id, OMA.S_mo_362613.Mat2.mk.injEq] at hp
-    obtain ⟨p1, p2, p3, p4⟩ := hp
-    have hm0 : (m : Rat) ≠ 0 := by
-      have hm1 : (0 : Rat) < (m : Rat) := by exact_mod_cast hm
-      exact ne_of_gt hm1
-    have q1 : (m : Rat) * T.a = 0 := by linarith
-    have q4 : (m : Rat) * T.d = 0 := by linarith
-    have za : T.a = 0 := (mul_eq_zero.mp q1).resolve_left hm0
-    have zb : T.b = 0 := (mul_eq_zero.mp p2).resolve_left hm0
-    have zc : T.c = 0 := (mul_eq_zero.mp p3).resolve_left hm0
-    have zd : T.d = 0 := (mul_eq_zero.mp q4).resolve_left hm0
-    have hz : T = OMA.S_mo_362613.Mat2.zero := by
-      cases T
-      simp only [OMA.S_mo_362613.Mat2.zero, OMA.S_mo_362613.Mat2.mk.injEq]
-      exact ⟨za, zb, zc, zd⟩
-    rw [hz]
-    exact HT0
-  · intro T hw
-    obtain ⟨h1, h2⟩ := K1 T hw
-    exact ⟨Z3 T h1 h2, fun h => by rw [h]; exact HT0⟩
-  · intro h
-    have W : OMA.S_mo_362613.HasHodgeTateSenWeights ⟨0, 1, 0, 0⟩ 1 := by
-      unfold OMA.S_mo_362613.HasHodgeTateSenWeights
-      exact ⟨by norm_num [OMA.S_mo_362613.Mat2.trace], by norm_num [OMA.S_mo_362613.Mat2.det]⟩
-    have TR : OMA.S_mo_362613.IsTriangulineWeight1 ⟨0, 1, 0, 0⟩ := by
-      unfold OMA.S_mo_362613.IsTriangulineWeight1
-      exact ⟨rfl, rfl, rfl⟩
-    have e := Z3 ⟨0, 1, 0, 0⟩ (by norm_num) (by norm_num) (h ⟨0, 1, 0, 0⟩ W TR)
-    norm_num [OMA.S_mo_362613.Mat2.zero] at e
+def toM (M : Mat2) : Matrix (Fin 2) (Fin 2) ℚ := !![M.a, M.b; M.c, M.d]
 
-end OMA.MO362613
+theorem toM_mul (M N : Mat2) : toM (Mat2.mul M N) = toM M * toM N := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [toM, Mat2.mul, Matrix.mul_apply]
 
+theorem toM_inj {M N : Mat2} (h : toM M = toM N) : M = N := by
+  have h1 := congrFun (congrFun h 0) 0
+  have h2 := congrFun (congrFun h 0) 1
+  have h3 := congrFun (congrFun h 1) 0
+  have h4 := congrFun (congrFun h 1) 1
+  simp [toM] at h1 h2 h3 h4
+  exact ext' h1 h2 h3 h4
+
+theorem toM_id : toM Mat2.id = 1 := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [toM, Mat2.id]
+
+theorem toM_zero : toM Mat2.zero = 0 := by
+  ext i j; fin_cases i <;> fin_cases j <;> simp [toM, Mat2.zero]
+
+theorem part3 (Θ : Mat2) (hw : HasHodgeTateSenWeights Θ 1) : IsHodgeTate Θ ↔ Θ = Mat2.zero := by
+  constructor
+  · rintro ⟨P, Q, w₁, w₂, hPQ, hQP, hD⟩
+    have hPQ' := congrArg toM hPQ
+    have hD' := congrArg toM hD
+    rw [toM_mul, toM_id] at hPQ'
+    rw [toM_mul, toM_mul] at hD'
+    have htr : Matrix.trace (toM Q * toM Θ * toM P) = Θ.trace := by
+      rw [Matrix.trace_mul_cycle, hPQ', one_mul]
+      simp [toM, Matrix.trace, Mat2.trace]
+    have hdet : Matrix.det (toM Q * toM Θ * toM P) = 0 := by
+      rw [Matrix.det_mul, Matrix.det_mul]
+      have : Matrix.det (toM Θ) = Θ.det := by simp [toM, Matrix.det_fin_two, Mat2.det]
+      rw [this, hw.2]; ring
+    rw [hD'] at htr hdet
+    simp only [toM, Mat2.diag, Matrix.trace_fin_two_of, Matrix.det_fin_two_of, hw.1] at htr hdet
+    have e1 : (w₁ : ℚ) + w₂ = 0 := by push_cast at htr; linarith
+    have e2 : (w₁ : ℚ) * w₂ = 0 := by linarith
+    have hw2 : (w₂ : ℚ) = 0 := by nlinarith
+    have hw1 : (w₁ : ℚ) = 0 := by linarith
+    have hz : toM Q * toM Θ * toM P = 0 := by
+      rw [hD']; ext i j; fin_cases i <;> fin_cases j <;> simp [toM, Mat2.diag, hw1, hw2]
+    apply toM_inj
+    rw [toM_zero]
+    calc toM Θ = (toM P * toM Q) * toM Θ * (toM P * toM Q) := by rw [hPQ']; simp
+      _ = toM P * (toM Q * toM Θ * toM P) * toM Q := by simp only [Matrix.mul_assoc]
+      _ = 0 := by rw [hz]; simp
+  · rintro rfl
+    refine ⟨Mat2.id, Mat2.id, 0, 0, ?_, ?_, ?_⟩ <;>
+      apply ext' <;> simp [Mat2.mul, Mat2.id, Mat2.zero, Mat2.diag]
+
+theorem powI (Θ : Mat2) (h1 : Θ.a + Θ.d = 0) (h2 : Θ.a * Θ.d - Θ.b * Θ.c = 0) (m : Nat) :
+    Mat2.pow (Mat2.add Mat2.id Θ) m = ⟨1 + m * Θ.a, m * Θ.b, m * Θ.c, 1 + m * Θ.d⟩ := by
+  induction m with
+  | zero => apply ext' <;> simp [Mat2.pow, Mat2.id]
+  | succ m ih =>
+    rw [Mat2.pow, ih]
+    apply ext' <;> simp only [Mat2.mul, Mat2.add, Mat2.id] <;> push_cast
+    · linear_combination (-(m : ℚ)) * h2 + (m : ℚ) * Θ.a * h1
+    · linear_combination (m : ℚ) * Θ.b * h1
+    · linear_combination (m : ℚ) * Θ.c * h1
+    · linear_combination (-(m : ℚ)) * h2 + (m : ℚ) * Θ.d * h1
+
+end OMA.P_mo_362613
+
+open OMA.S_mo_362613 OMA.P_mo_362613 in
+/-- Distinct weights 0, k-1: explicit eigenvector change of basis diagonalises; in weight 1 the
+operator is nilpotent, trace/determinant invariance shows Hodge-Tate forces zero, finite
+monodromy (I+Θ)^m = I+mΘ forces zero, and the nilpotent Jordan block is a counterexample. -/
 theorem OMA.solution : type_of% @OMA.S_mo_362613.main := by
-  exact OMA.MO362613.main'
+  refine ⟨?_, ?_, part3, ?_⟩
+  · intro k Θ hk ⟨htr, hdet⟩
+    obtain ⟨a, b, c, d⟩ := Θ
+    simp only [Mat2.trace, Mat2.det] at htr hdet
+    have ht : (k : ℚ) - 1 ≠ 0 := by
+      have : (1 : ℚ) < k := by exact_mod_cast hk
+      linarith
+    have hkd : ((((k : ℤ) - 1 : ℤ)) : ℚ) = a + d := by push_cast; linarith
+    have ht' : a + d ≠ 0 := by rw [htr]; exact ht
+    by_cases hb : b = 0
+    · subst hb
+      by_cases hc : c = 0
+      · subst hc
+        have : a * d = 0 := by linarith
+        rcases mul_eq_zero.mp this with h | h
+        · subst h
+          refine ⟨Mat2.id, Mat2.id, 0, (k : ℤ) - 1, ?_, ?_, ?_⟩ <;> apply ext' <;>
+            simp [Mat2.mul, Mat2.id, Mat2.diag] <;> linarith
+        · subst h
+          refine ⟨Mat2.id, Mat2.id, (k : ℤ) - 1, 0, ?_, ?_, ?_⟩ <;> apply ext' <;>
+            simp [Mat2.mul, Mat2.id, Mat2.diag] <;> linarith
+      · have : a * d = 0 := by linarith
+        refine ⟨⟨-d, a, c, c⟩, ⟨c / (-(c * (a + d))), -a / (-(c * (a + d))),
+          -c / (-(c * (a + d))), -d / (-(c * (a + d)))⟩, 0, (k : ℤ) - 1, ?_, ?_, ?_⟩ <;>
+          apply ext' <;> simp only [Mat2.mul, Mat2.id, Mat2.diag, hkd] <;> push_cast <;>
+          field_simp <;>
+          rcases mul_eq_zero.mp this with h | h <;> subst h <;> ring
+    · have hc : c = a * d / b := by field_simp; linarith
+      subst hc
+      refine ⟨⟨b, b, -a, d⟩, ⟨d / (b * (a + d)), -b / (b * (a + d)),
+        a / (b * (a + d)), b / (b * (a + d))⟩, 0, (k : ℤ) - 1, ?_, ?_, ?_⟩ <;>
+        apply ext' <;> simp only [Mat2.mul, Mat2.id, Mat2.diag, hkd] <;> push_cast <;>
+        field_simp <;> ring
+  · intro Θ hw ⟨m, hm, hp⟩
+    rw [part3 Θ hw]
+    obtain ⟨htr, hdet⟩ := hw
+    simp only [Mat2.trace, Mat2.det] at htr hdet
+    have h1 : Θ.a + Θ.d = 0 := by simpa using htr
+    rw [powI Θ h1 hdet] at hp
+    have hm' : (m : ℚ) ≠ 0 := by exact_mod_cast hm.ne'
+    simp only [Mat2.id, Mat2.mk.injEq] at hp
+    obtain ⟨e1, e2, e3, e4⟩ := hp
+    apply ext' <;> simp only [Mat2.zero]
+    · have : (m : ℚ) * Θ.a = 0 := by linarith
+      exact (mul_eq_zero.mp this).resolve_left hm'
+    · exact (mul_eq_zero.mp e2).resolve_left hm'
+    · exact (mul_eq_zero.mp e3).resolve_left hm'
+    · have : (m : ℚ) * Θ.d = 0 := by linarith
+      exact (mul_eq_zero.mp this).resolve_left hm'
+  · intro h
+    have hw : HasHodgeTateSenWeights ⟨0, 1, 0, 0⟩ 1 := by
+      constructor <;> simp [Mat2.trace, Mat2.det]
+    have := (part3 _ hw).mp (h _ hw ⟨rfl, rfl, rfl⟩)
+    simp [Mat2.zero] at this

@@ -5,13 +5,19 @@
  * Needs the Worker secret KOFI_VERIFICATION_TOKEN (the token shown on that Ko-fi page).
  */
 import { addSupporter, githubLogin, handleFromMessage, safeEqual, workerSecret } from "@/lib/supporters";
+import { readCapped } from "@/lib/deskthrottle";
+
+/** The most this route reads of a body. */
+const MAX_BODY = 128_000;
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
 
 export async function POST(req: Request) {
   const token = workerSecret("KOFI_VERIFICATION_TOKEN");
   if (!token) return json({ error: "not_configured" }, 503);
-  const form = await req.formData().catch(() => null);
+  // The token in the payload is checked below, so the form is read bounded: Ko-fi posts a few kilobytes.
+  const form = await new Response(await readCapped(req, MAX_BODY).catch(() => ""), { headers: { "content-type": req.headers.get("content-type") ?? "" } })
+    .formData().catch(() => null);
   let d: Record<string, unknown>;
   try {
     d = JSON.parse(String(form?.get("data") ?? ""));

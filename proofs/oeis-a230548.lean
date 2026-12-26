@@ -1,8 +1,5 @@
 import OMAStatements.S_oeis_a230548
-import Mathlib
-
-set_option maxHeartbeats 1000000 in
-open OMA.S_oeis_a230548 PowerSeries in
+open OMA.S_oeis_a230548 PowerSeries
 theorem OMA.solution : type_of% @OMA.S_oeis_a230548.main := by
   have c (m : ℕ) : col (m+2) = (m+2)/2 := by
     induction m with

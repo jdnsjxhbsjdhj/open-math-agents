@@ -6,31 +6,21 @@ namespace OMA.P_mo_450147
 
 open AlgebraicGeometry CategoryTheory TopologicalSpace Opposite
 
-lemma zmod_idem (z : ZMod 2) : z * z = z := by
-  revert z
-  decide
-
 lemma boolean_hom {A T : Type} [CommRing A] (ψ : A →+* (T → ZMod 2)) (a : A) :
     ψ (a * a) = ψ a := by
   rw [map_mul]
   funext q
-  exact zmod_idem _
+  exact (by decide : ∀ z : ZMod 2, z * z = z) _
 
 lemma poly_ne : (Polynomial.X : Polynomial (ZMod 2)) * Polynomial.X ≠ Polynomial.X := by
   intro h
-  rw [← pow_two] at h
-  have h2 := congrArg Polynomial.natDegree h
-  rw [Polynomial.natDegree_X_pow, Polynomial.natDegree_X] at h2
-  exact absurd h2 (by decide)
+  simpa [← pow_two] using congrArg Polynomial.natDegree h
 
 end OMA.P_mo_450147
 
 open AlgebraicGeometry CategoryTheory TopologicalSpace Opposite in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_450147.main) := by
   intro H
-  have hdom : IsDomain (CommRingCat.of (Polynomial (ZMod 2))) :=
-    inferInstanceAs (IsDomain (Polynomial (ZMod 2)))
-  have hnt : Nontrivial (CommRingCat.of (ZMod 2)) := inferInstanceAs (Nontrivial (ZMod 2))
   have h1 : AlgebraicGeometry.IsReduced (Spec (CommRingCat.of (Polynomial (ZMod 2)))) :=
     inferInstance
   have h2 : LocallyOfFiniteType

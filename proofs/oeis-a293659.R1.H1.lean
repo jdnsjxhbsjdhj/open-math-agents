@@ -11,10 +11,9 @@ theorem OMA.solution : OMA.R_oeis_a293659_R1.H1 := by
   show IsCircularPrime 211 ∧ ¬ HasEqualDigits 211
   constructor
   · intro k
-    have hlen : (Nat.digits 6 211).length = 3 := by decide
-    rw [← List.rotate_mod, hlen]
-    have hm : k % 3 = 0 ∨ k % 3 = 1 ∨ k % 3 = 2 := by omega
-    rcases hm with h | h | h <;> rw [h] <;> decide
+    rw [← List.rotate_mod, show (Nat.digits 6 211).length = 3 by decide]
+    have : k % 3 = 0 ∨ k % 3 = 1 ∨ k % 3 = 2 := by omega
+    rcases this with h | h | h <;> rw [h] <;> decide
   · intro h
-    have h15 : (1 : ℕ) = 5 := h 1 (by decide) 5 (by decide)
+    have := h 1 (by decide) 5 (by decide)
     omega

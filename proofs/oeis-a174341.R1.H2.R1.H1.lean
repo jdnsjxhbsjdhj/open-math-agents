@@ -28,14 +28,11 @@ theorem OMA.solution : OMA.R_oeis_a174341_R1_H2_R1.H1 := by
   subst hn2
   rw [← bernoulli_eq_bernoulli'_of_ne_one (n := 2 * k) (by omega)] at hdvd
   obtain ⟨m, hm⟩ := Bernoulli.vonStaudt_clausen k
-  have hB := eq_sub_of_add_eq hm.symm
-  rw [hB] at hdvd
+  rw [eq_sub_of_add_eq hm.symm] at hdvd
   have hpd := hdvd.trans ((Rat.sub_den_dvd _ _).trans
-    (Nat.mul_dvd_mul (dvd_refl _) (OMA.a174341_sum_den _)))
-  have hm1 : ((m : ℚ)).den = 1 := by simp
-  rw [hm1, one_mul] at hpd
-  obtain ⟨q, hq, hpq⟩ := (Prime.dvd_finsetProd_iff (Nat.Prime.prime hp) _).1 hpd
+    (Nat.mul_dvd_mul_left _ (OMA.a174341_sum_den _)))
+  obtain ⟨q, hq, hpq⟩ :=
+    (Prime.dvd_finsetProd_iff (Nat.Prime.prime hp) _).1 (by simpa using hpd)
   obtain ⟨-, hqp, hqd⟩ := Finset.mem_filter.1 hq
-  have hpq' : p = q := (Nat.prime_dvd_prime_iff_eq hp hqp).1 hpq
-  rw [hpq']
-  exact hqd
+  have hpq' := (Nat.prime_dvd_prime_iff_eq hp hqp).1 hpq
+  simpa [hpq'] using hqd

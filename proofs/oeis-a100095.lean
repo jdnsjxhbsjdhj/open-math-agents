@@ -1,31 +1,38 @@
 import OMAStatements.S_oeis_a100095
 import Mathlib
-open PowerSeries OMA.S_oeis_a100095
 
-noncomputable abbrev D := d⁄dX ℚ
-
-lemma d (n : ℕ) [n.AtLeastTwo] : D (no_index (OfNat.ofNat n) : ℚ⟦X⟧) = 0 := by
-  rw [← map_ofNat C n, derivative_C]
-
-lemma o (S V T : ℚ⟦X⟧) (q : T = V * S) :
-    2 * S ^ 2 * V * D T = (2 * S ^ 2 * D V + V * D (S ^ 2)) * T := by
-  rw [q]; simp; ring
-
+-- Shorter proof by @czm111111. The original proof is credited to @pattie7703.
+-- Source: https://oeis.org/A100095 (Kotesovec's three-term recurrence)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/8a95fcf14bf45865d5b7d6e383a23e3d7c75c1a6/proofs/oeis-a141342.lean (coefficient extraction)
+open PowerSeries OMA.S_oeis_a100095 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a100095.main := by
-  have u : HasSubst (R - 1) := .of_constantCoeff_zero' (by simp [R])
-  have s : S ^ 2 = R := by
-    rw [S, ← subst_pow u, pow_two, ← binomialSeries_add, show (1 / 2 : ℚ) + 1 / 2 = (1 : ℕ) by norm_num,
-      binomialSeries_nat, pow_one, subst_add u, subst_X u, ← coe_substAlgHom u, map_one]
-    ring
   intro n hn
-  obtain ⟨k, rfl⟩ := le_iff_exists_add'.1 hn
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  have hS : S^2 = 1 - 4*X^2 := by
+    rw [S, ← coe_substAlgHom (.of_constantCoeff_zero' (by simp [R])), ← map_pow,
+      sq (PowerSeries.binomialSeries ℚ _), ← binomialSeries_add,
+      show (1/2+1/2:ℚ) = (1:ℕ) by norm_num, binomialSeries_nat, pow_one,
+      map_add, map_one, substAlgHom_X, R]
+    ring
   unfold a
-  set A := (X - 4 * X ^ 3 + (X ^ 2) * S) * (1 - 9 * X ^ 2 + 20 * X ^ 4)⁻¹ with e
-  have q : -C 2 * D A * X - C 2 * D A * X ^ 2 + C 18 * D A * X ^ 3 + C 18 * D A * X ^ 4 - C 40 * D A * X ^ 5 - C 40 * D A * X ^ 6 + C 4 * A + C 4 * A * X - C 8 * A * X ^ 2 - C 8 * A * X ^ 3 - C 40 * A * X ^ 4 - C 40 * A * X ^ 5 =
-      C 2 * X + C 2 * X ^ 2 := mul_left_cancel₀ (a := (-C 1 * X + C 4 * X ^ 3 : ℚ⟦X⟧)) (fun z => by have := congrArg (coeff 1) z; simp [coeff_C_mul, coeff_X_pow] at this) (by
-    have h := o S (X ^ 2) (A * (1 - 9 * X ^ 2 + 20 * X ^ 4) - (X - 4 * X ^ 3)) (by rw [e, mul_assoc, PowerSeries.inv_mul_cancel]; ring; simp [map_ofNat])
-    simp [s, R, d] at h
-    simp only [map_ofNat, map_one]
-    linear_combination (1 + X) * h)
-  have c := congrArg (coeff (k + 5)) q
-  rcases k with _ | k <;> simp [coeff_mul_X_pow', coeff_derivative] at c ⊢ <;> linear_combination 1 / 2 * c
+  generalize h : (_ * _⁻¹ : ℚ⟦X⟧) = F
+  have e := (PowerSeries.eq_mul_inv_iff_mul_eq (by simp [← map_ofNat C])).1 h.symm
+  have ds := congrArg (d⁄dX ℚ) hS
+  have df := congrArg (d⁄dX ℚ) e
+  simp [← map_ofNat C, Derivation.leibniz] at ds df
+  simp only [map_ofNat] at ds df
+  -- Eliminate the radical using (1-4X²)S' = -4XS.
+  have ode : (-2 + 18*X^2 - 40*X^4) * (X * d⁄dX ℚ F) +
+      (4 - 8*X^2 - 40*X^4) * F = 2*X := by
+    apply mul_left_cancel₀ (a := 1 - 4*X^2)
+    · intro hz
+      simpa using congrArg constantCoeff hz
+    linear_combination (-2*X*(1-4*X^2))*df + (4-24*X^2)*e -
+      X^3*S*ds + 2*X^3*d⁄dX ℚ S*hS
+  have t (i : ℕ) : coeff i (X * d⁄dX ℚ F) = i * coeff i F := by
+    cases i <;> simp [coeff_derivative, mul_comm]
+  -- Add the recurrences at n-1 and n.
+  have p := congrArg (coeff (m+4)) ode
+  have q := congrArg (coeff (m+5)) ode
+  simp [← map_ofNat C, add_mul, sub_mul, mul_assoc, coeff_C_mul, t, coeff_X_pow_mul'] at p q ⊢
+  linear_combination (p+q)/2

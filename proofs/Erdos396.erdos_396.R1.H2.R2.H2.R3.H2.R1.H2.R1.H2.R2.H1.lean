@@ -17,10 +17,8 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R2_H2_R3_H2_R1_H2_R1_H2_R2
     have hq : 0 < p ^ j := pow_pos hp.pos j
     have hmod : X % p ^ j < p ^ j := Nat.mod_lt _ hq
     have h1 : (2 * X) / p ^ j = 2 * (X / p ^ j) + (2 * (X % p ^ j)) / p ^ j := by
-      have e : 2 * X = 2 * (X % p ^ j) + p ^ j * (2 * (X / p ^ j)) := by
-        have := Nat.mod_add_div X (p ^ j)
-        calc 2 * X = 2 * (X % p ^ j + p ^ j * (X / p ^ j)) := by rw [this]
-          _ = 2 * (X % p ^ j) + p ^ j * (2 * (X / p ^ j)) := by ring
+      have h := Nat.mod_add_div X (p ^ j)
+      have e : 2 * X = 2 * (X % p ^ j) + p ^ j * (2 * (X / p ^ j)) := by nlinarith
       rw [e, Nat.add_mul_div_left _ _ hq]
       ring
     rw [h1]
@@ -31,7 +29,6 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R2_H2_R3_H2_R1_H2_R1_H2_R2
     · push_neg at hc
       have : (2 * (X % p ^ j)) / p ^ j = 0 := Nat.div_eq_of_lt hc
       omega
-  show _ ≤ _
   have hsum : ∑ j ∈ Finset.Icc 1 (Nat.log p (2 * X)), ((2 * X) / p ^ j - 2 * (X / p ^ j)) =
       ((Finset.Icc 1 (Nat.log p (2 * X))).filter fun j => p ^ j ≤ 2 * (X % p ^ j)).card := by
     simp only [hterm]

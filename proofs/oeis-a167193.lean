@@ -1,6 +1,7 @@
 import OMAStatements.S_oeis_a167193
 import Mathlib
 
+open Nat Finset Multiset Function Real Polynomial
 namespace OMA.P152046
 
 open OMA.S_oeis_a167193
@@ -24,31 +25,31 @@ lemma jac3 : ∀ n : ℕ, (3 : ℂ) * (jacobsthal n : ℂ) = 2 ^ n - (-1) ^ n
 
 
 lemma prod_X_sub (n : ℕ) (hn : 0 < n) {ζ : ℂ} (h : IsPrimitiveRoot ζ n) :
-    ∏ k ∈ Finset.range n, (Polynomial.X - Polynomial.C (ζ ^ k)) = Polynomial.X ^ n - 1 := by
-  have hmonic : (Polynomial.X ^ n - Polynomial.C (1 : ℂ)).Monic :=
-    Polynomial.monic_X_pow_sub_C 1 (by omega)
-  have hcard : (Polynomial.X ^ n - Polynomial.C (1 : ℂ)).roots.card =
-      (Polynomial.X ^ n - Polynomial.C (1 : ℂ)).natDegree := by
-    rw [Polynomial.natDegree_X_pow_sub_C]
+    ∏ k ∈ Finset.range n, (X - C (ζ ^ k)) = X ^ n - 1 := by
+  have hmonic : (X ^ n - C (1 : ℂ)).Monic :=
+    monic_X_pow_sub_C 1 (by omega)
+  have hcard : (X ^ n - C (1 : ℂ)).roots.card =
+      (X ^ n - C (1 : ℂ)).natDegree := by
+    rw [natDegree_X_pow_sub_C]
     exact h.card_nthRoots_one
-  have key := Polynomial.prod_multiset_X_sub_C_of_monic_of_roots_card_eq hmonic hcard
-  have hr : (Polynomial.X ^ n - Polynomial.C (1 : ℂ)).roots = Polynomial.nthRoots n (1 : ℂ) := rfl
+  have key := prod_multiset_X_sub_C_of_monic_of_roots_card_eq hmonic hcard
+  have hr : (X ^ n - C (1 : ℂ)).roots = nthRoots n (1 : ℂ) := rfl
   rw [hr, h.nthRoots_eq (one_pow n), Multiset.map_map] at key
-  rw [Finset.prod_eq_multiset_prod, Finset.range_val]
-  simpa [Function.comp_def] using key
+  rw [prod_eq_multiset_prod, range_val]
+  simpa [comp_def] using key
 
 
 lemma prod_two_add (n : ℕ) (hn : 0 < n) {ζ : ℂ} (h : IsPrimitiveRoot ζ n) :
     ∏ k ∈ Finset.range n, (2 + ζ ^ k) = 2 ^ n - (-1) ^ n := by
   have e := congrArg (Polynomial.eval (-2 : ℂ)) (prod_X_sub n hn h)
-  rw [Polynomial.eval_prod] at e
-  simp only [Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C, Polynomial.eval_pow,
-    Polynomial.eval_one] at e
+  rw [eval_prod] at e
+  simp only [eval_sub, eval_X, eval_C, eval_pow,
+    eval_one] at e
   have h2 : ∏ k ∈ Finset.range n, (2 + ζ ^ k) = ∏ k ∈ Finset.range n, ((-1) * (-2 - ζ ^ k)) := by
-    apply Finset.prod_congr rfl
+    apply prod_congr rfl
     intro k _
     ring
-  rw [h2, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_range, e]
+  rw [h2, prod_mul_distrib, prod_const, Finset.card_range, e]
   have hsq : ((-1 : ℂ) ^ n) ^ 2 = 1 := by
     rw [← pow_mul, mul_comm, pow_mul, neg_one_sq, one_pow]
   have hneg : (-2 : ℂ) ^ n = (-1) ^ n * 2 ^ n := by
@@ -72,7 +73,7 @@ lemma factor_aux (θ E E' : ℂ) (h1 : E = Complex.exp (2 * θ * Complex.I))
 
 
 lemma factor (n k : ℕ) (hn : 0 < n) (hk : k ≤ n) :
-    (((1 + 8 * Real.cos ((k : ℝ) * Real.pi / (n : ℝ)) ^ 2 : ℝ)) : ℂ) =
+    (((1 + 8 * cos ((k : ℝ) * Real.pi / (n : ℝ)) ^ 2 : ℝ)) : ℂ) =
       (2 + z n ^ k) * (2 + z n ^ (n - k)) := by
   have hprim := z_prim n hn
   have h1 : z n ^ k = Complex.exp (2 * ((k : ℂ) * (Real.pi : ℂ) / (n : ℂ)) * Complex.I) := by
@@ -86,7 +87,7 @@ lemma factor (n k : ℕ) (hn : 0 < n) (hk : k ≤ n) :
     rw [eq_inv_of_mul_eq_one_left hmul, h1, ← Complex.exp_neg]
     congr 1
     ring
-  have e : (((1 + 8 * Real.cos ((k : ℝ) * Real.pi / (n : ℝ)) ^ 2 : ℝ)) : ℂ)
+  have e : (((1 + 8 * cos ((k : ℝ) * Real.pi / (n : ℝ)) ^ 2 : ℝ)) : ℂ)
       = 1 + 8 * Complex.cos ((k : ℂ) * (Real.pi : ℂ) / (n : ℂ)) ^ 2 := by
     push_cast
     ring
@@ -94,19 +95,19 @@ lemma factor (n k : ℕ) (hn : 0 < n) (hk : k ≤ n) :
   exact factor_aux _ _ _ h1 h2
 
 lemma pair_odd (f : ℕ → ℂ) (m : ℕ) :
-    (∏ k ∈ Finset.Icc 1 m, f k) * (∏ k ∈ Finset.Icc 1 m, f (2 * m + 1 - k)) =
-      ∏ k ∈ Finset.Ico 1 (2 * m + 1), f k := by
-  rw [← Finset.Ico_add_one_right_eq_Icc, Finset.prod_Ico_reflect f 1 (by omega),
+    (∏ k ∈ Icc 1 m, f k) * (∏ k ∈ Icc 1 m, f (2 * m + 1 - k)) =
+      ∏ k ∈ Ico 1 (2 * m + 1), f k := by
+  rw [← Ico_add_one_right_eq_Icc, prod_Ico_reflect f 1 (by omega),
     show 2 * m + 1 + 1 - (m + 1) = m + 1 by omega, show 2 * m + 1 + 1 - 1 = 2 * m + 1 by omega,
-    Finset.prod_Ico_consecutive f (by omega) (by omega)]
+    prod_Ico_consecutive f (by omega) (by omega)]
 
 lemma pair_even (f : ℕ → ℂ) (m : ℕ) :
-    (∏ k ∈ Finset.Icc 1 m, f k) * (∏ k ∈ Finset.Icc 1 m, f (2 * m + 2 - k)) * f (m + 1) =
-      ∏ k ∈ Finset.Ico 1 (2 * m + 2), f k := by
-  rw [← Finset.Ico_add_one_right_eq_Icc, Finset.prod_Ico_reflect f 1 (by omega),
+    (∏ k ∈ Icc 1 m, f k) * (∏ k ∈ Icc 1 m, f (2 * m + 2 - k)) * f (m + 1) =
+      ∏ k ∈ Ico 1 (2 * m + 2), f k := by
+  rw [← Ico_add_one_right_eq_Icc, prod_Ico_reflect f 1 (by omega),
     show 2 * m + 2 + 1 - (m + 1) = m + 2 by omega, show 2 * m + 2 + 1 - 1 = 2 * m + 2 by omega,
-    ← Finset.prod_Ico_consecutive f (show 1 ≤ m + 1 by omega) (show m + 1 ≤ 2 * m + 2 by omega),
-    Finset.prod_eq_prod_Ico_succ_bot (show m + 1 < 2 * m + 2 by omega)]
+    ← prod_Ico_consecutive f (show 1 ≤ m + 1 by omega) (show m + 1 ≤ 2 * m + 2 by omega),
+    prod_eq_prod_Ico_succ_bot (show m + 1 < 2 * m + 2 by omega)]
   ring
 
 theorem sol : ∀ n : ℕ, 1 ≤ n → A152046 n = (jacobsthal n : ℝ) := by
@@ -115,19 +116,19 @@ theorem sol : ∀ n : ℕ, 1 ≤ n → A152046 n = (jacobsthal n : ℝ) := by
   apply Complex.ofReal_injective
   have hJ := jac3 n
   have hR := prod_two_add n (by omega) hprim
-  rw [Finset.range_eq_Ico, Finset.prod_eq_prod_Ico_succ_bot (by omega)] at hR
-  have hP : ∏ k ∈ Finset.Ico 1 n, (2 + z n ^ k) = (jacobsthal n : ℂ) := by
-    have h3 : (3 : ℂ) * ∏ k ∈ Finset.Ico 1 n, (2 + z n ^ k) = 3 * (jacobsthal n : ℂ) := by
+  rw [range_eq_Ico, prod_eq_prod_Ico_succ_bot (by omega)] at hR
+  have hP : ∏ k ∈ Ico 1 n, (2 + z n ^ k) = (jacobsthal n : ℂ) := by
+    have h3 : (3 : ℂ) * ∏ k ∈ Ico 1 n, (2 + z n ^ k) = 3 * (jacobsthal n : ℂ) := by
       rw [hJ, ← hR]
       norm_num
     exact mul_left_cancel₀ (by norm_num) h3
   rw [Complex.ofReal_natCast, ← hP]
   unfold A152046
   rw [Complex.ofReal_prod]
-  rw [Finset.prod_congr rfl (fun k hk => factor n k (by omega)
+  rw [prod_congr rfl (fun k hk => factor n k (by omega)
     (by rw [Finset.mem_Icc] at hk; omega))]
-  rw [Finset.prod_mul_distrib]
-  rcases Nat.even_or_odd' n with ⟨m, rfl | rfl⟩
+  rw [prod_mul_distrib]
+  rcases even_or_odd' n with ⟨m, rfl | rfl⟩
   · obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
     have hm : (2 * (m' + 1) - 1) / 2 = m' := by omega
     have hn2 : 2 * (m' + 1) = 2 * m' + 2 := by ring

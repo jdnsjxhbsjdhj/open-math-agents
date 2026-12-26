@@ -12,12 +12,6 @@ def ofF (n : ℕ) (f : Fin n → Fin n → ℤ) : List (List ℤ) := List.ofFn f
 lemma toM_ofF (n : ℕ) (f : Fin n → Fin n → ℤ) (i j : Fin n) : toM n (ofF n f) i j = f i j := by
   simp [toM, ofF, List.getD_eq_getElem?_getD]
 
-def mulL (n : ℕ) (A B : List (List ℤ)) : List (List ℤ) :=
-  ofF n fun i j => ∑ l : Fin n, toM n A i l * toM n B l j
-
-lemma toM_mulL (n : ℕ) (A B : List (List ℤ)) : toM n (mulL n A B) = toM n A * toM n B := by
-  ext i j; rw [mulL, toM_ofF, Matrix.mul_apply]
-
 def Al : List (List ℤ) := ofF 24 fun i j => if j = i ∨ j = i + 1 then 1 else 0
 
 abbrev A : Matrix (Fin 24) (Fin 24) ℤ := toM 24 Al
@@ -29,10 +23,10 @@ lemma mulA_eq (M : Matrix (Fin 24) (Fin 24) ℤ) (i j : Fin 24) :
     (M * A) i j = M i j + M i (j - 1) := by
   rw [Matrix.mul_apply]
   simp only [A_apply, mul_ite, mul_one, mul_zero]
-  rw [Finset.sum_ite, Finset.sum_const_zero, add_zero]
-  have : ∀ j : Fin 24, Finset.univ.filter (fun l : Fin 24 => j = l ∨ j = l + 1) = {j, j - 1} := by
+  rw [sum_ite, sum_const_zero, add_zero]
+  have : ∀ j : Fin 24, univ.filter (fun l : Fin 24 => j = l ∨ j = l + 1) = {j, j - 1} := by
     decide +kernel
-  rw [this j, Finset.sum_pair (by decide +revert)]
+  rw [this j, sum_pair (by decide +revert)]
 
 def mulA (M : List (List ℤ)) : List (List ℤ) := ofF 24 fun i j => toM 24 M i j + toM 24 M i (j - 1)
 
@@ -42,10 +36,10 @@ lemma toM_mulA (M : List (List ℤ)) : toM 24 (mulA M) = toM 24 M * A := by
 def tA (M : List (List ℤ)) : ℤ := ∑ a : Fin 24, (toM 24 M a a + toM 24 M (a - 1) a)
 
 lemma tA_eq (M : List (List ℤ)) : tA M = (Aᵀ * toM 24 M).trace := by
-  rw [tA, Matrix.trace, ← Matrix.transpose_transpose (Aᵀ * toM 24 M), Matrix.diag_transpose,
-    Matrix.transpose_mul, Matrix.transpose_transpose]
-  refine Finset.sum_congr rfl fun a _ => ?_
-  rw [Matrix.diag_apply, mulA_eq, Matrix.transpose_apply, Matrix.transpose_apply]
+  rw [tA, trace, ← transpose_transpose (Aᵀ * toM 24 M), diag_transpose,
+    transpose_mul, transpose_transpose]
+  refine sum_congr rfl fun a _ => ?_
+  rw [diag_apply, mulA_eq, Matrix.transpose_apply, Matrix.transpose_apply]
 
 def loop : ℕ → ℕ → List (List ℤ) → ℤ
   | 0, _, _ => 0
@@ -81,27 +75,27 @@ lemma P_pow (k : ℕ) : P ^ k = (1 / 2 : ℝ) ^ k • (A ^ k).map (Int.cast : �
 
 lemma tr_term (i : ℕ) : (Pᵀ * P ^ (i + 1)).trace =
     (1 / 2 : ℝ) ^ (i + 2) * (((Aᵀ * A ^ (i + 1)).trace : ℤ) : ℝ) := by
-  rw [P_pow, P, Matrix.transpose_smul, smul_mul_smul_comm, Matrix.trace_smul, smul_eq_mul, ← pow_succ']
+  rw [P_pow, P, transpose_smul, smul_mul_smul_comm, trace_smul, smul_eq_mul, ← pow_succ']
   congr 1
-  simp only [Matrix.trace, Matrix.diag, Matrix.mul_apply, Matrix.map_apply, Matrix.transpose_apply]
+  simp only [trace, Matrix.diag, Matrix.mul_apply, map_apply, Matrix.transpose_apply]
   push_cast; rfl
 
-lemma key_real : (∑ i ∈ Finset.range 39, (Pᵀ * P ^ (i + 1)).trace) < 39 := by
+lemma key_real : (∑ i ∈ range 39, (Pᵀ * P ^ (i + 1)).trace) < 39 := by
   have hk := key
   simp only [loop_spec, zero_add] at hk
-  have hk' : ((∑ t ∈ Finset.range 39, (Aᵀ * (toM 24 Al * A ^ t)).trace * 2 ^ (38 - t) : ℤ) : ℝ) <
-      ((39 * 2 ^ 40 : ℤ) : ℝ) := by exact_mod_cast hk
+  have hk' : ((∑ t ∈ range 39, (Aᵀ * (toM 24 Al * A ^ t)).trace * 2 ^ (38 - t) : ℤ) : ℝ) <
+      ((39 * 2 ^ 40 : ℤ) : ℝ) := mod_cast hk
   push_cast at hk'
   simp only [tr_term]
-  have e : ∀ t ∈ Finset.range 39, (((Aᵀ * (toM 24 Al * A ^ t)).trace : ℤ) : ℝ) * 2 ^ (38 - t) =
+  have e : ∀ t ∈ range 39, (((Aᵀ * (toM 24 Al * A ^ t)).trace : ℤ) : ℝ) * 2 ^ (38 - t) =
       2 ^ 40 * ((1 / 2 : ℝ) ^ (t + 2) * (((Aᵀ * A ^ (t + 1)).trace : ℤ) : ℝ)) := by
     intro t ht
-    rw [Finset.mem_range] at ht
+    rw [mem_range] at ht
     rw [← pow_succ']
     have : (2 : ℝ) ^ 40 * (1 / 2) ^ (t + 2) = 2 ^ (38 - t) := by
       rw [show (40 : ℕ) = (38 - t) + (t + 2) by omega, pow_add, mul_assoc, ← mul_pow]; norm_num
     rw [← this]; ring
-  rw [Finset.sum_congr rfl e, ← Finset.mul_sum] at hk'
+  rw [sum_congr rfl e, ← Finset.mul_sum] at hk'
   nlinarith
 
 end OMA.Helpers_mo_462193

@@ -4,7 +4,6 @@ open EuclideanGeometry Finset
 open scoped Classical
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R4_H2_R2_H2_R3.H1 := by
-  classical
   intro K ε he
   obtain ⟨D : ℕ, hD⟩ := exists_nat_gt (4 * (K : ℝ) / ε)
   refine ⟨K * D ^ 2, ?_⟩
@@ -17,21 +16,17 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R4_H2_R2_H2_R3.H1 := by
     _ ≤ ∑ _c ∈ B, 2 := sum_le_sum fun c _ => by dsimp [small]; split <;> simp_all only [card_empty, Nat.zero_le]
     _ = _ := by simp
   have member (p b : ℝ²) (hp : p ∈ W) (h : b ∈ f p ∨ b ∈ g p) : p ∈ pool b := by
-    obtain ⟨M, hm, hb⟩ : ∃ M ∈ ({f p, g p} : Finset _), b ∈ M := by
-      rcases h with h | h
-      · exact ⟨f p, by simp, h⟩
-      · exact ⟨g p, by simp, h⟩
+    obtain ⟨M, hm, hb⟩ : ∃ M ∈ ({f p, g p} : Finset _), b ∈ M := by simpa
     obtain ⟨hpm, ⟨a, ha, c, hc, hac, rfl⟩, hcap⟩ := cert p hp M hm
     have usePoint (z : ℝ²) (hz : z ∈ B) (hzl : z ∈ line[ℝ, a, c]) (hne : b ≠ z) :
         p ∈ pool b := by
       have eqn := affineSpan_pair_eq_of_mem_of_mem_of_ne hb hzl hne
-      apply mem_biUnion.mpr
-      refine ⟨z, hz, ?_⟩
+      refine mem_biUnion.mpr ⟨z, hz, ?_⟩
       simp [small, cell, eqn, hcap, hp, hpm]
     by_cases e : b = a
     · exact usePoint c hc (right_mem_affineSpan_pair _ _ _) (e ▸ hac)
     · exact usePoint a ha (left_mem_affineSpan_pair _ _ _) e
-  let pairs (b : ℝ²) := ((pool b) ×ˢ (pool b)).image (fun z => line[ℝ, z.1, z.2])
+  let pairs (b : ℝ²) := (pool b ×ˢ pool b).image (fun z => line[ℝ, z.1, z.2])
   let bad := B.biUnion pairs
   have bound : bad.card ≤ 4 * B.card ^ 3 := calc
     _ ≤ ∑ b ∈ B, (pairs b).card := card_biUnion_le
@@ -53,16 +48,15 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R4_H2_R2_H2_R3.H1 := by
     push_neg at fail
     obtain ⟨p, hp, hpL, q, hq, hqL, hne, b, hb, hpb, hqb⟩ := fail
     obtain ⟨a, _, c, _, _, rfl⟩ := hL.1
-    apply mem_biUnion.mpr
-    refine ⟨b, hb, mem_image.mpr ⟨(p,q), mem_product.mpr ⟨member p b hp hpb, member q b hq ?_⟩, ?_⟩⟩
+    refine mem_biUnion.mpr ⟨b, hb, mem_image.mpr ⟨(p,q), mem_product.mpr
+      ⟨member p b hp hpb, member q b hq ?_⟩, ?_⟩⟩
     · tauto
     · exact affineSpan_pair_eq_of_mem_of_mem_of_ne hpL hqL hne
-  have fin : S.Finite := by
+  have gf : good.Finite := by
     apply Set.Finite.subset (((W ×ˢ W).image (fun z => line[ℝ, z.1, z.2])).finite_toSet)
     intro L hL
-    obtain ⟨a, ha, c, hc, _, rfl⟩ := hL.1
+    obtain ⟨a, ha, c, hc, _, rfl⟩ := hL.1.1
     exact mem_image.mpr ⟨(a,c), mem_product.mpr ⟨ha,hc⟩, rfl⟩
-  have gf : good.Finite := fin.subset fun _ h => h.1
   have n := (Set.ncard_le_ncard cover (gf.union bad.finite_toSet)).trans (Set.ncard_union_le _ _)
   rw [Set.ncard_coe_finset] at n
   have count : (S.ncard : ℝ) ≤ good.ncard + (4 : ℝ) * B.card ^ 3 := by
@@ -70,17 +64,17 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R4_H2_R2_H2_R3.H1 := by
   have hc : (B.card : ℝ) ^ 2 ≤ K * (W.card : ℝ) := by exact_mod_cast hB
   have hn : (K : ℝ) * (D : ℝ) ^ 2 ≤ W.card := by exact_mod_cast hN
   have hd := (div_lt_iff₀ he).mp hD
-  have sq : ((D : ℝ) * B.card) ^ 2 ≤ (W.card : ℝ) ^ 2 := by
+  have db : (D : ℝ) * B.card ≤ W.card := by
+    apply le_of_sq_le_sq _ (by positivity)
     nlinarith [mul_le_mul_of_nonneg_left hc (sq_nonneg (D : ℝ)),
       mul_le_mul_of_nonneg_right hn (Nat.cast_nonneg W.card : (0:ℝ) ≤ W.card)]
-  have db : (D : ℝ) * B.card ≤ W.card := by
-    by_contra! h
-    nlinarith [mul_self_lt_mul_self (Nat.cast_nonneg W.card : (0:ℝ) ≤ W.card) h]
+  apply count.trans
+  apply add_le_add_right
   calc
-    _ ≤ _ := count
-    _ ≤ _ := by
-      have a := mul_le_mul_of_nonneg_right hc (Nat.cast_nonneg B.card : (0:ℝ) ≤ B.card)
-      have b := mul_le_mul_of_nonneg_right hd.le (mul_nonneg (Nat.cast_nonneg W.card) (Nat.cast_nonneg B.card) : (0:ℝ) ≤ _)
-      have c := mul_le_mul_of_nonneg_left db (mul_nonneg he.le (Nat.cast_nonneg W.card))
-      change (good.ncard : ℝ) + _ ≤ good.ncard + _
-      linarith only [show (4 : ℝ) * B.card ^ 3 ≤ ε * W.card ^ 2 by nlinarith only [a,b,c]]
+    (4 : ℝ) * B.card ^ 3 = 4 * (B.card : ℝ) ^ 2 * B.card := by ring
+    _ ≤ 4 * (K * (W.card : ℝ)) * B.card := by gcongr
+    _ = 4 * (K : ℝ) * W.card * B.card := by ring
+    _ ≤ D * ε * W.card * B.card := by gcongr
+    _ = ε * W.card * (D * (B.card : ℝ)) := by ring
+    _ ≤ ε * W.card * W.card := by gcongr
+    _ = ε * W.card ^ 2 := by ring

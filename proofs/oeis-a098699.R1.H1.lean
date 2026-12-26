@@ -11,8 +11,7 @@ theorem OMA.solution : OMA.R_oeis_a098699_R1.H1 := by
     have hm := Nat.sInf_mem hne
     unfold a at h0
     rw [h0] at hm
-    have hm' : arithDeriv 0 = 2 * k := hm
-    have h00 : arithDeriv 0 = 0 := by simp [arithDeriv]
+    simp [arithDeriv] at hm
     omega
   interval_cases k
   · exact key 4 (by decide +kernel) (by norm_num)

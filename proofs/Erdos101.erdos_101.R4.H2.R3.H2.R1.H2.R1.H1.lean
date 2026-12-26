@@ -20,7 +20,6 @@ private lemma distinct_of_lt {p q : ℝ²} (h : p 0 < q 0) : p ≠ q :=
   fun e => (e ▸ h).false
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R3_H2_R1_H2_R1.H1 := by
-  classical
   intro V cap s t u hst htu
   let sec := fun e : ℝ² × ℝ² => line[ℝ,e.1,e.2]
   let E := (V ×ˢ V).filter (fun e => e.1 0 < s ∧ u < e.2 0 ∧
@@ -29,37 +28,32 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R3_H2_R1_H2_R1.H1 := by
   let A := E.image sec
   have inj : Set.InjOn sec (E : Set _) := by
     intro ⟨a,d⟩ he ⟨p,q⟩ hf eq
-    obtain ⟨had, ha, hd, ⟨b,hb,sb,bt,bl⟩, c,hc,tc,cu,cl⟩ := Finset.mem_filter.mp he
+    obtain ⟨had,ha,hd,⟨b,hb,sb,bt,bl⟩,c,hc,tc,cu,cl⟩ := Finset.mem_filter.mp he
     obtain ⟨hpq,hp,hq,_⟩ := Finset.mem_filter.mp hf
     obtain ⟨av,dv⟩ := Finset.mem_product.mp had
     obtain ⟨pv,qv⟩ := Finset.mem_product.mp hpq
-    change a 0 < s at ha
-    change u < d 0 at hd
-    change p 0 < s at hp
-    change u < q 0 at hq
+    dsimp only at ha hd hp hq
     let T : Finset ℝ² := {a,b,c,d}
     let F := V.filter (fun w => w ∈ line[ℝ,a,d])
     have sub : T ⊆ F := by
       intro w hw
-      simp only [T, Finset.mem_insert, Finset.mem_singleton] at hw
+      simp [T] at hw
       rcases hw with rfl | rfl | rfl | rfl
       exacts [Finset.mem_filter.mpr ⟨av,left_mem_affineSpan_pair ..⟩,
-        Finset.mem_filter.mpr ⟨hb,bl⟩, Finset.mem_filter.mpr ⟨hc,cl⟩,
+        Finset.mem_filter.mpr ⟨hb,bl⟩,Finset.mem_filter.mpr ⟨hc,cl⟩,
         Finset.mem_filter.mpr ⟨dv,right_mem_affineSpan_pair ..⟩]
     have card : T.card = 4 := by
-      have ab := distinct_of_lt (ha.trans sb)
-      have bc := distinct_of_lt (bt.trans tc)
-      have cd := distinct_of_lt (cu.trans hd)
-      have ac := distinct_of_lt (ha.trans (hst.trans tc))
-      have bd := distinct_of_lt (bt.trans (htu.trans hd))
-      have ad := distinct_of_lt (ha.trans (hst.trans (htu.trans hd)))
-      simp [T,ab,bc,cd,ac,bd,ad]
+      simp [T,distinct_of_lt (ha.trans sb),distinct_of_lt (bt.trans tc),
+        distinct_of_lt (cu.trans hd),distinct_of_lt (ha.trans (hst.trans tc)),
+        distinct_of_lt (bt.trans (htu.trans hd)),
+        distinct_of_lt (ha.trans (hst.trans (htu.trans hd)))]
     have full := Finset.eq_of_subset_of_card_le sub (card ▸ line_card V cap a d)
-    have pl : p ∈ sec (a,d) := eq.symm ▸ left_mem_affineSpan_pair ℝ p q
-    have ql : q ∈ sec (a,d) := eq.symm ▸ right_mem_affineSpan_pair ℝ p q
-    have pm : p ∈ T := full.symm ▸ (show p ∈ F from Finset.mem_filter.mpr ⟨pv,pl⟩)
-    have qm : q ∈ T := full.symm ▸ (show q ∈ F from Finset.mem_filter.mpr ⟨qv,ql⟩)
-    simp only [T,Finset.mem_insert,Finset.mem_singleton] at pm qm
+    have mem (w : ℝ²) (hw : w ∈ V) (hl : w ∈ line[ℝ,p,q]) : w ∈ T := by
+      rw [full]
+      exact Finset.mem_filter.mpr ⟨hw,show w ∈ sec (a,d) from eq.symm ▸ hl⟩
+    have pm := mem p pv (left_mem_affineSpan_pair ..)
+    have qm := mem q qv (right_mem_affineSpan_pair ..)
+    simp [T] at pm qm
     apply Prod.ext
     · rcases pm with rfl | rfl | rfl | rfl <;> first | rfl | linarith
     · rcases qm with rfl | rfl | rfl | rfl <;> first | rfl | linarith
@@ -76,17 +70,13 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R3_H2_R1_H2_R1.H1 := by
   have lines (L) (hL : L ∈ A) :
       line[ℝ,x L,y L] = L ∧ line[ℝ,y L,z L] = L ∧ line[ℝ,z L,x L] = L := by
     obtain ⟨_,_,_,hx,hy,ht,hz,e,yl,_⟩ := pts L hL
-    have yl' : y L ∈ line[ℝ,x L,z L] := (congrArg (fun K : AffineSubspace ℝ ℝ² => y L ∈ K) e).mp yl
+    have yl' : y L ∈ line[ℝ,x L,z L] := by simpa only [← e] using yl
     have xl := left_mem_affineSpan_pair ℝ (x L) (z L)
     have zl := right_mem_affineSpan_pair ℝ (x L) (z L)
     exact ⟨(affineSpan_pair_eq_of_mem_of_mem_of_ne xl yl' (distinct_of_lt (hx.trans hy))).trans e.symm,
       (affineSpan_pair_eq_of_mem_of_mem_of_ne yl' zl (distinct_of_lt (ht.trans (htu.trans hz)))).trans e.symm,
       (affineSpan_pair_eq_of_mem_of_mem_of_ne zl xl (distinct_of_lt (hx.trans (hst.trans (htu.trans hz)))).symm).trans e.symm⟩
-  constructor
-  · intro L hl M hm e
-    rw [← (lines L hl).1, ← (lines M hm).1, (Prod.mk.inj e).1, (Prod.mk.inj e).2]
-  constructor
-  · intro L hl M hm e
-    rw [← (lines L hl).2.1, ← (lines M hm).2.1, (Prod.mk.inj e).1, (Prod.mk.inj e).2]
-  · intro L hl M hm e
-    rw [← (lines L hl).2.2, ← (lines M hm).2.2, (Prod.mk.inj e).1, (Prod.mk.inj e).2]
+  refine ⟨?_,?_,?_⟩ <;> intro L hl M hm e
+  · exact (lines L hl).1.symm.trans ((congrArg sec e).trans (lines M hm).1)
+  · exact (lines L hl).2.1.symm.trans ((congrArg sec e).trans (lines M hm).2.1)
+  · exact (lines L hl).2.2.symm.trans ((congrArg sec e).trans (lines M hm).2.2)

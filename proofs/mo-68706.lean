@@ -1,36 +1,20 @@
 import OMAStatements.S_mo_68706
-import Mathlib
-open Polynomial
-theorem OMA.solution : type_of% @OMA.S_mo_68706.main := by
-  refine ⟨?_, ?_⟩
-  · intro R S _ _ _ _ x hx
-    calc ringKrullDim S ≤ ringKrullDim R[X] := ringKrullDim_le_of_surjective _ hx
-      _ = ringKrullDim R + 1 := Polynomial.ringKrullDim_of_isNoetherianRing
-  · intro R _ _ _
-    obtain ⟨π, hπ⟩ := IsDiscreteValuationRing.exists_irreducible R
-    have inj := IsFractionRing.injective R (FractionRing R)
-    have hne : algebraMap R (FractionRing R) π ≠ 0 :=
-      (map_ne_zero_iff _ inj).2 hπ.ne_zero
-    refine ⟨(algebraMap R (FractionRing R) π)⁻¹, inj, ?_, ?_, ?_, ?_, ?_⟩
-    · intro z
-      obtain ⟨a, b, hb, rfl⟩ := IsFractionRing.div_surjective (A := R) z
-      have hb' : b ≠ 0 := nonZeroDivisors.ne_zero hb
-      obtain ⟨n, u, hu⟩ := IsDiscreteValuationRing.eq_unit_mul_pow_irreducible hb' hπ
-      refine ⟨C (a * ↑u⁻¹) * X ^ n, ?_⟩
-      rw [hu]
-      simp [map_mul, mul_pow, div_eq_mul_inv]
-      ring
-    · refine ⟨C π * X - 1, ?_, ?_⟩
-      · intro h
-        have := congrArg (fun p => p.coeff 1) h
-        simp [coeff_one] at this
-        exact hπ.ne_zero this
-      · simp [hne]
-    · intro h
-      obtain ⟨y, hy⟩ := IsIntegrallyClosed.isIntegral_iff.1 h
-      have : algebraMap R (FractionRing R) (π * y) = algebraMap R (FractionRing R) 1 := by
-        rw [map_mul, hy]; simp [hne]
-      have := inj this
-      exact hπ.not_isUnit (IsUnit.of_mul_eq_one _ this)
-    · exact ringKrullDim_eq_zero_of_field _
-    · exact?
+open Polynomial IsDiscreteValuationRing
+
+-- Upper bound: S is a quotient of R[X]. Lower bound fails: adjoin the inverse of a uniformizer p;
+-- a / (u p^n) is the value of C (a u⁻¹) X^n, and an integral p⁻¹ would lie in R, making p a unit.
+theorem OMA.solution : type_of% @OMA.S_mo_68706.main :=
+  ⟨fun R _ _ _ _ _ _ h => ringKrullDim_of_isNoetherianRing (R := R) ▸ ringKrullDim_le_of_surjective _ h,
+  fun R _ _ _ =>
+    have ⟨p, q⟩ := exists_irreducible R
+    have i := IsFractionRing.injective R _
+    ⟨(algebraMap R _ p)⁻¹, i, fun z => by
+      obtain ⟨a, b, h, rfl⟩ := IsFractionRing.div_surjective (A := R) z
+      have ⟨n, u, h⟩ := eq_unit_mul_pow_irreducible (nonZeroDivisors.ne_zero h) q
+      use C (a * ↑u⁻¹) * X ^ n
+      simp [h, div_eq_mul_inv]
+      ring,
+    (isAlgebraic_algebraMap p).inv, fun h =>
+      have ⟨y, k⟩ := IsIntegrallyClosed.isIntegral_iff.1 h
+      q.1 (.of_mul_eq_one y (i (by simp [k, q.ne_zero]))),
+    ringKrullDim_eq_zero_of_field _, ringKrullDim_eq_one R⟩⟩

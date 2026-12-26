@@ -21,24 +21,21 @@ end OMA.R58H1Proof
 
 open OMA.R58H1Proof in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R58.H1 := by
-  refine ⟨fun A B₀ C => by dsimp only; ring, ?_⟩
+  refine ⟨fun A B C => by dsimp only; ring, ?_⟩
   intro S B hB L hL
-  obtain ⟨⟨a, _, b, _, _, hLab⟩, _⟩ := hB L hL
-  refine ⟨fun X Y Z hX hY hZ => ?_, fun p₀ p₁ p₂ p₃ r₁ r₂ h0 h3 hr1 hr12 hr2 e1 e2 => ?_⟩
-  · rw [← hLab] at hX hY hZ
-    obtain ⟨x, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hX
-    obtain ⟨y, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hY
-    obtain ⟨z, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hZ
-    dsimp only
+  obtain ⟨⟨a, _, b, _, _, rfl⟩, _⟩ := hB L hL
+  constructor
+  · intro X Y Z hX hY hZ
+    rw [mem_affineSpan_pair_iff_exists_lineMap_eq] at hX hY hZ
+    obtain ⟨x, rfl⟩ := hX
+    obtain ⟨y, rfl⟩ := hY
+    obtain ⟨z, rfl⟩ := hZ
     simp only [lm]
     ring
-  · subst e1 e2
-    simp only [dist_left_lineMap, dist_lineMap_lineMap, dist_lineMap_right, Real.norm_eq_abs,
-      Real.dist_eq]
-    have a1 : |r₁| = r₁ := abs_of_nonneg hr1
-    have a2 : |r₂| = r₂ := abs_of_nonneg (by linarith)
-    have a3 : |r₁ - r₂| = r₂ - r₁ := by rw [abs_sub_comm]; exact abs_of_nonneg (by linarith)
-    have a4 : |1 - r₂| = 1 - r₂ := abs_of_nonneg (by linarith)
-    have a5 : |1 - r₁| = 1 - r₁ := abs_of_nonneg (by linarith)
-    rw [a1, a2, a3, a4, a5]
+  · rintro p q s t x y _ _ hx hxy hy rfl rfl
+    simp only [dist_left_lineMap, dist_lineMap_lineMap, dist_lineMap_right,
+      Real.norm_eq_abs, Real.dist_eq]
+    rw [abs_of_nonneg hx, abs_of_nonneg (hx.trans hxy), abs_sub_comm x y,
+      abs_of_nonneg (sub_nonneg.mpr hxy), abs_of_nonneg (sub_nonneg.mpr hy),
+      abs_of_nonneg (sub_nonneg.mpr (hxy.trans hy))]
     constructor <;> ring

@@ -26,18 +26,18 @@ lemma OMA.st3_sum_le (N : ℕ) (A : Finset ℕ) :
 
 theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R51_H2_R3_H2_R1_H2_R2.H1 := by
   intro N A
-  have h1 : ∀ d, (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card ≤ A.card :=
+  have hc : ∀ d, (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card ≤ A.card :=
     fun d => card_filter_le _ _
-  have hn : ∑ d ∈ Icc 1 N, (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card ^ 2
-      ≤ A.card ^ 3 := by
-    calc ∑ d ∈ Icc 1 N, (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card ^ 2
-        ≤ ∑ d ∈ Icc 1 N, A.card * (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card := by
-          apply Finset.sum_le_sum
-          intro d _
-          rw [sq]
-          exact Nat.mul_le_mul_right _ (h1 d)
+  exact_mod_cast
+    calc
+      ∑ d ∈ Icc 1 N, (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card ^ 2
+          ≤ ∑ d ∈ Icc 1 N, A.card * (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card := by
+            apply sum_le_sum
+            intro d _
+            rw [sq]
+            exact Nat.mul_le_mul_right _ (hc d)
       _ = A.card * ∑ d ∈ Icc 1 N, (A.filter (fun a => a + d ∈ A ∧ a + 2 * d ∈ A)).card := by
-          rw [Finset.mul_sum]
-      _ ≤ A.card * (A.card * A.card) := Nat.mul_le_mul_left _ (OMA.st3_sum_le N A)
+            rw [mul_sum]
+      _ ≤ A.card * (A.card * A.card) :=
+            Nat.mul_le_mul_left _ (OMA.st3_sum_le N A)
       _ = A.card ^ 3 := by ring
-  exact_mod_cast hn

@@ -3,7 +3,7 @@
 // present, missing and fail-closed (a read error makes that part null; ledger_known {known: false, reason: "unreadable"});
 // ledger_known agrees with the accept's own reader (prLedgerRead) on fixtures; the ledger state is one statement (no
 // torn read); the snapshots pass allowlisted fields only; the answer is cached 30 s under one key whatever the query;
-// the 503 keeps CORS; no DDL or write; no secret; GET only.
+// the 503 keeps CORS; no DDL or write; no secret; GET only; the sampled re-checks as counts only, from one pass.
 // Run: node --experimental-strip-types --no-warnings --test tests/ledgerstatus.test.mjs   (Node 22.15+, module.registerHooks)
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -58,8 +58,9 @@ registerHooks({
 });
 
 const { D1SubmitStore } = await import("../lib/submitstore.ts");
-const { ensureAcceptSchema, ensurePrLedgerSchema, prLedgerRead, resetAcceptSchema, resetAcceptUnmirrored, resetPrLedgerSchema, PR_LEDGER_CONTRACT } =
+const { acceptRecheck, ensureAcceptSchema, ensurePrLedgerSchema, prLedgerRead, resetAcceptSchema, resetAcceptUnmirrored, resetPrLedgerSchema, PR_LEDGER_CONTRACT } =
   await import("../lib/acceptshadow.ts");
+const { ledgerStatus, RECHECK_SQL } = await import("../lib/ledgerstatus.ts");
 const route = await import("../app/api/ledger-status/route.ts");
 
 const SECRETS = ["SECRET-LANE-KEY-0001", "SECRET-OIDC-0002", "SECRET-SYNC-ID-0003", "SECRET-KILL-DETAIL-0004",
@@ -116,7 +117,7 @@ test("tables present: every field", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "public, max-age=30");
   assert.ok(Math.abs(Date.parse(body.now) - Date.now()) < 60_000);
-  assert.deepEqual(Object.keys(body), ["now", "worker", "ledger", "ledger_known", "switches", "would_credit_last_hour", "sender", "credit_check", "main"]);
+  assert.deepEqual(Object.keys(body), ["now", "worker", "ledger", "ledger_known", "switches", "would_credit_last_hour", "mirror_parked", "sender", "credit_check", "main", "mirror_lag", "recheck"]);
   assert.deepEqual(body.worker, { contract: PR_LEDGER_CONTRACT, version_id: "0f1e2d3c-aaaa-bbbb-cccc-1234567890ab" });
   assert.deepEqual(body.ledger, { epoch: 1766200000000, gen: 7, done_gen: 7, c12_gen: 7, seeded: true, next_part: null, gen_parts: 3, gen_seed: 1,
     gen_base: null, from_at: ISO(-7 * 86_400_000), through_at: ISO(-60_000), invalid_reason: null, invalid_at: null, updated_at: ISO(-30_000),
@@ -128,18 +129,50 @@ test("tables present: every field", async () => {
   const h = body.would_credit_last_hour;
   assert.ok(Math.abs(Date.parse(h.since) - (Date.now() - 3600_000)) < 60_000);
   assert.deepEqual({ ...h, since: null }, { since: null, accepted: 3, would_credit: 2, credited: 1, would_double_credit_alerts: 1 });
+  assert.deepEqual(body.mirror_parked, { count: 0, oldest_age_s: null });
   // (allowlisted fields: owed_doubts as its count; the bad rows only as bad_count)
   assert.deepEqual(body.sender, { ...SENDER, last_run: { ...SENDER.last_run, owed_doubts: 0 } });
   const { bad: _bad, ...checkShown } = CHECK;
   assert.deepEqual(body.credit_check, checkShown);
   assert.deepEqual(body.main, { commit: "a".repeat(40), synced_at: ISO(-120_000), observed_at: ISO(-60_000), loading: false, usable: true });
-  // (point SELECTs only, a few)
-  assert.ok(SENT.length <= 9, SENT.join("\n"));
-  for (const s of SENT) assert.match(s, /^\s*SELECT\b/i, s);
+  assert.deepEqual(body.mirror_lag, { pending: 0, oldest_pending_at: null, warning: null });
+  // (no row re-checked yet)
+  assert.deepEqual(body.recheck, { ok: 0, mismatch: 0, ok_since_last_mismatch: 0, last_mismatch_at: null, last_at: null });
+  // (a few point SELECTs, the read-only column check and the re-checks' one pass)
+  assert.ok(SENT.length <= 11, SENT.join("\n"));   // (11 with the three reads: parked rows, mirror lag, re-checks)
+  assert.equal(SENT.filter((s) => s === RECHECK_SQL).length, 1);
+  for (const s of SENT) assert.match(s, /^\s*(SELECT\b|PRAGMA table_info\(sub_accept\)$)/i, s);
   // (the ledger state: ONE statement reads the head, main_sync and the gate together)
   const state = SENT.filter((s) => /pr_ledger_c9_head|main_sync/.test(s));
   assert.equal(state.length, 1, state.join("\n"));
   assert.match(state[0], /LEFT JOIN pr_ledger_c9_head/); assert.match(state[0], /LEFT JOIN main_sync/);
+});
+
+test("credited_at missing under kill: numeric mirror-state counts, read only, and a later upgrade is visible", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  db.exec("ALTER TABLE sub_accept DROP COLUMN credited_at");
+  // A recheck can clear would_credit; both done and pending mirrors still prove acceptance credit.
+  db.prepare("UPDATE sub_accept SET would_credit = 0 WHERE seq = 12").run();
+  acceptRow(db, 16, ISO(-60_000), 0, "pending");
+  for (const kill of ["0", "1"]) {
+    globalThis.__env = env(dbx, { OMA_ACCEPT_KILL: kill }); // fullDb also has the D1 kill row.
+    SENT.length = 0;
+    const { res, body } = await get();
+    assert.equal(res.status, 200);
+    assert.equal(body.switches.kill.present, true);
+    assert.equal(body.switches.accept_kill_env, kill === "1");
+    const h = body.would_credit_last_hour;
+    assert.ok(h);
+    assert.deepEqual({ ...h, since: null }, { since: null, accepted: 4, would_credit: 3, credited: 2, would_double_credit_alerts: 1 });
+    assert.equal(SENT.filter(s => s === "PRAGMA table_info(sub_accept)").length, 1);
+    for (const s of SENT) assert.match(s, /^\s*(SELECT\b|PRAGMA table_info\(sub_accept\)$)/i, s);
+    assert.ok(!db.prepare("PRAGMA table_info(sub_accept)").all().some(c => c.name === "credited_at"));
+  }
+  // Same D1 binding: a later schema upgrade must not leave a cached "column missing" answer behind.
+  db.exec("ALTER TABLE sub_accept ADD COLUMN credited_at TEXT");
+  db.prepare("UPDATE sub_accept SET credited_at = ? WHERE seq = 13").run(ISO(-60_000));
+  const h = (await get()).body.would_credit_last_hour;
+  assert.deepEqual([h.would_credit, h.credited], [4, 3]);
 });
 
 test("switches: OMA_ACCEPT_KILL / OMA_ACCEPT_CREDIT / a pending mirror make the path reservation required; no version binding: null", async () => {
@@ -162,6 +195,48 @@ test("switches: OMA_ACCEPT_KILL / OMA_ACCEPT_CREDIT / a pending mirror make the 
   b = (await get()).body;
   assert.deepEqual(b.switches.path_reserve, { required: false, active: false, unmirrored: false });
   assert.equal(b.worker.version_id, null);
+});
+
+test("normal-lane credit never turns a refused or shadow-only acceptance into acceptance credit", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  const store = new D1SubmitStore(dbx);
+  globalThis.__env = env(dbx);
+  const counts = async () => {
+    const h = (await get()).body.would_credit_last_hour;
+    return [h.would_credit, h.credited];
+  };
+  const before = await counts();
+  for (const seq of [11, 13]) {
+    db.prepare("INSERT INTO sub_queue (seq, submission, state, claim, updated_at) VALUES (?, 'sub1', 'claimed', 'normal-lane', ?)")
+      .run(seq, ISO(0));
+    await store.report("normal-lane", [{ seq, outcome: "landed", sha: "c".repeat(40) }], NOW);
+    assert.equal(db.prepare("SELECT credit FROM sub_queue WHERE seq = ?").get(seq).credit, "owed");
+    assert.deepEqual(await counts(), before, `${seq}: normal-lane owed is not acceptance credit`);
+    assert.equal(await store.credit([{ seq, credit: "ok" }], NOW), 1);
+    assert.deepEqual(await counts(), before, `${seq}: normal-lane ok is not acceptance credit`);
+  }
+});
+
+test("acceptance-credit schema upgrade retains legacy mirror credit through rechecks, excluding normal landings", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  acceptRow(db, 16, ISO(-60_000), 1, null);
+  db.prepare("UPDATE sub_accept SET refuse_reason = 'mirror:basis changed' WHERE seq IN (13, 16)").run();
+  for (const seq of [11, 13, 16]) db.prepare(`INSERT INTO sub_queue (seq, submission, state, credit, landed_at, updated_at)
+    VALUES (?, 'sub1', ?, 'owed', ?, ?)`).run(seq, seq === 16 ? "queued" : "landed", ISO(-60_000), ISO(0));
+  db.exec("ALTER TABLE sub_accept DROP COLUMN credited_at"); // Pre-fix database, including an already requeued acceptance.
+  resetAcceptSchema();
+  await ensureAcceptSchema(dbx);
+  const credited = () => db.prepare("SELECT seq, credited_at FROM sub_accept WHERE credited_at IS NOT NULL ORDER BY seq").all();
+  assert.deepEqual(credited().map(x => x.seq), [12, 15, 16], "shadow credit and a mirror reason on a refused row are insufficient");
+  assert.equal(credited().at(-1).credited_at, ISO(-60_000));
+  const before = credited();
+  db.prepare("UPDATE sub_accept SET would_credit = 0, refuse_reason = 'index_stale' WHERE seq = 16").run();
+  resetAcceptSchema();
+  await ensureAcceptSchema(dbx);
+  assert.deepEqual(credited(), before, "schema initialization is idempotent; recheck cannot erase credit provenance");
+  globalThis.__env = env(dbx);
+  const h = (await get()).body.would_credit_last_hour;
+  assert.deepEqual([h.would_credit, h.credited], [3, 2]);
 });
 
 // (each fixture: a change to the full database and the reason expected; known only for "ok")
@@ -205,14 +280,22 @@ test("fail closed: each read error makes its part null; ledger_known unreadable;
     [/pr_ledger_c9_head/, (b) => { assert.equal(b.ledger, null); assert.equal(b.main, null); assert.deepEqual(b.ledger_known, { known: false, reason: "unreadable", receipts_from: null, receipts_through: null }); }],
     [/FROM main_sync/, (b) => { assert.equal(b.main, null); assert.equal(b.ledger, null); assert.deepEqual(b.ledger_known, { known: false, reason: "unreadable", receipts_from: null, receipts_through: null }); }],
     [/FROM sub_meta WHERE k IN/, (b) => { assert.equal(b.switches.kill, null); assert.equal(b.sender, null); assert.equal(b.credit_check, null); assert.equal(b.ledger_known.known, true); }],
-    [/FROM sub_accept INDEXED BY/, (b) => { assert.equal(b.would_credit_last_hour, null); }],
+    [/PRAGMA table_info\(sub_accept\)/, (b) => { assert.equal(b.would_credit_last_hour, null); assert.equal(b.ledger_known.known, true); }],
+    [/FROM sub_accept INDEXED BY/, (b) => { assert.equal(b.would_credit_last_hour, null); assert.equal(b.mirror_parked, null); }],
+    [/sub_accept_mirror_parked/, (b) => { assert.equal(b.mirror_parked, null); assert.equal(b.would_credit_last_hour.accepted, 3); }],
     [/FROM sub_accept_alert/, (b) => { assert.equal(b.would_credit_last_hour.would_double_credit_alerts, null); assert.equal(b.would_credit_last_hour.accepted, 3); }],
     [/mirror_state = 'pending'/, (b) => { assert.deepEqual(b.switches.path_reserve, { required: true, active: true, unmirrored: true }); }],
+    // (the re-checks' read alone: its block null, every other part as without the error)
+    [/recheck IN \('ok', 'mismatch'\)/, (b) => {
+      assert.equal(b.recheck, null); assert.equal(b.would_credit_last_hour.accepted, 3); assert.deepEqual(b.mirror_parked, { count: 0, oldest_age_s: null });
+      assert.equal(b.mirror_lag.pending, 1); assert.equal(b.ledger_known.known, true); assert.equal(b.switches.kill.present, true);
+      assert.ok(b.sender && b.credit_check && b.main && b.ledger);
+    }],
     [/./, (b) => {
       assert.deepEqual({ ...b, now: null }, { now: null, worker: { contract: PR_LEDGER_CONTRACT, version_id: null }, ledger: null,
         ledger_known: { known: false, reason: "unreadable", receipts_from: null, receipts_through: null },
         switches: { accept_shadow: true, accept_credit: false, accept_kill_env: false, kill: null, path_reserve: { required: true, active: true, unmirrored: true } },
-        would_credit_last_hour: null, sender: null, credit_check: null, main: null });
+        would_credit_last_hour: null, mirror_parked: null, sender: null, credit_check: null, main: null, mirror_lag: null, recheck: null });
     }],
   ];
   for (const [re, check] of cases) {
@@ -235,6 +318,8 @@ test("tables missing: every D1 part null, no CREATE/ALTER/write issued, nothing 
   assert.equal(res.status, 200);
   assert.equal(body.ledger, null); assert.equal(body.credit_check, null); assert.equal(body.sender, null); assert.equal(body.main, null);
   assert.equal(body.would_credit_last_hour, null);
+  assert.equal(body.mirror_parked, null);
+  assert.equal(body.recheck, null);
   assert.deepEqual(body.ledger_known, { known: false, reason: "unreadable", receipts_from: null, receipts_through: null });
   // (no sub_accept: nothing unmirrored, as acceptUnmirroredExist reads it; the shadow keeps the reservation active)
   assert.deepEqual(body.switches, { accept_shadow: true, accept_credit: false, accept_kill_env: false, kill: null,
@@ -261,7 +346,7 @@ test("no D1 binding: every D1 part null; the switches still answer", async () =>
   assert.deepEqual({ ...body, now: null }, { now: null, worker: { contract: PR_LEDGER_CONTRACT, version_id: null }, ledger: null,
     ledger_known: { known: false, reason: "unreadable", receipts_from: null, receipts_through: null },
     switches: { accept_shadow: true, accept_credit: true, accept_kill_env: true, kill: null, path_reserve: null },
-    would_credit_last_hour: null, sender: null, credit_check: null, main: null });
+    would_credit_last_hour: null, mirror_parked: null, sender: null, credit_check: null, main: null, mirror_lag: null, recheck: null });
 });
 
 test("no secret in the answer: no env value, lease, claim, sync id, op, kill detail or unknown head column", async () => {
@@ -460,4 +545,171 @@ test("GET only: the route exports GET (and its dynamic flag), no other method", 
   assert.deepEqual(Object.keys(route).sort(), ["GET", "dynamic"]);
   assert.equal(route.dynamic, "force-dynamic");
   for (const m of ["POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) assert.equal(route[m], undefined);
+});
+
+test("mirror_parked: count and oldest parked age, partial index used, missing index tolerated, bad timestamp yields null", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  acceptRow(db, 20, ISO(-7200_000), 1, "parked");
+  acceptRow(db, 21, ISO(-1800_000), 1, "parked");
+  globalThis.__env = env(dbx);
+  const { res, body } = await get();
+  assert.equal(res.status, 200);
+  assert.equal(body.mirror_parked.count, 2);
+  assert.ok(body.mirror_parked.oldest_age_s >= 7190 && body.mirror_parked.oldest_age_s <= 7260, `oldest_age_s=${body.mirror_parked.oldest_age_s}`);
+  const plan = db.prepare("EXPLAIN QUERY PLAN SELECT COUNT(*) AS n, MIN(accepted_at) AS oldest FROM sub_accept INDEXED BY sub_accept_mirror_parked WHERE mirror_state = 'parked'")
+    .all().map((x) => x.detail);
+  assert.ok(plan.some((d) => /sub_accept_mirror_parked/.test(d)), plan.join(" | "));
+  // Bad timestamp never echoes text and yields oldest_age_s: null.
+  db.prepare("UPDATE sub_accept SET accepted_at = ? WHERE seq IN (20, 21)").run("ghp_secrettoken 9");
+  const text = await (await route.GET(new Request("https://example.test/api/ledger-status"))).text();
+  assert.ok(!text.includes("secrettoken"), text);
+  assert.deepEqual(JSON.parse(text).mirror_parked, { count: 2, oldest_age_s: null });
+  // Missing partial index on an existing sub_accept (before any park DDL) reads 0, read-only.
+  db.exec("UPDATE sub_accept SET mirror_state = 'done' WHERE seq IN (20, 21); DROP INDEX sub_accept_mirror_parked;");
+  assert.deepEqual((await get()).body.mirror_parked, { count: 0, oldest_age_s: null });
+});
+
+test("mirror_lag: credit on and a row pending its mirror for more than 6 h warns mirror_lagging; credit off or a fresh row does not", async () => {
+  const { db, dbx } = await fullDb();   // (row 15: mirror pending, accepted 3 h ago)
+  globalThis.__env = env(dbx, { OMA_ACCEPT_CREDIT: "1" });
+  let b = (await get()).body;
+  assert.deepEqual(b.mirror_lag, { pending: 1, oldest_pending_at: ISO(-3 * 3600_000), warning: null });
+  db.prepare("UPDATE sub_accept SET updated_at = ? WHERE seq = 15").run(ISO(-7 * 3600_000));
+  b = (await get()).body;
+  assert.deepEqual(b.mirror_lag, { pending: 1, oldest_pending_at: ISO(-7 * 3600_000), warning: "mirror_lagging" });
+  globalThis.__env = env(dbx, { OMA_ACCEPT_CREDIT: "0" });
+  b = (await get()).body;
+  assert.equal(b.mirror_lag.warning, null);
+});
+
+// (the sampled re-checks, docs/ledger-status.md `recheck`. The first test's totals are production's of 25 Dec, 30 ok and
+// 2 mismatches; every time and receipt number here is made up)
+const recheckRow = (db, seq, result, at) => { acceptRow(db, seq, ISO(-3 * 86_400_000), 1, null); db.prepare("UPDATE sub_accept SET recheck = ?, recheck_at = ? WHERE seq = ?").run(result, at, seq); };
+test("recheck: totals, ok since the newest mismatch (strictly after), both times; counts only, one pass over sub_accept, read only", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  globalThis.__env = env(dbx);
+  const M1 = "2026-12-22T08:22:10.000Z", M2 = "2026-12-22T13:34:05.123Z", LAST = "2026-12-25T02:46:31.456Z";
+  // 5 ok before the first mismatch, 4 between the two, 1 at the very time of the newest one (the same batch), 20 after
+  let seq = 900_100;
+  for (let i = 0; i < 5; i++) recheckRow(db, seq++, "ok", `2026-12-21T1${i}:00:00.000Z`);
+  recheckRow(db, seq++, "mismatch", M1);
+  for (let i = 0; i < 4; i++) recheckRow(db, seq++, "ok", `2026-12-22T1${i}:00:00.000Z`);
+  recheckRow(db, seq++, "mismatch", M2);
+  recheckRow(db, seq++, "ok", M2);
+  for (let i = 0; i < 19; i++) recheckRow(db, seq++, "ok", `2026-12-23T${String(i).padStart(2, "0")}:00:00.000Z`);
+  recheckRow(db, seq++, "ok", LAST);
+  // (rows never re-checked, and a value no writer produces, count nowhere)
+  recheckRow(db, seq++, null, null); recheckRow(db, seq++, "pending", LAST);
+  SENT.length = 0;
+  const res = await route.GET(new Request("https://example.test/api/ledger-status"));
+  const text = await res.text(), b = JSON.parse(text);
+  assert.deepEqual(b.recheck, { ok: 30, mismatch: 2, ok_since_last_mismatch: 20, last_mismatch_at: M2, last_at: LAST });
+  // (aggregates only: no receipt number, no path)
+  assert.ok(!/9001\d\d|proofs\//.test(JSON.stringify(b.recheck)), JSON.stringify(b.recheck));
+  assert.deepEqual(Object.keys(b.recheck), ["ok", "mismatch", "ok_since_last_mismatch", "last_mismatch_at", "last_at"]);
+  // (one statement, read only, and ONE pass over the table: no second scan for the newest mismatch)
+  assert.equal(SENT.filter((s) => /recheck/.test(s)).length, 1);
+  assert.match(RECHECK_SQL, /^SELECT\b/); assert.doesNotMatch(RECHECK_SQL, /\b(CREATE|ALTER|INSERT|UPDATE|DELETE|REPLACE|DROP)\b/i);
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${RECHECK_SQL}`).all().map((x) => x.detail);
+  assert.equal(plan.filter((d) => /\bsub_accept\b/.test(d)).length, 1, plan.join(" | "));
+  // (the newest mismatch is re-checked again and passes: its row now counts as ok, the older mismatch is the newest)
+  db.prepare("UPDATE sub_accept SET recheck = 'ok', recheck_at = ? WHERE recheck_at = ? AND recheck = 'mismatch'").run("2026-12-25T03:00:00.000Z", M2);
+  assert.deepEqual((await get()).body.recheck, { ok: 31, mismatch: 1, ok_since_last_mismatch: 26, last_mismatch_at: M1, last_at: "2026-12-25T03:00:00.000Z" });
+  // (no mismatch at all: every ok counts)
+  db.prepare("UPDATE sub_accept SET recheck = NULL, recheck_at = NULL WHERE recheck = 'mismatch'").run();
+  assert.deepEqual((await get()).body.recheck, { ok: 31, mismatch: 0, ok_since_last_mismatch: 31, last_mismatch_at: null, last_at: "2026-12-25T03:00:00.000Z" });
+});
+
+test("recheck: written by the real writer (acceptRecheck); its detail, the kill row's and the receipt numbers are not shown", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  globalThis.__env = env(dbx);
+  for (const seq of [900_201, 900_202, 900_203]) acceptRow(db, seq, ISO(-86_400_000), 1, null);
+  const T1 = new Date(NOW.getTime() - 3 * 3600_000), T2 = new Date(NOW.getTime() - 2 * 3600_000), T3 = new Date(NOW.getTime() - 3600_000);
+  await acceptRecheck(dbx, [{ seq: 900_201, match: true, detail: "" }], T1);
+  const r = await acceptRecheck(dbx, [{ seq: 900_202, match: false, detail: SECRETS[3] + " proofs/p900202.lean" }], T2);
+  assert.equal(r.killed, true);
+  await acceptRecheck(dbx, [{ seq: 900_203, match: true, detail: "" }], T3);   // (recorded while the kill row is set: counted)
+  const text = await (await route.GET(new Request("https://example.test/api/ledger-status"))).text();
+  const b = JSON.parse(text);
+  assert.deepEqual(b.recheck, { ok: 2, mismatch: 1, ok_since_last_mismatch: 1, last_mismatch_at: T2.toISOString(), last_at: T3.toISOString() });
+  assert.ok(!text.includes(SECRETS[3]) && !/9002\d\d|proofs\//.test(text), text);
+  // (no time of the kill row's removal is stored anywhere: the answer has no "since cleared" count, before or after it)
+  assert.ok(!("since_kill_cleared" in b.recheck));
+  db.prepare("DELETE FROM sub_meta WHERE k = 'accept_kill'").run();
+  const b2 = (await get()).body;
+  assert.deepEqual(b2.switches.kill, { present: false, at: null });
+  assert.deepEqual(b2.recheck, b.recheck);
+});
+
+test("recheck: a time not in the writer's shape is never ordered or echoed (times and the since-count null); unreadable: null, the rest unchanged", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  globalThis.__env = env(dbx);
+  recheckRow(db, 900_301, "ok", "2026-12-23T10:00:00.000Z"); recheckRow(db, 900_302, "ok", "2026-12-24T10:00:00.000Z");
+  recheckRow(db, 900_303, "mismatch", "2026-12-23T12:00:00.000Z");
+  assert.deepEqual((await get()).body.recheck, { ok: 2, mismatch: 1, ok_since_last_mismatch: 1, last_mismatch_at: "2026-12-23T12:00:00.000Z", last_at: "2026-12-24T10:00:00.000Z" });
+  // (free text, a time without seconds (strict ISO, but its text order is not its order in time), no time at all; then
+  // the writer's width with one character off: a letter for a digit, a lower-case t or z, an offset, a month, day, hour,
+  // minute or second out of range, a space, a blob)
+  const BAD = ["ghp_secrettoken 9", "2026-12-23T12:00Z", null, "2026-12-23T12:00:00Z", "", "2026-12-23T12:00:00.00Z", "2026-12-23T12:00:00.0000Z",
+    "2026-12-23T1x:00:00.000Z", "202x-12-23T12:00:00.000Z", "2026-12-23t12:00:00.000Z", "2026-12-23T12:00:00.000z", "2026-12-23 12:00:00.000Z",
+    "2026-12-23T12:00:00+01:00", "2026-13-23T12:00:00.000Z", "2026-00-23T12:00:00.000Z", "2026-12-32T12:00:00.000Z", "2026-12-00T12:00:00.000Z",
+    "2026-12-23T24:00:00.000Z", "2026-12-23T12:60:00.000Z", "2026-12-23T12:00:60.000Z", "2026-12-23T12:00:00,000Z", "2026/12/23T12:00:00.000Z",
+    " 2026-12-23T12:00:00.000", "2026-12-23T12:00:00.000Z ", Buffer.from("2026-12-23T12:00:00.000Z"), 20261223120000];
+  for (const [seq, bad] of BAD.flatMap((x) => [[900_301, x], [900_302, x], [900_303, x]])) {
+    const before = db.prepare("SELECT recheck_at FROM sub_accept WHERE seq = ?").get(seq).recheck_at;
+    db.prepare("UPDATE sub_accept SET recheck_at = ? WHERE seq = ?").run(bad, seq);
+    const text = await (await route.GET(new Request("https://example.test/api/ledger-status"))).text();
+    assert.ok(!text.includes("secrettoken"), text);
+    assert.deepEqual(JSON.parse(text).recheck, { ok: 2, mismatch: 1, ok_since_last_mismatch: null, last_mismatch_at: null, last_at: null }, String(bad));
+    db.prepare("UPDATE sub_accept SET recheck_at = ? WHERE seq = ?").run(before, seq);
+  }
+  // (a day its month does not have keeps the shape: it sorts between that month's real days and the next month)
+  db.prepare("UPDATE sub_accept SET recheck_at = '2026-11-31T23:59:59.999Z' WHERE seq = 900303").run();
+  db.prepare("UPDATE sub_accept SET recheck_at = '2026-11-30T23:59:59.999Z' WHERE seq = 900301").run();
+  db.prepare("UPDATE sub_accept SET recheck_at = '2026-12-01T00:00:00.000Z' WHERE seq = 900302").run();
+  assert.deepEqual((await get()).body.recheck.ok_since_last_mismatch, 1);
+  for (const [seq, at] of [[900_301, "2026-12-23T10:00:00.000Z"], [900_302, "2026-12-24T10:00:00.000Z"], [900_303, "2026-12-23T12:00:00.000Z"]])
+    db.prepare("UPDATE sub_accept SET recheck_at = ? WHERE seq = ?").run(at, seq);
+  // (without a mismatch nothing is ordered: the count is every ok, the time still not echoed)
+  db.prepare("UPDATE sub_accept SET recheck = NULL, recheck_at = NULL WHERE seq = 900303").run();
+  db.prepare("UPDATE sub_accept SET recheck_at = 'ghp_secrettoken 9' WHERE seq = 900302").run();
+  assert.deepEqual((await get()).body.recheck, { ok: 2, mismatch: 0, ok_since_last_mismatch: 2, last_mismatch_at: null, last_at: null });
+  // (an older sub_accept without the column: the block alone is null)
+  db.exec("ALTER TABLE sub_accept DROP COLUMN recheck_at");
+  const b = (await get()).body;
+  assert.equal(b.recheck, null);
+  assert.equal(b.would_credit_last_hour.accepted, 3); assert.equal(b.ledger_known.known, true); assert.equal(b.mirror_lag.pending, 1);
+});
+
+test("recheck: read only when asked for; the status sampler's call (no parts) sends no such statement and has no such key", async t => {
+  const { db, dbx } = await fullDb(); t.after(() => db.close());
+  recheckRow(db, 900_401, "ok", "2026-12-23T10:00:00.000Z");
+  const sw = { shadow: true, credit: false, kill: false, versionId: null };
+  SENT.length = 0;
+  const plain = await ledgerStatus(dbx, sw, NOW);
+  assert.ok(!("recheck" in plain));
+  assert.equal(SENT.filter((s) => /recheck/.test(s)).length, 0);
+  const asked = await ledgerStatus(dbx, sw, NOW, { recheck: true });
+  assert.deepEqual(asked.recheck, { ok: 1, mismatch: 0, ok_since_last_mismatch: 1, last_mismatch_at: null, last_at: "2026-12-23T10:00:00.000Z" });
+  const { recheck: _r, ...rest } = asked;
+  assert.deepEqual(rest, plain);
+  // (no D1 binding, asked: null)
+  assert.equal((await ledgerStatus(null, sw, NOW, { recheck: true })).recheck, null);
+});
+
+// (D1 refuses a LIKE or GLOB pattern longer than 50 bytes, "LIKE or GLOB pattern too complex", and the block then reads
+// null for good: one 92-byte GLOB for the whole time did exactly that on production. node:sqlite has no such limit, so
+// the patterns are measured here.)
+const D1_PATTERN_MAX_BYTES = 50;
+test("recheck: every LIKE / GLOB pattern of the statement is a literal of at most 50 bytes (D1's limit)", () => {
+  const words = RECHECK_SQL.match(/\b(LIKE|GLOB)\b/gi) ?? [];
+  const patterns = [...RECHECK_SQL.matchAll(/\b(?:LIKE|GLOB)\s+'((?:[^']|'')*)'/gi)].map((m) => m[1].replaceAll("''", "'"));
+  // (each one is followed by its pattern as a literal: none is bound, concatenated or computed, where it could not be measured)
+  assert.equal(patterns.length, words.length, RECHECK_SQL);
+  assert.ok(patterns.length >= 1);
+  for (const p of patterns) assert.ok(Buffer.byteLength(p, "utf8") <= D1_PATTERN_MAX_BYTES, `${Buffer.byteLength(p, "utf8")} bytes: ${p}`);
+  assert.deepEqual(patterns.map((p) => Buffer.byteLength(p, "utf8")), [41, 33, 17]);
+  // (the check itself: the one-pattern form is refused)
+  assert.ok(Buffer.byteLength("[0-9]".repeat(4) + "-" + "[0-9]".repeat(2) + "-" + "[0-9]".repeat(2) + "T" + "[0-9]".repeat(2) + ":" + "[0-9]".repeat(2) + ":"
+    + "[0-9]".repeat(2) + "." + "[0-9]".repeat(3) + "Z", "utf8") > D1_PATTERN_MAX_BYTES);
 });

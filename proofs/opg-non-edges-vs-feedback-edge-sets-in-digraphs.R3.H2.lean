@@ -11,12 +11,9 @@ theorem OMA.solution : OMA.R_opg_non_edges_vs_feedback_edge_sets_in_digraphs_R3.
   have hloop : ∀ v : V, ¬ G.Adj v v := by
     intro v hv
     apply hcyc 1 (fun _ => v) (by norm_num)
-    refine ⟨le_rfl, ?_, fun i => hv⟩
+    refine ⟨le_rfl, ?_, fun _ => hv⟩
     intro a b _
     exact Subsingleton.elim a b
   obtain ⟨F, hF1, hF2, hF3⟩ := half_arcs_lemma G hloop
   have hcount := counting G
-  have key : ∀ N m f ne : ℕ, 4 * m ≤ N → N ≤ ne + 2 * m → 2 * f ≤ m → 4 * f ≤ ne := by
-    intros
-    omega
-  exact ⟨F, hF1, hF2, key _ _ _ _ hsparse hcount hF3⟩
+  exact ⟨F, hF1, hF2, by omega⟩

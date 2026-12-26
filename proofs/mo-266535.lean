@@ -1,800 +1,427 @@
 import OMAStatements.S_mo_266535
-import Mathlib.Algebra.TrivSqZeroExt.Ideal
-import Mathlib.AlgebraicGeometry.AffineScheme
+import Mathlib.AlgebraicGeometry.GammaSpecAdjunction
 import Mathlib.AlgebraicGeometry.OpenImmersion
 import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.LinearAlgebra.Dimension.Finrank
-
-open CategoryTheory Opposite AlgebraicGeometry
-open OMA.S_mo_266535 (tensorFunctor kSchemeFunctor)
+import Mathlib.Data.Fintype.Pigeonhole
 
 namespace OMA.P_mo_266535
 
-section ProofHelpers
+open CategoryTheory Opposite AlgebraicGeometry TensorProduct
 
-private structure CMod (k W : Type) where
-  val : W
+private structure DualAlg (k W : Type) where
+  fst : k
+  snd : W
 
-namespace CMod
+private lemma DualAlg.ext {k W : Type} {x y : DualAlg k W}
+    (h1 : x.fst = y.fst) (h2 : x.snd = y.snd) : x = y := by
+  cases x; cases y; congr
 
-section
-variable {k W : Type} [AddCommGroup W]
+private instance DualAlg.instCommRing (k W : Type) [Field k] [AddCommGroup W] [Module k W] :
+    CommRing (DualAlg k W) where
+  zero := ⟨0, 0⟩
+  one := ⟨1, 0⟩
+  add x y := ⟨x.fst + y.fst, x.snd + y.snd⟩
+  neg x := ⟨-x.fst, -x.snd⟩
+  sub x y := ⟨x.fst - y.fst, x.snd - y.snd⟩
+  mul x y := ⟨x.fst * y.fst, x.fst • y.snd + y.fst • x.snd⟩
+  nsmul n x := ⟨n • x.fst, n • x.snd⟩
+  zsmul n x := ⟨n • x.fst, n • x.snd⟩
+  add_assoc a b c := DualAlg.ext (add_assoc _ _ _) (add_assoc _ _ _)
+  zero_add a := DualAlg.ext (zero_add _) (zero_add _)
+  add_zero a := DualAlg.ext (add_zero _) (add_zero _)
+  nsmul_zero a := DualAlg.ext (zero_nsmul _) (zero_nsmul _)
+  nsmul_succ n a := DualAlg.ext (succ_nsmul _ _) (succ_nsmul _ _)
+  zsmul_zero' a := DualAlg.ext (zero_zsmul _) (zero_zsmul _)
+  zsmul_succ' n a := DualAlg.ext
+    (by change ((n.succ : ℤ)) • a.fst = (n : ℤ) • a.fst + a.fst; rw [Nat.cast_succ, add_zsmul, one_zsmul])
+    (by change ((n.succ : ℤ)) • a.snd = (n : ℤ) • a.snd + a.snd; rw [Nat.cast_succ, add_zsmul, one_zsmul])
+  zsmul_neg' n a := DualAlg.ext
+    (by change Int.negSucc n • a.fst = -(((n.succ : ℕ) : ℤ) • a.fst); rw [negSucc_zsmul, natCast_zsmul])
+    (by change Int.negSucc n • a.snd = -(((n.succ : ℕ) : ℤ) • a.snd); rw [negSucc_zsmul, natCast_zsmul])
+  neg_add_cancel a := DualAlg.ext (neg_add_cancel _) (neg_add_cancel _)
+  sub_eq_add_neg a b := DualAlg.ext (sub_eq_add_neg _ _) (sub_eq_add_neg _ _)
+  add_comm a b := DualAlg.ext (add_comm _ _) (add_comm _ _)
+  mul_assoc a b c := DualAlg.ext (mul_assoc _ _ _) (by
+    change (a.fst * b.fst) • c.snd + c.fst • (a.fst • b.snd + b.fst • a.snd) =
+      a.fst • (b.fst • c.snd + c.fst • b.snd) + (b.fst * c.fst) • a.snd
+    rw [smul_add, smul_add, mul_smul, mul_smul]
+    rw [smul_comm c.fst a.fst b.snd, smul_comm c.fst b.fst a.snd]
+    abel)
+  one_mul a := DualAlg.ext (one_mul _) (by
+    change (1 : k) • a.snd + a.fst • (0 : W) = a.snd
+    simp)
+  mul_one a := DualAlg.ext (mul_one _) (by
+    change a.fst • (0 : W) + (1 : k) • a.snd = a.snd
+    simp)
+  left_distrib a b c := DualAlg.ext (left_distrib _ _ _) (by
+    change a.fst • (b.snd + c.snd) + (b.fst + c.fst) • a.snd =
+      (a.fst • b.snd + b.fst • a.snd) + (a.fst • c.snd + c.fst • a.snd)
+    rw [smul_add, add_smul]
+    abel)
+  right_distrib a b c := DualAlg.ext (right_distrib _ _ _) (by
+    change (a.fst + b.fst) • c.snd + c.fst • (a.snd + b.snd) =
+      (a.fst • c.snd + c.fst • a.snd) + (b.fst • c.snd + c.fst • b.snd)
+    rw [add_smul, smul_add]
+    abel)
+  zero_mul a := DualAlg.ext (zero_mul _) (by
+    change (0 : k) • a.snd + a.fst • (0 : W) = 0
+    simp)
+  mul_zero a := DualAlg.ext (mul_zero _) (by
+    change a.fst • (0 : W) + (0 : k) • a.snd = 0
+    simp)
+  mul_comm a b := DualAlg.ext (mul_comm _ _) (by
+    change a.fst • b.snd + b.fst • a.snd = b.fst • a.snd + a.fst • b.snd
+    exact add_comm _ _)
 
-private def addEquiv (k W : Type) : CMod k W ≃ W where
-  toFun := val
-  invFun := mk
-  left_inv _ := rfl
-  right_inv _ := rfl
+private instance DualAlg.instAlgebra (k W : Type) [Field k] [AddCommGroup W] [Module k W] :
+    Algebra k (DualAlg k W) where
+  algebraMap :=
+    { toFun := fun c => ⟨c, 0⟩
+      map_one' := rfl
+      map_mul' := fun a b => DualAlg.ext rfl (by
+        change (0 : W) = a • (0 : W) + b • (0 : W)
+        simp)
+      map_zero' := rfl
+      map_add' := fun a b => DualAlg.ext rfl (by change (0 : W) = 0 + 0; simp) }
+  smul := fun c x => ⟨c * x.fst, c • x.snd⟩
+  commutes' := fun _ _ => mul_comm _ _
+  smul_def' := fun c x => DualAlg.ext rfl (by
+    change c • x.snd = c • x.snd + x.fst • (0 : W)
+    simp)
 
-instance : AddCommGroup (CMod k W) :=
-  (addEquiv k W).addCommGroup
+private def DualAlg.aug (k W : Type) [Field k] [AddCommGroup W] [Module k W] :
+    DualAlg k W →ₐ[k] k where
+  toFun := DualAlg.fst
+  map_one' := rfl
+  map_mul' := fun _ _ => rfl
+  map_zero' := rfl
+  map_add' := fun _ _ => rfl
+  commutes' := fun _ => rfl
 
-@[simp] lemma val_zero : (0 : CMod k W).val = 0 := rfl
-@[simp] lemma mk_zero : (mk (0 : W) : CMod k W) = 0 := rfl
-@[simp] lemma val_add (a b : CMod k W) : (a + b).val = a.val + b.val := rfl
-@[simp] lemma mk_add (a b : W) : (mk a + mk b : CMod k W) = mk (a + b) := rfl
+private def DualAlg.proj (k : Type) [Field k] (m : ℕ) :
+    DualAlg k (ℕ → k) →ₐ[k] DualAlg k k where
+  toFun := fun x => ⟨x.fst, x.snd m⟩
+  map_one' := rfl
+  map_mul' := fun _ _ => rfl
+  map_zero' := rfl
+  map_add' := fun _ _ => rfl
+  commutes' := fun _ => rfl
 
-end
-
-section
-variable {k W : Type} [CommRing k] [AddCommGroup W] [Module k W]
-
-instance : Module k (CMod k W) where
-  smul c a := ⟨c • a.val⟩
-  one_smul a := congrArg mk (one_smul k a.val)
-  mul_smul c d a := congrArg mk (mul_smul c d a.val)
-  smul_zero c := congrArg mk (smul_zero c)
-  smul_add c a b := congrArg mk (smul_add c a.val b.val)
-  add_smul c d a := congrArg mk (add_smul c d a.val)
-  zero_smul a := congrArg mk (zero_smul k a.val)
-
-instance : Module kᵐᵒᵖ (CMod k W) where
-  smul c a := ⟨c.unop • a.val⟩
-  one_smul a := congrArg mk (one_smul k a.val)
-  mul_smul c d a := congrArg mk (by
-    change (c * d).unop • a.val = c.unop • d.unop • a.val
-    rw [MulOpposite.unop_mul, mul_comm, mul_smul])
-  smul_zero c := congrArg mk (smul_zero c.unop)
-  smul_add c a b := congrArg mk (smul_add c.unop a.val b.val)
-  add_smul c d a := congrArg mk (add_smul c.unop d.unop a.val)
-  zero_smul a := congrArg mk (zero_smul k a.val)
-
-instance : IsCentralScalar k (CMod k W) where
-  op_smul_eq_smul _ _ := rfl
-
-@[simp] lemma val_smul (c : k) (a : CMod k W) : (c • a).val = c • a.val := rfl
-@[simp] lemma mk_smul (c : k) (a : W) : (c • mk a : CMod k W) = mk (c • a) := rfl
-
-private def equiv (k W : Type) [CommRing k] [AddCommGroup W] [Module k W] :
-    W ≃ₗ[k] CMod k W where
-  toFun := mk
-  invFun := val
-  left_inv _ := rfl
-  right_inv _ := rfl
-  map_add' _ _ := rfl
-  map_smul' _ _ := rfl
-
-private def map {k W W' : Type} [CommRing k] [AddCommGroup W] [Module k W]
-    [AddCommGroup W'] [Module k W'] (f : W →ₗ[k] W') : CMod k W →ₗ[k] CMod k W' where
-  toFun a := ⟨f a.val⟩
-  map_add' a b := congrArg mk (f.map_add a.val b.val)
-  map_smul' c a := congrArg mk (f.map_smul c a.val)
-
-end
-
-end CMod
-
-private lemma subsingleton_primeSpectrum_field (k : Type) [Field k] :
-    Subsingleton (PrimeSpectrum k) := by
-  refine ⟨fun P Q => PrimeSpectrum.ext ?_⟩
-  have hbot : ∀ R : PrimeSpectrum k, R.asIdeal = ⊥ := fun R =>
-    (Ideal.eq_bot_or_top R.asIdeal).resolve_right R.isPrime.ne_top
-  rw [hbot P, hbot Q]
-
-private lemma subsingleton_primeSpectrum_tsze (k W : Type) [Field k] [AddCommGroup W] [Module k W] :
-    Subsingleton (PrimeSpectrum (TrivSqZeroExt k (CMod k W))) := by
-  refine ⟨fun P Q => PrimeSpectrum.ext ?_⟩
-  ext x
-  by_cases hx : x.fst = 0
-  · have hmem : ∀ R : PrimeSpectrum (TrivSqZeroExt k (CMod k W)), x ∈ R.asIdeal := fun R => by
-      have hsq : x ^ 2 = 0 := by
-        have hxeq : x = TrivSqZeroExt.inr x.snd := TrivSqZeroExt.ext hx rfl
-        rw [hxeq, pow_two, TrivSqZeroExt.inr_mul_inr]
-      exact R.isPrime.mem_of_pow_mem 2 (hsq ▸ R.asIdeal.zero_mem)
-    simp [hmem P, hmem Q]
-  · have hu : IsUnit x := TrivSqZeroExt.isUnit_iff_isUnit_fst.2 (Ne.isUnit hx)
-    have hnmem : ∀ R : PrimeSpectrum (TrivSqZeroExt k (CMod k W)), x ∉ R.asIdeal := fun R h =>
-      R.isPrime.ne_top (R.asIdeal.eq_top_of_isUnit_mem h hu)
-    simp [hnmem P, hnmem Q]
-
-private lemma tensor_tsze_fiber {k V W : Type} [Field k] [AddCommGroup V] [Module k V]
-    [AddCommGroup W] [Module k W] (z : TensorProduct k V (TrivSqZeroExt k (CMod k W))) :
-    TensorProduct.map LinearMap.id (TrivSqZeroExt.fstHom k k (CMod k W)).toLinearMap z = 0 ↔
-      ∃ w : TensorProduct k V W,
-        TensorProduct.map LinearMap.id
-          ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap) w = z := by
-  constructor
-  · intro hz
-    let back : TrivSqZeroExt k (CMod k W) →ₗ[k] W :=
-      (CMod.equiv k W).symm.toLinearMap.comp (TrivSqZeroExt.sndHom k (CMod k W))
-    refine ⟨TensorProduct.map LinearMap.id back z, ?_⟩
-    have hlin : (TrivSqZeroExt.inlAlgHom k k (CMod k W)).toLinearMap.comp
-        (TrivSqZeroExt.fstHom k k (CMod k W)).toLinearMap +
-        ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap).comp back =
-        LinearMap.id := by
-      apply LinearMap.ext
-      intro x
-      change TrivSqZeroExt.inl x.fst + TrivSqZeroExt.inr (CMod.mk (CMod.val x.snd)) = x
-      exact TrivSqZeroExt.ext (by simp) (by simp)
-    have hid : z = TensorProduct.map LinearMap.id
-        ((TrivSqZeroExt.inlAlgHom k k (CMod k W)).toLinearMap.comp
-          (TrivSqZeroExt.fstHom k k (CMod k W)).toLinearMap +
-          ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap).comp back) z := by
-      rw [hlin, TensorProduct.map_id]
-      rfl
-    conv_rhs => rw [hid]
-    rw [TensorProduct.map_add_right, LinearMap.add_apply]
-    have hfst : TensorProduct.map LinearMap.id
-        ((TrivSqZeroExt.inlAlgHom k k (CMod k W)).toLinearMap.comp
-          (TrivSqZeroExt.fstHom k k (CMod k W)).toLinearMap) z = 0 := by
-      rw [← LinearMap.comp_id (LinearMap.id : V →ₗ[k] V), TensorProduct.map_comp]
-      change (TensorProduct.map LinearMap.id (TrivSqZeroExt.inlAlgHom k k (CMod k W)).toLinearMap)
-        (TensorProduct.map LinearMap.id (TrivSqZeroExt.fstHom k k (CMod k W)).toLinearMap z) = 0
-      rw [hz, map_zero]
-    rw [hfst, zero_add, ← LinearMap.comp_apply, ← TensorProduct.map_comp, LinearMap.comp_id]
-  · rintro ⟨w, rfl⟩
-    have hcomp : (TrivSqZeroExt.fstHom k k (CMod k W)).toLinearMap.comp
-        ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap) = 0 := by
-      ext m; simp
-    rw [← LinearMap.comp_apply, ← TensorProduct.map_comp, LinearMap.comp_id, hcomp,
-      TensorProduct.map_zero_right]
-    rfl
-
-private lemma tensor_tsze_inj {k V W : Type} [Field k] [AddCommGroup V] [Module k V]
-    [AddCommGroup W] [Module k W] :
-    Function.Injective (TensorProduct.map (LinearMap.id : V →ₗ[k] V)
-      ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap)) := by
-  let back : TrivSqZeroExt k (CMod k W) →ₗ[k] W :=
-    (CMod.equiv k W).symm.toLinearMap.comp (TrivSqZeroExt.sndHom k (CMod k W))
-  have hleft : Function.LeftInverse (TensorProduct.map (LinearMap.id : V →ₗ[k] V) back)
-      (TensorProduct.map (LinearMap.id : V →ₗ[k] V)
-        ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap)) := by
-    intro w
-    rw [← LinearMap.comp_apply, ← TensorProduct.map_comp, LinearMap.comp_id]
-    have hc : back.comp ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap) =
-        LinearMap.id := by
-      ext m; rfl
-    rw [hc, TensorProduct.map_id]
-    rfl
-  exact hleft.injective
-
-private noncomputable def restrictFinsupp (k ι : Type) [Field k] [DecidableEq ι]
-    (S : Finset ι) : (ι →₀ k) →ₗ[k] (ι →₀ k) where
-  toFun g := Finsupp.filter (· ∈ S) g
-  map_add' g₁ g₂ := by ext i; by_cases h : i ∈ S <;> simp [Finsupp.filter, h]
-  map_smul' c g := by ext i; by_cases h : i ∈ S <;> simp [Finsupp.filter, h]
-
-private lemma tensor_restrict_finset {k V ι : Type} [Field k] [AddCommGroup V] [Module k V]
-    [DecidableEq ι] (z : TensorProduct k V (ι →₀ k)) :
-    ∃ S : Finset ι, ∀ S' : Finset ι, S ⊆ S' →
-      TensorProduct.map LinearMap.id (restrictFinsupp k ι S') z = z := by
-  induction z using TensorProduct.induction_on with
-  | zero => exact ⟨∅, fun S' _ => map_zero _⟩
-  | tmul v g =>
-    refine ⟨g.support, fun S' hS' => ?_⟩
-    simp only [TensorProduct.map_tmul, LinearMap.id_apply]
-    congr 1
-    ext i
-    by_cases hi : i ∈ S'
-    · simp [restrictFinsupp, Finsupp.filter, hi]
-    · have hnot : i ∉ g.support := fun h => hi (hS' h)
-      simp [restrictFinsupp, Finsupp.filter, hi, Finsupp.notMem_support_iff.1 hnot]
-  | add x y ihx ihy =>
-    obtain ⟨Sx, hSx⟩ := ihx
-    obtain ⟨Sy, hSy⟩ := ihy
-    refine ⟨Sx ∪ Sy, fun S' hS' => ?_⟩
-    rw [map_add, hSx S' (Finset.subset_union_left.trans hS'),
-      hSy S' (Finset.subset_union_right.trans hS')]
-
-private abbrev kerSub (k A : Type) [Field k] [CommRing A] [Algebra k A]
-    (x₀ : A →ₐ[k] k) : Submodule k A :=
-  (RingHom.ker x₀.toRingHom).restrictScalars k
-
-private abbrev kerSqSub (k A : Type) [Field k] [CommRing A] [Algebra k A]
-    (x₀ : A →ₐ[k] k) : Submodule k (kerSub k A x₀) :=
-  Submodule.span k { z : kerSub k A x₀ | ∃ x y : kerSub k A x₀, z.1 = x.1 * y.1 }
-
-private def algLiftTo {k A : Type} [Field k] [CommRing A] [Algebra k A]
-    (x₀ : A →ₐ[k] k) {W : Type} [AddCommGroup W] [Module k W]
-    (g : (kerSub k A x₀ ⧸ kerSqSub k A x₀) →ₗ[k] W) :
-    { φ : A →ₐ[k] TrivSqZeroExt k (CMod k W) //
-      (TrivSqZeroExt.fstHom k k (CMod k W)).comp φ = x₀ } :=
-  let mkK (a : A) : kerSub k A x₀ :=
-    ⟨a - algebraMap k A (x₀ a), by change x₀ (a - algebraMap k A (x₀ a)) = 0; simp⟩
-  ⟨{ toFun := fun a =>
-      ((x₀ a, ⟨g (Submodule.Quotient.mk (mkK a))⟩) : TrivSqZeroExt k (CMod k W))
-     map_one' := by
-       apply TrivSqZeroExt.ext
-       · simp
-       · have h1 : mkK 1 = 0 := by ext; simp [mkK]
-         change CMod.mk (g (Submodule.Quotient.mk (mkK 1))) = CMod.mk 0
-         rw [h1, Submodule.Quotient.mk_zero, map_zero]
-     map_mul' := fun a b => by
-       let x := mkK a
-       let y := mkK b
-       let xy : kerSub k A x₀ := ⟨x.1 * y.1, by
-         change x₀ (x.1 * y.1) = 0
-         rw [map_mul]
-         have hx : x₀ x.1 = 0 := x.2
-         rw [hx, zero_mul]⟩
-       have hsplit : mkK (a * b) = x₀ a • y + x₀ b • x + xy := by
-         ext
-         change a * b - algebraMap k A (x₀ (a * b)) = x₀ a • y.1 + x₀ b • x.1 + xy.1
-         simp only [x, y, xy, Algebra.smul_def, map_mul, mkK]
-         ring
-       have hxy : Submodule.Quotient.mk (p := kerSqSub k A x₀) xy = 0 := by
-         rw [Submodule.Quotient.mk_eq_zero]
-         exact Submodule.subset_span ⟨x, y, rfl⟩
-       have hg : g (Submodule.Quotient.mk (mkK (a * b))) =
-           x₀ a • g (Submodule.Quotient.mk y) + x₀ b • g (Submodule.Quotient.mk x) := by
-         rw [hsplit, Submodule.Quotient.mk_add, Submodule.Quotient.mk_add,
-           Submodule.Quotient.mk_smul, Submodule.Quotient.mk_smul, map_add, map_add,
-           map_smul, map_smul, hxy, map_zero, add_zero]
-       apply TrivSqZeroExt.ext
-       · exact map_mul x₀ a b
-       · change CMod.mk (g (Submodule.Quotient.mk (mkK (a * b)))) =
-           x₀ a • CMod.mk (g (Submodule.Quotient.mk (mkK b))) +
-             MulOpposite.op (x₀ b) • CMod.mk (g (Submodule.Quotient.mk (mkK a)))
-         rw [hg, op_smul_eq_smul, CMod.mk_smul, CMod.mk_smul, CMod.mk_add, add_comm]
-     map_zero' := by
-       apply TrivSqZeroExt.ext
-       · exact map_zero x₀
-       · have h0 : mkK 0 = 0 := by ext; simp [mkK]
-         change CMod.mk (g (Submodule.Quotient.mk (mkK 0))) = CMod.mk 0
-         rw [h0, Submodule.Quotient.mk_zero, map_zero]
-     map_add' := fun a b => by
-       have hadd : mkK (a + b) = mkK a + mkK b := by ext; simp [mkK]; ring
-       apply TrivSqZeroExt.ext
-       · exact map_add x₀ a b
-       · change CMod.mk (g (Submodule.Quotient.mk (mkK (a + b)))) =
-           CMod.mk (g (Submodule.Quotient.mk (mkK a))) +
-             CMod.mk (g (Submodule.Quotient.mk (mkK b)))
-         rw [hadd, Submodule.Quotient.mk_add, map_add, CMod.mk_add]
-     commutes' := fun c => by
-       have hc : mkK (algebraMap k A c) = 0 := by ext; simp [mkK]
-       apply TrivSqZeroExt.ext
-       · simp [TrivSqZeroExt.algebraMap_eq_inl]
-       · change CMod.mk (g (Submodule.Quotient.mk (mkK (algebraMap k A c)))) =
-           (algebraMap k (TrivSqZeroExt k (CMod k W)) c).snd
-         rw [hc, Submodule.Quotient.mk_zero, map_zero, TrivSqZeroExt.algebraMap_eq_inl]
-         rfl },
-   by ext a; rfl⟩
-
-private def algLiftInv {k A : Type} [Field k] [CommRing A] [Algebra k A]
-    (x₀ : A →ₐ[k] k) {W : Type} [AddCommGroup W] [Module k W]
-    (φ : { φ : A →ₐ[k] TrivSqZeroExt k (CMod k W) //
-      (TrivSqZeroExt.fstHom k k (CMod k W)).comp φ = x₀ }) :
-    (kerSub k A x₀ ⧸ kerSqSub k A x₀) →ₗ[k] W :=
-  Submodule.liftQ (kerSqSub k A x₀)
-    { toFun := fun x => (φ.1 x.1).snd.val
-      map_add' := fun x y => by simp
-      map_smul' := fun c x => by simp }
-    (fun z hz => by
-      change (φ.1 z.1).snd.val = 0
-      induction hz using Submodule.span_induction with
-      | mem _ h =>
-        obtain ⟨x, y, hxy⟩ := h
-        have hfx : (φ.1 x.1).fst = 0 := by
-          have := AlgHom.congr_fun φ.2 x.1
-          simpa using this.trans x.2
-        have hfy : (φ.1 y.1).fst = 0 := by
-          have := AlgHom.congr_fun φ.2 y.1
-          simpa using this.trans y.2
-        have hmul : φ.1 (x.1 * y.1) = 0 := by
-          rw [map_mul]
-          apply TrivSqZeroExt.ext
-          · simp [hfx, hfy]
-          · simp [hfx, hfy]
-        rw [hxy, hmul]
-        rfl
-      | zero => simp
-      | add _ _ _ _ ih1 ih2 => simp [ih1, ih2]
-      | smul c _ _ ih => simp [ih])
-
-private def algLiftEquiv (k A : Type) [Field k] [CommRing A] [Algebra k A]
-    (x₀ : A →ₐ[k] k) (W : Type) [AddCommGroup W] [Module k W] :
-    ((kerSub k A x₀ ⧸ kerSqSub k A x₀) →ₗ[k] W) ≃
-      { φ : A →ₐ[k] TrivSqZeroExt k (CMod k W) //
-        (TrivSqZeroExt.fstHom k k (CMod k W)).comp φ = x₀ } where
-  toFun := algLiftTo x₀
-  invFun := algLiftInv x₀
-  left_inv g := by
+private lemma DualAlg.primeSpectrum_subsingleton (k W : Type) [Field k] [AddCommGroup W] [Module k W] :
+    Subsingleton (PrimeSpectrum (DualAlg k W)) := by
+  refine ⟨fun P Q => ?_⟩
+  have hker : ∀ R : PrimeSpectrum (DualAlg k W),
+      R.asIdeal = RingHom.ker (DualAlg.aug k W).toRingHom := by
+    intro R
     ext x
-    dsimp [algLiftInv, algLiftTo]
-    have hx0 : x₀ x.1 = 0 := x.2
-    change g (Submodule.Quotient.mk ⟨x.1 - algebraMap k A (x₀ x.1), _⟩) =
-      g (Submodule.Quotient.mk x)
-    refine congrArg g (congrArg Submodule.Quotient.mk ?_)
-    ext
-    simp [hx0]
-  right_inv φ := by
-    apply Subtype.ext
-    apply AlgHom.ext
-    intro a
-    apply TrivSqZeroExt.ext
-    · change x₀ a = (φ.1 a).fst
-      exact (AlgHom.congr_fun φ.2 a).symm
-    · dsimp [algLiftTo, algLiftInv]
-      change CMod.mk ((φ.1 (a - algebraMap k A (x₀ a))).snd.val) = (φ.1 a).snd
-      rw [map_sub, AlgHom.commutes]
-      simp [TrivSqZeroExt.algebraMap_eq_inl]
+    simp only [RingHom.mem_ker]
+    constructor
+    · intro hx
+      by_contra hne
+      have hne' : x.fst ≠ 0 := hne
+      let y : DualAlg k W := ⟨x.fst⁻¹, -(x.fst⁻¹ * x.fst⁻¹) • x.snd⟩
+      have hxy : x * y = 1 := DualAlg.ext (mul_inv_cancel₀ hne') (by
+        change x.fst • (-(x.fst⁻¹ * x.fst⁻¹) • x.snd) + x.fst⁻¹ • x.snd = 0
+        rw [smul_smul, mul_neg, ← mul_assoc, mul_inv_cancel₀ hne', one_mul, neg_smul, neg_add_cancel])
+      have h1 : (1 : DualAlg k W) ∈ R.asIdeal := by
+        rw [← hxy]
+        exact R.asIdeal.mul_mem_right y hx
+      exact R.isPrime.ne_top (Ideal.eq_top_of_isUnit_mem R.asIdeal h1 isUnit_one)
+    · intro hx
+      have hx0 : x.fst = 0 := hx
+      have hsq : x * x = 0 := DualAlg.ext (by change x.fst * x.fst = 0; rw [hx0, mul_zero]) (by
+        change x.fst • x.snd + x.fst • x.snd = 0
+        rw [hx0, zero_smul, add_zero])
+      have hmem : x * x ∈ R.asIdeal := by rw [hsq]; exact R.asIdeal.zero_mem
+      rcases R.isPrime.mem_or_mem hmem with h | h <;> exact h
+  exact PrimeSpectrum.ext (by rw [hker P, hker Q])
 
-private noncomputable def schemeLift (k : Type) [Field k] (X : Scheme.{0})
-    (s : X ⟶ Scheme.Spec.obj (op (CommRingCat.of k)))
-    (U : X.affineOpens)
-    (x₀ : (kSchemeFunctor k X s).obj (CommAlgCat.of k k))
-    (hUx₀ : x₀.1 ⟨⊥, Ideal.isPrime_bot⟩ ∈ U.1)
-    {W : Type} [AddCommGroup W] [Module k W]
-    (f : (kSchemeFunctor k X s).obj (CommAlgCat.of k (TrivSqZeroExt k (CMod k W))))
-    (hf : (kSchemeFunctor k X s).map
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))) f = x₀) :
-    Spec (CommRingCat.of (TrivSqZeroExt k (CMod k W))) ⟶ Spec Γ(X, U.1) :=
-  letI : IsOpenImmersion U.2.fromSpec := IsAffineOpen.isOpenImmersion_fromSpec U.2
-  IsOpenImmersion.lift U.2.fromSpec f.1 (by
-    rw [U.2.range_fromSpec]
-    rintro _ ⟨p, rfl⟩
-    let pt₀ : PrimeSpectrum k := ⟨⊥, Ideal.isPrime_bot⟩
-    let π_W : TrivSqZeroExt k (CMod k W) →ₐ[k] k := TrivSqZeroExt.fstHom k k (CMod k W)
-    let p' : PrimeSpectrum (TrivSqZeroExt k (CMod k W)) :=
-      (Spec.map (CommRingCat.ofHom π_W.toRingHom)) pt₀
-    have hp : (p : PrimeSpectrum (TrivSqZeroExt k (CMod k W))) = p' :=
-      (subsingleton_primeSpectrum_tsze k W).elim _ _
-    change f.1 (p : PrimeSpectrum (TrivSqZeroExt k (CMod k W))) ∈ U.1
-    rw [hp]
-    have hcomp : Spec.map (CommRingCat.ofHom π_W.toRingHom) ≫ f.1 = x₀.1 :=
-      congrArg Subtype.val hf
-    change (Spec.map (CommRingCat.ofHom π_W.toRingHom) ≫ f.1) pt₀ ∈ U.1
-    rw [hcomp]
-    exact hUx₀)
+private noncomputable def extractSnd (k V : Type) [Field k] [AddCommGroup V] [Module k V] :
+    TensorProduct k V (DualAlg k k) →ₗ[k] V :=
+  TensorProduct.lift
+    { toFun := fun v =>
+        { toFun := fun x => x.snd • v
+          map_add' := fun x y => add_smul x.snd y.snd v
+          map_smul' := fun c x => mul_smul c x.snd v }
+      map_add' := fun v₁ v₂ => by
+        apply LinearMap.ext
+        intro x
+        exact smul_add x.snd v₁ v₂
+      map_smul' := fun c v => by
+        apply LinearMap.ext
+        intro x
+        exact smul_comm x.snd c v }
 
-private lemma schemeLift_fac (k : Type) [Field k] (X : Scheme.{0})
-    (s : X ⟶ Scheme.Spec.obj (op (CommRingCat.of k)))
-    (U : X.affineOpens)
-    (x₀ : (kSchemeFunctor k X s).obj (CommAlgCat.of k k))
-    (hUx₀ : x₀.1 ⟨⊥, Ideal.isPrime_bot⟩ ∈ U.1)
-    {W : Type} [AddCommGroup W] [Module k W]
-    (f : (kSchemeFunctor k X s).obj (CommAlgCat.of k (TrivSqZeroExt k (CMod k W))))
-    (hf : (kSchemeFunctor k X s).map
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))) f = x₀) :
-    schemeLift k X s U x₀ hUx₀ f hf ≫ U.2.fromSpec = f.1 := by
-  have : IsOpenImmersion U.2.fromSpec := IsAffineOpen.isOpenImmersion_fromSpec U.2
-  exact IsOpenImmersion.lift_fac _ _ _
-
-private noncomputable def schemeFiberEquiv (k : Type) [Field k] (X : Scheme.{0})
-    (s : X ⟶ Scheme.Spec.obj (op (CommRingCat.of k)))
-    (U : X.affineOpens)
-    (kToA : CommRingCat.of k ⟶ Γ(X, U.1))
-    (hkToA : Spec.map kToA = U.2.fromSpec ≫ s)
-    [Algebra k Γ(X, U.1)]
-    (hAlg : ∀ c : k, algebraMap k Γ(X, U.1) c = kToA c)
-    (x₀ : (kSchemeFunctor k X s).obj (CommAlgCat.of k k))
-    (hUx₀ : x₀.1 ⟨⊥, Ideal.isPrime_bot⟩ ∈ U.1)
-    (x₀_alg : Γ(X, U.1) →ₐ[k] k)
-    (hx₀_alg : Spec.map (CommRingCat.ofHom x₀_alg.toRingHom) ≫ U.2.fromSpec = x₀.1)
-    (W : Type) [AddCommGroup W] [Module k W] :
-    { f : (kSchemeFunctor k X s).obj (CommAlgCat.of k (TrivSqZeroExt k (CMod k W))) //
-      (kSchemeFunctor k X s).map
-        (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))) f = x₀ } ≃
-    { φ : Γ(X, U.1) →ₐ[k] TrivSqZeroExt k (CMod k W) //
-      (TrivSqZeroExt.fstHom k k (CMod k W)).comp φ = x₀_alg } where
-  toFun := fun ⟨f, hf⟩ =>
-    let flift := schemeLift k X s U x₀ hUx₀ f hf
-    let φring : Γ(X, U.1) ⟶ CommRingCat.of (TrivSqZeroExt k (CMod k W)) := Spec.preimage flift
-    have hcomm : kToA ≫ φring = CommRingCat.ofHom (algebraMap k _) := by
-      apply Spec.map_injective
-      rw [Spec.map_comp, Spec.map_preimage, hkToA, ← Category.assoc,
-        schemeLift_fac, f.2]
-      rfl
-    let φ : Γ(X, U.1) →ₐ[k] TrivSqZeroExt k (CMod k W) :=
-      { φring.hom with
-        commutes' := fun c => by
-          rw [hAlg c]
-          exact ConcreteCategory.congr_hom hcomm c }
-    ⟨φ, by
-      ext a
-      have hring : φring ≫ CommRingCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W)).toRingHom =
-          CommRingCat.ofHom x₀_alg.toRingHom := by
-        apply Spec.map_injective
-        rw [Spec.map_comp, Spec.map_preimage]
-        let : IsOpenImmersion U.2.fromSpec := IsAffineOpen.isOpenImmersion_fromSpec U.2
-        rw [← cancel_mono U.2.fromSpec, Category.assoc, schemeLift_fac, hx₀_alg]
-        exact congrArg Subtype.val hf
-      exact ConcreteCategory.congr_hom hring a⟩
-  invFun := fun ⟨φ, hφ⟩ =>
-    let f_mor : Spec (CommRingCat.of (TrivSqZeroExt k (CMod k W))) ⟶ X :=
-      Spec.map (CommRingCat.ofHom φ.toRingHom) ≫ U.2.fromSpec
-    have hf_s : f_mor ≫ s = Scheme.Spec.map (CommRingCat.ofHom (algebraMap k _)).op := by
-      dsimp [f_mor]
-      rw [Category.assoc, ← hkToA, ← Spec.map_comp]
-      have hcomp : kToA ≫ CommRingCat.ofHom φ.toRingHom =
-          CommRingCat.ofHom (algebraMap k (TrivSqZeroExt k (CMod k W))) := by
-        apply CommRingCat.hom_ext
-        apply RingHom.ext
-        intro c
-        change φ (kToA c) = algebraMap k _ c
-        rw [← hAlg c]
-        exact φ.commutes c
-      change Spec.map (kToA ≫ CommRingCat.ofHom φ.toRingHom) = _
-      rw [hcomp]
-    ⟨⟨f_mor, hf_s⟩, by
-      apply Subtype.ext
-      dsimp [f_mor]
-      change Spec.map (CommRingCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W)).toRingHom) ≫
-        (Spec.map (CommRingCat.ofHom φ.toRingHom) ≫ U.2.fromSpec) = x₀.1
-      rw [← Category.assoc, ← Spec.map_comp, ← CommRingCat.ofHom_comp]
-      have hxeq : CommRingCat.ofHom
-          ((TrivSqZeroExt.fstHom k k (CMod k W)).toRingHom.comp φ.toRingHom) =
-          CommRingCat.ofHom x₀_alg.toRingHom := by
-        apply CommRingCat.hom_ext
-        apply RingHom.ext
-        intro a
-        exact AlgHom.congr_fun hφ a
-      rw [hxeq, hx₀_alg]⟩
-  left_inv := fun ⟨f, hf⟩ => by
-    apply Subtype.ext
-    apply Subtype.ext
-    dsimp
-    rw [Spec.map_preimage, schemeLift_fac]
-  right_inv := fun ⟨φ, hφ⟩ => by
-    apply Subtype.ext
-    apply AlgHom.ext
-    intro a
-    let : IsOpenImmersion U.2.fromSpec := IsAffineOpen.isOpenImmersion_fromSpec U.2
-    let f_mor : Spec (CommRingCat.of (TrivSqZeroExt k (CMod k W))) ⟶ X :=
-      Spec.map (CommRingCat.ofHom φ.toRingHom) ≫ U.2.fromSpec
-    have hf_s : f_mor ≫ s = Scheme.Spec.map (CommRingCat.ofHom (algebraMap k _)).op := by
-      dsimp [f_mor]
-      rw [Category.assoc, ← hkToA, ← Spec.map_comp]
-      have hcomp : kToA ≫ CommRingCat.ofHom φ.toRingHom =
-          CommRingCat.ofHom (algebraMap k (TrivSqZeroExt k (CMod k W))) := by
-        apply CommRingCat.hom_ext
-        apply RingHom.ext
-        intro c
-        change φ (kToA c) = algebraMap k _ c
-        rw [← hAlg c]
-        exact φ.commutes c
-      change Spec.map (kToA ≫ CommRingCat.ofHom φ.toRingHom) = _
-      rw [hcomp]
-    let f_obj : (kSchemeFunctor k X s).obj (CommAlgCat.of k (TrivSqZeroExt k (CMod k W))) :=
-      ⟨f_mor, hf_s⟩
-    have hf_x₀ : (kSchemeFunctor k X s).map
-        (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))) f_obj = x₀ := by
-      apply Subtype.ext
-      dsimp [f_obj, f_mor]
-      change Spec.map (CommRingCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W)).toRingHom) ≫
-        (Spec.map (CommRingCat.ofHom φ.toRingHom) ≫ U.2.fromSpec) = x₀.1
-      rw [← Category.assoc, ← Spec.map_comp, ← CommRingCat.ofHom_comp]
-      have hxeq : CommRingCat.ofHom
-          ((TrivSqZeroExt.fstHom k k (CMod k W)).toRingHom.comp φ.toRingHom) =
-          CommRingCat.ofHom x₀_alg.toRingHom := by
-        apply CommRingCat.hom_ext
-        apply RingHom.ext
-        intro b
-        exact AlgHom.congr_fun hφ b
-      rw [hxeq, hx₀_alg]
-    have hspec : schemeLift k X s U x₀ hUx₀ f_obj hf_x₀ =
-        Spec.map (CommRingCat.ofHom φ.toRingHom) := by
-      rw [← cancel_mono U.2.fromSpec, schemeLift_fac]
-    have heq : Spec.preimage (schemeLift k X s U x₀ hUx₀ f_obj hf_x₀) =
-        CommRingCat.ofHom φ.toRingHom := by
-      rw [hspec, Spec.preimage_map]
-    change (Spec.preimage (schemeLift k X s U x₀ hUx₀ f_obj hf_x₀)).hom a = φ a
-    rw [heq]
-    rfl
-
-private noncomputable def fiberEquiv (k V : Type) [Field k] [AddCommGroup V] [Module k V]
-    (X : Scheme.{0}) (s : X ⟶ Scheme.Spec.obj (op (CommRingCat.of k)))
-    (α : kSchemeFunctor k X s ≅ tensorFunctor k V)
-    (U : X.affineOpens)
-    (kToA : CommRingCat.of k ⟶ Γ(X, U.1))
-    (hkToA : Spec.map kToA = U.2.fromSpec ≫ s)
-    [Algebra k Γ(X, U.1)]
-    (hAlg : ∀ c : k, algebraMap k Γ(X, U.1) c = kToA c)
-    (hUx₀ : (α.inv.app (CommAlgCat.of k k) (0 : TensorProduct k V k)).1 ⟨⊥, Ideal.isPrime_bot⟩ ∈ U.1)
-    (x₀_alg : Γ(X, U.1) →ₐ[k] k)
-    (hx₀_alg : Spec.map (CommRingCat.ofHom x₀_alg.toRingHom) ≫ U.2.fromSpec =
-      (α.inv.app (CommAlgCat.of k k) (0 : TensorProduct k V k)).1)
-    (W : Type) [AddCommGroup W] [Module k W] :
-    TensorProduct k V W ≃ ((kerSub k Γ(X, U.1) x₀_alg ⧸ kerSqSub k Γ(X, U.1) x₀_alg) →ₗ[k] W) :=
-  let x₀ := α.inv.app (CommAlgCat.of k k) (0 : TensorProduct k V k)
-  let R_W := CommAlgCat.of k (TrivSqZeroExt k (CMod k W))
-  let π_W : R_W ⟶ CommAlgCat.of k k := CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))
-  let inr_W : W →ₗ[k] TrivSqZeroExt k (CMod k W) :=
-    (TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap
-  let e_ten : TensorProduct k V W ≃
-      { z : (tensorFunctor k V).obj R_W // (tensorFunctor k V).map π_W z = (0 : TensorProduct k V k) } :=
-    { toFun := fun w => ⟨TensorProduct.map LinearMap.id inr_W w, (tensor_tsze_fiber _).2 ⟨w, rfl⟩⟩
-      invFun := fun z => Classical.choose ((tensor_tsze_fiber z.1).1 z.2)
-      left_inv := fun w => tensor_tsze_inj (Classical.choose_spec
-        ((tensor_tsze_fiber (TensorProduct.map LinearMap.id inr_W w)).1
-          ((tensor_tsze_fiber _).2 ⟨w, rfl⟩)))
-      right_inv := fun z => Subtype.ext (Classical.choose_spec ((tensor_tsze_fiber z.1).1 z.2)) }
-  let e_nat : { z : (tensorFunctor k V).obj R_W //
-        (tensorFunctor k V).map π_W z = (0 : TensorProduct k V k) } ≃
-      { f : (kSchemeFunctor k X s).obj R_W // (kSchemeFunctor k X s).map π_W f = x₀ } :=
-    { toFun := fun z => ⟨α.inv.app R_W z.1, by
-        have hnat := (ConcreteCategory.hom_ext_iff.1 (α.inv.naturality π_W)) z.1
-        dsimp at hnat
-        rw [← hnat, z.2]⟩
-      invFun := fun f => ⟨α.hom.app R_W f.1, by
-        have hnat := (ConcreteCategory.hom_ext_iff.1 (α.hom.naturality π_W)) f.1
-        dsimp at hnat
-        rw [← hnat, f.2]
-        change (α.inv.app (CommAlgCat.of k k) ≫ α.hom.app (CommAlgCat.of k k))
-          (0 : TensorProduct k V k) = (0 : TensorProduct k V k)
-        rw [α.inv_hom_id_app]
-        rfl⟩
-      left_inv := fun z => by
-        ext1
-        change (α.inv.app R_W ≫ α.hom.app R_W) z.1 = z.1
-        rw [α.inv_hom_id_app]; rfl
-      right_inv := fun f => by
-        ext1
-        change (α.hom.app R_W ≫ α.inv.app R_W) f.1 = f.1
-        rw [α.hom_inv_id_app]; rfl }
-  e_ten.trans (e_nat.trans ((schemeFiberEquiv k X s U kToA hkToA hAlg x₀ hUx₀ x₀_alg hx₀_alg W).trans
-    (algLiftEquiv k Γ(X, U.1) x₀_alg W).symm))
-
-private lemma fiberEquiv_nat (k V : Type) [Field k] [AddCommGroup V] [Module k V]
-    (X : Scheme.{0}) (s : X ⟶ Scheme.Spec.obj (op (CommRingCat.of k)))
-    (α : kSchemeFunctor k X s ≅ tensorFunctor k V)
-    (U : X.affineOpens)
-    (kToA : CommRingCat.of k ⟶ Γ(X, U.1))
-    (hkToA : Spec.map kToA = U.2.fromSpec ≫ s)
-    [Algebra k Γ(X, U.1)]
-    (hAlg : ∀ c : k, algebraMap k Γ(X, U.1) c = kToA c)
-    (hUx₀ : (α.inv.app (CommAlgCat.of k k) (0 : TensorProduct k V k)).1 ⟨⊥, Ideal.isPrime_bot⟩ ∈ U.1)
-    (x₀_alg : Γ(X, U.1) →ₐ[k] k)
-    (hx₀_alg : Spec.map (CommRingCat.ofHom x₀_alg.toRingHom) ≫ U.2.fromSpec =
-      (α.inv.app (CommAlgCat.of k k) (0 : TensorProduct k V k)).1)
-    {W W' : Type} [AddCommGroup W] [Module k W] [AddCommGroup W'] [Module k W']
-    (f : W →ₗ[k] W') (w : TensorProduct k V W) :
-    fiberEquiv k V X s α U kToA hkToA hAlg hUx₀ x₀_alg hx₀_alg W'
-      (TensorProduct.map LinearMap.id f w) =
-    f ∘ₗ fiberEquiv k V X s α U kToA hkToA hAlg hUx₀ x₀_alg hx₀_alg W w := by
-  let x₀ := α.inv.app (CommAlgCat.of k k) (0 : TensorProduct k V k)
-  let ψ : CommAlgCat.of k (TrivSqZeroExt k (CMod k W)) ⟶
-      CommAlgCat.of k (TrivSqZeroExt k (CMod k W')) :=
-    CommAlgCat.ofHom (TrivSqZeroExt.map (CMod.map f))
-  let z : (tensorFunctor k V).obj (CommAlgCat.of k (TrivSqZeroExt k (CMod k W))) :=
-    TensorProduct.map (LinearMap.id : V →ₗ[k] V)
-      ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap) w
-  have hz' : TensorProduct.map (LinearMap.id : V →ₗ[k] V)
-      ((TrivSqZeroExt.inrHom k (CMod k W')).comp (CMod.equiv k W').toLinearMap)
-        (TensorProduct.map LinearMap.id f w) = (tensorFunctor k V).map ψ z := by
-    dsimp [z, ψ]
-    change (TensorProduct.map LinearMap.id
-        ((TrivSqZeroExt.inrHom k (CMod k W')).comp (CMod.equiv k W').toLinearMap) ∘ₗ
-        TensorProduct.map LinearMap.id f) w =
-      (TensorProduct.map LinearMap.id (TrivSqZeroExt.map (CMod.map f)).toLinearMap ∘ₗ
-        TensorProduct.map LinearMap.id
-          ((TrivSqZeroExt.inrHom k (CMod k W)).comp (CMod.equiv k W).toLinearMap)) w
-    rw [← TensorProduct.map_comp, ← TensorProduct.map_comp]
-    congr 2
-    ext m
-    · simp [CMod.equiv]
-    · simp [CMod.equiv, CMod.map]; rfl
-  have hinv_nat := (ConcreteCategory.hom_ext_iff.1 (α.inv.naturality ψ)) z
-  dsimp at hinv_nat
-  let f_W := α.inv.app (CommAlgCat.of k (TrivSqZeroExt k (CMod k W))) z
-  let f_W' := α.inv.app (CommAlgCat.of k (TrivSqZeroExt k (CMod k W')))
-    ((tensorFunctor k V).map ψ z)
-  have hf_eq : f_W'.1 = Spec.map (CommRingCat.ofHom ψ.hom.toRingHom) ≫ f_W.1 := by
-    have h1 : f_W' = (kSchemeFunctor k X s).map ψ f_W := by
-      dsimp [f_W', f_W]
-      exact hinv_nat
-    exact congrArg Subtype.val h1
-  have hf_W : (kSchemeFunctor k X s).map
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))) f_W = x₀ := by
-    have hnat := (ConcreteCategory.hom_ext_iff.1 (α.inv.naturality
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))))) z
-    dsimp at hnat
-    have hzero : (tensorFunctor k V).map
-        (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W))) z =
-        (0 : TensorProduct k V k) :=
-      (tensor_tsze_fiber z).2 ⟨w, rfl⟩
-    change (kSchemeFunctor k X s).map _ (α.inv.app _ z) = _
-    rw [← hnat, hzero]
-  have hf_W' : (kSchemeFunctor k X s).map
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W'))) f_W' = x₀ := by
-    have hnat := (ConcreteCategory.hom_ext_iff.1 (α.inv.naturality
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W'))))) ((tensorFunctor k V).map ψ z)
-    dsimp at hnat
-    have hzero : (tensorFunctor k V).map
-        (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W')))
-        ((tensorFunctor k V).map ψ z) = (0 : TensorProduct k V k) := by
-      rw [← hz']
-      exact (tensor_tsze_fiber _).2 ⟨TensorProduct.map LinearMap.id f w, rfl⟩
-    change (kSchemeFunctor k X s).map _ (α.inv.app _ ((tensorFunctor k V).map ψ z)) = _
-    rw [← hnat, hzero]
-  have hlift_eq : schemeLift k X s U x₀ hUx₀ f_W' hf_W' =
-      Spec.map (CommRingCat.ofHom ψ.hom.toRingHom) ≫ schemeLift k X s U x₀ hUx₀ f_W hf_W := by
-    let : IsOpenImmersion U.2.fromSpec := IsAffineOpen.isOpenImmersion_fromSpec U.2
-    rw [← cancel_mono U.2.fromSpec, schemeLift_fac, Category.assoc, schemeLift_fac, hf_eq]
-  have hpre : Spec.preimage (schemeLift k X s U x₀ hUx₀ f_W' hf_W') =
-      Spec.preimage (schemeLift k X s U x₀ hUx₀ f_W hf_W) ≫
-        CommRingCat.ofHom ψ.hom.toRingHom := by
-    rw [hlift_eq, Spec.preimage_comp, Spec.preimage_map]
-  ext m
-  dsimp [fiberEquiv, algLiftEquiv, algLiftInv, schemeFiberEquiv]
-  let w' := TensorProduct.map (LinearMap.id : V →ₗ[k] V) f w
-  let z' : (tensorFunctor k V).obj (CommAlgCat.of k (TrivSqZeroExt k (CMod k W'))) :=
-    TensorProduct.map (LinearMap.id : V →ₗ[k] V)
-      ((TrivSqZeroExt.inrHom k (CMod k W')).comp (CMod.equiv k W').toLinearMap) w'
-  let f_alt := α.inv.app (CommAlgCat.of k (TrivSqZeroExt k (CMod k W'))) z'
-  have hf_alt : (kSchemeFunctor k X s).map
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W'))) f_alt = x₀ := by
-    have hnat := (ConcreteCategory.hom_ext_iff.1 (α.inv.naturality
-      (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W'))))) z'
-    dsimp at hnat
-    have hzero : (tensorFunctor k V).map
-        (CommAlgCat.ofHom (TrivSqZeroExt.fstHom k k (CMod k W'))) z' =
-        (0 : TensorProduct k V k) :=
-      (tensor_tsze_fiber z').2 ⟨w', rfl⟩
-    change (kSchemeFunctor k X s).map _ (α.inv.app _ z') = _
-    rw [← hnat, hzero]
-  have hL : schemeLift k X s U x₀ hUx₀ f_alt hf_alt =
-      schemeLift k X s U x₀ hUx₀ f_W' hf_W' := by
-    let : IsOpenImmersion U.2.fromSpec := IsAffineOpen.isOpenImmersion_fromSpec U.2
-    rw [← cancel_mono U.2.fromSpec, schemeLift_fac, schemeLift_fac]
-    dsimp [f_alt, f_W', z']
-    rw [hz']
-  change ((Spec.preimage (schemeLift k X s U x₀ hUx₀ f_alt hf_alt)) m.1).snd.val =
-    f ((Spec.preimage (schemeLift k X s U x₀ hUx₀ f_W hf_W) m.1).snd.val)
-  rw [hL]
-  have hm := ConcreteCategory.congr_hom hpre m.1
-  change ((Spec.preimage (schemeLift k X s U x₀ hUx₀ f_W' hf_W')) m.1).snd.val =
-    f ((Spec.preimage (schemeLift k X s U x₀ hUx₀ f_W hf_W) m.1).snd.val)
-  rw [hm]
-  simp [ψ, CMod.map]
-  rfl
-
-theorem not_representable (k V : Type) [Field k] [AddCommGroup V] [Module k V]
-    (hV : ¬ Module.Finite k V) :
-    ¬ ∃ (X : Scheme.{0}) (s : X ⟶ Scheme.Spec.obj (op (CommRingCat.of k))),
-      Nonempty (kSchemeFunctor k X s ≅ tensorFunctor k V) := by
+private lemma exists_extract_finite_span {k V : Type} [Field k] [AddCommGroup V] [Module k V]
+    (z : TensorProduct k V (DualAlg k (ℕ → k))) :
+    ∃ S : Finset V, ∀ m : ℕ,
+      extractSnd k V (TensorProduct.map LinearMap.id (DualAlg.proj k m).toLinearMap z) ∈
+        Submodule.span k (S : Set V) := by
   classical
-  rintro ⟨X, s, ⟨α⟩⟩
-  let x₀ := α.inv.app (CommAlgCat.of k k) (0 : TensorProduct k V k)
-  let pt₀ : PrimeSpectrum k := ⟨⊥, Ideal.isPrime_bot⟩
-  obtain ⟨U_open, hU_mem, hx₀_U, _⟩ :=
-    X.isBasis_affineOpens.exists_subset_of_mem_open (show x₀.1 pt₀ ∈ (⊤ : X.Opens) from trivial)
-      (⊤ : X.Opens).isOpen
-  obtain ⟨U_op, hU_eq⟩ := hU_mem
-  let U : X.affineOpens := ⟨U_op, hU_eq.1⟩
-  have hUx₀ : x₀.1 pt₀ ∈ U.1 := by
-    change x₀.1 pt₀ ∈ (U_op : Set X)
-    rw [hU_eq.2]
-    exact hx₀_U
-  let kToA : CommRingCat.of k ⟶ Γ(X, U.1) := Spec.preimage (U.2.fromSpec ≫ s)
-  have hkToA : Spec.map kToA = U.2.fromSpec ≫ s := Spec.map_preimage _
-  let : Algebra k Γ(X, U.1) := kToA.hom.toAlgebra
-  have hAlg : ∀ c : k, algebraMap k Γ(X, U.1) c = kToA c := fun _ => rfl
-  have hx₀_range : Set.range x₀.1 ⊆ Set.range U.2.fromSpec := by
-    rw [U.2.range_fromSpec]
-    rintro _ ⟨p, rfl⟩
-    have hp : (p : PrimeSpectrum k) = pt₀ := (subsingleton_primeSpectrum_field k).elim _ _
-    change x₀.1 (p : PrimeSpectrum k) ∈ U.1
-    rw [hp]
-    exact hUx₀
-  let : IsOpenImmersion U.2.fromSpec := IsAffineOpen.isOpenImmersion_fromSpec U.2
-  let x₀_lift : Spec (CommRingCat.of k) ⟶ Spec Γ(X, U.1) :=
-    IsOpenImmersion.lift U.2.fromSpec x₀.1 hx₀_range
-  let x₀_ring : Γ(X, U.1) ⟶ CommRingCat.of k := Spec.preimage x₀_lift
-  have hx₀_comm : kToA ≫ x₀_ring = 𝟙 (CommRingCat.of k) := by
-    apply Spec.map_injective
-    rw [Spec.map_comp, Spec.map_preimage, hkToA, ← Category.assoc,
-      IsOpenImmersion.lift_fac, x₀.2]
-    rfl
-  let x₀_alg : Γ(X, U.1) →ₐ[k] k :=
-    { x₀_ring.hom with
-      commutes' := fun c => by
-        rw [hAlg c]
-        exact ConcreteCategory.congr_hom hx₀_comm c }
-  have hx₀_alg : Spec.map (CommRingCat.ofHom x₀_alg.toRingHom) ≫ U.2.fromSpec = x₀.1 := by
-    have hr : CommRingCat.ofHom x₀_alg.toRingHom = x₀_ring := by
-      apply CommRingCat.hom_ext
-      rfl
-    rw [hr]
-    dsimp [x₀_ring]
-    rw [Spec.map_preimage]
-    exact IsOpenImmersion.lift_fac _ _ _
-  let M := kerSub k Γ(X, U.1) x₀_alg ⧸ kerSqSub k Γ(X, U.1) x₀_alg
-  let Φ := fiberEquiv k V X s α U kToA hkToA hAlg hUx₀ x₀_alg hx₀_alg
-  have hΦ_nat := fun {W W' : Type} [AddCommGroup W] [Module k W] [AddCommGroup W'] [Module k W']
-      (f : W →ₗ[k] W') (w : TensorProduct k V W) =>
-    fiberEquiv_nat k V X s α U kToA hkToA hAlg hUx₀ x₀_alg hx₀_alg f w
-  by_cases hM : Module.Finite k M
-  · let Φk : TensorProduct k V k ≃ₗ[k] (M →ₗ[k] k) :=
-      { toFun := Φ k
-        invFun := (Φ k).symm
-        left_inv := (Φ k).left_inv
-        right_inv := (Φ k).right_inv
-        map_add' := fun w₁ w₂ => by
-          let inl : k →ₗ[k] k × k := LinearMap.inl k k k
-          let inr : k →ₗ[k] k × k := LinearMap.inr k k k
-          let addL : k × k →ₗ[k] k := LinearMap.fst k k k + LinearMap.snd k k k
-          let u := TensorProduct.map LinearMap.id inl w₁ + TensorProduct.map LinearMap.id inr w₂
-          have hfst : TensorProduct.map LinearMap.id (LinearMap.fst k k k) u = w₁ := by
-            simp only [u, map_add]
-            have h1 : (LinearMap.fst k k k).comp inl = LinearMap.id := by ext; simp [inl]
-            have h2 : (LinearMap.fst k k k).comp inr = 0 := by ext; simp [inr]
-            rw [← LinearMap.comp_apply, ← TensorProduct.map_comp,
-              ← LinearMap.comp_apply, ← TensorProduct.map_comp,
-              LinearMap.comp_id, h1, h2, TensorProduct.map_zero_right, LinearMap.zero_apply,
-              add_zero, TensorProduct.map_id]
-            rfl
-          have hsnd : TensorProduct.map LinearMap.id (LinearMap.snd k k k) u = w₂ := by
-            simp only [u, map_add]
-            have h1 : (LinearMap.snd k k k).comp inl = 0 := by ext; simp [inl]
-            have h2 : (LinearMap.snd k k k).comp inr = LinearMap.id := by ext; simp [inr]
-            rw [← LinearMap.comp_apply, ← TensorProduct.map_comp,
-              ← LinearMap.comp_apply, ← TensorProduct.map_comp,
-              LinearMap.comp_id, h1, h2, TensorProduct.map_zero_right, LinearMap.zero_apply,
-              zero_add, TensorProduct.map_id]
-            rfl
-          have hadd : TensorProduct.map LinearMap.id addL u = w₁ + w₂ := by
-            dsimp [addL]
-            rw [TensorProduct.map_add_right, LinearMap.add_apply, hfst, hsnd]
-          have hprod : Φ (k × k) u = LinearMap.prod (Φ k w₁) (Φ k w₂) := by
-            apply LinearMap.ext
-            intro m
-            apply Prod.ext
-            · have := hΦ_nat (LinearMap.fst k k k) u
-              rw [hfst] at this
-              exact LinearMap.congr_fun this.symm m
-            · have := hΦ_nat (LinearMap.snd k k k) u
-              rw [hsnd] at this
-              exact LinearMap.congr_fun this.symm m
-          have := hΦ_nat addL u
-          rw [hadd, hprod] at this
-          rw [this]
-          ext m
-          rfl
-        map_smul' := fun c w => by
-          have hsm : TensorProduct.map (LinearMap.id : V →ₗ[k] V) (c • LinearMap.id : k →ₗ[k] k) w = c • w := by
-            rw [TensorProduct.map_smul_right, LinearMap.smul_apply, TensorProduct.map_id, LinearMap.id_apply]
-          have := hΦ_nat (c • LinearMap.id : k →ₗ[k] k) w
-          rw [hsm] at this
-          rw [this]
-          ext m
-          rfl }
-    have : Module.Finite k (M →ₗ[k] k) := inferInstance
-    exact hV (Module.Finite.equiv (Φk.symm.trans (TensorProduct.rid k V)))
-  · let b := Module.Basis.ofVectorSpace k M
-    let ι := Module.Basis.ofVectorSpaceIndex k M
-    have hinf : Infinite ι := by
-      by_contra hfin
-      rw [not_infinite_iff_finite] at hfin
-      exact hM (Module.Finite.of_basis b)
-    let W := ι →₀ k
-    let z := (Φ W).symm b.repr
-    obtain ⟨S, hS⟩ := tensor_restrict_finset z
-    have hres := hΦ_nat (restrictFinsupp k ι S) z
-    rw [hS S (Finset.Subset.refl _)] at hres
-    have hz_eq : Φ W z = b.repr := (Φ W).apply_symm_apply b.repr
-    rw [hz_eq] at hres
-    obtain ⟨i₀, hi₀⟩ := Infinite.exists_notMem_finset S
-    have hcon := LinearMap.congr_fun hres (b i₀)
-    have heval := Finsupp.ext_iff.1 hcon i₀
-    dsimp [restrictFinsupp] at heval
-    change (b.repr (b i₀)) i₀ = (Finsupp.filter (fun i => i ∈ S) (b.repr (b i₀))) i₀ at heval
-    rw [b.repr_self, Finsupp.filter_apply, if_neg hi₀, Finsupp.single_eq_same] at heval
-    exact one_ne_zero heval
+  induction z using TensorProduct.induction_on with
+  | zero =>
+    exact ⟨∅, fun m => by simp⟩
+  | tmul v x =>
+    refine ⟨{v}, fun m => ?_⟩
+    have hval : extractSnd k V
+        (TensorProduct.map LinearMap.id (DualAlg.proj k m).toLinearMap (v ⊗ₜ[k] x)) =
+        (x.snd m) • v := by
+      simp [extractSnd, DualAlg.proj]
+    rw [hval]
+    exact Submodule.smul_mem _ _ (Submodule.subset_span (by simp))
+  | add z₁ z₂ ih₁ ih₂ =>
+    rcases ih₁ with ⟨S₁, hS₁⟩
+    rcases ih₂ with ⟨S₂, hS₂⟩
+    refine ⟨S₁ ∪ S₂, fun m => ?_⟩
+    rw [map_add, map_add]
+    refine Submodule.add_mem _ ?_ ?_
+    · exact Submodule.span_mono (by simp) (hS₁ m)
+    · exact Submodule.span_mono (by simp) (hS₂ m)
 
-end ProofHelpers
+private lemma not_exists_surj_to_seq_of_not_finite {k V : Type} [Field k] [AddCommGroup V]
+    [Module k V] (hinf : ¬ Module.Finite k V) :
+    ¬ (∀ y : ℕ → TensorProduct k V (DualAlg k k),
+      (∀ m, TensorProduct.map LinearMap.id (DualAlg.aug k k).toLinearMap (y m) = 0) →
+      ∃ z : TensorProduct k V (DualAlg k (ℕ → k)),
+        ∀ m, TensorProduct.map LinearMap.id (DualAlg.proj k m).toLinearMap z = y m) := by
+  intro hsurj
+  let B := Module.Basis.ofVectorSpace k V
+  have hinf_idx : Infinite (Module.Basis.ofVectorSpaceIndex k V) := by
+    by_contra hfin
+    rw [not_infinite_iff_finite] at hfin
+    exact hinf (Module.Finite.of_basis B)
+  let emb := Infinite.natEmbedding (Module.Basis.ofVectorSpaceIndex k V)
+  let v : ℕ → V := fun m => B (emb m)
+  have hv_li : LinearIndependent k v := B.linearIndependent.comp emb emb.injective
+  let y : ℕ → TensorProduct k V (DualAlg k k) := fun m => v m ⊗ₜ[k] (⟨0, 1⟩ : DualAlg k k)
+  have hy_aug : ∀ m, TensorProduct.map LinearMap.id (DualAlg.aug k k).toLinearMap (y m) = 0 := by
+    intro m
+    change v m ⊗ₜ[k] (0 : k) = 0
+    exact TensorProduct.tmul_zero k (v m)
+  obtain ⟨z, hz⟩ := hsurj y hy_aug
+  obtain ⟨S, hS⟩ := exists_extract_finite_span z
+  have hv_in : ∀ m : ℕ, v m ∈ Submodule.span k (S : Set V) := by
+    intro m
+    have hm := hS m
+    rw [hz m] at hm
+    have heq : extractSnd k V (y m) = v m := by
+      simp [extractSnd, y]
+    rwa [heq] at hm
+  let W := Submodule.span k (S : Set V)
+  have hW_fin : Module.Finite k W := Module.Finite.span_of_finite k (Finset.finite_toSet S)
+  let N := S.card + 1
+  let u : Fin N → W := fun i => ⟨v i.val, hv_in i.val⟩
+  have hu_li : LinearIndependent k u := by
+    have hcomp : (W.subtype ∘ u) = (v ∘ Fin.val) := rfl
+    have hli_v : LinearIndependent k (v ∘ Fin.val : Fin N → V) :=
+      hv_li.comp Fin.val Fin.val_injective
+    rw [← hcomp] at hli_v
+    exact LinearIndependent.of_comp W.subtype hli_v
+  have hcard_le : N ≤ Module.finrank k W := by
+    simpa [Fintype.card_fin] using hu_li.fintype_card_le_finrank
+  have hfin_le : Module.finrank k W ≤ S.card := by
+    simpa using finrank_span_le_card (R := k) (s := (S : Set V))
+  omega
+
+private lemma primeSpectrum_field_subsingleton (k : Type) [Field k] :
+    Subsingleton (PrimeSpectrum k) := by
+  refine ⟨fun P Q => ?_⟩
+  have hbot : ∀ R : PrimeSpectrum k, R.asIdeal = ⊥ := by
+    intro R
+    ext x
+    simp only [Ideal.mem_bot]
+    constructor
+    · intro hx
+      by_contra hne
+      exact R.isPrime.ne_top (Ideal.eq_top_of_isUnit_mem R.asIdeal hx (isUnit_iff_ne_zero.mpr hne))
+    · rintro rfl
+      exact R.asIdeal.zero_mem
+  exact PrimeSpectrum.ext (by rw [hbot P, hbot Q])
+
+private def DualAlg.glueHom {k A : Type} [Field k] [CommRing A]
+    (φ₀ : A →+* k) (φM : ℕ → A →+* DualAlg k k)
+    (haug : ∀ m, (DualAlg.aug k k).toRingHom.comp (φM m) = φ₀) :
+    A →+* DualAlg k (ℕ → k) where
+  toFun a := ⟨φ₀ a, fun m => (φM m a).snd⟩
+  map_one' := DualAlg.ext (map_one φ₀) (by ext m; exact congrArg DualAlg.snd (map_one (φM m)))
+  map_zero' := DualAlg.ext (map_zero φ₀) (by ext m; exact congrArg DualAlg.snd (map_zero (φM m)))
+  map_add' a b := DualAlg.ext (map_add φ₀ a b) (by
+    ext m; exact congrArg DualAlg.snd (map_add (φM m) a b))
+  map_mul' a b := DualAlg.ext (map_mul φ₀ a b) (by
+    ext m
+    have ha : (φM m a).fst = φ₀ a := RingHom.congr_fun (haug m) a
+    have hb : (φM m b).fst = φ₀ b := RingHom.congr_fun (haug m) b
+    have hmul := congrArg DualAlg.snd (map_mul (φM m) a b)
+    change (φM m (a * b)).snd = φ₀ a * (φM m b).snd + φ₀ b * (φM m a).snd
+    rw [hmul, ← ha, ← hb]
+    rfl)
+
+private lemma DualAlg.glueHom_comp_eq_algebraMap {k A : Type} [Field k] [CommRing A]
+    (φ₀ : A →+* k) (φM : ℕ → A →+* DualAlg k k)
+    (haug : ∀ m, (DualAlg.aug k k).toRingHom.comp (φM m) = φ₀)
+    (α : k →+* A) (hφ₀ : φ₀.comp α = RingHom.id k)
+    (hφM : ∀ m, (φM m).comp α = algebraMap k (DualAlg k k)) :
+    (DualAlg.glueHom φ₀ φM haug).comp α = algebraMap k (DualAlg k (ℕ → k)) := by
+  ext c
+  apply DualAlg.ext
+  · change (φ₀.comp α) c = c
+    rw [hφ₀]
+    rfl
+  · ext m
+    exact congrArg DualAlg.snd (RingHom.congr_fun (hφM m) c)
+
+private lemma DualAlg.proj_comp_glueHom {k A : Type} [Field k] [CommRing A]
+    (φ₀ : A →+* k) (φM : ℕ → A →+* DualAlg k k)
+    (haug : ∀ m, (DualAlg.aug k k).toRingHom.comp (φM m) = φ₀) (m : ℕ) :
+    (DualAlg.proj k m).toRingHom.comp (DualAlg.glueHom φ₀ φM haug) = φM m := by
+  ext a
+  apply DualAlg.ext
+  · exact (RingHom.congr_fun (haug m) a).symm
+  · rfl
 
 end OMA.P_mo_266535
 
-theorem OMA.solution : type_of% @OMA.S_mo_266535.main :=
-  OMA.P_mo_266535.not_representable
+open CategoryTheory Opposite AlgebraicGeometry TensorProduct OMA.S_mo_266535 OMA.P_mo_266535 in
+theorem OMA.solution : type_of% @OMA.S_mo_266535.main := by
+  intro k V _ _ _ hinf
+  rintro ⟨X, s, ⟨iso⟩⟩
+  let R₀ : CommAlgCat.{0} k := CommAlgCat.of k k
+  let R₁ : CommAlgCat.{0} k := CommAlgCat.of k (DualAlg k k)
+  let Rinf : CommAlgCat.{0} k := CommAlgCat.of k (DualAlg k (ℕ → k))
+  let aug1 : R₁ ⟶ R₀ := CommAlgCat.ofHom (DualAlg.aug k k)
+  let projM : ℕ → (Rinf ⟶ R₁) := fun m => CommAlgCat.ofHom (DualAlg.proj k m)
+  let f₀ : (kSchemeFunctor k X s).obj R₀ := (iso.inv.app R₀) (0 : TensorProduct k V k)
+  let p₀ : PrimeSpectrum k := ⟨⊥, Ideal.isPrime_bot⟩
+  let x₀ : X := f₀.1 p₀
+  obtain ⟨U, A, ⟨e⟩⟩ := X.local_affine x₀
+  let j_iso : Scheme.Spec.obj (op A) ⟶ X.restrict U.1.isOpenEmbedding := ⟨e.inv⟩
+  have : IsIso j_iso :=
+    ⟨⟨⟨e.hom⟩, by apply Scheme.Hom.ext'; exact e.inv_hom_id,
+      by apply Scheme.Hom.ext'; exact e.hom_inv_id⟩⟩
+  have : IsOpenImmersion j_iso := IsOpenImmersion.of_isIso j_iso
+  let j : Scheme.Spec.obj (op A) ⟶ X := j_iso ≫ X.ofRestrict U.1.isOpenEmbedding
+  have : IsOpenImmersion j := IsOpenImmersion.comp j_iso (X.ofRestrict U.1.isOpenEmbedding)
+  have hx₀_range : x₀ ∈ Set.range j := by
+    refine ⟨e.hom.base ⟨x₀, U.2⟩, ?_⟩
+    change (X.ofRestrict U.1.isOpenEmbedding) (j_iso (e.hom.base ⟨x₀, U.2⟩)) = x₀
+    have h1 : j_iso (e.hom.base ⟨x₀, U.2⟩) = ⟨x₀, U.2⟩ := by
+      change (e.hom ≫ e.inv).base ⟨x₀, U.2⟩ = ⟨x₀, U.2⟩
+      simp
+      rfl
+    rw [h1]
+    rfl
+  have hf₀_range : Set.range f₀.1 ⊆ Set.range j := by
+    rintro _ ⟨p, rfl⟩
+    have hp : p = p₀ := (primeSpectrum_field_subsingleton k).elim p p₀
+    rw [hp]
+    exact hx₀_range
+  let g₀ : Scheme.Spec.obj (op (CommRingCat.of k)) ⟶ Scheme.Spec.obj (op A) :=
+    IsOpenImmersion.lift j f₀.1 hf₀_range
+  let φ₀ : A →+* k := (Spec.preimage g₀).hom
+  have hg₀_eq : Scheme.Spec.map (CommRingCat.ofHom φ₀).op ≫ j = f₀.1 := by
+    have hpre : Scheme.Spec.map (CommRingCat.ofHom φ₀).op = g₀ := by
+      exact Spec.map_preimage g₀
+    rw [hpre]
+    exact IsOpenImmersion.lift_fac j f₀.1 hf₀_range
+  let α : k →+* A := (Spec.preimage (j ≫ s)).hom
+  have hjs_eq : j ≫ s = Scheme.Spec.map (CommRingCat.ofHom α).op := by
+    exact (Spec.map_preimage (j ≫ s)).symm
+  have hφ₀_α : φ₀.comp α = RingHom.id k := by
+    have h1 : Scheme.Spec.map (CommRingCat.ofHom (φ₀.comp α)).op =
+        Scheme.Spec.map (CommRingCat.ofHom (RingHom.id k)).op := by
+      calc Scheme.Spec.map (CommRingCat.ofHom (φ₀.comp α)).op
+          = Scheme.Spec.map (CommRingCat.ofHom φ₀).op ≫ Scheme.Spec.map (CommRingCat.ofHom α).op := by
+            rw [← Scheme.Spec.map_comp, ← op_comp, ← CommRingCat.ofHom_comp]
+        _ = Scheme.Spec.map (CommRingCat.ofHom φ₀).op ≫ (j ≫ s) := by rw [← hjs_eq]
+        _ = (Scheme.Spec.map (CommRingCat.ofHom φ₀).op ≫ j) ≫ s := by simp only [Category.assoc]
+        _ = f₀.1 ≫ s := by rw [hg₀_eq]
+        _ = Scheme.Spec.map (CommRingCat.ofHom (algebraMap k k)).op := f₀.2
+        _ = Scheme.Spec.map (CommRingCat.ofHom (RingHom.id k)).op := rfl
+    have h2 : (CommRingCat.ofHom (φ₀.comp α)).op = (CommRingCat.ofHom (RingHom.id k)).op :=
+      Scheme.Spec.map_injective h1
+    exact congrArg CommRingCat.Hom.hom (op_injective h2)
+  refine not_exists_surj_to_seq_of_not_finite hinf fun y hy_aug => ?_
+  let fM : ℕ → (kSchemeFunctor k X s).obj R₁ := fun m => (iso.inv.app R₁) (y m)
+  have hfM_aug : ∀ m, (kSchemeFunctor k X s).map aug1 (fM m) = f₀ := by
+    intro m
+    have hnat := congrArg (fun f => f (y m)) (iso.inv.naturality aug1)
+    change ((kSchemeFunctor k X s).map aug1) ((iso.inv.app R₁) (y m)) = (iso.inv.app R₀) (0 : TensorProduct k V k)
+    have hnat' : (iso.inv.app R₀) (((tensorFunctor k V).map aug1) (y m)) =
+        ((kSchemeFunctor k X s).map aug1) ((iso.inv.app R₁) (y m)) := hnat
+    rw [← hnat']
+    congr 1
+    exact hy_aug m
+  have hliftM : ∀ m, ∃ φ : A →+* DualAlg k k,
+      Scheme.Spec.map (CommRingCat.ofHom φ).op ≫ j = (fM m).1 ∧
+      (DualAlg.aug k k).toRingHom.comp φ = φ₀ ∧
+      φ.comp α = algebraMap k (DualAlg k k) := by
+    intro m
+    have hrange : Set.range (fM m).1 ⊆ Set.range j := by
+      rintro _ ⟨p, rfl⟩
+      let q : PrimeSpectrum (DualAlg k k) :=
+        (Scheme.Spec.map (CommRingCat.ofHom (DualAlg.aug k k).toRingHom).op) p₀
+      have hpq : p = q := (DualAlg.primeSpectrum_subsingleton k k).elim p q
+      rw [hpq]
+      have hcomp : Scheme.Spec.map (CommRingCat.ofHom (DualAlg.aug k k).toRingHom).op ≫ (fM m).1 = f₀.1 :=
+        congrArg Subtype.val (hfM_aug m)
+      have heval : (fM m).1 q = f₀.1 p₀ := by
+        change (Scheme.Spec.map (CommRingCat.ofHom (DualAlg.aug k k).toRingHom).op ≫ (fM m).1) p₀ = f₀.1 p₀
+        rw [hcomp]
+      rw [heval]
+      exact hx₀_range
+    let gm : Scheme.Spec.obj (op (CommRingCat.of (DualAlg k k))) ⟶ Scheme.Spec.obj (op A) :=
+      IsOpenImmersion.lift j (fM m).1 hrange
+    let φ : A →+* DualAlg k k := (Spec.preimage gm).hom
+    have hgm_eq : Scheme.Spec.map (CommRingCat.ofHom φ).op ≫ j = (fM m).1 := by
+      have hpre : Scheme.Spec.map (CommRingCat.ofHom φ).op = gm := by
+        exact Spec.map_preimage gm
+      rw [hpre]
+      exact IsOpenImmersion.lift_fac j (fM m).1 hrange
+    have haug_eq : (DualAlg.aug k k).toRingHom.comp φ = φ₀ := by
+      have h1 : Scheme.Spec.map (CommRingCat.ofHom ((DualAlg.aug k k).toRingHom.comp φ)).op ≫ j =
+          Scheme.Spec.map (CommRingCat.ofHom φ₀).op ≫ j := by
+        rw [CommRingCat.ofHom_comp, op_comp, Scheme.Spec.map_comp, Category.assoc, hgm_eq, hg₀_eq]
+        exact congrArg Subtype.val (hfM_aug m)
+      have h2 : Scheme.Spec.map (CommRingCat.ofHom ((DualAlg.aug k k).toRingHom.comp φ)).op =
+          Scheme.Spec.map (CommRingCat.ofHom φ₀).op := (cancel_mono j).mp h1
+      exact congrArg CommRingCat.Hom.hom (op_injective (Scheme.Spec.map_injective h2))
+    have hα_eq : φ.comp α = algebraMap k (DualAlg k k) := by
+      have h1 : Scheme.Spec.map (CommRingCat.ofHom (φ.comp α)).op =
+          Scheme.Spec.map (CommRingCat.ofHom (algebraMap k (DualAlg k k))).op := by
+        calc Scheme.Spec.map (CommRingCat.ofHom (φ.comp α)).op
+            = Scheme.Spec.map (CommRingCat.ofHom φ).op ≫ Scheme.Spec.map (CommRingCat.ofHom α).op := by
+              rw [← Scheme.Spec.map_comp, ← op_comp, ← CommRingCat.ofHom_comp]
+          _ = Scheme.Spec.map (CommRingCat.ofHom φ).op ≫ (j ≫ s) := by rw [← hjs_eq]
+          _ = (Scheme.Spec.map (CommRingCat.ofHom φ).op ≫ j) ≫ s := by simp only [Category.assoc]
+          _ = (fM m).1 ≫ s := by rw [hgm_eq]
+          _ = Scheme.Spec.map (CommRingCat.ofHom (algebraMap k (DualAlg k k))).op := (fM m).2
+      exact congrArg CommRingCat.Hom.hom (op_injective (Scheme.Spec.map_injective h1))
+    exact ⟨φ, hgm_eq, haug_eq, hα_eq⟩
+  choose φM hφM_eq hφM_aug hφM_α using hliftM
+  let Φ : A →+* DualAlg k (ℕ → k) := DualAlg.glueHom φ₀ φM hφM_aug
+  have hΦ_α : Φ.comp α = algebraMap k (DualAlg k (ℕ → k)) :=
+    DualAlg.glueHom_comp_eq_algebraMap φ₀ φM hφM_aug α hφ₀_α hφM_α
+  have hΦ_proj : ∀ m, (DualAlg.proj k m).toRingHom.comp Φ = φM m :=
+    DualAlg.proj_comp_glueHom φ₀ φM hφM_aug
+  let F_inf : (kSchemeFunctor k X s).obj Rinf :=
+    ⟨Scheme.Spec.map (CommRingCat.ofHom Φ).op ≫ j, by
+      rw [Category.assoc, hjs_eq, ← Scheme.Spec.map_comp, ← op_comp, ← CommRingCat.ofHom_comp, hΦ_α]⟩
+  have hF_proj : ∀ m, (kSchemeFunctor k X s).map (projM m) F_inf = fM m := by
+    intro m
+    apply Subtype.ext
+    change Scheme.Spec.map (CommRingCat.ofHom (DualAlg.proj k m).toRingHom).op ≫
+      (Scheme.Spec.map (CommRingCat.ofHom Φ).op ≫ j) = (fM m).1
+    rw [← Category.assoc, ← Scheme.Spec.map_comp, ← op_comp, ← CommRingCat.ofHom_comp]
+    have hEq : CommRingCat.ofHom ((DualAlg.proj k m).toRingHom.comp Φ) =
+        CommRingCat.ofHom (φM m) := by
+      rw [hΦ_proj m]
+    rw [hEq]
+    exact hφM_eq m
+  refine ⟨(iso.hom.app Rinf) F_inf, fun m => ?_⟩
+  have hnat : ((iso.hom.app R₁) (((kSchemeFunctor k X s).map (projM m)) F_inf)) =
+      (((tensorFunctor k V).map (projM m)) ((iso.hom.app Rinf) F_inf)) :=
+    congrArg (fun f => f F_inf) (iso.hom.naturality (projM m))
+  change (((tensorFunctor k V).map (projM m)) ((iso.hom.app Rinf) F_inf)) = y m
+  rw [← hnat, hF_proj m]
+  exact congrArg (fun η => (η.app R₁) (y m)) iso.inv_hom_id

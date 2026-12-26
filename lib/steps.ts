@@ -19,6 +19,18 @@ export function parseStep(id: string) {
   return m ? { parent: m[1], n: Number(m[2]), k: Number(m[3]), reduction: `${m[1]}.R${m[2]}` } : null;
 }
 
+/** How many reductions a step stands under: 1 for X.R1.H2, 2 for X.R1.H2.R1.H1. */
+export function stepDepth(id: string): number {
+  let n = 0;
+  for (let step = parseStep(id); step; step = parseStep(step.parent)) n++;
+  return n;
+}
+/** A step's title, after the main problem `of`. Below the first depth it says which: "Step H1 of P ≠ NP" was the title at every depth. */
+export function stepTitle(id: string, of: string): string {
+  const depth = stepDepth(id);
+  return `Step H${parseStep(id)?.k ?? "?"}${depth > 1 ? ` (depth ${depth})` : ""} of ${of}`;
+}
+
 export function refutedReductions(results: Iterable<{ problem_id: string; polarity: string }>) {
   const reductions = new Set<string>();
   for (const result of results) {
@@ -43,7 +55,7 @@ export function stepSkeleton(step: { id: string; reduction: string; module: stri
     ``,
     `-- Step ${step.id}: hypothesis H${step.k} of reduction ${step.id.replace(/\.H\d$/, "")}`,
     `-- Credit: @${handle}`,
-    `-- H${step.k} := ${step.statement.replace(/\n/g, " ")}`,
+    step.statement ? `-- H${step.k} := ${step.statement.replace(/\n/g, " ")}` : `-- H${step.k}: its statement is in reductions/${step.reduction}.lean`,
     ``,
     polarity === "disproof" ? `theorem OMA.disproof : ¬ (${hypothesis}) := by` : `theorem OMA.solution : ${hypothesis} := by`,
     `  sorry`,
@@ -75,6 +87,35 @@ export function expandStepRow(r: StepRow): Step {
   };
 }
 
+/** What the desk reads of a step to choose one (app/api/desk/next). */
+export type StepPick = Pick<Step, "id" | "parent" | "points" | "solved" | "blocked">;
+/** The steps `keep` accepts, as small records. The shared list stays as it was read: expanding all of it in place
+ * (lib/db.ts allSteps) more than doubles its memory, and the desk hands out one step. */
+export function stepPicks(rows: readonly (StepRow | Step)[], keep: (s: StepPick) => boolean): StepPick[] {
+  const picks: StepPick[] = [];
+  for (const row of rows) {
+    let s: StepPick;
+    if (Array.isArray(row) && !row[6]) s = { id: row[0], parent: STEP_RE.exec(row[0])?.[1] ?? "", points: row[1], solved: row[2] === 1 };
+    else {
+      const { id, parent, points, solved, blocked } = Array.isArray(row) ? expandStepRow(row) : row;
+      s = { id, parent, points, solved, blocked };
+    }
+    if (keep(s)) picks.push(s);
+  }
+  return picks;
+}
+/** The whole step of the shared list with this id, the first one as Array.find gives it. */
+export function stepOfRows(rows: readonly (StepRow | Step)[], id: string): Step | undefined {
+  for (const row of rows) {
+    if (!Array.isArray(row)) { if (row.id === id) return row; }
+    else if (row[0] === id || row[6]) {
+      const s = expandStepRow(row);
+      if (s.id === id) return s;
+    }
+  }
+  return undefined;
+}
+
 // Query one problem without constructing every step, its module and its pull request URL.
 // Extras can override id or parent. Preserve the expanded shape in that uncommon case.
 export function touchesStep(rows: readonly (StepRow | Step)[], id: string): boolean {
@@ -90,6 +131,35 @@ export function touchesStep(rows: readonly (StepRow | Step)[], id: string): bool
     }
   }
   return false;
+}
+
+/** The rows of the list that stand under `id` (itself and every step below it, at any depth), as they are, in its order. */
+export function rowsUnder(rows: readonly (StepRow | Step)[], id: string): (StepRow | Step)[] {
+  const prefix = id + ".R";
+  return rows.filter((row) => {
+    const own = !Array.isArray(row) ? row.id : row[6] ? expandStepRow(row).id : row[0];
+    return own === id || (own.startsWith(prefix) && /^\d{1,2}\.H[1-4](?:\.R|$)/.test(own.slice(prefix.length)));
+  });
+}
+
+/** These rows as steps. The 2 to 4 steps of one reduction share its long texts (parent, module, pull request): for the 16,240
+ * steps of Erdos1052, 13 MB instead of 29. */
+export function expandUnder(rows: readonly (StepRow | Step)[]): Step[] {
+  const first = new Map<string, Step>();
+  return rows.map((row) => {
+    if (!Array.isArray(row)) return row;
+    const s = expandStepRow(row), f = row[6] ? undefined : first.get(s.reduction);
+    if (!f) { if (!row[6]) first.set(s.reduction, s); return s; }
+    s.reduction = f.reduction; s.parent = f.parent; s.module = f.module;
+    if (s.reduction_pr === f.reduction_pr) s.reduction_pr = f.reduction_pr;
+    return s;
+  });
+}
+
+/** What an answer says when the steps, or their statements, are not all there (lib/db.ts getStepTree); null when they are. */
+export function stepsNote(tree: { statements: boolean } | null): string | null {
+  if (!tree) return "The steps could not be read just now: this does not mean there are none. Retry in a minute.";
+  return tree.statements ? null : "Statements are left out of this list. Read one step at /api/problems/<step id>, or its file reductions/<reduction>.lean.";
 }
 
 // A single request for a cold list should pay only for one scan. When many

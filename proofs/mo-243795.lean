@@ -12,7 +12,7 @@ open CategoryTheory Limits
 namespace OMA.Aux_mo_243795
 universe u
 
-theorem groth {C : Type u} [SmallCategory C] {J : GrothendieckTopology C}
+instance groth {C : Type u} [SmallCategory C] {J : GrothendieckTopology C}
     (R : Sheaf J RingCat.{u}) : IsGrothendieckAbelian.{u} (SheafOfModules.{u} R) := by
   let adj := PresheafOfModules.sheafificationAdjunction.{u} (R := R) (𝟙 R.obj)
   have sep : HasSeparator (PresheafOfModules.{u} R.obj) :=
@@ -39,22 +39,19 @@ open CochainComplex.Plus.modelCategoryQuillen
 theorem OMA.solution : type_of% @OMA.S_mo_243795.main := by
   refine ⟨?_, ⟨?_, ?_⟩, ?_⟩
   · intro C _ J R
-    have h := OMA.Aux_mo_243795.groth R
-    exact ⟨h, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance⟩
+    and_intros <;> infer_instance
   · intro D _
-    exact ⟨inferInstance, inferInstance⟩
+    constructor <;> infer_instance
   · intro A _ _ _ Q _ _ ι _ _ _ _ _ _
     have h : IsGrothendieckAbelian Q :=
       { ab5OfSize := ⟨fun I _ _ => HasExactColimitsOfShape.domain_of_functor I ι⟩ }
     exact ⟨h, inferInstance⟩
   · intro C _ J R
-    have h := OMA.Aux_mo_243795.groth R
     refine ⟨inferInstance, inferInstance, ?_, ?_, ?_⟩
     · intro K n _
       obtain ⟨L, f, hf, hi, hL⟩ := exists_quasiIso_injective K n
       exact ⟨L, f, hf, CochainComplex.isKInjective_of_injective L n, hi⟩
-    · intro _ K L _
-      exact CochainComplex.IsKInjective.Qh_map_bijective _ L
+    · exact fun _ L => CochainComplex.IsKInjective.Qh_map_bijective _ L
     · intro K L n _ _ f
-      obtain ⟨M, hM, i, p, hm, hq, hp, e⟩ := cm5a f n
-      exact ⟨M, i, p, hM, hm, hq, hp, e⟩
+      obtain ⟨M, hM, i, p, h⟩ := cm5a f n
+      exact ⟨M, i, p, hM, h⟩

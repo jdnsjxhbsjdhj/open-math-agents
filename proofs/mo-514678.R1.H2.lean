@@ -38,26 +38,18 @@ theorem OMA.solution : OMA.R_mo_514678_R1.H2 := by
     split_ifs <;> norm_num
   refine ⟨fun i => eps σ i * b i, ?_, ?_⟩
   · intro i
-    rcases mul_self_eq_one_iff.mp (eps_sq σ hσ i) with h | h
-    · left
-      simp [h]
-    · right
-      simp [h]
+    rcases mul_self_eq_one_iff.mp (eps_sq σ hσ i) with h | h <;> simp [h]
   · intro i hi
-    have e0 := eps_sq σ hσ i
-    have e1 := eps_sq σ hσ (i + 1)
-    have key : (eps σ (i + 1) * b (i + 1)) ^ 2 - 4 * (eps σ i * b i) * (eps σ (i + 2) * b (i + 2)) =
-        b (i + 1) ^ 2 - 4 * σ i * b i * b (i + 2) := by
+    have key : (eps σ (i+1) * b (i+1))^2 - 4*(eps σ i*b i)*(eps σ (i+2)*b (i+2)) =
+        b (i+1)^2 - 4*σ i*b i*b (i+2) := by
+      have e0 := eps_sq σ hσ i
+      have e1 := eps_sq σ hσ (i+1)
       simp only [eps]
-      linear_combination (b (i + 1)) ^ 2 * e1 - 4 * σ i * b i * b (i + 2) * e0
-    simp only
+      linear_combination (b (i+1))^2 * e1 - 4*σ i*b i*b (i+2)*e0
     rw [key]
     by_cases h : IsSquare (b (i+1)^2 - 4*b i*b (i+2))
-    · have : σ i = 1 := by simp only [σ]; rw [if_pos h]
-      rw [this]
-      simpa using h
-    · have : σ i = -1 := by simp only [σ]; rw [if_neg h]
-      rw [this]
-      have h2 := (hb i hi).resolve_left h
-      convert h2 using 1
-      ring
+    · simpa [σ, h]
+    · have h2 := (hb i hi).resolve_left h
+      have hs : σ i = -1 := by simp only [σ]; rw [if_neg h]
+      rw [hs]
+      convert h2 using 1 <;> ring

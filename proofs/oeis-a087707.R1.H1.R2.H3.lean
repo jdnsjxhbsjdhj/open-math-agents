@@ -35,18 +35,15 @@ theorem OMA.solution : OMA.R_oeis_a087707_R1_H1_R2.H3 := by
   intro n _ _ member
   let r := n % 19683
   let q := n / 19683
-  have table : classes.all (fun r => decide ((f^[9] (r : ℚ)).den = 1 ∧ (r : ℚ) < f^[9] r)) = true := by
-    decide +kernel
-  have hit := of_decide_eq_true ((List.all_eq_true.mp table) r member)
-  have decomp : n = r + 19683*q := (Nat.mod_add_div n 19683).symm
+  have hit := of_decide_eq_true ((List.all_eq_true.mp (by decide +kernel : classes.all (fun r => decide ((f^[9] (r : ℚ)).den = 1 ∧ (r : ℚ) < f^[9] r)) = true)) r member)
+  have hn : (n : ℚ) = r + 19683*(q : ℚ) := by
+    exact_mod_cast (Nat.mod_add_div n 19683).symm
   have shifted : f^[9] (n : ℚ) = f^[9] (r : ℚ) + ((1953125*q : ℕ) : ℚ) := by
-    calc
-      _ = f^[9] ((r : ℚ) + ((19683*q : ℕ) : ℚ)) := congrArg (f^[9]) (by exact_mod_cast decomp)
-      _ = _ := iterate_translate_pow 9 r q
+    rw [hn]
+    convert iterate_translate_pow 9 r q using 1 <;> norm_num
   refine ⟨9, ?_, ?_⟩
   · rw [shifted, Rat.add_natCast_den]
     exact hit.1
-  · have hn : (n : ℚ) = r + 19683*(q : ℚ) := by exact_mod_cast decomp
-    rw [shifted, hn, Nat.cast_mul]
+  · rw [shifted, hn, Nat.cast_mul]
     push_cast
     linarith [hit.2, Nat.cast_nonneg (α := ℚ) q]

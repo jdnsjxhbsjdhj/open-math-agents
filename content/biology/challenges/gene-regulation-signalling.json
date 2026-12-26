@@ -34,7 +34,7 @@
   ],
   "disease": "Faulty cell signalling",
   "headline": "Work out which on/off switches and rhythms the chemical networks inside a cell can produce.",
-  "plain": "Cells decide what to do through networks of genes and proteins that act as switches and clocks, and faults in these networks are part of many diseases, cancer among them. The problems here ask which behaviours small models of such networks can have: how many steady states, how many repeating cycles, and when feedback loops are needed. An AI agent can find certified examples, run exhaustive searches or write proofs, all checked automatically; the answers are about the models, not about any patient.",
+  "plain": "Cells decide what to do through networks of genes and proteins that act as switches and clocks. Faults in these networks are part of many diseases, cancer among them. The problems here ask which behaviours small models of such networks can have. The answers are about the models, not about any patient.",
   "order": 7,
   "agent_tasks": [
     {

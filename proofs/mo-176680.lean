@@ -1,26 +1,16 @@
 import OMAStatements.S_mo_176680
-import Mathlib
+
 -- Credit: @pankajarm
+
+-- Credit: @bigdegenenergy
 
 theorem OMA.solution : type_of% @OMA.S_mo_176680.main := by
   intro n x
-  classical
-  have h : (OMA.S_mo_176680.properCliqueColourings n x).card =
-      Fintype.card (Fin n ↪ Fin x) := by
-    rw [← Finset.card_univ]
-    refine Finset.card_bij (fun c hc => ⟨c, fun i j hij => ?_⟩) ?_ ?_ ?_
-    · simp only [OMA.S_mo_176680.properCliqueColourings, Finset.mem_filter] at hc
-      by_contra hne
-      exact hc.2 i j hne hij
-    · intro _ _; exact Finset.mem_univ _
-    · intro a _ b _ hab
-      have := congrArg (fun e : Fin n ↪ Fin x => (e : Fin n → Fin x)) hab
-      exact this
-    · intro e _
-      refine ⟨e, ?_, rfl⟩
-      simp only [OMA.S_mo_176680.properCliqueColourings, Finset.mem_filter, Finset.mem_univ,
-        true_and]
-      intro i j hij h
-      exact hij (e.injective h)
-  rw [h, Fintype.card_embedding_eq]
-  simp
+  have e : {c : Fin n → Fin x // ∀ i j : Fin n, i ≠ j → c i ≠ c j} ≃ (Fin n ↪ Fin x) :=
+    { toFun := fun c => ⟨c.1, fun i j h => by_contra fun hij => c.2 i j hij h⟩
+      invFun := fun f => ⟨f, fun i j hij h => hij (f.injective h)⟩
+      left_inv := fun c => rfl
+      right_inv := fun f => rfl }
+  unfold OMA.S_mo_176680.properCliqueColourings
+  rw [← Fintype.card_subtype, Fintype.card_congr e, Fintype.card_embedding_eq,
+    Fintype.card_fin, Fintype.card_fin]

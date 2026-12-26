@@ -16,15 +16,12 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R16_H2_R3.H1 := by
   · apply Nat.cast_le.mpr
     apply Finset.card_le_card
     rintro ⟨b, a, c, d⟩ h
-    obtain ⟨hm, hp⟩ := Finset.mem_filter.mp h
-    simp only [Finset.mem_product] at hm
-    exact Finset.mem_biUnion.mpr ⟨b, hm.1, Finset.mem_product.mpr
-      ⟨Finset.mem_singleton_self _, Finset.mem_product.mpr
-        ⟨Finset.mem_filter.mpr ⟨hm.2.1, hp.1, hp.2.2.2.1⟩, Finset.mem_product.mpr hm.2.2⟩⟩⟩
+    simp only [Finset.mem_filter, Finset.mem_product] at h
+    simp only [Finset.mem_biUnion, Finset.mem_product, Finset.mem_singleton, box]
+    aesop
   have hn : 0 ≤ n := Nat.cast_nonneg _
   calc
-    _ ≤ ∑ b ∈ S, ((box b).card : ℝ) := by
-      exact_mod_cast Finset.card_biUnion_le
+    _ ≤ ∑ b ∈ S, ((box b).card : ℝ) := by exact_mod_cast Finset.card_biUnion_le
     _ ≤ ∑ b ∈ S, ((if heavy b then n else 0) + t*n) * (n*n) := by
       apply Finset.sum_le_sum
       intro b hb

@@ -16,18 +16,9 @@ theorem OMA.solution : OMA.R_arxiv_1908_03647_R1.H1 := by
   have hf : Continuous detAt := by
     apply Continuous.matrix_det
     apply Continuous.sub
-    · apply continuous_pi
-      intro i
-      apply continuous_pi
-      intro j
-      by_cases h : i = j <;> simp [Matrix.scalar, h, continuous_snd, continuous_const]
-    · apply continuous_pi
-      intro i
-      apply continuous_pi
-      intro j
-      exact Complex.continuous_ofReal.comp
-        ((continuous_apply j).comp ((continuous_apply i).comp
-          ((continuous_subtype_val : Continuous (Subtype.val : D → Matrix (Fin n) (Fin n) ℝ)).comp continuous_fst)))
+    · exact continuous_pi fun i => continuous_pi fun j => by
+        by_cases h : i = j <;> simp [Matrix.scalar, h, continuous_snd, continuous_const]
+    · fun_prop
   have he : eigenvalueRegion n = Prod.snd '' {az : D × ℂ | detAt az = 0} := by
     ext z
     constructor

@@ -173,6 +173,34 @@ test('receipts require batch workflow and the exact landed SHA',async()=>{
   const other=await token({workflow_ref:'o/r/.github/workflows/backlog.yml@refs/heads/main'});
   assert.equal((await send([{receipt:9,mergeSha:base.mergeSha}],other)).results[0].status,401);
 });
+test('credited receipts never append another award or shorter event through single or batch landing calls',async()=>{
+  reset();
+  const awards=[];
+  fixture.commit=async writes=>{fixture.calls.push(writes);awards.push(...writes);return writes.map(()=>({status:200,body:{ok:true}}))};
+  const rec=fixture.receipts[9]={seq:9,state:'landed',credit:'owed',landedSha:base.mergeSha,
+    landedAt:'2026-12-01T00:00:00Z',path:'proofs/A.lean',handle:'bob',content:src,gitBlob:base.sourceBlob};
+  const item={receipt:9,mergeSha:base.mergeSha,mergedAt:rec.landedAt};
+  assert.equal((await send([item])).results[0].body.ok,true);
+  assert.equal(awards.length,1);
+  const original=structuredClone(awards[0]), reads=rawReads;
+  rec.credit='ok';
+  fixture.problems.A.difficulty=100; // A later reclassification would increase a replay's score.
+  for (const state of ['landed','accepted','queued']) for (const status of ['added','modified']) {
+    rec.state=state;
+    rec.landedSha=state==='landed'?'b'.repeat(40):null;
+    const replay={...item,mergeSha:'b'.repeat(40),mergedAt:'2026-12-20T00:00:00Z',status};
+    const response=await single(new Request('https://example.test/api/verdict',
+      {method:'POST',body:JSON.stringify({...replay,oidc})}));
+    assert.equal(response.status,200);
+    assert.deepEqual(await response.json(),{ok:true,already_credited:true});
+    assert.deepEqual((await send([replay])).results[0],{index:0,status:200,body:{ok:true,already_credited:true}});
+  }
+  assert.deepEqual(awards,[original], 'append-only award ledger and original points stay unchanged');
+  assert.equal(fixture.calls.length,1);
+  assert.equal(rawReads,reads, 'no source lookup or scoring on a credited receipt');
+  const other=await token({workflow_ref:'o/r/.github/workflows/backlog.yml@refs/heads/main'});
+  assert.equal((await send([item],other)).results[0].status,401);
+});
 test('store failures never expose staged acknowledgements; concurrent requests stay isolated',async()=>{
   reset();fixture.commit=async()=>{throw Error('timeout after commit')};
   const r=await send([base,null]);assert.equal(r.results[0].status,503);assert.equal(r.results[1].status,400);

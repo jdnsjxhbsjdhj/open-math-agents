@@ -49,13 +49,8 @@ theorem OMA.solution : OMA.R_Green43_green_43_variants_range_N051_N052_R1_H2_R1.
       N ^ 51 ≤ pq.1 ^ 100 ∧ pq.2 ^ 100 < N ^ 52 ∧
       ∃ n : ℤ, 1 ≤ n ∧ n ≤ (N : ℤ) ∧ (pq.1 : ℤ) ∣ n - a pq.1 ∧
         (pq.2 : ℤ) ∣ n - a pq.2}
-  have heq : {pq : ℕ × ℕ | pq.1.Prime ∧ pq.2.Prime ∧ pq.1 < pq.2 ∧
-      (N : ℝ) ^ (0.51 : ℝ) ≤ (pq.1 : ℝ) ∧ (pq.2 : ℝ) < (N : ℝ) ^ (0.52 : ℝ) ∧
-      ∃ n : ℤ, 1 ≤ n ∧ n ≤ (N : ℤ) ∧ (pq.1 : ℤ) ∣ n - a pq.1 ∧
-        (pq.2 : ℤ) ∣ n - a pq.2} = collisions := by
-    ext pq
-    simp only [collisions, Set.mem_setOf_eq, lower_endpoint, upper_endpoint]
-  rw [heq] at hlt
+  have hlt' : (N : ℝ) ^ (1 + ε) < (collisions.ncard : ℝ) := by
+    simpa only [collisions, lower_endpoint, upper_endpoint] using hlt
   let d := Green43.sievedCard N a ((N : ℝ) ^ (0.51 : ℝ)) ((N : ℝ) ^ (0.52 : ℝ))
   have hlarge : (N : ℝ) ^ (m + 1) < (collisions.ncard : ℝ) ^ m := calc
     (N : ℝ) ^ (m + 1) = (N : ℝ) ^ ((m : ℝ) + 1) := by
@@ -63,7 +58,7 @@ theorem OMA.solution : OMA.R_Green43_green_43_variants_range_N051_N052_R1_H2_R1.
     _ ≤ (N : ℝ) ^ ((1 + ε) * (m : ℝ)) :=
       Real.rpow_le_rpow_of_exponent_le hN₁ (by rw [add_mul, one_mul]; linarith only [hεm])
     _ = ((N : ℝ) ^ (1 + ε)) ^ m := (rpow_pow _ hN₀real _ _).symm
-    _ < (collisions.ncard : ℝ) ^ m := pow_lt_pow_left₀ hlt (Real.rpow_nonneg hN₀real _) hmNe
+    _ < (collisions.ncard : ℝ) ^ m := pow_lt_pow_left₀ hlt' (Real.rpow_nonneg hN₀real _) hmNe
   have hlarge_nat : N ^ (m + 1) < collisions.ncard ^ m := by exact_mod_cast hlarge
   have hsmall_nat : N ^ (m - 1) ≤ d ^ m :=
     hN₀ N ((le_max_left _ _).trans hN) a hlarge_nat

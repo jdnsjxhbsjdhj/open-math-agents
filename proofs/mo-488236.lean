@@ -14,5 +14,5 @@ open OMA.S_mo_488236
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_488236.main) := fun H =>
   let s := Equiv.swap false true
-  let ⟨_, h⟩ := H Bool Bool (fun _ y => y) ⟨by decide, by decide, by decide⟩ (fun x y => if !x && y then s else 1) (fun x y => if x && !y then s else 1) ⟨by decide, by decide⟩ ⟨by decide, by decide⟩ ⟨s.prodCongr 1, by decide⟩
-  by simpa [s] using congr($(h true false) false)
+  let b := fun x y : Bool => if !x && y then s else 1
+  by refine absurd (H Bool Bool (fun _ y => y) ⟨?_, ?_⟩ b (flip b) ⟨?_, ?_⟩ ⟨?_, ?_⟩ ⟨s.prodCongr 1, ?_⟩) fun ⟨_, h⟩ => absurd (h true false) (by simp [s, b, flip]) <;> decide

@@ -48,13 +48,8 @@ theorem OMA.solution : OMA.R_mo_336973_R1.H2 := by
   have ht : t ^ 3 = B * u := by
     dsimp only [u]
     field_simp [hB]
-  have ht₀ : t ≠ 0 := by
-    change (RatFunc.X : RatFunc (ZMod p)) ≠ 0
-    rw [← RatFunc.algebraMap_X]
-    intro h
-    exact Polynomial.X_ne_zero ((RatFunc.algebraMap_injective (ZMod p)) (by simpa using h))
+  have ht₀ : t ≠ 0 := RatFunc.X_ne_zero
   have hu : u ≠ 0 := div_ne_zero (pow_ne_zero 3 ht₀) hB
-
   let U : Polynomial (ZMod p) := Polynomial.X ^ 3 * Polynomial.C b⁻¹
   let φ : Polynomial (ZMod p) →ₐ[ZMod p] RatFunc (ZMod p) := Polynomial.aeval t
   have hφ (P : Polynomial (ZMod p)) (hP : Polynomial.eval 0 P ≠ 0) : φ P ≠ 0 :=
@@ -69,12 +64,10 @@ theorem OMA.solution : OMA.R_mo_336973_R1.H2 := by
       hφ (U + 1) (by simp [hU₀])
   have hu₈ : u - 8 ≠ 0 := by
     simpa only [map_sub, map_ofNat, hU] using hφ (U - 8) (by simp [hU₀, h₈K])
-
   let x₁ := t * (-(5 * u + 32)) / (2 ^ 4 * (u + 1))
   let x₂ := t * (5 * u - 4) / (3 ^ 2 * u)
   let y := 2 ^ 6 * (u + 1) ^ 2 / (3 ^ 3 * u * (u - 8))
   refine ⟨x₁, x₂, y, kummer_param_identity B t u h₂ h₃ ht hu hu₁ hu₈, ?_⟩
-
   refine ⟨y, by simp, ?_⟩
   rintro ⟨c, hc⟩
   have hden : 3 ^ 3 * u * (u - 8) ≠ 0 :=
@@ -83,6 +76,5 @@ theorem OMA.solution : OMA.R_mo_336973_R1.H2 := by
     simp [φ]
   have ne := hφ (2^6 * (U + 1)^2 - Polynomial.C c * (3^3 * U * (U - 8)))
     (by simp [hU₀, h₂K])
-  simp only [map_sub, map_mul, hC, map_pow, map_add, map_one,
-    hU, map_ofNat] at ne
+  simp only [map_sub, map_mul, hC, map_pow, map_add, map_one, hU, map_ofNat] at ne
   exact ne (sub_eq_zero.mpr (by rw [hc]; exact (div_mul_cancel₀ _ hden).symm))

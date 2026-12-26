@@ -1,10 +1,8 @@
 import OMAStatements.S_mo_387001
 
-namespace OMA.P_mo_387001
-
 open OMA.S_mo_387001
 
-theorem solution : type_of% @OMA.S_mo_387001.main := by
+theorem OMA.solution : type_of% @OMA.S_mo_387001.main := by
   intro X Y Z
   constructor
   · unfold F
@@ -17,9 +15,3 @@ theorem solution : type_of% @OMA.S_mo_387001.main := by
       ext p
       simp [columns, Matrix.det_fin_three]
     rw [h0, MeasureTheory.integral_zero]
-
-
-end OMA.P_mo_387001
-
-theorem OMA.solution : type_of% @OMA.S_mo_387001.main :=
-  OMA.P_mo_387001.solution

@@ -14,9 +14,6 @@ theorem mass_eq (n k : ℕ) (p : ℝ) :
     mass n k p = (n.choose k : ℝ) * p^k * (1-p)^(n-k) := by
   simp [mass, bernsteinPolynomial]
 
-theorem mass_zero (n : ℕ) (p : ℝ) : mass n 0 p = (1-p)^n := by
-  simp [mass_eq]
-
 theorem cdf_zero (n : ℕ) (p : ℝ) : cdf n 0 p = 0 := by
   simp [cdf]
 
@@ -51,23 +48,17 @@ theorem mass_nonneg {p : ℝ} (hp : 0 ≤ p) (hp1 : p ≤ 1) (n k : ℕ) :
 
 theorem mass_step (n k : ℕ) (p : ℝ) :
     mass (n+1) (k+1) p = (1-p)*mass n (k+1) p + p*mass n k p := by
-  by_cases hk : k < n
-  · simp only [mass_eq, Nat.choose_succ_succ, Nat.cast_add]
-    rw [show n+1-(k+1)=n-k from by omega,
-      show n-k=(n-(k+1))+1 from by omega, pow_succ]
+  simp only [mass_eq, Nat.choose_succ_succ', Nat.cast_add, Nat.add_sub_add_right]
+  rcases le_or_gt n k with h | h
+  · rw [Nat.choose_eq_zero_of_lt (by omega : n < k+1), Nat.sub_eq_zero_of_le h]
     ring
-  · by_cases he : n = k
-    · subst k
-      simp [mass_eq, pow_succ, mul_comm]
-    · have hnk : n < k := by omega
-      simp [mass_eq, Nat.choose_eq_zero_of_lt hnk,
-        Nat.choose_eq_zero_of_lt (by omega : n < k+1),
-        Nat.choose_eq_zero_of_lt (by omega : n+1 < k+1)]
+  · rw [show n-k = n-(k+1)+1 by omega]
+    ring
 
 theorem cdf_step (n k : ℕ) (p : ℝ) :
     cdf (n+1) (k+1) p = (1-p)*cdf n (k+1) p + p*cdf n k p := by
   induction k with
-  | zero => simp [cdf_succ, cdf_zero, mass_zero, pow_succ]; ring
+  | zero => simp [cdf_succ, cdf_zero, mass_eq, pow_succ]; ring
   | succ k ih =>
     rw [cdf_succ (n+1) (k+1), ih, mass_step,
       cdf_succ n (k+1), cdf_succ n k]
@@ -97,15 +88,12 @@ theorem mass_order (n k : ℕ) (hk : k < n) {p : ℝ}
   have hpos : 0 < (k+1:ℝ)*(1-p) := by positivity
   exact (mul_le_mul_iff_right₀ hpos).mp (by nlinarith [hr])
 
-theorem cdf_antitone (n k : ℕ) : AntitoneOn (cdf n (k+1)) (Set.Icc 0 1) := by
-  apply antitoneOn_of_deriv_nonpos (convex_Icc 0 1)
+theorem cdf_antitone (n k : ℕ) : AntitoneOn (cdf n (k+1)) (Set.Icc 0 1) :=
+  antitoneOn_of_hasDerivWithinAt_nonpos (convex_Icc 0 1)
     (fun p _ => (cdf_hasDerivAt n k p).continuousAt.continuousWithinAt)
-    (fun p _ => (cdf_hasDerivAt n k p).differentiableAt.differentiableWithinAt)
-  intro p hp
-  rw [(cdf_hasDerivAt n k p).deriv]
-  have hp' : p ∈ Set.Icc (0:ℝ) 1 := interior_subset hp
-  exact mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (Nat.cast_nonneg n))
-    (mass_nonneg hp'.1 hp'.2 _ _)
+    (fun p _ => (cdf_hasDerivAt n k p).hasDerivWithinAt)
+    fun p hp => mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (Nat.cast_nonneg n))
+      (mass_nonneg (interior_subset hp).1 (interior_subset hp).2 _ _)
 
 theorem cdf_mean_step (n k : ℕ) (hk : k+1 < n) :
     cdf (n+1) (k+2) ((k+1:ℝ)/(n+1)) ≤ cdf n (k+2) ((k+1:ℝ)/n) := by
@@ -166,65 +154,31 @@ theorem cdf_mean_step (n k : ℕ) (hk : k+1 < n) :
   rw [cdf_succ n (k+1) q] at h
   nlinarith [h]
 
-theorem cdf_three_step (n k : ℕ) (p : ℝ) :
-    cdf (n+3) (k+3) p =
-      (1-p)^3*cdf n (k+3) p + 3*p*(1-p)^2*cdf n (k+2) p +
-      3*p^2*(1-p)*cdf n (k+1) p + p^3*cdf n k p := by
-  have h0 := cdf_step (n+2) (k+2) p
-  have h1 := cdf_step (n+1) (k+2) p
-  have h2 := cdf_step (n+1) (k+1) p
-  have h3 := cdf_step n (k+2) p
-  have h4 := cdf_step n (k+1) p
-  have h5 := cdf_step n k p
-  rw [h0,h1,h2,h3,h4,h5]
-  ring
-
 theorem cdf_third_step (k : ℕ) :
     cdf (3*(k+2)) (k+3) (1/3) ≤ cdf (3*(k+1)) (k+2) (1/3) := by
-  let n := 3*(k+1)
-  let a := mass n k (1/3)
-  let b := mass n (k+1) (1/3)
-  let c := mass n (k+2) (1/3)
-  have hn0 : k < n := by dsimp [n]; omega
-  have hn1 : k+1 < n := by dsimp [n]; omega
-  have h0 := mass_ratio n k hn0 (1/3)
-  have h1 := mass_ratio n (k+1) hn1 (1/3)
-  have hn2 : n-k = 2*k+3 := by dsimp [n]; omega
-  have hn3 : n-(k+1) = 2*(k+1) := by dsimp [n]; omega
-  rw [hn2] at h0
-  rw [hn3] at h1
+  rw [show 3*(k+2) = 3*(k+1)+3 by omega]
+  generalize hn : 3*(k+1) = n
+  have h0 := mass_ratio n k (by omega) (1/3)
+  have h1 := mass_ratio n (k+1) (by omega) (1/3)
+  rw [show n-k = 2*k+3 by omega] at h0
+  rw [show n-(k+1) = 2*k+2 by omega] at h1
   push_cast at h0 h1
-  change (k+1:ℝ)*(1-1/3)*b = (2*k+3)* (1/3)*a at h0
-  change ((k+1)+1:ℝ)*(1-1/3)*c = (2*(k+1))*(1/3)*b at h1
-  have hb : 0 ≤ b := mass_nonneg (by norm_num) (by norm_num) _ _
-  have he : ((k+2:ℝ)*(2*k+3))*(a+7*b-8*c) = (15*k+22)*b := by
-    nlinarith [congrArg (fun z : ℝ => (k+2:ℝ)*z) h0,
-      congrArg (fun z : ℝ => (2*k+3:ℝ)*z) h1]
-  have hpos : (0:ℝ) < (k+2)*(2*k+3) := by positivity
-  have hh : 0 ≤ a+7*b-8*c := by
-    apply (mul_nonneg_iff_of_pos_left hpos).mp
-    rw [he]
-    positivity
-  have ht := cdf_three_step n k (1/3)
-  have ha := cdf_succ n k (1/3)
-  have hb' := cdf_succ n (k+1) (1/3)
-  have hc := cdf_succ n (k+2) (1/3)
-  change cdf n (k+1) (1/3) = cdf n k (1/3) + a at ha
-  change cdf n (k+2) (1/3) = cdf n (k+1) (1/3) + b at hb'
-  change cdf n (k+3) (1/3) = cdf n (k+2) (1/3) + c at hc
-  change cdf (3*(k+2)) (k+3) (1/3) ≤ cdf n (k+2) (1/3)
-  rw [show 3*(k+2)=n+3 from by dsimp [n]; omega]
-  linarith
+  have hb := mass_nonneg (p := 1/3) (by norm_num) (by norm_num) n (k+1)
+  have he : ((k+2:ℝ)*(2*k+3))*(mass n k (1/3) + 7*mass n (k+1) (1/3) - 8*mass n (k+2) (1/3))
+      = (15*k+22)*mass n (k+1) (1/3) := by
+    linear_combination (-3*((k:ℝ)+2))*h0 - 12*(2*(k:ℝ)+3)*h1
+  simp only [cdf_step]
+  simp only [cdf_succ]
+  nlinarith [mul_nonneg (by positivity : (0:ℝ) ≤ 15*k+22) hb,
+    (by positivity : (0:ℝ) < (k+2)*(2*k+3))]
 
 theorem cdf_third (k : ℕ) (hk : 3 ≤ k) :
     cdf (3*k) (k+1) (1/3) ≤ 2/3 := by
   induction k, hk using Nat.le_induction with
   | base => norm_num [cdf, bernsteinPolynomial, Finset.sum_range_succ, Nat.choose]
   | succ k hk ih =>
-    have h := cdf_third_step (k-1)
-    rw [show k-1+1=k from by omega, show k-1+2=k+1 from by omega,
-      show k-1+3=k+2 from by omega] at h
-    exact h.trans ih
+    obtain ⟨j, rfl⟩ : ∃ j, k = j+1 := ⟨k-1, by omega⟩
+    exact (cdf_third_step j).trans ih
 
 theorem cdf_mean_bound (k n : ℕ) (hk : 3 ≤ k) (hn : 3*k ≤ n) :
     cdf n (k+1) ((k:ℝ)/n) ≤ 2/3 := by
@@ -239,18 +193,6 @@ theorem cdf_mean_bound (k n : ℕ) (hk : 3 ≤ k) (hn : 3*k ≤ n) :
     rw [show k-1+2=k+1 from by omega] at h
     simp only [Nat.cast_sub (show 1 ≤ k by omega), Nat.cast_one, sub_add_cancel] at h
     simpa only [Nat.cast_add, Nat.cast_one] using h.trans ih
-
-theorem cdf_bound (n k : ℕ) (hk : 3 ≤ k) {p : ℝ} (hp : 0 ≤ p)
-    (hp3 : p ≤ 1/3) (hmean : (k:ℝ) ≤ n*p) : cdf n (k+1) p ≤ 2/3 := by
-  have hn3 : 3*k ≤ n := by
-    have h := mul_le_mul_of_nonneg_left hp3 (Nat.cast_nonneg n)
-    exact_mod_cast (show (3:ℝ)*k ≤ n by nlinarith)
-  have hn : (0:ℝ) < n := by exact_mod_cast (show 0 < n by omega)
-  have hkp : (k:ℝ)/n ≤ p := (div_le_iff₀ hn).mpr (by nlinarith)
-  have hq0 : (0:ℝ) ≤ (k:ℝ)/n := by positivity
-  have hq1 : (k:ℝ)/n ≤ 1 := hkp.trans (by linarith)
-  exact (cdf_antitone n k ⟨hq0,hq1⟩ ⟨hp,by linarith⟩ hkp).trans
-    (cdf_mean_bound k n hk hn3)
 
 noncomputable def expect (n : ℕ) (p : ℝ) (f : (Fin n → Bool) → ℝ) : ℝ :=
   ∑ x : Fin n → Bool, (∏ i, if x i then p else 1-p)*f x
@@ -272,16 +214,13 @@ theorem expect_split {n : ℕ} (p : ℝ) (f : (Fin (n+1) → Bool) → ℝ) :
 
 theorem cdf_zero_trials (k : ℕ) (p : ℝ) : cdf 0 (k+1) p = 1 := by
   induction k with
-  | zero => simp [cdf_succ,cdf_zero,mass_zero]
+  | zero => simp [cdf_succ,cdf_zero,mass_eq]
   | succ k ih => rw [cdf_succ,ih]; simp [mass_eq]
 
 theorem cdf_eq_expect (n k : ℕ) (p : ℝ) :
     cdf n k p = expect n p (fun x => if count x < k then 1 else 0) := by
   induction n generalizing k with
-  | zero =>
-    cases k with
-    | zero => simp [cdf_zero,expect]
-    | succ k => simp [cdf_zero_trials,expect,count]
+  | zero => cases k <;> simp [cdf_zero,cdf_zero_trials,expect,count]
   | succ n ih =>
     cases k with
     | zero => simp [cdf_zero,expect]
@@ -298,58 +237,9 @@ theorem expect_tail (n k : ℕ) (p : ℝ) :
     expect n p (fun x => if k < count x then 1 else 0) = 1-cdf n (k+1) p := by
   rw [cdf_eq_expect]
   conv_rhs => lhs; rw [← expect_one n p]
-  unfold expect
+  simp only [expect]
   rw [← sum_sub_distrib]
-  apply sum_congr rfl
-  intro x _
-  by_cases hx : k < count x
-  · simp [hx,show ¬ count x < k+1 from by omega]
-  · simp [hx,show count x < k+1 from by omega]
-
-theorem count_wins (n k : ℕ) (w : Fin n → ℝ) {p : ℝ} (hp : 0 ≤ p)
-    (hw : ∀ i, p < (k+1:ℝ)*w i) (x : Fin n → Bool) (hx : k < count x) :
-    p < ∑ i, w i * (if x i then 1 else 0) := by
-  have hex : ∃ i, x i = true := by
-    by_contra! h
-    have hz : count x = 0 := by simp [count,h]
-    omega
-  obtain ⟨i,hi⟩ := hex
-  have hsum : (∑ j, if x j then p else 0) <
-      ∑ j, (k+1:ℝ)*(w j*(if x j then 1 else 0)) := by
-    apply sum_lt_sum
-    · intro j _
-      cases hxj : x j <;> simp only [hxj, Bool.false_eq_true, if_false, if_true, mul_zero, mul_one]
-      · exact le_rfl
-      · exact (hw j).le
-    · exact ⟨i,mem_univ i,by simpa only [hi,if_true,mul_one] using hw i⟩
-  have hc : (∑ j, if x j then p else 0) = (count x:ℝ)*p := by
-    simp only [count,Nat.cast_sum,Finset.sum_mul]
-    apply sum_congr rfl
-    intro j _
-    cases x j <;> simp
-  rw [hc,← mul_sum] at hsum
-  have hcard : (k+1:ℝ) ≤ count x := by exact_mod_cast hx
-  have hmul := mul_le_mul_of_nonneg_right hcard hp
-  exact (mul_lt_mul_iff_right₀ (show (0:ℝ) < k+1 by positivity)).mp (lt_of_le_of_lt hmul hsum)
-
-theorem weighted_tail (n k : ℕ) (w : Fin n → ℝ) (hk : 3 ≤ k)
-    {p : ℝ} (hp : 0 ≤ p) (hp3 : p ≤ 1/3) (hmean : (k:ℝ) ≤ n*p)
-    (hw : ∀ i, p < (k+1:ℝ)*w i) :
-    1/3 ≤ ∑ x : Fin n → Bool, (∏ i, if x i then p else 1-p)*
-      (if p < ∑ i, w i*(if x i then 1 else 0) then 1 else 0) := by
-  have hb := cdf_bound n k hk hp hp3 hmean
-  have ht : 1/3 ≤ expect n p (fun x => if k < count x then 1 else 0) := by
-    rw [expect_tail]
-    linarith
-  refine ht.trans (sum_le_sum fun x _ => ?_)
-  apply mul_le_mul_of_nonneg_left
-  · by_cases hx : k < count x
-    · simp only [if_pos hx,if_pos (count_wins n k w hp hw x hx),le_refl]
-    · simp only [if_neg hx]
-      split <;> norm_num
-  · apply prod_nonneg
-    intro i _
-    split <;> linarith
+  exact sum_congr rfl fun x _ => by split_ifs <;> first | omega | ring
 
 end BernoulliBinomial
 
@@ -366,5 +256,28 @@ Credit: @Ico-NLE for the parent weighted Bernoulli reduction.
 -/
 
 theorem OMA.solution : OMA.R_arxiv_2606_30287_R2_H2_R2.H1 := by
-  intro m k w hk p hp hp3 hmean hmin
-  exact BernoulliBinomial.weighted_tail m k w hk hp hp3 hmean hmin
+  intro n k w hk p hp hp3 hmean hw
+  have hn3 : 3*k ≤ n := by
+    exact_mod_cast (by linarith [mul_le_mul_of_nonneg_left hp3 n.cast_nonneg] : (3:ℝ)*k ≤ n)
+  have hkp : (k:ℝ)/n ≤ p := (div_le_iff₀ (Nat.cast_pos.2 (by omega))).2 (by linarith)
+  have hb := (BernoulliBinomial.cdf_antitone n k ⟨by positivity, hkp.trans (by linarith)⟩
+    ⟨hp, by linarith⟩ hkp).trans (BernoulliBinomial.cdf_mean_bound k n hk hn3)
+  refine (show 1/3 ≤ BernoulliBinomial.expect n p
+      (fun x => if k < BernoulliBinomial.count x then 1 else 0) by
+    rw [BernoulliBinomial.expect_tail]; linarith).trans
+    (Finset.sum_le_sum fun x _ => mul_le_mul_of_nonneg_left ?_
+      (Finset.prod_nonneg fun i _ => by split <;> linarith))
+  by_cases hx : k < BernoulliBinomial.count x
+  · refine (if_pos hx).trans_le (if_pos ?_).ge
+    obtain ⟨i, hi⟩ : ∃ i, x i := by
+      by_contra! h
+      simp [BernoulliBinomial.count, h] at hx
+    have h := Finset.sum_lt_sum (fun j _ => (by cases x j <;> simp [(hw j).le] :
+      (if x j then 1 else 0) * p ≤ (k+1:ℝ) * (w j * if x j then 1 else 0)))
+      ⟨i, Finset.mem_univ i, by simp [hi, hw i]⟩
+    rw [← Finset.sum_mul, ← Finset.mul_sum] at h
+    have hc : (k+1:ℝ) ≤ ∑ j, if x j then 1 else 0 := by
+      unfold BernoulliBinomial.count at hx
+      exact_mod_cast hx
+    exact lt_of_mul_lt_mul_left ((mul_le_mul_of_nonneg_right hc hp).trans_lt h) (by positivity)
+  · exact (if_neg hx).trans_le (by positivity)

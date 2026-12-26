@@ -9,13 +9,7 @@ import Mathlib
 
 theorem OMA.solution : OMA.R_Erdos470_erdos_470_parts_i_R2_H2_R2.H1 := by
   intro n M E hcop S hsub hsum d hd
-  have hdvd : d ∈ n.divisors := hsub hd
-  have hdiv : d ∣ n := Nat.dvd_of_mem_divisors hdvd
   have hle : d ≤ E := by
-    have hterm : d ≤ ∑ i ∈ S, i :=
-      Finset.single_le_sum (fun i _ => Nat.zero_le i) hd
-    simpa [hsum] using hterm
-  refine Finset.mem_filter.mpr ⟨?_, ?_⟩
-  · rw [Finset.mem_range]
-    omega
-  · exact Nat.Coprime.coprime_dvd_left hdiv hcop
+    simpa [hsum] using Finset.single_le_sum (fun i _ => Nat.zero_le i) hd
+  refine Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), ?_⟩
+  exact Nat.Coprime.coprime_dvd_left (Nat.dvd_of_mem_divisors (hsub hd)) hcop

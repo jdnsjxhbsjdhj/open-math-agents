@@ -1,0 +1,4 @@
+import OMAReductions.R_LehmerMahlerMeasureProblem_lehmer_mahler_measure_problem_R2
+
+theorem OMA.solution : OMA.R_LehmerMahlerMeasureProblem_lehmer_mahler_measure_problem_R2.H1 := by
+  exact OMA.R_LehmerMahlerMeasureProblem_lehmer_mahler_measure_problem_R2.packing

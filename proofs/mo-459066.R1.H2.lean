@@ -8,22 +8,18 @@ theorem OMA.solution : OMA.R_mo_459066_R1.H2 := by
   intro K _ _ S _
   obtain ⟨I, hI⟩ := Ideal.exists_maximal (α := 𝓞 K)
   let v₀ : HeightOneSpectrum (𝓞 K) :=
-    ⟨I, hI.isPrime,
-      Ring.ne_bot_of_isMaximal_of_not_isField hI (RingOfIntegers.not_isField K)⟩
+    ⟨I, hI.isPrime, Ring.ne_bot_of_isMaximal_of_not_isField hI (RingOfIntegers.not_isField K)⟩
   let T := insert v₀ S
   choose π hπ using fun v : T => v.val.intValuation_exists_uniformizer
-  let J (v : T) : Ideal (𝓞 K) := v.val.asIdeal ^ 2
-  have hJ : Pairwise (fun v w => IsCoprime (J v) (J w)) := by
-    intro v w hvw
-    exact v.val.isCoprime_pow_of_ne w.val (fun he => hvw (Subtype.ext he)) 2 2
-  obtain ⟨a, ha⟩ := Ideal.exists_forall_sub_mem_ideal hJ π
+  obtain ⟨a, ha⟩ := Ideal.exists_forall_sub_mem_ideal
+    (fun v w hvw => v.val.isCoprime_pow_of_ne w.val (fun he => hvw (Subtype.ext he)) 2 2) π
   have hval (v : T) : v.val.intValuation a = WithZero.exp (-1 : ℤ) := by
     rw [← hπ v]
     apply Valuation.map_eq_of_sub_lt
     rw [hπ v]
-    apply lt_of_le_of_lt ((v.val.intValuation_le_pow_iff_mem (a - π v) 2).mpr (ha v))
-    rw [WithZero.exp_lt_exp]
-    norm_num
+    exact lt_of_le_of_lt
+      ((v.val.intValuation_le_pow_iff_mem (a - π v) 2).mpr (ha v))
+      (by rw [WithZero.exp_lt_exp]; norm_num)
   have hlocal (v : T) (b : v.val.adicCompletion K) :
       b ^ 2 ≠ algebraMap K (v.val.adicCompletion K) (algebraMap (𝓞 K) K a) := by
     intro hb

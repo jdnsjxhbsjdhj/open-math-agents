@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a352425
-import Mathlib
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 open OMA.S_oeis_a352425 Finset
 
@@ -22,32 +23,26 @@ end P352425
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a352425.main := by
   intro n hn
-  apply sum_nbij' (fun z => z.2) (fun d => (n / d - (d - 1) / 2, d))
-  · rintro ⟨l, d⟩ hz
-    simp only [runs, mem_filter, mem_product, mem_Icc] at hz
-    obtain ⟨⟨⟨hl1, hln⟩, hd1, hdn⟩, ⟨m, rfl⟩, hs⟩ := hz
-    rw [P352425.rs] at hs
-    simp only [lengths, mem_filter, Nat.mem_divisors, P352425.tr_iff]
-    refine ⟨⟨⟨l + m, hs.symm⟩, by omega⟩, ⟨m, rfl⟩, ?_⟩
-    rw [← hs]; nlinarith
-  · intro d hd
-    simp only [lengths, mem_filter, Nat.mem_divisors, P352425.tr_iff] at hd
-    obtain ⟨⟨⟨q, hq⟩, -⟩, ⟨m, rfl⟩, hle⟩ := hd
-    have hdpos : 0 < 2 * m + 1 := by omega
-    have hqd : n / (2 * m + 1) = q := by rw [hq]; exact Nat.mul_div_cancel_left q hdpos
-    have hmq : m + 1 ≤ q := by rw [hq] at hle; nlinarith
-    simp only [runs, mem_filter, mem_product, mem_Icc]
-    rw [hqd, show (2 * m + 1 - 1) / 2 = m by omega]
-    refine ⟨⟨⟨by omega, ?_⟩, by omega, ?_⟩, ⟨m, rfl⟩, ?_⟩
-    · nlinarith [Nat.sub_le q m]
-    · rw [hq]; nlinarith
-    · rw [P352425.rs, show q - m + m = q by omega, hq]
-  · rintro ⟨l, d⟩ hz
-    simp only [runs, mem_filter, mem_product, mem_Icc] at hz
-    obtain ⟨-, ⟨m, rfl⟩, hs⟩ := hz
-    rw [P352425.rs] at hs
-    simp only [Prod.mk.injEq, and_true]
-    rw [← hs, Nat.mul_div_cancel_left _ (by omega), show (2 * m + 1 - 1) / 2 = m by omega]
-    omega
-  · intro d _; rfl
-  · intro z _; rfl
+  apply sum_bij (fun z _ => z.2)
+  · rintro ⟨l,d⟩ h
+    simp only [runs,lengths,mem_filter,mem_product,mem_Icc,Nat.mem_divisors,P352425.tr_iff] at *
+    obtain ⟨⟨⟨hl,_⟩,_⟩,⟨m,rfl⟩,eq⟩ := h
+    rw [P352425.rs] at eq
+    exact ⟨⟨⟨l+m,eq.symm⟩,hn.ne'⟩,⟨m,rfl⟩,by nlinarith⟩
+  · rintro ⟨l,d⟩ h ⟨u,e⟩ g eq
+    change d = e at eq
+    subst e
+    simp only [runs,mem_filter] at h g
+    obtain ⟨_,⟨m,rfl⟩,hl⟩ := h
+    have hu := g.2.2
+    rw [P352425.rs] at hl hu
+    have := Nat.eq_of_mul_eq_mul_left (by omega : 0 < 2*m+1) (hl.trans hu.symm)
+    simp [show l = u by omega]
+  · intro d h
+    simp only [lengths,mem_filter,Nat.mem_divisors,P352425.tr_iff] at h
+    obtain ⟨⟨⟨q,rfl⟩,_⟩,⟨m,rfl⟩,hle⟩ := h
+    have hq : m < q := by nlinarith
+    refine ⟨⟨q-m,2*m+1⟩,?_,rfl⟩
+    simp only [runs,mem_filter,mem_product,mem_Icc,P352425.rs,Nat.sub_add_cancel hq.le]
+    exact ⟨⟨⟨by omega,by nlinarith [Nat.sub_le q m]⟩,by omega,by nlinarith⟩,⟨m,rfl⟩,trivial⟩
+  · intros; rfl

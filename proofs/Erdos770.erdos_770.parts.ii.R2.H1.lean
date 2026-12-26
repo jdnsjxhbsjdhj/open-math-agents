@@ -18,16 +18,11 @@ theorem OMA.solution : OMA.R_Erdos770_erdos_770_parts_ii_R2.H1 := by
   filter_upwards [eventually_ge_atTop N] with n hn
   unfold Erdos770.h
   apply le_sInf
-  intro m hm
-  obtain ⟨h2, hg⟩ := hm
+  rintro m ⟨h2, hg⟩
   by_contra hlt
-  rw [not_le] at hlt
-  have hmtop : m ≠ ⊤ := by
-    rintro rfl
-    exact absurd hlt (not_lt.mpr le_top)
+  push_neg at hlt
+  have hmtop := ne_top_of_lt hlt
   obtain ⟨k, rfl⟩ := ENat.ne_top_iff_exists.mp hmtop
   have hk2 : 2 < k := by exact_mod_cast h2
-  have hkM : k ≤ M := by
-    have : (k : ℕ∞) < (M : ℕ∞) := hlt
-    exact_mod_cast this.le
+  have hkM : k ≤ M := by exact_mod_cast hlt.le
   exact hN n hn k hk2 hkM (by simpa using hg)

@@ -9,18 +9,14 @@ open Finset OMA.S_oeis_a006093
 
 theorem OMA.solution : OMA.R_oeis_a006093_R2_H2_R1_H1_R1_H1_R1.H1 := by
   intro t ht
-  have p1 : Nat.nth Nat.Prime 1 = 3 := by
-    have h : Nat.count Nat.Prime 3 = 1 := by decide
-    rw [← h]; exact Nat.nth_count (by norm_num)
-  have p2 : Nat.nth Nat.Prime 2 = 5 := by
-    have h : Nat.count Nat.Prime 5 = 2 := by decide
-    rw [← h]; exact Nat.nth_count (by norm_num)
-  have p3 : Nat.nth Nat.Prime 3 = 7 := by
-    have h : Nat.count Nat.Prime 7 = 3 := by decide
-    rw [← h]; exact Nat.nth_count (by norm_num)
-  have p4 : Nat.nth Nat.Prime 4 = 11 := by
-    have h : Nat.count Nat.Prime 11 = 4 := by decide
-    rw [← h]; exact Nat.nth_count (by norm_num)
+  have nth (n p : ℕ) (hp : Nat.Prime p) (hc : Nat.count Nat.Prime p = n) :
+      Nat.nth Nat.Prime n = p := by
+    rw [← hc]
+    exact Nat.nth_count hp
+  have p1 := nth 1 3 (by norm_num) (by decide)
+  have p2 := nth 2 5 (by norm_num) (by decide)
+  have p3 := nth 3 7 (by norm_num) (by decide)
+  have p4 := nth 4 11 (by norm_num) (by decide)
   unfold intervalSum
   have hpos : ∀ k : ℕ, 0 ≤ (1 : ℚ) / ((Nat.nth Nat.Prime (k - 1) : ℚ) + ((1 : ℤ) : ℚ)) ^ 2 :=
     fun k => by positivity

@@ -1,450 +1,263 @@
 import OMAStatements.S_mo_320676
-import Mathlib
+import Mathlib.Tactic
+
 -- Credit: @pankajarm
 
-namespace OMA.X195w6A
 open OMA.S_mo_320676
+open scoped BigOperators
 
-theorem fsum_eq : ∀ {k : Nat} (f : Fin k → Int), finSumInt f = ∑ i, f i
-  | 0, f => by simp [finSumInt]
-  | k + 1, f => by
-    rw [Fin.sum_univ_castSucc, ← fsum_eq (fun i => f i.castSucc)]
-    rfl
+namespace OMA.P_mo_320676
 
-theorem dot_eq {n : Nat} (χ v : Fin n → Int) : dot χ v = ∑ i, χ i * v i := fsum_eq _
+lemma fs {n : Nat} (f : Fin n → Int) : finSumInt f = ∑ i, f i := by
+  induction n with
+  | zero => simp [finSumInt]
+  | succ n ih => rw [finSumInt, ih, Fin.sum_univ_castSucc]
 
-theorem lin_eq {k n : Nat} (v : Fin k → (Fin n → Int)) (c : Fin k → Int) (t : Fin n) :
-    linComb v c t = ∑ j, c j * v j t := fsum_eq _
+abbrev L {k n : Nat} := @linComb k n
 
-theorem amc {n r : Nat} (D : SplitRootDatum n r) (j k : Fin r) :
-    ∑ i, D.adj j i * dot (D.root i) (D.coroot k) = if j = k then D.detC else 0 := by
-  rw [← fsum_eq]; exact D.adj_mul_cartan j k
+lemma addL {k n} (A : Fin k → Fin n → Int) (x y : Fin k → Int) :
+    L A (x + y) = L A x + L A y := by
+  ext j
+  simp [linComb, fs, add_mul, Finset.sum_add_distrib]
 
-theorem cma {n r : Nat} (D : SplitRootDatum n r) (i l : Fin r) :
-    ∑ j, dot (D.root i) (D.coroot j) * D.adj j l = if i = l then D.detC else 0 := by
-  rw [← fsum_eq]; exact D.cartan_mul_adj i l
+lemma subL {k n} (A : Fin k → Fin n → Int) (x y : Fin k → Int) :
+    L A (x - y) = L A x - L A y := by
+  ext j
+  simp [linComb, fs, sub_mul, Finset.sum_sub_distrib]
 
-/-- pairing of a root combination with a coroot -/
-theorem dot_lin_coroot {n r : Nat} (D : SplitRootDatum n r) (c : Fin r → Int)
-    (χ : Fin n → Int) (k : Fin r) :
-    dot (isogenyCharMap D c χ) (D.coroot k) =
-      ∑ i, c i * dot (D.root i) (D.coroot k) + dot χ (D.coroot k) := by
-  simp only [isogenyCharMap, vecAdd, dot_eq, lin_eq, add_mul, Finset.sum_add_distrib,
-    Finset.sum_mul, Finset.mul_sum]
-  congr 1
+lemma scaleL {k n} (A : Fin k → Fin n → Int) (d : Int) (x : Fin k → Int) :
+    L A (vecScale d x) = vecScale d (L A x) := by
+  ext j
+  simp [linComb, vecScale, fs, Finset.mul_sum, mul_assoc]
+
+lemma compL {a b c} (A : Fin b → Fin c → Int) (B : Fin a → Fin b → Int)
+    (x : Fin a → Int) : L A (L B x) = L (fun i => L A (B i)) x := by
+  ext j
+  simp only [linComb, fs, Finset.sum_mul, Finset.mul_sum]
   rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (fun t _ => by ring))
+  simp only [mul_assoc]
 
-theorem dot_root_dual {n r : Nat} (D : SplitRootDatum n r) (c : Fin r → Int)
-    (μ : Fin n → Int) (k : Fin r) :
-    dot (D.root k) (dualIsogenyCocharMap D c μ) =
-      ∑ j, dot (D.root k) (D.coroot j) * c j + dot (D.root k) μ := by
-  simp only [dualIsogenyCocharMap, vecAdd, dot_eq, lin_eq, mul_add, Finset.sum_add_distrib,
-    Finset.sum_mul, Finset.mul_sum]
-  congr 1
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (fun t _ => by ring))
+lemma basisL {k n} (A : Fin k → Fin n → Int) (i : Fin k) :
+    L A (stdBasis i) = A i := by
+  ext j
+  simp [linComb, fs, stdBasis, ite_mul]
 
-theorem recover1 {n r : Nat} (D : SplitRootDatum n r) (c : Fin r → Int) (l : Fin r) :
-    ∑ k, (∑ i, c i * dot (D.root i) (D.coroot k)) * D.adj k l = D.detC * c l := by
-  simp only [Finset.sum_mul]
-  rw [Finset.sum_comm]
-  have : ∀ i, ∑ k, c i * dot (D.root i) (D.coroot k) * D.adj k l
-      = c i * (if i = l then D.detC else 0) := by
-    intro i; rw [← cma D i l, Finset.mul_sum]; exact Finset.sum_congr rfl (fun _ _ => by ring)
-  simp only [this, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, if_true]
-  ring
+lemma diagL {n} (d : Int) (x : Fin n → Int) :
+    L (fun i => vecScale d (stdBasis i)) x = vecScale d x := by
+  ext j
+  simp [linComb, vecScale, stdBasis, fs, mul_ite, Finset.sum_ite_eq', mul_comm]
 
-theorem recover2 {n r : Nat} (D : SplitRootDatum n r) (c : Fin r → Int) (l : Fin r) :
-    ∑ k, D.adj l k * (∑ j, dot (D.root k) (D.coroot j) * c j) = D.detC * c l := by
-  simp only [Finset.mul_sum]
-  rw [Finset.sum_comm]
-  have : ∀ j, ∑ k, D.adj l k * (dot (D.root k) (D.coroot j) * c j)
-      = (if l = j then D.detC else 0) * c j := by
-    intro j; rw [← amc D l j, Finset.sum_mul]; exact Finset.sum_congr rfl (fun _ _ => by ring)
-  simp only [this, ite_mul, zero_mul, Finset.sum_ite_eq, Finset.mem_univ, if_true]
-
-theorem sgn_mul {d : Int} : Int.ofNat d.natAbs = d.sign * d := by
-  rw [Int.sign_mul_self]; rfl
-
-theorem part1 (n r : Nat) (D : SplitRootDatum n r) :
-      (∀ c1 c2 χ1 χ2, InAbChar D χ1 → InAbChar D χ2 →
-        isogenyCharMap D c1 χ1 = isogenyCharMap D c2 χ2 → c1 = c2 ∧ χ1 = χ2) ∧
-      (0 < D.detC.natAbs ∧
-        ∀ w : Fin n → Int, ∃ c : Fin r → Int, ∃ χ : Fin n → Int,
-          InAbChar D χ ∧ vecScale (Int.ofNat D.detC.natAbs) w = isogenyCharMap D c χ) ∧
-      (∀ i : Fin r, isogenyCharMap D (stdBasis i) (zeroVec n) = D.root i) ∧
-      (∀ j : Fin r, isogenyAdCocharMap D (D.coroot j) = adCoroot D j) ∧
-      (∀ i j : Fin r, dot (stdBasis i) (adCoroot D j) = dot (D.root i) (D.coroot j)) ∧
-      (∀ i : Fin r, dot (stdBasis i) (adCoroot D i) = 2) ∧
-      (∀ (c : Fin r → Int) (v : Fin n → Int),
-        dot (isogenyCharMap D c (zeroVec n)) v = dot c (isogenyAdCocharMap D v)) := by
-  have hstd : ∀ i j : Fin r, dot (stdBasis i) (adCoroot D j) = dot (D.root i) (D.coroot j) := by
-    intro i j
-    simp [dot_eq, stdBasis, adCoroot]
-  refine ⟨?_, ⟨Int.natAbs_pos.mpr D.detC_ne_zero, ?_⟩, ?_, fun j => rfl, hstd,
-    fun i => by rw [hstd]; exact D.pairing_diag i, ?_⟩
-  · intro c1 c2 χ1 χ2 h1 h2 heq
-    have hk : ∀ k, ∑ i, c1 i * dot (D.root i) (D.coroot k) =
-        ∑ i, c2 i * dot (D.root i) (D.coroot k) := by
-      intro k
-      have := dot_lin_coroot D c1 χ1 k
-      rw [heq, dot_lin_coroot, h1 k, h2 k] at this
-      linarith
-    have hc : c1 = c2 := by
-      funext l
-      have e1 := recover1 D c1 l
-      have e2 := recover1 D c2 l
-      simp only [hk] at e1
-      exact mul_left_cancel₀ D.detC_ne_zero (e1.symm.trans e2)
-    subst hc
-    refine ⟨rfl, ?_⟩
-    funext t
-    have := congrFun heq t
-    simp only [isogenyCharMap, vecAdd] at this
-    linarith
+lemma splitL {n r} (A : Fin r → Fin n → Int) (B : Fin n → Fin r → Int)
+    (E : Fin r → Fin r → Int) (d : Int) (hd : d ≠ 0)
+    (h₁ : ∀ i, L E (L B (A i)) = vecScale d (stdBasis i))
+    (h₂ : ∀ i, L B (L A (E i)) = vecScale d (stdBasis i)) :
+    (∀ x y u v, L B u = 0 → L B v = 0 →
+      L A x + u = L A y + v → x = y ∧ u = v) ∧
+    (∀ w, ∃ x u, L B u = 0 ∧ vecScale (Int.ofNat d.natAbs) w = L A x + u) ∧
+    (∀ w, L B (vecScale d w - L A (L E (L B w))) = 0) ∧
+    (∀ x, vecScale d (L A x) - L A (L E (L B (L A x))) = 0) := by
+  have left (x : Fin r → Int) : L E (L B (L A x)) = vecScale d x := by
+    rw [compL B, compL E]
+    simp only [h₁, diagL]
+  have right (x : Fin r → Int) : L B (L A (L E x)) = vecScale d x := by
+    rw [compL A, compL B]
+    simp only [h₂, diagL]
+  have proj (w : Fin n → Int) : L B (vecScale d w - L A (L E (L B w))) = 0 := by
+    rw [subL, scaleL, right, sub_self]
+  refine ⟨?_, ?_, proj, fun x => by rw [left, scaleL, sub_self]⟩
+  · intro x y u v hu hv h
+    have e := congrArg (L B) h
+    rw [addL, addL, hu, hv, add_zero, add_zero] at e
+    have f := congrArg (L E) e
+    change L E (L B (L A x)) = L E (L B (L A y)) at f
+    rw [left, left] at f
+    have xy : x = y := funext fun j => mul_left_cancel₀ hd (congrFun f j)
+    exact ⟨xy, add_left_cancel (xy ▸ h)⟩
   · intro w
-    refine ⟨fun i => D.detC.sign * ∑ j, dot w (D.coroot j) * D.adj j i,
-      vecSub (vecScale (Int.ofNat D.detC.natAbs) w)
-        (linComb D.root (fun i => D.detC.sign * ∑ j, dot w (D.coroot j) * D.adj j i)), ?_, ?_⟩
-    · intro k
-      have h0 : dot (isogenyCharMap D
-          (fun i => D.detC.sign * ∑ j, dot w (D.coroot j) * D.adj j i)
-          (vecSub (vecScale (Int.ofNat D.detC.natAbs) w)
-            (linComb D.root (fun i => D.detC.sign * ∑ j, dot w (D.coroot j) * D.adj j i))))
-          (D.coroot k) = dot (vecScale (Int.ofNat D.detC.natAbs) w) (D.coroot k) := by
-        congr 1; funext t; simp [isogenyCharMap, vecAdd, vecSub]
-      rw [dot_lin_coroot] at h0
-      have h1 : ∑ i, D.detC.sign * (∑ j, dot w (D.coroot j) * D.adj j i) *
-          dot (D.root i) (D.coroot k) = D.detC.sign * D.detC * dot w (D.coroot k) := by
-        simp only [Finset.mul_sum, Finset.sum_mul]
-        rw [Finset.sum_comm]
-        have : ∀ j, ∑ i, D.detC.sign * (dot w (D.coroot j) * D.adj j i) *
-            dot (D.root i) (D.coroot k) =
-            D.detC.sign * dot w (D.coroot j) * (if j = k then D.detC else 0) := by
-          intro j; rw [← amc, Finset.mul_sum]; exact Finset.sum_congr rfl (fun _ _ => by ring)
-        simp only [this, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, if_true]
-        ring
-      have h2 : dot (vecScale (Int.ofNat D.detC.natAbs) w) (D.coroot k) =
-          D.detC.sign * D.detC * dot w (D.coroot k) := by
-        rw [← sgn_mul]; simp only [dot_eq, vecScale, Finset.mul_sum]
-        exact Finset.sum_congr rfl (fun _ _ => by ring)
-      linarith
-    · funext t; simp [isogenyCharMap, vecAdd, vecSub]
-  · intro i
-    funext t
-    simp [isogenyCharMap, vecAdd, zeroVec, lin_eq, stdBasis]
-  · intro c v
-    simp only [isogenyCharMap, vecAdd, zeroVec, add_zero, isogenyAdCocharMap, dot_eq, lin_eq,
-      Finset.sum_mul, Finset.mul_sum]
-    rw [Finset.sum_comm]
-    exact Finset.sum_congr rfl (fun _ _ => Finset.sum_congr rfl (fun _ _ => by ring))
+    obtain ha | ha := Int.natAbs_eq d
+    · refine ⟨L E (L B w), _, proj w, ?_⟩
+      change vecScale (↑d.natAbs) w = L A (L E (L B w)) + (vecScale d w - L A (L E (L B w)))
+      rw [← ha]
+      abel
+    · refine ⟨L E (L B (-w)), _, proj (-w), ?_⟩
+      change vecScale (↑d.natAbs) w =
+        L A (L E (L B (-w))) + (vecScale d (-w) - L A (L E (L B (-w))))
+      rw [add_sub_cancel]
+      ext j
+      have habs : (↑d.natAbs : Int) = -d := by
+        simpa only [neg_neg] using (congrArg (fun x : Int => -x) ha).symm
+      simp only [vecScale, habs, Pi.neg_apply, neg_mul, mul_neg]
 
-theorem part2 (n r : Nat) (D : SplitRootDatum n r) :
-      (∀ c1 c2 μ1 μ2, InCenterCochar D μ1 → InCenterCochar D μ2 →
-        dualIsogenyCocharMap D c1 μ1 = dualIsogenyCocharMap D c2 μ2 → c1 = c2 ∧ μ1 = μ2) ∧
-      (∀ v : Fin n → Int, ∃ c : Fin r → Int, ∃ μ : Fin n → Int,
-        InCenterCochar D μ ∧ vecScale (Int.ofNat D.detC.natAbs) v = dualIsogenyCocharMap D c μ) := by
-  refine ⟨?_, ?_⟩
-  · intro c1 c2 μ1 μ2 h1 h2 heq
-    have hk : ∀ k, ∑ j, dot (D.root k) (D.coroot j) * c1 j =
-        ∑ j, dot (D.root k) (D.coroot j) * c2 j := by
-      intro k
-      have := dot_root_dual D c1 μ1 k
-      rw [heq, dot_root_dual, h1 k, h2 k] at this
-      linarith
-    have hc : c1 = c2 := by
-      funext l
-      have e1 := recover2 D c1 l
-      have e2 := recover2 D c2 l
-      simp only [hk] at e1
-      exact mul_left_cancel₀ D.detC_ne_zero (e1.symm.trans e2)
-    subst hc
-    refine ⟨rfl, ?_⟩
-    funext t
-    have := congrFun heq t
-    simp only [dualIsogenyCocharMap, vecAdd] at this
-    linarith
-  · intro v
-    refine ⟨fun j => D.detC.sign * ∑ i, D.adj j i * dot (D.root i) v,
-      vecSub (vecScale (Int.ofNat D.detC.natAbs) v)
-        (linComb D.coroot (fun j => D.detC.sign * ∑ i, D.adj j i * dot (D.root i) v)), ?_, ?_⟩
-    · intro k
-      have h0 : dot (D.root k) (dualIsogenyCocharMap D
-          (fun j => D.detC.sign * ∑ i, D.adj j i * dot (D.root i) v)
-          (vecSub (vecScale (Int.ofNat D.detC.natAbs) v)
-            (linComb D.coroot (fun j => D.detC.sign * ∑ i, D.adj j i * dot (D.root i) v)))) =
-          dot (D.root k) (vecScale (Int.ofNat D.detC.natAbs) v) := by
-        congr 1; funext t; simp [dualIsogenyCocharMap, vecAdd, vecSub]
-      rw [dot_root_dual] at h0
-      have h1 : ∑ j, dot (D.root k) (D.coroot j) *
-          (D.detC.sign * ∑ i, D.adj j i * dot (D.root i) v) =
-          D.detC.sign * D.detC * dot (D.root k) v := by
-        simp only [Finset.mul_sum]
-        rw [Finset.sum_comm]
-        have : ∀ i, ∑ j, dot (D.root k) (D.coroot j) * (D.detC.sign * (D.adj j i *
-            dot (D.root i) v)) =
-            D.detC.sign * dot (D.root i) v * (if k = i then D.detC else 0) := by
-          intro i; rw [← cma, Finset.mul_sum]; exact Finset.sum_congr rfl (fun _ _ => by ring)
-        simp only [this, mul_ite, mul_zero, Finset.sum_ite_eq, Finset.mem_univ, if_true]
-        ring
-      have h2 : dot (D.root k) (vecScale (Int.ofNat D.detC.natAbs) v) =
-          D.detC.sign * D.detC * dot (D.root k) v := by
-        rw [← sgn_mul]; simp only [dot_eq, vecScale, Finset.mul_sum]
-        exact Finset.sum_congr rfl (fun _ _ => by ring)
-      linarith
-    · funext t; simp [dualIsogenyCocharMap, vecAdd, vecSub]
+abbrev pair {n r} (V : Fin r → Fin n → Int) (t : Fin n) (j : Fin r) := V j t
 
-theorem part3 (n r : Nat) (D : SplitRootDatum n r) :
-      (∀ w : Fin n → Int, InAbChar D (centerPowerProj D w)) ∧
-      (∀ c : Fin r → Int, centerPowerProj D (linComb D.root c) = zeroVec n) ∧
-      (∀ (w μ : Fin n → Int), InCenterCochar D μ →
-        dot (centerPowerProj D w) μ = D.detC * dot w μ) := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro w k
-    have e : centerPowerProj D w = vecAdd (vecScale D.detC w)
-        (linComb D.root (fun i => -∑ j, dot w (D.coroot j) * D.adj j i)) := by
-      funext t; simp [centerPowerProj, vecAdd, vecSub, lin_eq, fsum_eq, Finset.sum_neg_distrib]; ring
-    have e2 : vecAdd (vecScale D.detC w)
-        (linComb D.root (fun i => -∑ j, dot w (D.coroot j) * D.adj j i)) =
-        isogenyCharMap D (fun i => -∑ j, dot w (D.coroot j) * D.adj j i) (vecScale D.detC w) := by
-      funext t; simp [isogenyCharMap, vecAdd]; ring
-    rw [e, e2, dot_lin_coroot]
-    have h1 : ∑ i, (-∑ j, dot w (D.coroot j) * D.adj j i) * dot (D.root i) (D.coroot k) =
-        - (D.detC * dot w (D.coroot k)) := by
-      simp only [neg_mul, Finset.sum_neg_distrib, Finset.sum_mul]
-      rw [Finset.sum_comm]
-      have : ∀ j, ∑ i, dot w (D.coroot j) * D.adj j i * dot (D.root i) (D.coroot k) =
-          dot w (D.coroot j) * (if j = k then D.detC else 0) := by
-        intro j; rw [← amc, Finset.mul_sum]; exact Finset.sum_congr rfl (fun _ _ => by ring)
-      simp only [this, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, if_true]
-      ring
-    have h2 : dot (vecScale D.detC w) (D.coroot k) = D.detC * dot w (D.coroot k) := by
-      simp only [dot_eq, vecScale, Finset.mul_sum]
-      exact Finset.sum_congr rfl (fun _ _ => by ring)
-    rw [h1, h2]; ring
-  · intro c
-    have hw : ∀ j, dot (linComb D.root c) (D.coroot j) = ∑ i, c i * dot (D.root i) (D.coroot j) := by
-      intro j
-      have := dot_lin_coroot D c (zeroVec n) j
-      have hz : dot (zeroVec n) (D.coroot j) = 0 := by simp [dot_eq, zeroVec]
-      rw [hz, add_zero] at this
-      rw [← this]; congr 1; funext t; simp [isogenyCharMap, vecAdd, zeroVec]
-    have hcoef : (fun i => finSumInt (fun j => dot (linComb D.root c) (D.coroot j) * D.adj j i))
-        = fun i => D.detC * c i := by
-      funext i; rw [fsum_eq]; simp only [hw]; exact recover1 D c i
-    funext t
-    simp only [centerPowerProj, vecSub, vecScale, zeroVec]
-    rw [hcoef]
-    simp only [lin_eq, Finset.mul_sum]
-    rw [sub_eq_zero]
-    exact Finset.sum_congr rfl (fun _ _ => by ring)
-  · intro w μ hμ
-    have : ∑ i, linComb D.root (fun i => finSumInt (fun j => dot w (D.coroot j) * D.adj j i)) i
-        * μ i = 0 := by
-      simp only [lin_eq, Finset.sum_mul]
-      rw [Finset.sum_comm]
-      refine Finset.sum_eq_zero (fun j _ => ?_)
-      have := hμ j
-      rw [dot_eq] at this
-      rw [← mul_zero (finSumInt (fun k => dot w (D.coroot k) * D.adj k j)), ← this, Finset.mul_sum]
-      exact Finset.sum_congr rfl (fun _ _ => by ring)
-    rw [dot_eq]
-    simp only [centerPowerProj, vecSub, vecScale, sub_mul, Finset.sum_sub_distrib]
-    rw [this, sub_zero, dot_eq, Finset.mul_sum]
-    exact Finset.sum_congr rfl (fun _ _ => by ring)
+lemma dual {n r} (A : Fin r → Fin n → Int) (x : Fin r → Int) (v : Fin n → Int) :
+    dot (L A x) v = dot x (L (pair A) v) := by
+  change L (pair fun (_ : Fin 1) => v) (L A x) 0 = _
+  rw [compL]
+  simp [linComb, pair, dot, mul_comm]
 
-theorem gln_lin (n : Nat) (c : Fin (n - 1) → Int) (t : Fin n) :
-    linComb (glnRoot n) c t =
-      (if h : t.val < n - 1 then c ⟨t.val, h⟩ else 0) -
-      (if h : 1 ≤ t.val then c ⟨t.val - 1, by have := t.isLt; omega⟩ else 0) := by
-  rw [lin_eq]
-  have hsplit : ∀ j : Fin (n - 1), c j * glnRoot n j t =
-      (if t.val = j.val then c j else 0) - (if t.val = j.val + 1 then c j else 0) := by
-    intro j
-    simp only [glnRoot]
-    split_ifs <;> omega
-  simp only [hsplit, Finset.sum_sub_distrib]
-  congr 1
-  · split_ifs with h
-    · rw [Finset.sum_eq_single (⟨t.val, h⟩ : Fin (n - 1))]
-      · simp
-      · intro b _ hb
-        rw [if_neg]; intro he; exact hb (Fin.ext he.symm)
-      · simp
-    · refine Finset.sum_eq_zero (fun j _ => ?_)
-      rw [if_neg]; intro he; have := j.isLt; omega
-  · split_ifs with h
-    · rw [Finset.sum_eq_single (⟨t.val - 1, by have := t.isLt; omega⟩ : Fin (n - 1))]
-      · simp only [ite_eq_left_iff]; intro hh; omega
-      · intro b _ hb
-        rw [if_neg]; intro he; apply hb; ext; simp; omega
-      · simp
-    · refine Finset.sum_eq_zero (fun j _ => ?_)
-      rw [if_neg]; omega
+lemma abChar {n r} (D : SplitRootDatum n r) (v : Fin n → Int) :
+    InAbChar D v ↔ L (pair D.coroot) v = 0 := by
+  exact ⟨fun h => funext h, fun h j => congrFun h j⟩
 
-theorem gln_sum (n : Nat) (c : Fin (n - 1) → Int) (m : Int) :
-    ∑ t, glnIsogenyCharMap n c m t = n * m := by
-  simp only [glnIsogenyCharMap, vecAdd, vecScale, glnDet, mul_one, Finset.sum_add_distrib,
-    Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, lin_eq]
-  rw [Finset.sum_comm]
-  have : ∀ j : Fin (n - 1), ∑ t : Fin n, c j * glnRoot n j t = 0 := by
-    intro j
-    rw [← Finset.mul_sum]
-    have h1 : ∑ t : Fin n, glnRoot n j t =
-        ∑ t : Fin n, ((if t = ⟨j.val, by omega⟩ then 1 else 0) -
-          (if t = ⟨j.val + 1, by omega⟩ then 1 else 0)) := by
-      refine Finset.sum_congr rfl (fun t _ => ?_)
-      simp only [glnRoot, Fin.ext_iff]
-      split_ifs <;> omega
-    rw [h1, Finset.sum_sub_distrib]
-    simp
-  simp [this]
+lemma centerChar {n r} (D : SplitRootDatum n r) (v : Fin n → Int) :
+    InCenterCochar D v ↔ L (pair D.root) v = 0 := by
+  simp only [InCenterCochar, funext_iff, linComb, pair, dot, mul_comm, Pi.zero_apply]
 
-def pre (n : Nat) (w : Fin n → Int) (q : Int) (i : Nat) : Int :=
-  ∑ t ∈ Finset.univ.filter (fun t : Fin n => t.val < i), (w t - q)
+lemma cartan {n r} (D : SplitRootDatum n r) (i j : Fin r) :
+    L (pair D.coroot) (D.root i) j = L (pair D.root) (D.coroot j) i := by
+  simp only [linComb, pair, mul_comm]
 
-theorem pre_step (n : Nat) (w : Fin n → Int) (q : Int) (t : Fin n) :
-    pre n w q (t.val + 1) - pre n w q t.val = w t - q := by
-  simp only [pre, Finset.sum_filter, ← Finset.sum_sub_distrib]
-  rw [Finset.sum_eq_single t]
-  · simp
-  · intro b _ hb
-    have : b.val ≠ t.val := fun h => hb (Fin.ext h)
-    split_ifs <;> omega
-  · simp
+lemma cartanAdj {n r} (D : SplitRootDatum n r) (i : Fin r) :
+    L D.adj (L (pair D.coroot) (D.root i)) = vecScale D.detC (stdBasis i) := by
+  ext j
+  simpa [linComb, dot, pair, vecScale, stdBasis, mul_ite, eq_comm (a := i)] using D.cartan_mul_adj i j
 
-theorem pre_zero (n : Nat) (w : Fin n → Int) (q : Int) : pre n w q 0 = 0 := by
-  simp [pre]
+lemma adjCartan {n r} (D : SplitRootDatum n r) (i : Fin r) :
+    L (pair D.coroot) (L D.root (D.adj i)) = vecScale D.detC (stdBasis i) := by
+  rw [compL]
+  ext j
+  simpa [linComb, dot, pair, vecScale, stdBasis, mul_ite, eq_comm (a := i)] using D.adj_mul_cartan i j
 
-theorem pre_full (n : Nat) (w : Fin n → Int) (q : Int) (hq : ∑ t, w t = n * q) :
-    pre n w q n = 0 := by
-  simp only [pre]
-  rw [Finset.filter_true_of_mem (fun t _ => t.isLt), Finset.sum_sub_distrib, hq]
-  simp
+lemma adjCartanT {n r} (D : SplitRootDatum n r) (i : Fin r) :
+    L (pair D.adj) (L (pair D.root) (D.coroot i)) = vecScale D.detC (stdBasis i) := by
+  ext j
+  simpa [← cartan, linComb, dot, pair, vecScale, stdBasis, mul_ite, mul_comm] using D.adj_mul_cartan j i
 
-theorem part4 (n : Nat) (hn : 2 ≤ n) :
-      (∀ c1 c2 m1 m2,
-        glnIsogenyCharMap n c1 m1 = glnIsogenyCharMap n c2 m2 → c1 = c2 ∧ m1 = m2) ∧
-      (∀ w : Fin n → Int,
-        (∃ c m, w = glnIsogenyCharMap n c m) ↔
-        (∃ q : Int, finSumInt w = Int.ofNat n * q)) ∧
-      (∀ w : Fin n → Int, ∃ c m, vecScale (Int.ofNat n) w = glnIsogenyCharMap n c m) ∧
-      (¬ ∃ c m, stdBasis (⟨0, Nat.lt_of_lt_of_le (by decide) hn⟩ : Fin n) =
-        glnIsogenyCharMap n c m) ∧
-      dot (glnDet n) (glnDet n) = Int.ofNat n := by
-  have hcoord : ∀ c m (t : Fin n), glnIsogenyCharMap n c m t =
-      (if h : t.val < n - 1 then c ⟨t.val, h⟩ else 0) -
-      (if h : 1 ≤ t.val then c ⟨t.val - 1, by have := t.isLt; omega⟩ else 0) + m := by
-    intro c m t
-    simp [glnIsogenyCharMap, vecAdd, vecScale, glnDet, gln_lin]
-  have hiff : ∀ w : Fin n → Int,
-        (∃ c m, w = glnIsogenyCharMap n c m) ↔
-        (∃ q : Int, finSumInt w = Int.ofNat n * q) := by
-    intro w
-    constructor
-    · rintro ⟨c, m, rfl⟩
-      exact ⟨m, by rw [fsum_eq, gln_sum]; rfl⟩
-    · rintro ⟨q, hq⟩
-      rw [fsum_eq] at hq
-      refine ⟨fun j => pre n w q (j.val + 1), q, ?_⟩
-      funext t
-      rw [hcoord]
-      have hA : (if h : t.val < n - 1 then pre n w q (t.val + 1) else 0) =
-          pre n w q (t.val + 1) := by
-        split_ifs with h
-        · rfl
-        · have : t.val + 1 = n := by have := t.isLt; omega
-          rw [this, pre_full n w q hq]
-      have hB : (if h : 1 ≤ t.val then pre n w q (t.val - 1 + 1) else 0) = pre n w q t.val := by
-        split_ifs with h
-        · congr 1; omega
-        · have : t.val = 0 := by omega
-          rw [this, pre_zero]
-      simp only at hA hB ⊢
-      rw [hA, hB]
-      have := pre_step n w q t
-      linarith
-  refine ⟨?_, hiff, ?_, ?_, ?_⟩
-  · intro c1 c2 m1 m2 heq
-    have hm : m1 = m2 := by
-      have h := gln_sum n c1 m1
-      rw [heq, gln_sum] at h
-      have hn0 : (n : Int) ≠ 0 := by exact_mod_cast (show n ≠ 0 by omega)
-      exact (mul_left_cancel₀ hn0 h).symm
-    subst hm
-    refine ⟨?_, rfl⟩
-    have key : ∀ i (h : i < n - 1), c1 ⟨i, h⟩ = c2 ⟨i, h⟩ := by
-      intro i
-      induction i with
-      | zero =>
-        intro h
-        have := congrFun heq ⟨0, by omega⟩
-        rw [hcoord, hcoord] at this
-        simp only [dif_pos h] at this
-        simpa using this
-      | succ i ih =>
-        intro h
-        have := congrFun heq ⟨i + 1, by omega⟩
-        rw [hcoord, hcoord] at this
-        simp only [dif_pos h, dif_pos (show 1 ≤ i + 1 by omega)] at this
-        have e := ih (by omega)
-        simp only [Nat.add_sub_cancel] at this
-        rw [e] at this
-        linarith
-    funext j
-    exact key j.val j.isLt
-  · intro w
-    refine (hiff _).mpr ⟨∑ t, w t, ?_⟩
-    rw [fsum_eq]
-    simp [vecScale, Finset.mul_sum]
-  · rintro ⟨c, m, h⟩
-    have := (hiff _).mp ⟨c, m, h⟩
-    obtain ⟨q, hq⟩ := this
-    rw [fsum_eq] at hq
-    have h1 : ∑ t : Fin n, stdBasis (⟨0, Nat.lt_of_lt_of_le (by decide) hn⟩ : Fin n) t = 1 := by
-      simp [stdBasis]
-    rw [h1] at hq
-    have : (n : Int) ∣ 1 := ⟨q, hq⟩
-    have := Int.eq_one_of_dvd_one (by positivity) this
-    omega
-  · simp [dot_eq, glnDet]
+lemma cartanAdjT {n r} (D : SplitRootDatum n r) (i : Fin r) :
+    L (pair D.root) (L D.coroot (pair D.adj i)) = vecScale D.detC (stdBasis i) := by
+  rw [compL]
+  ext j
+  simpa [← cartan, linComb, dot, pair, vecScale, stdBasis, mul_ite, mul_comm] using D.cartan_mul_adj j i
 
-theorem solution' :
-    (∀ (n r : Nat) (D : SplitRootDatum n r),
-      (∀ c1 c2 χ1 χ2, InAbChar D χ1 → InAbChar D χ2 →
-        isogenyCharMap D c1 χ1 = isogenyCharMap D c2 χ2 → c1 = c2 ∧ χ1 = χ2) ∧
-      (0 < D.detC.natAbs ∧
-        ∀ w : Fin n → Int, ∃ c : Fin r → Int, ∃ χ : Fin n → Int,
-          InAbChar D χ ∧ vecScale (Int.ofNat D.detC.natAbs) w = isogenyCharMap D c χ) ∧
-      (∀ i : Fin r, isogenyCharMap D (stdBasis i) (zeroVec n) = D.root i) ∧
-      (∀ j : Fin r, isogenyAdCocharMap D (D.coroot j) = adCoroot D j) ∧
-      (∀ i j : Fin r, dot (stdBasis i) (adCoroot D j) = dot (D.root i) (D.coroot j)) ∧
-      (∀ i : Fin r, dot (stdBasis i) (adCoroot D i) = 2) ∧
-      (∀ (c : Fin r → Int) (v : Fin n → Int),
-        dot (isogenyCharMap D c (zeroVec n)) v = dot c (isogenyAdCocharMap D v))) ∧
-    (∀ (n r : Nat) (D : SplitRootDatum n r),
-      (∀ c1 c2 μ1 μ2, InCenterCochar D μ1 → InCenterCochar D μ2 →
-        dualIsogenyCocharMap D c1 μ1 = dualIsogenyCocharMap D c2 μ2 → c1 = c2 ∧ μ1 = μ2) ∧
-      (∀ v : Fin n → Int, ∃ c : Fin r → Int, ∃ μ : Fin n → Int,
-        InCenterCochar D μ ∧ vecScale (Int.ofNat D.detC.natAbs) v = dualIsogenyCocharMap D c μ)) ∧
-    (∀ (n r : Nat) (D : SplitRootDatum n r),
-      (∀ w : Fin n → Int, InAbChar D (centerPowerProj D w)) ∧
-      (∀ c : Fin r → Int, centerPowerProj D (linComb D.root c) = zeroVec n) ∧
-      (∀ (w μ : Fin n → Int), InCenterCochar D μ →
-        dot (centerPowerProj D w) μ = D.detC * dot w μ)) ∧
-    (∀ (n : Nat) (hn : 2 ≤ n),
-      (∀ c1 c2 m1 m2,
-        glnIsogenyCharMap n c1 m1 = glnIsogenyCharMap n c2 m2 → c1 = c2 ∧ m1 = m2) ∧
-      (∀ w : Fin n → Int,
-        (∃ c m, w = glnIsogenyCharMap n c m) ↔
-        (∃ q : Int, finSumInt w = Int.ofNat n * q)) ∧
-      (∀ w : Fin n → Int, ∃ c m, vecScale (Int.ofNat n) w = glnIsogenyCharMap n c m) ∧
-      (¬ ∃ c m, stdBasis (⟨0, Nat.lt_of_lt_of_le (by decide) hn⟩ : Fin n) =
-        glnIsogenyCharMap n c m) ∧
-      dot (glnDet n) (glnDet n) = Int.ofNat n) :=
-  ⟨part1, part2, part3, part4⟩
+lemma dotBasis {n} (i : Fin n) (w : Fin n → Int) : dot (stdBasis i) w = w i := by
+  simp [dot, stdBasis, fs, ite_mul]
 
-end OMA.X195w6A
+abbrev G (k : Nat) := L (glnRoot (k + 1))
 
-theorem OMA.solution : type_of% @OMA.S_mo_320676.main := OMA.X195w6A.solution'
+lemma glStep {k} (c : Fin (k + 1) → Int) :
+    G (k + 1) c = Fin.cons (c 0) (G k (fun i => c i.succ) - vecScale (c 0) (stdBasis 0)) := by
+  have shifted (i : Fin k) (j : Fin (k + 1)) :
+      glnRoot (k + 1 + 1) i.succ j.succ = glnRoot (k + 1) i j := by
+    simp only [glnRoot, Fin.val_succ]
+    simp only [show j.val + 1 = i.val + 1 ↔ j.val = i.val by omega,
+      show j.val + 1 = i.val + 1 + 1 ↔ j.val = i.val + 1 by omega]
+  ext t
+  refine Fin.cases ?_ (fun j => ?_) t
+  · simp [G, linComb, fs, glnRoot, Fin.sum_univ_succ]
+  · have first (j : Fin (k + 1)) :
+        glnRoot (k + 1 + 1) (0 : Fin (k + 1)) j.succ = -stdBasis 0 j := by
+      simp only [glnRoot, Fin.val_succ, Fin.val_zero, Nat.succ_ne_zero, if_false, zero_add,
+        stdBasis, neg_ite, neg_zero]
+      simp only [show j.val + 1 = 1 ↔ j = 0 by rw [Fin.ext_iff, Fin.val_zero]; omega]
+    simp only [G, linComb, fs, Fin.cons_succ, Pi.sub_apply, vecScale]
+    change (∑ i : Fin (k + 1), c i * glnRoot (k + 1 + 1) i j.succ) =
+      (∑ i : Fin k, c i.succ * glnRoot (k + 1) i j) - c 0 * stdBasis 0 j
+    rw [Fin.sum_univ_succ]
+    simp only [shifted, first, mul_neg, sub_eq_add_neg, add_comm]
+
+lemma glZero (k : Nat) (c : Fin k → Int) : ∑ t, G k c t = 0 := by
+  induction k with
+  | zero => simp [G, linComb, fs]
+  | succ k ih =>
+    rw [glStep, Fin.sum_univ_succ]
+    simp [Finset.sum_sub_distrib, vecScale, stdBasis, mul_ite, ih]
+
+lemma glInj (k : Nat) : Function.Injective (G k) := by
+  induction k with
+  | zero => intro c e _; ext i; exact Fin.elim0 i
+  | succ k ih =>
+    intro c e h
+    rw [glStep, glStep] at h
+    have h₀ := congrFun h 0
+    simp only [Fin.cons_zero] at h₀
+    have h₁ := congrArg Fin.tail h
+    simp only [Fin.tail_cons, h₀] at h₁
+    have h₂ := ih (sub_left_inj.mp h₁)
+    ext i
+    exact Fin.cases h₀ (congrFun h₂) i
+
+lemma glSurj (k : Nat) (w : Fin (k + 1) → Int) (h : ∑ t, w t = 0) :
+    ∃ c, G k c = w := by
+  induction k with
+  | zero =>
+    refine ⟨fun _ => 0, funext (fun t => ?_)⟩
+    have ht : t = 0 := Fin.ext (by have := t.isLt; omega)
+    subst t
+    simpa [G, linComb, fs, Fin.sum_univ_one] using h.symm
+  | succ k ih =>
+    rw [Fin.sum_univ_succ] at h
+    obtain ⟨c, hc⟩ := ih (Fin.tail w + vecScale (w 0) (stdBasis 0)) (by
+      simpa [Finset.sum_add_distrib, vecScale, stdBasis, mul_ite, add_comm, Fin.tail] using h)
+    refine ⟨Fin.cons (w 0) c, ?_⟩
+    simp only [glStep, Fin.cons_zero, Fin.cons_succ, hc, add_sub_cancel_right]
+    exact Fin.cons_self_tail w
+
+lemma glMap {k} (c : Fin k → Int) (m : Int) :
+    glnIsogenyCharMap (k + 1) c m = G k c + (fun _ => m) := by
+  ext t
+  simp [glnIsogenyCharMap, vecAdd, vecScale, glnDet]
+
+lemma glSum {k} (c : Fin k → Int) (m : Int) :
+    (∑ t, glnIsogenyCharMap (k + 1) c m t) = (Int.ofNat (k + 1)) * m := by
+  rw [glMap]
+  simp [Finset.sum_add_distrib, glZero]
+
+lemma glImage {k} (w : Fin (k + 1) → Int) :
+    (∃ c m, w = glnIsogenyCharMap (k + 1) c m) ↔
+      ∃ q : Int, finSumInt w = Int.ofNat (k + 1) * q := by
+  constructor
+  · rintro ⟨c, m, rfl⟩
+    exact ⟨m, (fs _).trans (glSum c m)⟩
+  · rintro ⟨m, hm⟩
+    obtain ⟨c, hc⟩ := glSurj k (w - fun _ => m) (by
+      rw [fs] at hm
+      simp [Finset.sum_sub_distrib, hm])
+    exact ⟨c, m, by rw [glMap, hc, sub_add_cancel]⟩
+
+end OMA.P_mo_320676
+
+open OMA.P_mo_320676
+
+theorem OMA.solution : type_of% @OMA.S_mo_320676.main := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro n r D
+    obtain ⟨hi, hs, _, _⟩ := splitL D.root _ D.adj _ D.detC_ne_zero (cartanAdj D) (adjCartan D)
+    simp only [abChar, isogenyCharMap, show @vecAdd n = (· + ·) from rfl]
+    exact ⟨hi, ⟨Int.natAbs_pos.mpr D.detC_ne_zero, hs⟩,
+      fun i => by change L D.root (stdBasis i) + 0 = _; rw [basisL, add_zero],
+      fun _ => rfl, fun i j => dotBasis i _, fun i => (dotBasis i _).trans (D.pairing_diag i),
+      fun c v => by change dot (L D.root c + 0) v = _; rw [add_zero, dual]; congr; ext j; simp [linComb, dot, pair, isogenyAdCocharMap, mul_comm]⟩
+  · intro n r D
+    obtain ⟨hi, hs, _, _⟩ := splitL D.coroot _ (pair D.adj) _ D.detC_ne_zero (adjCartanT D) (cartanAdjT D)
+    simpa only [centerChar, dualIsogenyCocharMap, show @vecAdd n = (· + ·) from rfl] using And.intro hi hs
+  · intro n r D
+    obtain ⟨_, _, hp, hz⟩ := splitL D.root _ D.adj _ D.detC_ne_zero (cartanAdj D) (adjCartan D)
+    refine ⟨fun w => (abChar D _).mpr (hp w), hz, ?_⟩
+    intro w μ h
+    change L (pair fun (_ : Fin 1) => μ) (vecScale D.detC w - L D.root (L D.adj (L (pair D.coroot) w))) 0 = _
+    rw [subL, scaleL]
+    change D.detC * dot w μ - dot (L D.root (L D.adj (L (pair D.coroot) w))) μ = _
+    rw [dual, (centerChar D μ).mp h]
+    simp [dot, fs]
+  · intro n hn
+    cases n with
+    | zero => omega
+    | succ k =>
+      refine ⟨?_, glImage, ?_, ?_, by simp [dot, glnDet, fs]⟩
+      · intro c e m p h
+        have he := (glSum c m).symm.trans ((congrArg (fun f => ∑ i, f i) h).trans (glSum e p))
+        have hm : m = p := mul_left_cancel₀ (by change ((k + 1 : Nat) : Int) ≠ 0; omega) he
+        subst p
+        rw [glMap, glMap] at h
+        exact ⟨glInj k (add_right_cancel h), rfl⟩
+      · intro w
+        apply (glImage _).mpr
+        exact ⟨finSumInt w, by simp [fs, vecScale, Finset.mul_sum]⟩
+      · intro h
+        obtain ⟨q, hq⟩ := (glImage _).mp h
+        simp [fs, stdBasis] at hq
+        have hd : (Int.ofNat (k + 1)) ∣ 1 := ⟨q, hq⟩
+        have hh := Int.eq_one_of_dvd_one (by change 0 ≤ ((k + 1 : Nat) : Int); omega : 0 ≤ Int.ofNat (k + 1)) hd
+        change ((k + 1 : Nat) : Int) = 1 at hh
+        omega

@@ -14,6 +14,6 @@ theorem OMA.solution : OMA.R_oeis_a000009_R3_H1_R1.H1 := by
   refine ⟨444793, ⟨100, by decide, ?_⟩, ?_, by decide, by decide⟩
   · rw [OMA.R_oeis_a000009_R3.strictPartitionCount_eq_rec 100 100 le_rfl]
     decide +kernel
-  · intro s _ hs hbound hd
-    have hp : Nat.Prime 444793 := by norm_num
-    rcases hp.eq_one_or_self_of_dvd s hd with h | h <;> omega
+  · intro s _ hs hb hd
+    have := (by norm_num : Nat.Prime 444793).eq_one_or_self_of_dvd s hd
+    omega

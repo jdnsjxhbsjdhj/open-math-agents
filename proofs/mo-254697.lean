@@ -2,224 +2,194 @@ import OMAStatements.S_mo_254697
 
 namespace OMA.P_mo_254697
 
-open CategoryTheory OMA.S_mo_254697
+open CategoryTheory OMA.S_mo_254697 Localization.Construction
 
-private def degreeZero (R : Type) [Ring R] (n : ℤ) : R →ₗ[ℤ] R :=
-  if n = 0 then LinearMap.id else 0
+/-- The unique dg map out of a dg category without objects. -/
+def emptyMap (E X : Dg) [IsEmpty E.Obj] : DgMap E X where
+  obj := fun e => isEmptyElim e
+  hom := fun e => isEmptyElim e
+  map_id := fun e => isEmptyElim e
+  map_comp := fun e => isEmptyElim e
+  map_d := fun e => isEmptyElim e
+  map_proj := fun e => isEmptyElim e
 
-private abbrev oneObject (R : Type) [CommRing R] : Dg where
+theorem emptyMap_unique (E X : Dg) [IsEmpty E.Obj] (F G : DgMap E X) : F = G := by
+  rcases F with ⟨o, h, _, _, _, _⟩
+  rcases G with ⟨o', h', _, _, _, _⟩
+  obtain rfl : o = o' := funext fun e => isEmptyElim e
+  obtain rfl : h = h' := funext fun e => isEmptyElim e
+  rfl
+
+noncomputable def can (E : Dg) [IsEmpty E.Obj] (X : Hqe) : Q.obj E ⟶ X :=
+  Q.map (emptyMap E X.as.obj : E ⟶ X.as.obj)
+
+theorem can_Q (E : Dg) [IsEmpty E.Obj] (X : Dg) :
+    can E (Q.obj X) = Q.map (emptyMap E X : E ⟶ X) := rfl
+
+theorem hom_eq_can (E : Dg) [IsEmpty E.Obj] (Y : Hqe) (f : Q.obj E ⟶ Y) : f = can E Y := by
+  let P : MorphismProperty Hqe := fun X Y f => can E X ≫ f = can E Y
+  have hc : P.IsStableUnderComposition := ⟨fun {X Y Z} f g hf hg => by
+    show can E X ≫ f ≫ g = can E Z
+    rw [← Category.assoc, show can E X ≫ f = can E Y from hf]; exact hg⟩
+  have h : P = ⊤ := by
+    refine morphismProperty_eq_top P ?_ ?_
+    · intro X Y f
+      show can E (Q.obj X) ≫ Q.map f = can E (Q.obj Y)
+      rw [can_Q, can_Q, ← Q.map_comp]
+      exact congrArg _ (emptyMap_unique E Y _ _)
+    · intro X Y w hw
+      show can E (Q.obj Y) ≫ (wIso w hw).inv = can E (Q.obj X)
+      have h1 : can E (Q.obj Y) = can E (Q.obj X) ≫ (wIso w hw).hom := by
+        show _ = can E (Q.obj X) ≫ Q.map w
+        rw [can_Q, can_Q, ← Q.map_comp]
+        exact congrArg _ (emptyMap_unique E Y _ _)
+      rw [h1, Category.assoc, Iso.hom_inv_id, Category.comp_id]
+  have hf : P f := by rw [h]; exact trivial
+  have h1 : can E (Q.obj E) = 𝟙 _ := by
+    rw [can_Q]
+    have : (emptyMap E E : E ⟶ E) = 𝟙 E := emptyMap_unique E E _ _
+    rw [this]; exact Q.map_id E
+  have h2 : can E (Q.obj E) ≫ f = can E Y := hf
+  rw [h1, Category.id_comp] at h2
+  exact h2
+
+theorem inv_transport (I : Dg → Prop) (h1 : ∀ (X Y : Dg) (_ : X ⟶ Y), I X → I Y)
+    (h2 : ∀ (X Y : Dg) (F : X ⟶ Y), quasiEquiv F → I Y → I X)
+    (X Y : Hqe) (f : X ⟶ Y) : I X.as.obj → I Y.as.obj := by
+  let P : MorphismProperty Hqe := fun X Y _ => I X.as.obj → I Y.as.obj
+  have : P.IsStableUnderComposition := ⟨fun {X Y Z} f g hf hg => fun hx => hg (hf hx)⟩
+  have h : P = ⊤ :=
+    morphismProperty_eq_top P (fun X Y f => h1 X Y f) (fun X Y w hw => h2 X Y w hw)
+  have hf : P f := by rw [h]; exact trivial
+  exact hf
+
+/-- First invariant: having an object. -/
+theorem nonempty_transport (X Y : Dg) (f : Q.obj X ⟶ Q.obj Y) :
+    Nonempty X.Obj → Nonempty Y.Obj :=
+  inv_transport (fun X => Nonempty X.Obj)
+    (fun X Y F hX => hX.map F.obj)
+    (fun X Y F hF hY => by
+      obtain ⟨y⟩ := hY
+      obtain ⟨x, _⟩ := hF.2.2 y
+      exact ⟨x⟩) _ _ f
+
+/-- Second invariant: having an object whose identity is a boundary. -/
+def Contr (X : Dg) : Prop := ∃ x : X.Obj, X.Boundary 0 (X.ident x)
+
+theorem contr_map (X Y : Dg) (F : X ⟶ Y) : Contr X → Contr Y := by
+  rintro ⟨x, s, hs1, hs2⟩
+  refine ⟨F.obj x, F.hom x x s, ?_, ?_⟩
+  · rw [← F.map_proj, hs1]
+  · rw [← F.map_d, hs2, F.map_id]
+
+theorem contr_reflect (X Y : Dg) (F : X ⟶ Y) (hF : quasiEquiv F) : Contr Y → Contr X := by
+  rintro ⟨y, s, hs1, hs2⟩
+  obtain ⟨x, f, g, hf, hg, ⟨u, hu1, hu2⟩, _⟩ := hF.2.2 y
+  refine ⟨x, hF.1 x x 0 (X.ident x) ⟨X.id_degree x, X.id_closed x⟩ ?_⟩
+  rw [F.map_id]
+  have hsg : Y.proj _ _ ((0 - 1) + 0) (Y.comp _ _ _ s g) = Y.comp _ _ _ s g :=
+    Y.comp_degree _ _ _ _ _ s g hs1 hg.1
+  have hdsg : Y.d _ _ (Y.comp _ _ _ s g) = g := by
+    have h2 := Y.leibniz _ _ _ 0 s g hg.1
+    rw [hg.2, hs2, Y.id_comp] at h2
+    simpa using h2
+  have ht : Y.proj _ _ (0 + ((0 - 1) + 0)) (Y.comp _ _ _ f (Y.comp _ _ _ s g)) =
+      Y.comp _ _ _ f (Y.comp _ _ _ s g) :=
+    Y.comp_degree _ _ _ _ _ f _ hf.1 hsg
+  have hdt : Y.d _ _ (Y.comp _ _ _ f (Y.comp _ _ _ s g)) = Y.comp _ _ _ f g := by
+    have h1 := Y.leibniz _ _ _ _ f (Y.comp _ _ _ s g) hsg
+    rw [hf.2, hdsg] at h1
+    simpa using h1
+  have e : (0 : ℤ) + ((0 - 1) + 0) = 0 - 1 := by norm_num
+  rw [e] at ht
+  refine ⟨Y.comp _ _ _ f (Y.comp _ _ _ s g) - u, ?_, ?_⟩
+  · rw [map_sub, ht, hu1]
+  · rw [map_sub, hdt, hu2]; abel
+
+theorem contr_transport (X Y : Dg) (f : Q.obj X ⟶ Q.obj Y) : Contr X → Contr Y :=
+  inv_transport Contr contr_map contr_reflect _ _ f
+
+/-- The integers as a dg category with one object, concentrated in degree zero. -/
+def Zcat : Dg where
   Obj := Unit
-  Hom := fun _ _ => ModuleCat.of ℤ R
-  proj := fun _ _ => degreeZero R
+  Hom := fun _ _ => ModuleCat.of ℤ ℤ
+  proj := fun _ _ n => if n = 0 then LinearMap.id else 0
   d := fun _ _ => 0
-  ident := fun _ => 1
-  comp := fun _ _ _ => LinearMap.mul ℤ R
+  ident := fun _ => (1 : ℤ)
+  comp := fun _ _ _ => LinearMap.mul ℤ ℤ
   project := by
     intro X Y n m f
-    by_cases hn : n = 0 <;> by_cases hm : m = 0 <;>
-      simp_all [degreeZero, eq_comm]
-  decompose := fun _ _ f => ⟨{0}, by simp [degreeZero]⟩
-  d_sq := by intros; rfl
+    by_cases hn : n = 0 <;> by_cases hm : m = 0 <;> simp [hn, hm]
+  decompose := fun _ _ f => ⟨{0}, by simp⟩
+  d_sq := by intros; simp
   d_degree := by intros; simp
-  id_degree := by intros; simp [degreeZero]
-  id_closed := by intros; rfl
-  id_comp := by intros; exact one_mul _
-  comp_id := by intros; exact mul_one _
-  assoc := by intros; exact mul_assoc _ _ _
+  id_degree := by intros; simp
+  id_closed := by intros; simp
+  id_comp := by intros; simp
+  comp_id := by intros; simp
+  assoc := by intros; simp [mul_assoc]
   comp_degree := by
     intro X Y Z n m f g hf hg
     by_cases hn : n = 0
     · by_cases hm : m = 0
-      · simp [degreeZero, hn, hm]
-      · have h : g = 0 := by simpa [degreeZero, hm, eq_comm] using hg
-        simp [h]
-    · have h : f = 0 := by simpa [degreeZero, hn, eq_comm] using hf
-      simp [h]
+      · simp [hn, hm]
+      · simp only [hm, if_false, LinearMap.zero_apply] at hg
+        subst hg; simp
+    · simp only [hn, if_false, LinearMap.zero_apply] at hf
+      subst hf; simp
   leibniz := by intros; simp
 
-private def killed (n : ℕ) (X : Dg) : Prop :=
-  ∃ x : X.Obj, X.Boundary 0 (n • X.ident x)
+theorem not_contr_Zcat : ¬ Contr Zcat := by
+  rintro ⟨x, s, _, hs2⟩
+  exact zero_ne_one (α := ℤ) hs2
 
-private theorem map_boundary {X Y : Dg} (F : X ⟶ Y) {x y : X.Obj}
-    {n : ℤ} {a : X.Hom x y} (ha : X.Boundary n a) :
-    Y.Boundary n (F.hom x y a) := by
-  obtain ⟨t, ht, hdt⟩ := ha
-  refine ⟨F.hom x y t, ?_, ?_⟩
-  · rw [← F.map_proj, ht]
-  · rw [← F.map_d, hdt]
+theorem contr_zeroHoms (T : Type) (t : T) : Contr (zeroHoms T) :=
+  ⟨t, 0, Subsingleton.elim _ _, Subsingleton.elim _ _⟩
 
-private theorem killed_map (n : ℕ) {X Y : Dg} (F : X ⟶ Y) :
-    killed n X → killed n Y := by
-  rintro ⟨x, hx⟩
-  refine ⟨F.obj x, ?_⟩
-  simpa only [map_nsmul, F.map_id] using map_boundary F hx
+theorem sub_to_empty (X : Hqe) : Subsingleton (X ⟶ Q.obj emptyDg) := by
+  obtain ⟨X, rfl⟩ := (objEquiv quasiEquiv).surjective X
+  show Subsingleton (Q.obj X ⟶ Q.obj emptyDg)
+  by_cases hX : Nonempty X.Obj
+  · exact ⟨fun f _ => ((nonempty_transport X emptyDg f hX).elim fun e : Empty => e.elim)⟩
+  · have : IsEmpty X.Obj := not_nonempty_iff.mp hX
+    exact ⟨fun f g => (hom_eq_can X _ f).trans (hom_eq_can X _ g).symm⟩
 
-private theorem killed_transfer (n : ℕ) {D : Dg} {x y : D.Obj}
-    {f : D.Hom x y} {g : D.Hom y x} (hf : D.Cycle 0 f) (hg : D.Cycle 0 g)
-    (hfg : D.Boundary 0 (D.comp x y x f g - D.ident x))
-    (hy : D.Boundary 0 (n • D.ident y)) : D.Boundary 0 (n • D.ident x) := by
-  obtain ⟨s, hs, hds⟩ := hy
-  obtain ⟨t, ht, hdt⟩ := hfg
-  have hs' : D.proj y y (-1) s = s := hs
-  have hfs : D.proj x y (-1) (D.comp x y y f s) = D.comp x y y f s := by
-    simpa using D.comp_degree x y y 0 (-1) f s hf.1 hs'
-  have hfsd : D.d x y (D.comp x y y f s) = n • f := by
-    rw [D.leibniz x y y (-1) f s hs', hf.2, hds]
-    simp [D.comp_id]
-  let u := D.comp x y x (D.comp x y y f s) g
-  have hu : D.proj x x (-1) u = u := by
-    simpa [u] using D.comp_degree x y x (-1) 0 (D.comp x y y f s) g hfs hg.1
-  have hdu : D.d x x u = n • D.comp x y x f g := by
-    dsimp [u]
-    rw [D.leibniz x y x 0 _ g hg.1, hg.2, hfsd]
-    simp
-  refine ⟨u - n • t, ?_, ?_⟩
-  · rw [map_sub, map_nsmul, ht]
-    exact congrArg (fun a => a - n • t) hu
-  · rw [map_sub, map_nsmul, hdu, hdt, nsmul_sub]
-    abel
-
-private theorem killed_reflect (n : ℕ) {X Y : Dg} (F : X ⟶ Y)
-    (hF : quasiEquiv F) : killed n Y → killed n X := by
-  rintro ⟨y, hy⟩
-  obtain ⟨x, f, g, hf, hg, hfg, _⟩ := hF.2.2 y
-  refine ⟨x, hF.1 x x 0 (n • X.ident x) ?_ ?_⟩
-  · exact ⟨by rw [map_nsmul, X.id_degree], by rw [map_nsmul, X.id_closed, nsmul_zero]⟩
-  · simpa only [map_nsmul, F.map_id] using killed_transfer n hf hg hfg hy
-
-private def killedFunctor (n : ℕ) : Dg ⥤ Prop where
-  obj := killed n
-  map F := homOfLE (killed_map n F)
-  map_id _ := Subsingleton.elim _ _
-  map_comp _ _ := Subsingleton.elim _ _
-
-private theorem killedInverts (n : ℕ) : quasiEquiv.IsInvertedBy (killedFunctor n) := by
-  intro X Y F hF
-  exact homOfLE_isIso_of_eq _ (propext ⟨killed_map n F, killed_reflect n F hF⟩)
-
-private noncomputable def killedLoc (n : ℕ) : Hqe ⥤ Prop :=
-  Localization.Construction.lift (killedFunctor n) (killedInverts n)
-
-private theorem killed_hqe (n : ℕ) {X Y : Dg} (F : Q.obj X ⟶ Q.obj Y) :
-    killed n X → killed n Y := by
-  have fac (Z : Dg) : (killedLoc n).obj (Q.obj Z) = killed n Z :=
-    congrArg (fun H : Dg ⥤ Prop => H.obj Z)
-      (Localization.Construction.fac (killedFunctor n) (killedInverts n))
-  change killed n X ≤ killed n Y
-  simpa only [fac] using (leOfHom ((killedLoc n).map F))
-
-private theorem killed_zero (n : ℕ) {T : Type} : killed n (zeroHoms T) ↔ Nonempty T := by
-  constructor
-  · rintro ⟨x, _⟩
-    exact ⟨x⟩
-  · rintro ⟨x⟩
-    exact ⟨x, 0, Subsingleton.elim _ _, Subsingleton.elim _ _⟩
-
-private theorem killed_zero_scalar {X : Dg} (h : Nonempty X.Obj) : killed 0 X := by
-  obtain ⟨x⟩ := h
-  exact ⟨x, 0, map_zero _, by rw [map_zero, zero_nsmul]⟩
-
-private def fromEmpty {X Y : Dg} (hX : ¬ Nonempty X.Obj) : X ⟶ Y where
-  obj x := (hX ⟨x⟩).elim
-  hom x _ := (hX ⟨x⟩).elim
-  map_id x := (hX ⟨x⟩).elim
-  map_comp x := (hX ⟨x⟩).elim
-  map_d x := (hX ⟨x⟩).elim
-  map_proj x := (hX ⟨x⟩).elim
-
-private theorem fromEmpty_eq {X Y : Dg} (hX : ¬ Nonempty X.Obj) (f g : X ⟶ Y) : f = g := by
-  have h : f.obj = g.obj := funext fun x => (hX ⟨x⟩).elim
-  refine DgMap.ext h ?_
-  change DgMap X Y at f g
-  cases f
-  cases g
-  cases h
-  exact heq_of_eq (funext fun x => (hX ⟨x⟩).elim)
-
-private noncomputable def emptyNat {X : Dg} (hX : ¬ Nonempty X.Obj) :
-    (Functor.const Hqe).obj (Q.obj X) ⟶ 𝟭 Hqe :=
-  Localization.Construction.natTransExtension
-    { app := fun _ => Q.map (fromEmpty hX)
-      naturality := by
-        intro Y Z f
-        change 𝟙 _ ≫ Q.map (fromEmpty hX) = Q.map (fromEmpty hX) ≫ Q.map f
-        rw [Category.id_comp, ← Q.map_comp, fromEmpty_eq hX (fromEmpty hX) (fromEmpty hX ≫ f)] }
-
-private theorem emptyNat_self {X : Dg} (hX : ¬ Nonempty X.Obj) :
-    (emptyNat hX).app (Q.obj X) = 𝟙 _ := by
-  have h := fromEmpty_eq hX (fromEmpty hX : X ⟶ X) (𝟙 X)
-  simp [emptyNat, Localization.Construction.NatTransExtension.app_eq, h]
-
-private theorem emptyHom_unique {X : Dg} (hX : ¬ Nonempty X.Obj) {Y : Hqe}
-    (f : Q.obj X ⟶ Y) : (emptyNat hX).app Y = f := by
-  simpa [emptyNat_self hX] using (emptyNat hX).naturality f
-
-private theorem tensor_obj (X : Dg) :
-    tensorA.obj (Q.obj X) = Q.obj (zeroHoms X.Obj) := by
-  rfl
-
-private theorem loc_obj (X : Hqe) : ∃ D : Dg, Q.obj D = X :=
-  (Localization.Construction.objEquiv quasiEquiv).surjective X
-
-private theorem repEmpty {B : Dg} (hB : ¬ killed 1 B) :
-    IsRHom (Q.obj B) (Q.obj emptyDg) := by
-  classical
-  have hE (n : ℕ) : ¬ killed n emptyDg := by
-    intro h
-    obtain ⟨x⟩ := (killed_zero n).mp h
-    exact x.elim
-  have noToEmpty {D : Dg} (h : Nonempty D.Obj) (f : Q.obj D ⟶ Q.obj emptyDg) : False :=
-    hE 0 (killed_hqe 0 f (killed_zero_scalar h))
-  have rightSub (X : Hqe) : Subsingleton (X ⟶ Q.obj emptyDg) := by
-    obtain ⟨D, rfl⟩ := loc_obj X
-    by_cases h : Nonempty D.Obj
-    · exact ⟨fun f _ => (noToEmpty h f).elim⟩
-    · exact ⟨fun f g => (emptyHom_unique h f).symm.trans (emptyHom_unique h g)⟩
-  refine ⟨?_, fun X _ _ _ => (rightSub X).elim _ _⟩
-  intro X
-  let D := (Localization.Construction.objEquiv quasiEquiv).symm X
-  have hD : Q.obj D = X := (Localization.Construction.objEquiv quasiEquiv).apply_symm_apply X
-  rw [← hD, tensor_obj]
-  by_cases h : Nonempty D.Obj
-  · have no (f : Q.obj (zeroHoms D.Obj) ⟶ Q.obj B) : False :=
-      hB (killed_hqe 1 f ((killed_zero 1).mpr h))
-    letI : Subsingleton (Q.obj (zeroHoms D.Obj) ⟶ Q.obj B) := ⟨fun f _ => (no f).elim⟩
-    letI := rightSub (Q.obj D)
-    exact equivOfSubsingletonOfSubsingleton (fun f => (no f).elim) (fun f => (noToEmpty h f).elim)
-  · have hZero : ¬ Nonempty (zeroHoms D.Obj).Obj := h
-    letI : Unique (Q.obj (zeroHoms D.Obj) ⟶ Q.obj B) :=
-      ⟨⟨(emptyNat hZero).app _⟩, fun f => (emptyHom_unique hZero f).symm⟩
-    letI : Unique (Q.obj D ⟶ Q.obj emptyDg) :=
-      ⟨⟨(emptyNat h).app _⟩, fun f => (emptyHom_unique h f).symm⟩
-    exact Equiv.ofUnique _ _
-
-private theorem int_not_killed (n : ℕ) (hn : n ≠ 0) : ¬ killed n (oneObject ℤ) := by
-  rintro ⟨x, s, _, hs⟩
-  change (0 : ℤ) = n • (1 : ℤ) at hs
-  exact hn (by exact_mod_cast (by simpa using hs.symm : (n : ℤ) = 0))
-
-private theorem mod_two_not_killed : ¬ killed 1 (oneObject (ZMod 2)) := by
-  rintro ⟨x, s, _, hs⟩
-  change (0 : ZMod 2) = 1 • (1 : ZMod 2) at hs
-  rw [one_nsmul] at hs
-  exact (zero_ne_one : (0 : ZMod 2) ≠ 1) hs
-
-private theorem mod_two_killed : killed 2 (oneObject (ZMod 2)) := by
-  refine ⟨(), 0, map_zero _, ?_⟩
-  change (0 : ZMod 2) = 2 • (1 : ZMod 2)
-  decide
+theorem isRHom_of (B : Hqe)
+    (hB : ∀ X : Dg, Nonempty X.Obj → IsEmpty (Q.obj (zeroHoms X.Obj) ⟶ B)) :
+    IsRHom B (Q.obj emptyDg) := by
+  have key : ∀ X : Hqe, Nonempty ((tensorA.obj X ⟶ B) ≃ (X ⟶ Q.obj emptyDg)) := by
+    intro X
+    obtain ⟨X, rfl⟩ := (objEquiv quasiEquiv).surjective X
+    show Nonempty ((Q.obj (zeroHoms X.Obj) ⟶ B) ≃ (Q.obj X ⟶ Q.obj emptyDg))
+    by_cases hX : Nonempty X.Obj
+    · have := hB X hX
+      have : IsEmpty (Q.obj X ⟶ Q.obj emptyDg) :=
+        ⟨fun f => (nonempty_transport X emptyDg f hX).elim fun e : Empty => e.elim⟩
+      exact ⟨Equiv.equivOfIsEmpty _ _⟩
+    · have : IsEmpty X.Obj := not_nonempty_iff.mp hX
+      have : IsEmpty (zeroHoms X.Obj).Obj := not_nonempty_iff.mp hX
+      exact ⟨⟨fun _ => can X _, fun _ => can (zeroHoms X.Obj) _,
+        fun f => (hom_eq_can (zeroHoms X.Obj) _ f).symm,
+        fun f => (hom_eq_can X _ f).symm⟩⟩
+  refine ⟨fun X => (key X).some, ?_⟩
+  intro X Y f g
+  have := sub_to_empty X
+  exact Subsingleton.elim _ _
 
 end OMA.P_mo_254697
 
-open CategoryTheory OMA.S_mo_254697 OMA.P_mo_254697
-
+open CategoryTheory OMA.S_mo_254697 OMA.P_mo_254697 in
+/-- Emptiness of the object set and existence of a contractible object are invariants of the
+localization; the empty dg category is initial there, so both `ℤ` and the empty dg category have
+the empty dg category as their internal Hom out of `A`, while they are not isomorphic. -/
 theorem OMA.solution : type_of% @OMA.S_mo_254697.main := by
-  constructor
+  refine ⟨?_, Q.obj Zcat, Q.obj emptyDg, Q.obj emptyDg, Q.obj emptyDg, ?_, ?_, ⟨Iso.refl _⟩, ?_⟩
   · rintro ⟨e⟩
-    obtain ⟨x⟩ := (killed_zero 0).mp (killed_hqe 0 e.hom ((killed_zero 0).mpr ⟨()⟩))
-    exact x.elim
-  · refine ⟨Q.obj (oneObject ℤ), Q.obj (oneObject (ZMod 2)), Q.obj emptyDg, Q.obj emptyDg,
-      repEmpty (int_not_killed 1 (by decide)), repEmpty mod_two_not_killed, ⟨Iso.refl _⟩, ?_⟩
-    rintro ⟨e⟩
-    exact int_not_killed 2 (by decide) (killed_hqe 2 e.inv mod_two_killed)
-
+    exact (nonempty_transport A emptyDg e.hom ⟨()⟩).elim fun e : Empty => e.elim
+  · refine isRHom_of _ fun X hX => ⟨fun f => ?_⟩
+    obtain ⟨x⟩ := hX
+    exact not_contr_Zcat (contr_transport _ _ f (contr_zeroHoms _ x))
+  · refine isRHom_of _ fun X hX => ⟨fun f => ?_⟩
+    exact (nonempty_transport _ emptyDg f hX).elim fun e : Empty => e.elim
+  · rintro ⟨e⟩
+    exact (nonempty_transport Zcat emptyDg e.hom ⟨()⟩).elim fun e : Empty => e.elim

@@ -8,9 +8,8 @@ import Mathlib
 
 theorem OMA.solution : OMA.R_RepunitPrime_infinitely_many_repunit_primes_R1.H1 := by
   intro h
-  by_contra hfin
-  rw [Set.not_infinite] at hfin
-  obtain ⟨N, hN⟩ := h (hfin.toFinset.card + 1)
-  have hle := Set.ncard_le_ncard (Set.inter_subset_left (t := Set.Iio N)) hfin
-  rw [Set.ncard_eq_toFinset_card _ hfin] at hle
+  by_contra! hs
+  obtain ⟨N, hN⟩ := h (hs.toFinset.card + 1)
+  have hle := Set.ncard_le_ncard (Set.inter_subset_left (t := Set.Iio N)) hs
+  rw [Set.ncard_eq_toFinset_card _ hs] at hle
   omega

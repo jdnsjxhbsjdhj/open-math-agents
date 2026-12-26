@@ -15,9 +15,7 @@ theorem OMA.solution : OMA.R_oeis_a064708_R1_H1_R1_H4_R1.H1 := by
   constructor
   · intro h
     obtain ⟨z, rfl⟩ : ∃ z, x = z + 2 := ⟨x - 2, by omega⟩
-    have hf : 3 ^ e = (2 * z + 3) * (2 * z + 5) := by
-      have : 3 ^ e + 1 = (2 * z + 3) * (2 * z + 5) + 1 := by rw [h]; ring
-      omega
+    have hf : 3 ^ e = (2 * z + 3) * (2 * z + 5) := by nlinarith [h]
     have h3 : 3 ∣ 2 * z + 3 :=
       OMA.three_dvd_of_dvd_three_pow (Dvd.intro _ hf.symm) (by omega)
     have h5 : 3 ∣ 2 * z + 5 :=
@@ -25,12 +23,12 @@ theorem OMA.solution : OMA.R_oeis_a064708_R1_H1_R1_H4_R1.H1 := by
     omega
   · intro h
     obtain ⟨k, rfl⟩ : ∃ k, e = k + 2 := ⟨e - 2, by omega⟩
-    have hp : 2 ^ (k + 2) = 4 * 2 ^ k := by ring
     have hsq : x ^ 2 % 4 = 0 ∨ x ^ 2 % 4 = 1 := by
       have : x % 4 < 4 := Nat.mod_lt _ (by norm_num)
       rw [Nat.pow_mod]
       interval_cases (x % 4) <;> simp
-    rw [hp] at h
+    rw [pow_add] at h
+    norm_num at h
     generalize 2 ^ k = a at h
     generalize x ^ 2 = b at h hsq
     omega

@@ -92,6 +92,11 @@ def apply(path):
     subprocess.run(PSQL + ['-f', str(path)], env=database_environment(), check=True, capture_output=True, timeout=60)
 
 
+def ledger_state_of(gh, number):
+    p = gh.prs[number]
+    return 'MERGED' if p['merged'] else 'OPEN' if p['open'] else 'CLOSED'
+
+
 @unittest.skipUnless(os.environ.get('OMA_TEST_HANDOFF_DB') == '1' and not os.environ.get('OMA_WRITER_PG_URL'),
                      'set OMA_TEST_HANDOFF_DB=1 (local fixture database only) for PostgreSQL tests')
 class LedgerStoreTest(unittest.TestCase):
@@ -224,6 +229,36 @@ class LedgerStoreTest(unittest.TestCase):
         return [p for p in self.site.posts if 'gen' in p]
 
     # --- end to end -------------------------------------------------------------------------------------------------
+    def test_a_bootstrap_catch_up_reads_again_only_what_may_have_changed(self):
+        now, files = self.now(), lambda n: [(f'proofs/r{n}.lean', 'ADDED')]
+        for n in range(1, 8):
+            self.gh.add(n, now - 5 * H, files(n), updated=now - 10 * M)
+        self.sweep()                                  # 1 to 7 read now, 10 min after their last update
+        store('UPDATE merger_handoff.pr_ingest_state SET through_at = now() - interval \'1 hour\';')
+        self.gh.prs[2]['updated'] = now               # updated within the margin of the read
+        self.gh.prs[3]['open'] = False                # closed since
+        store("UPDATE merger_handoff.pr_ingest_pr SET reason = 'unread' WHERE pr = 4;")
+        store('UPDATE merger_handoff.pr_ingest_pr SET listed_at = NULL WHERE pr = 5;')   # as after 040's reset
+        self.gh.add(8, now - 5 * H, files(8), updated=now - 10 * M)          # never read, closed
+        self.gh.prs[8]['open'] = False
+        listed = lambda *ns: ledger.literal(json.dumps([
+            dict(pr=n, state=ledger_state_of(self.gh, n), updated_at=ledger.iso_ms(self.gh.prs[n]['updated']))
+            for n in ns]))
+        current = lambda *ns: sorted(json.loads(store(ledger.CURRENT_SQL % listed(*ns))))
+        self.assertEqual(current(*range(1, 9)), [1, 6, 7])
+        self.gh.calls.clear()
+        time.sleep(1.1)
+        got = self.catch_up()
+        self.assertEqual(got[1], list(range(1, 9)))   # all of them are certified,
+        self.assertEqual(sorted({v for c in self.gh.calls for k, v in c.items() if k[0] == 'm' and k[1:].isdigit()}),
+                         [2, 3, 4, 5, 8])             # these were read again
+        self.assertEqual(current(3, 8), [3, 8])       # read closed, listed closed
+        self.release(8)
+        self.assertEqual(current(3, 8), [3])          # an operator's release is read again
+        self.read()
+        self.assertEqual(self.send(full=True), 'put')
+        self.assertEqual({p for p in self.site.rows}, {f'proofs/r{n}.lean' for n in (1, 2, 4, 5, 6, 7)})
+
     def test_ledger_end_to_end(self):
         now = self.now()
         self.gh.add(1, now - 3 * H, [('proofs/a.lean', 'ADDED'), ('proofs/b.lean', 'ADDED'),

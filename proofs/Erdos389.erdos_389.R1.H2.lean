@@ -24,50 +24,49 @@ end OMA.E389
 
 theorem OMA.solution : OMA.R_Erdos389_erdos_389_R1.H2 := by
   intro n k hn hk hs hp
-  have hL0 : ∏ i ∈ Finset.range k, (n + i) ≠ 0 :=
-    Finset.prod_ne_zero_iff.mpr (fun i _ => by omega)
-  have hR0 : ∏ i ∈ Finset.range k, (n + k + i) ≠ 0 :=
-    Finset.prod_ne_zero_iff.mpr (fun i _ => by omega)
-  refine (Nat.factorization_prime_le_iff_dvd hL0 hR0).mp ?_
+  refine (Nat.factorization_prime_le_iff_dvd (by positivity) (by positivity)).mp ?_
   intro p pp
   rw [Nat.factorization_def _ pp, Nat.factorization_def _ pp]
   by_cases hpB : p ≤ max (n - 1) (Nat.sqrt (n + 2 * k - 1))
   · exact hp p pp hpB
-  · have hpB' : max (n - 1) (Nat.sqrt (n + 2 * k - 1)) < p := not_le.mp hpB
+  · have hpB' : max (n - 1) (Nat.sqrt (n + 2 * k - 1)) < p := by omega
     have hp1 : n - 1 < p := lt_of_le_of_lt (le_max_left _ _) hpB'
-    have hp2 : Nat.sqrt (n + 2 * k - 1) < p := lt_of_le_of_lt (le_max_right _ _) hpB'
+    have hp2 : Nat.sqrt (n + 2 * k - 1) < p :=
+      lt_of_le_of_lt (le_max_right _ _) hpB'
     have hsq : n + 2 * k - 1 < p ^ 2 := by
       rw [sq]
       exact Nat.sqrt_lt.mp hp2
-    have hpp : p ≤ p ^ 2 := Nat.le_self_pow (by norm_num) p
     haveI := Fact.mk pp
-    have e1 : (n - 1).factorial * ∏ i ∈ Finset.range k, (n + i) = (n + k - 1).factorial := by
+    have e1 : (n - 1).factorial * ∏ i ∈ Finset.range k, (n + i) =
+        (n + k - 1).factorial := by
       rw [← Nat.ascFactorial_eq_prod_range]
       exact Nat.factorial_mul_ascFactorial' n k hn
     have e2 : (n + k - 1).factorial * ∏ i ∈ Finset.range k, (n + k + i) =
         (n + 2 * k - 1).factorial := by
-      rw [← Nat.ascFactorial_eq_prod_range, Nat.factorial_mul_ascFactorial' (n + k) k (by omega)]
+      rw [← Nat.ascFactorial_eq_prod_range,
+        Nat.factorial_mul_ascFactorial' (n + k) k (by omega)]
       congr 1
       omega
     have v1 := congrArg (padicValNat p) e1
     have v2 := congrArg (padicValNat p) e2
-    rw [padicValNat.mul (Nat.factorial_ne_zero _) hL0, OMA.E389.val_fact pp (by omega),
-      OMA.E389.val_fact pp (by omega)] at v1
-    rw [padicValNat.mul (Nat.factorial_ne_zero _) hR0, OMA.E389.val_fact pp (by omega),
-      OMA.E389.val_fact pp hsq] at v2
+    rw [padicValNat.mul (Nat.factorial_ne_zero _) (by positivity),
+      OMA.E389.val_fact pp (by omega), OMA.E389.val_fact pp (by omega)] at v1
+    rw [padicValNat.mul (Nat.factorial_ne_zero _) (by positivity),
+      OMA.E389.val_fact pp (by omega), OMA.E389.val_fact pp hsq] at v2
     have z : (n - 1) / p = 0 := Nat.div_eq_of_lt hp1
     have key : 2 * ((n + k - 1) / p) ≤ (n + 2 * k - 1) / p := by
       rw [Nat.le_div_iff_mul_le pp.pos]
       by_contra hcon
-      have hcon' : n + 2 * k - 1 < 2 * ((n + k - 1) / p) * p := not_le.mp hcon
-      obtain ⟨X, hX⟩ : ∃ X, X = (n + k - 1) / p * p := ⟨_, rfl⟩
-      have hXle : X ≤ n + k - 1 := hX ▸ Nat.div_mul_le_self (n + k - 1) p
-      have h2X : 2 * ((n + k - 1) / p) * p = 2 * X := by rw [hX]; ring
+      have hcon' : n + 2 * k - 1 < 2 * ((n + k - 1) / p) * p := by omega
+      let X := (n + k - 1) / p * p
+      have hXle : X ≤ n + k - 1 := Nat.div_mul_le_self _ _
+      have h2X : 2 * ((n + k - 1) / p) * p = 2 * X := by
+        dsimp [X]
+        ring
       rw [h2X] at hcon'
       have hdvd : p ∣ k + (X - k) := by
-        have hk' : k + (X - k) = X := by omega
-        rw [hk', hX]
-        exact Dvd.intro_left _ rfl
-      have hle := hs (X - k) (by omega) (by omega) p pp hdvd
-      exact absurd hle hpB
+        have hk' : k + (X - k) = X := by dsimp [X]; omega
+        rw [hk']
+        exact ⟨(n + k - 1) / p, by dsimp [X]; ring⟩
+      exact absurd (hs (X - k) (by omega) (by omega) p pp hdvd) hpB
     omega

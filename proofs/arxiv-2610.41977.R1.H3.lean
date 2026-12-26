@@ -11,9 +11,7 @@ theorem OMA.solution : OMA.R_arxiv_2610_41977_R1.H3 := by
   intro f
   by_contra hf
   have hle : (Finset.univ.image f).card ≤ Nat.find hex := by
-    calc (Finset.univ.image f).card ≤ (Finset.univ : Finset (Fin (Nat.find hex))).card :=
-          Finset.card_image_le
-      _ = Nat.find hex := Finset.card_fin _
+    simpa using (Finset.card_image_le (f := f) (s := Finset.univ))
   have hne : (Finset.univ.image f).card ≠ Nat.find hex := by
     intro h
     apply hf

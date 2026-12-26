@@ -17,7 +17,7 @@ theorem wit (k a b : ℕ) (hk : 1 ≤ k) (ha : Nat.nth Nat.Prime (k - 1) = a)
 set_option maxRecDepth 100000 in
 theorem OMA.solution : OMA.R_oeis_a267549_R1.H2 := by
   intro q hq
-  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hq
+  simp at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl
   · exact wit 2 3 5 (by norm_num) (nthq 1 3) (nthq 2 5)
   · exact wit 3 5 7 (by norm_num) (nthq 2 5) (nthq 3 7)

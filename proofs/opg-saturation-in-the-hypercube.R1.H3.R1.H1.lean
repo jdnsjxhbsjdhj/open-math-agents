@@ -14,7 +14,6 @@ theorem OMA.solution : OMA.R_opg_saturation_in_the_hypercube_R1_H3_R1.H1 := by
     obtain ⟨D, hD⟩ := hyp h3 m (k + 1) hm (by omega)
     refine ⟨D, fun n hn => ?_⟩
     have key := hD D n le_rfl hn
-    try dsimp only
     rw [Real.dist_eq]
     generalize sat (hypercube D) (hypercube m) = a at key ⊢
     generalize sat (hypercube n) (hypercube m) = b at key ⊢
@@ -25,14 +24,10 @@ theorem OMA.solution : OMA.R_opg_saturation_in_the_hypercube_R1_H3_R1.H1 := by
       rcases le_total (2 ^ j * a) b with h | h
       · rw [Nat.dist_eq_sub_of_le h, Nat.cast_sub h]
         push_cast
-        have h' : ((2 ^ j * a : ℕ) : ℝ) ≤ b := by exact_mod_cast h
-        push_cast at h'
-        rw [abs_of_nonneg (by linarith)]
+        rw [abs_of_nonneg (sub_nonneg.mpr (by exact_mod_cast h))]
       · rw [Nat.dist_eq_sub_of_le_right h, Nat.cast_sub h]
         push_cast
-        have h' : (b : ℝ) ≤ ((2 ^ j * a : ℕ) : ℝ) := by exact_mod_cast h
-        push_cast at h'
-        rw [abs_of_nonpos (by linarith)]
+        rw [abs_of_nonpos (sub_nonpos.mpr (by exact_mod_cast h))]
         ring_nf
         exact le_rfl
     have hP : (0 : ℝ) < 2 ^ (D + j) := by positivity
@@ -46,8 +41,7 @@ theorem OMA.solution : OMA.R_opg_saturation_in_the_hypercube_R1_H3_R1.H1 := by
     have hk' : 1 < ε * ((k : ℝ) + 1) := by
       rw [div_lt_iff₀ hk1] at hk
       linarith
-    have h2 : (1 : ℝ) * 2 ^ (D + j) < ε * ((k : ℝ) + 1) * 2 ^ (D + j) :=
-      mul_lt_mul_of_pos_right hk' hP
+    have h2 := mul_lt_mul_of_pos_right hk' hP
     have h3' : ((k : ℝ) + 1) * (Nat.dist (2 ^ j * a) b : ℝ) < ((k : ℝ) + 1) * (ε * 2 ^ (D + j)) := by
       nlinarith
     have h4 := lt_of_mul_lt_mul_left h3' hk1.le

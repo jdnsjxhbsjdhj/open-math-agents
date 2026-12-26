@@ -1,16 +1,15 @@
 import OMAStatements.S_oeis_a182892
-import Mathlib
 
 open OMA.S_oeis_a182892 PowerSeries in
 theorem OMA.solution : type_of% @OMA.S_oeis_a182892.main := by
   intro n hn
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
   have hS : S^2 = 1 - 2*X - X^2 - 2*X^3 + X^4 := by
-    rw [S, ← coe_substAlgHom (.of_constantCoeff_zero' (by simp [R])), ← map_pow, sq (PowerSeries.binomialSeries ℚ _), ← PowerSeries.binomialSeries_add, show (1/2+1/2:ℚ) = (1:ℕ) by norm_num, PowerSeries.binomialSeries_nat, pow_one, map_add, map_one, substAlgHom_X, R]
+    rw [S, ← coe_substAlgHom (.of_constantCoeff_zero' (by simp [R])), ← map_pow, sq (binomialSeries ℚ _ : ℚ⟦X⟧), ← binomialSeries_add, show (1/2+1/2:ℚ) = (1:ℕ) by norm_num, binomialSeries_nat, pow_one, map_add, map_one, substAlgHom_X, R]
     ring
-  simp only [a]
+  unfold a
   generalize hd : (_ * _⁻¹ : ℚ⟦X⟧) = G
-  have hG := (PowerSeries.eq_mul_inv_iff_mul_eq (by simp [← map_ofNat C])).1 hd.symm
+  have hG := (eq_mul_inv_iff_mul_eq (by simp [← map_ofNat C])).1 hd.symm
   have h1 := congrArg (d⁄dX ℚ) hS
   have h2 := congrArg (d⁄dX ℚ) hG
   simp [← map_ofNat C, Derivation.leibniz] at h1 h2

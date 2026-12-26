@@ -14,16 +14,17 @@ namespace OMA.Mo311654
 
 open OMA.S_mo_311654
 open scoped commutatorElement
+open QuotientGroup Additive
 
-private lemma zmod2_add_self (x : ZMod 2) : x + x = 0 := by
+private lemma q2 (x : ZMod 2) : x + x = 0 := by
   fin_cases x <;> rfl
 
-private lemma zmod2_eq_zero_or_one (x : ZMod 2) : x = 0 ∨ x = 1 := by
+private lemma q0 (x : ZMod 2) : x = 0 ∨ x = 1 := by
   fin_cases x
   · exact Or.inl rfl
   · exact Or.inr rfl
 
-private lemma zmod2_mod_add_self {V : Type} [AddCommGroup V] [Module (ZMod 2) V] (x : V) :
+private lemma q1 {V : Type} [AddCommGroup V] [Module (ZMod 2) V] (x : V) :
     x + x = 0 := by
   have h : ((2 : ℕ) : ZMod 2) • x = 0 := by
     have hz : ((2 : ℕ) : ZMod 2) = 0 := rfl
@@ -70,7 +71,7 @@ private lemma QuadSymp.ω_symm {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [
 private lemma QuadSymp.ω_self {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) (u : V) : S.ω u u = 0 := by
   dsimp [QuadSymp.ω]
-  rw [zmod2_mod_add_self, S.Q_zero, zero_add, zmod2_add_self]
+  rw [q1, S.Q_zero, zero_add, q2]
 
 private lemma QuadSymp.ω_add_left' {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) (u₁ u₂ v : V) : S.ω (u₁ + u₂) v = S.ω u₁ v + S.ω u₂ v :=
@@ -84,7 +85,7 @@ private lemma QuadSymp.ω_add_right {V : Type} [AddCommGroup V] [Module (ZMod 2)
 private lemma QuadSymp.ω_zero_left {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) (v : V) : S.ω 0 v = 0 := by
   dsimp [QuadSymp.ω]
-  rw [zero_add, S.Q_zero, add_zero, zmod2_add_self]
+  rw [zero_add, S.Q_zero, add_zero, q2]
 
 private lemma QuadSymp.ω_zero_right {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) (u : V) : S.ω u 0 = 0 := by
@@ -92,7 +93,7 @@ private lemma QuadSymp.ω_zero_right {V : Type} [AddCommGroup V] [Module (ZMod 2
 
 private lemma QuadSymp.ω_smul_left {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) (c : ZMod 2) (u v : V) : S.ω (c • u) v = c * S.ω u v := by
-  rcases zmod2_eq_zero_or_one c with rfl | rfl
+  rcases q0 c with rfl | rfl
   · simp [S.ω_zero_left]
   · simp
 
@@ -104,12 +105,12 @@ private lemma QuadSymp.Q_add {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Fi
     (S : QuadSymp V) (u v : V) : S.Q (u + v) = S.Q u + S.Q v + S.ω u v := by
   dsimp [QuadSymp.ω]
   calc S.Q (u + v) = S.Q (u + v) + (S.Q u + S.Q u) + (S.Q v + S.Q v) := by
-          rw [zmod2_add_self, zmod2_add_self, add_zero, add_zero]
+          rw [q2, q2, add_zero, add_zero]
     _ = S.Q u + S.Q v + (S.Q (u + v) + S.Q u + S.Q v) := by ring
 
 private lemma QuadSymp.Q_smul {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) (c : ZMod 2) (u : V) : S.Q (c • u) = c * S.Q u := by
-  rcases zmod2_eq_zero_or_one c with rfl | rfl
+  rcases q0 c with rfl | rfl
   · simp [S.Q_zero]
   · simp
 
@@ -124,7 +125,7 @@ private noncomputable def perpSub {V : Type} [AddCommGroup V] [Module (ZMod 2) V
 
 private lemma perpSub_neg_eq {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (x : V) : -x = x :=
-  (eq_neg_of_add_eq_zero_left (zmod2_mod_add_self x)).symm
+  (eq_neg_of_add_eq_zero_left (q1 x)).symm
 
 private noncomputable def splitEquiv {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) {u v : V} (huv : S.ω u v = 1) :
@@ -135,9 +136,9 @@ private noncomputable def splitEquiv {V : Type} [AddCommGroup V] [Module (ZMod 2
       ⟨x + S.ω v x • u + S.ω u x • v, by
         refine ⟨?_, ?_⟩
         · rw [S.ω_add_right, S.ω_add_right, S.ω_smul_right, S.ω_smul_right,
-            S.ω_self, huv, mul_zero, mul_one, add_zero, add_comm (S.ω u x), zmod2_add_self]
+            S.ω_self, huv, mul_zero, mul_one, add_zero, add_comm (S.ω u x), q2]
         · rw [S.ω_add_right, S.ω_add_right, S.ω_smul_right, S.ω_smul_right,
-            S.ω_symm v u, huv, S.ω_self, mul_one, mul_zero, add_zero, zmod2_add_self]⟩)
+            S.ω_symm v u, huv, S.ω_self, mul_one, mul_zero, add_zero, q2]⟩)
   left_inv p := by
     rcases p with ⟨⟨a, b⟩, ⟨y, hy⟩⟩
     apply Prod.ext
@@ -162,13 +163,13 @@ private noncomputable def splitEquiv {V : Type} [AddCommGroup V] [Module (ZMod 2
       rw [hv1, hu1]
       calc (a • u + b • v + y) + a • u + b • v
           = (a • u + a • u) + (b • v + b • v) + y := by abel
-        _ = 0 + 0 + y := by rw [zmod2_mod_add_self, zmod2_mod_add_self]
+        _ = 0 + 0 + y := by rw [q1, q1]
         _ = y := by simp
   right_inv x := by
     dsimp
     calc S.ω v x • u + S.ω u x • v + (x + S.ω v x • u + S.ω u x • v)
         = (S.ω v x • u + S.ω v x • u) + (S.ω u x • v + S.ω u x • v) + x := by abel
-      _ = 0 + 0 + x := by rw [zmod2_mod_add_self, zmod2_mod_add_self]
+      _ = 0 + 0 + x := by rw [q1, q1]
       _ = x := by simp
 
 private noncomputable def perpQuadSymp {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
@@ -190,9 +191,9 @@ private noncomputable def perpQuadSymp {V : Type} [AddCommGroup V] [Module (ZMod
     exact hy ⟨z + S.ω v z • u + S.ω u z • v, by
       refine ⟨?_, ?_⟩
       · rw [S.ω_add_right, S.ω_add_right, S.ω_smul_right, S.ω_smul_right,
-          S.ω_self, huv, mul_zero, mul_one, add_zero, add_comm (S.ω u z), zmod2_add_self]
+          S.ω_self, huv, mul_zero, mul_one, add_zero, add_comm (S.ω u z), q2]
       · rw [S.ω_add_right, S.ω_add_right, S.ω_smul_right, S.ω_smul_right,
-          S.ω_symm v u, huv, S.ω_self, mul_one, mul_zero, add_zero, zmod2_add_self]⟩
+          S.ω_symm v u, huv, S.ω_self, mul_one, mul_zero, add_zero, q2]⟩
 
 private lemma perpSub_card {V : Type} [AddCommGroup V] [Module (ZMod 2) V] [Finite V]
     (S : QuadSymp V) {u v : V} (huv : S.ω u v = 1) {m : ℕ}
@@ -242,7 +243,7 @@ private lemma exists_arf_sign :
       exact hu0 (S.ω_nondeg u hall)
     obtain ⟨v, hv⟩ := hnv
     have huv : S.ω u v = 1 := by
-      rcases zmod2_eq_zero_or_one (S.ω u v) with h0 | h1
+      rcases q0 (S.ω u v) with h0 | h1
       · exact absurd h0 hv
       · exact h1
     let U := perpSub S u v
@@ -262,16 +263,16 @@ private lemma exists_arf_sign :
       conv_lhs => rw [← hx]
       rw [Q_split_apply S p.1.1 p.1.2 p.2, huv, mul_one]
       dsimp [qP, SU, perpQuadSymp]
-      rcases zmod2_eq_zero_or_one (S.Q p.2.1) with hq2 | hq2 <;>
-        rcases zmod2_eq_zero_or_one (p.1.1 * S.Q u + p.1.2 * S.Q v + p.1.1 * p.1.2) with hq1 | hq1 <;>
+      rcases q0 (S.Q p.2.1) with hq2 | hq2 <;>
+        rcases q0 (p.1.1 * S.Q u + p.1.2 * S.Q v + p.1.1 * p.1.2) with hq1 | hq1 <;>
         all_goals (simp [hq2, hq1]; try decide)
     have hcard_eq := Nat.card_congr heq_set
     have hpart_P :
         (Nat.card {ab : ZMod 2 × ZMod 2 // qP ab = 0} : ℤ) -
           (Nat.card {ab : ZMod 2 × ZMod 2 // qP ab = 1} : ℤ) = 2 * εP := by
       dsimp [qP, εP]
-      rcases zmod2_eq_zero_or_one (S.Q u) with hqu | hqu <;>
-        rcases zmod2_eq_zero_or_one (S.Q v) with hqv | hqv <;>
+      rcases q0 (S.Q u) with hqu | hqu <;>
+        rcases q0 (S.Q v) with hqv | hqv <;>
         simp [hqu, hqv] <;> decide
     have hpart_P_sum :
         (Nat.card {ab : ZMod 2 × ZMod 2 // qP ab = 0} : ℤ) +
@@ -279,7 +280,7 @@ private lemma exists_arf_sign :
       have heq : (ZMod 2 × ZMod 2) ≃
           ({ab : ZMod 2 × ZMod 2 // qP ab = 0} ⊕ {ab : ZMod 2 × ZMod 2 // qP ab = 1}) :=
         { toFun := fun ab => if h : qP ab = 0 then Sum.inl ⟨ab, h⟩ else Sum.inr ⟨ab,
-            (zmod2_eq_zero_or_one (qP ab)).resolve_left h⟩
+            (q0 (qP ab)).resolve_left h⟩
           invFun := Sum.elim Subtype.val Subtype.val
           left_inv := fun ab => by by_cases h : qP ab = 0 <;> simp [h]
           right_inv := by
@@ -296,7 +297,7 @@ private lemma exists_arf_sign :
       { toFun := fun p => if h : SU.Q p.1.2 = 0 then
           Sum.inl (⟨p.1.1, p.2.trans h⟩, ⟨p.1.2, h⟩)
         else
-          have h1 : SU.Q p.1.2 = 1 := (zmod2_eq_zero_or_one _).resolve_left h
+          have h1 : SU.Q p.1.2 = 1 := (q0 _).resolve_left h
           Sum.inr (⟨p.1.1, p.2.trans h1⟩, ⟨p.1.2, h1⟩)
         invFun := Sum.elim
           (fun p => ⟨(p.1.1, p.2.1), p.1.2.trans p.2.2.symm⟩)
@@ -314,7 +315,7 @@ private lemma exists_arf_sign :
           (2 : ℤ) ^ (2 * m) := by
       have heq : U ≃ ({y : U // SU.Q y = 0} ⊕ {y : U // SU.Q y = 1}) :=
         { toFun := fun y => if h : SU.Q y = 0 then Sum.inl ⟨y, h⟩ else Sum.inr ⟨y,
-            (zmod2_eq_zero_or_one (SU.Q y)).resolve_left h⟩
+            (q0 (SU.Q y)).resolve_left h⟩
           invFun := Sum.elim Subtype.val Subtype.val
           left_inv := fun y => by by_cases h : SU.Q y = 0 <;> simp [h]
           right_inv := by
@@ -521,7 +522,7 @@ private lemma card_totally_singular :
         have hnf : ∃ f : V, S.ω v f ≠ 0 := by
           by_contra hall; push Not at hall; exact hv0 (S.ω_nondeg v hall)
         obtain ⟨f, hf⟩ := hnf
-        have hvf : S.ω v f = 1 := (zmod2_eq_zero_or_one _).resolve_left hf
+        have hvf : S.ω v f = 1 := (q0 _).resolve_left hf
         let U := perpSub S v f
         let SU := perpQuadSymp S hvf
         have hUcard : Nat.card U = 2 ^ (2 * m) := perpSub_card S hvf hcard
@@ -538,22 +539,22 @@ private lemma card_totally_singular :
             conv_lhs => rw [← hx]
             rw [Q_split_apply S p.1.1 p.1.2 p.2, hvf, mul_one]
             dsimp [qP, SU, perpQuadSymp]
-            rcases zmod2_eq_zero_or_one (S.Q p.2.1) with hq2 | hq2 <;>
-              rcases zmod2_eq_zero_or_one (p.1.1 * S.Q v + p.1.2 * S.Q f + p.1.1 * p.1.2) with hq1 | hq1 <;>
+            rcases q0 (S.Q p.2.1) with hq2 | hq2 <;>
+              rcases q0 (p.1.1 * S.Q v + p.1.2 * S.Q f + p.1.1 * p.1.2) with hq1 | hq1 <;>
               all_goals (simp [hq2, hq1]; try decide)
           have hpart_P :
               (Nat.card {ab : ZMod 2 × ZMod 2 // qP ab = 0} : ℤ) -
                 (Nat.card {ab : ZMod 2 × ZMod 2 // qP ab = 1} : ℤ) = 2 := by
             dsimp [qP]
             rw [hvQ]
-            rcases zmod2_eq_zero_or_one (S.Q f) with hqf | hqf <;> simp [hqf] <;> decide
+            rcases q0 (S.Q f) with hqf | hqf <;> simp [hqf] <;> decide
           have hpart_P_sum :
               (Nat.card {ab : ZMod 2 × ZMod 2 // qP ab = 0} : ℤ) +
                 (Nat.card {ab : ZMod 2 × ZMod 2 // qP ab = 1} : ℤ) = 4 := by
             have heq : (ZMod 2 × ZMod 2) ≃
                 ({ab : ZMod 2 × ZMod 2 // qP ab = 0} ⊕ {ab : ZMod 2 × ZMod 2 // qP ab = 1}) :=
               { toFun := fun ab => if h : qP ab = 0 then Sum.inl ⟨ab, h⟩ else Sum.inr ⟨ab,
-                  (zmod2_eq_zero_or_one (qP ab)).resolve_left h⟩
+                  (q0 (qP ab)).resolve_left h⟩
                 invFun := Sum.elim Subtype.val Subtype.val
                 left_inv := fun ab => by by_cases h : qP ab = 0 <;> simp [h]
                 right_inv := by
@@ -570,7 +571,7 @@ private lemma card_totally_singular :
             { toFun := fun p => if h : SU.Q p.1.2 = 0 then
                 Sum.inl (⟨p.1.1, p.2.trans h⟩, ⟨p.1.2, h⟩)
               else
-                have h1 : SU.Q p.1.2 = 1 := (zmod2_eq_zero_or_one _).resolve_left h
+                have h1 : SU.Q p.1.2 = 1 := (q0 _).resolve_left h
                 Sum.inr (⟨p.1.1, p.2.trans h1⟩, ⟨p.1.2, h1⟩)
               invFun := Sum.elim
                 (fun p => ⟨(p.1.1, p.2.1), p.1.2.trans p.2.2.symm⟩)
@@ -588,7 +589,7 @@ private lemma card_totally_singular :
                 (2 : ℤ) ^ (2 * m) := by
             have heq : U ≃ ({y : U // SU.Q y = 0} ⊕ {y : U // SU.Q y = 1}) :=
               { toFun := fun y => if h : SU.Q y = 0 then Sum.inl ⟨y, h⟩ else Sum.inr ⟨y,
-                  (zmod2_eq_zero_or_one (SU.Q y)).resolve_left h⟩
+                  (q0 (SU.Q y)).resolve_left h⟩
                 invFun := Sum.elim Subtype.val Subtype.val
                 left_inv := fun y => by by_cases h : SU.Q y = 0 <;> simp [h]
                 right_inv := by
@@ -644,13 +645,13 @@ private lemma card_totally_singular :
                         rw [hq1, hq2, hvQ, zero_add, zero_add]
                       rw [S.ω_add_right, S.ω_smul_right, S.ω_self, mul_zero, add_zero, hω]
                     · rw [S.ω_add_right, S.ω_smul_right, S.ω_symm f v, hvf, mul_one,
-                        zmod2_add_self]⟩, W.1.add_mem w.2 (W.1.smul_mem _ hvW)⟩)
+                        q2]⟩, W.1.add_mem w.2 (W.1.smul_mem _ hvW)⟩)
                 invFun := fun ⟨a, ⟨y, hy⟩⟩ => ⟨a • v + y.1, W.1.add_mem (W.1.smul_mem a hvW) hy⟩
                 left_inv := fun ⟨w, hw⟩ => by
                   apply Subtype.ext
                   calc S.ω f w • v + (w + S.ω f w • v)
                       = (S.ω f w • v + S.ω f w • v) + w := by abel
-                    _ = 0 + w := by rw [zmod2_mod_add_self]
+                    _ = 0 + w := by rw [q1]
                     _ = w := zero_add w
                 right_inv := fun ⟨a, ⟨y, hy⟩⟩ => by
                   apply Prod.ext
@@ -663,7 +664,7 @@ private lemma card_totally_singular :
                     dsimp only
                     rw [hf']
                     calc a • v + y.1 + a • v = (a • v + a • v) + y.1 := by abel
-                      _ = y.1 := by rw [zmod2_mod_add_self, zero_add] }
+                      _ = y.1 := by rw [q1, zero_add] }
             have hc := Nat.card_congr hW_iso
             rw [Nat.card_prod, card_zmod2, card_zmod2_space W.1, card_zmod2_space W', W.2.2] at hc
             have hpow_eq : 2 ^ (d + 1) = 2 ^ (1 + Module.finrank (ZMod 2) W') := by
@@ -701,7 +702,7 @@ private lemma card_totally_singular :
                       dsimp only [Submodule.coe_subtype] at hsum ⊢
                       rw [← hsum, ha]
                       calc a • v + y.1 + a • v = (a • v + a • v) + y.1 := by abel
-                        _ = y.1 := by rw [zmod2_mod_add_self, zero_add]
+                        _ = y.1 := by rw [q1, zero_add]
                     rw [heq]; exact y.2⟩, by
                     have hw := w.2
                     rw [Submodule.mem_sup] at hw
@@ -716,7 +717,7 @@ private lemma card_totally_singular :
                       dsimp only [Submodule.coe_subtype] at hsum ⊢
                       rw [← hsum, ha]
                       calc a • v + y.1 + a • v = (a • v + a • v) + y.1 := by abel
-                        _ = y.1 := by rw [zmod2_mod_add_self, zero_add]
+                        _ = y.1 := by rw [q1, zero_add]
                     have heq' : (⟨w.1 + S.ω f w.1 • v, by rw [heq]; exact y.2⟩ : U) = y :=
                       Subtype.ext heq
                     exact heq' ▸ hy⟩)
@@ -728,7 +729,7 @@ private lemma card_totally_singular :
                   apply Subtype.ext
                   calc S.ω f w • v + (w + S.ω f w • v)
                       = (S.ω f w • v + S.ω f w • v) + w := by abel
-                    _ = w := by rw [zmod2_mod_add_self, zero_add]
+                    _ = w := by rw [q1, zero_add]
                 right_inv := fun ⟨a, ⟨y, hy⟩⟩ => by
                   apply Prod.ext
                   · have ha : S.ω f (a • v + y.1) = a := by
@@ -740,7 +741,7 @@ private lemma card_totally_singular :
                     dsimp only
                     rw [ha]
                     calc a • v + y.1 + a • v = (a • v + a • v) + y.1 := by abel
-                      _ = y.1 := by rw [zmod2_mod_add_self, zero_add] }
+                      _ = y.1 := by rw [q1, zero_add] }
             have hc := Nat.card_congr hW_iso
             rw [Nat.card_prod, card_zmod2, card_zmod2_space W_tot, card_zmod2_space W'.1, W'.2.2] at hc
             have hpow_eq : 2 ^ Module.finrank (ZMod 2) W_tot = 2 ^ (d + 1) := by
@@ -769,12 +770,12 @@ private lemma card_totally_singular :
                       have hq2 : S.Q w = 0 := W.2.1 _ hw
                       rw [S.ω_symm]; dsimp [QuadSymp.ω]; rw [hq1, hq2, hvQ, zero_add, zero_add]
                     rw [S.ω_add_right, S.ω_smul_right, S.ω_self, mul_zero, add_zero, hω]
-                  · rw [S.ω_add_right, S.ω_smul_right, S.ω_symm f v, hvf, mul_one, zmod2_add_self]
+                  · rw [S.ω_add_right, S.ω_smul_right, S.ω_symm f v, hvf, mul_one, q2]
                 refine Submodule.mem_map.mpr ⟨⟨w + S.ω f w • v, hyU⟩, ?_, rfl⟩
                 exact W.1.add_mem hw (W.1.smul_mem _ hvW)
               · calc S.ω f w • v + (w + S.ω f w • v)
                     = (S.ω f w • v + S.ω f w • v) + w := by abel
-                  _ = w := by rw [zmod2_mod_add_self, zero_add]
+                  _ = w := by rw [q1, zero_add]
           · intro W'
             apply Subtype.ext
             ext y
@@ -920,9 +921,9 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
   have hZ_normal : Z.Normal := inferInstance
   have hquot_comm : ∀ x y : G ⧸ Z, x * y = y * x := by
     intro x y
-    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective x
-    obtain ⟨h, rfl⟩ := QuotientGroup.mk_surjective y
-    rw [← QuotientGroup.mk_mul, ← QuotientGroup.mk_mul, QuotientGroup.eq]
+    obtain ⟨g, rfl⟩ := mk_surjective x
+    obtain ⟨h, rfl⟩ := mk_surjective y
+    rw [← mk_mul, ← mk_mul, QuotientGroup.eq]
     have heq : (g * h)⁻¹ * (h * g) = ⁅h⁻¹, g⁻¹⁆ := by
       simp only [commutatorElement_def, inv_inv, mul_inv_rev, mul_assoc]
     rw [heq]
@@ -934,11 +935,11 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
   let V := Additive (G ⧸ Z)
   have hV_add_self : ∀ x : V, x + x = 0 := by
     intro x
-    obtain ⟨g, hg⟩ := QuotientGroup.mk_surjective x.toMul
-    have hgx : x = Additive.ofMul (QuotientGroup.mk g) := congrArg Additive.ofMul hg.symm
+    obtain ⟨g, hg⟩ := mk_surjective x.toMul
+    have hgx : x = ofMul (mk g) := congrArg ofMul hg.symm
     rw [hgx]
-    change Additive.ofMul (QuotientGroup.mk g * QuotientGroup.mk g) = 0
-    rw [← QuotientGroup.mk_mul, ← sq, (QuotientGroup.eq_one_iff (g ^ 2)).mpr (hsqZ g)]
+    change ofMul (mk g * mk g) = 0
+    rw [← mk_mul, ← sq, (eq_one_iff (g ^ 2)).mpr (hsqZ g)]
     rfl
   let : Module (ZMod 2) V :=
     { smul := fun c x => c.val • x
@@ -972,7 +973,7 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
     have hGcard' : Nat.card G = 2 ^ (2 * n + 1) := by rw [Nat.card_eq_fintype_card, hcardG]
     rw [hGcard', hcardZ] at hmul
     have h2 : 2 ^ (2 * n + 1) = 2 ^ (2 * n) * 2 := by rw [pow_succ]
-    have hV1 : Nat.card V = Nat.card (G ⧸ Z) := Nat.card_congr Additive.toMul
+    have hV1 : Nat.card V = Nat.card (G ⧸ Z) := Nat.card_congr toMul
     omega
   obtain ⟨z₀, hz₀_mem, hz₀_ne, hz₀_sq, hz₀_dic⟩ := center_two_dichotomy hcardZ
   let toZ2 : G → ZMod 2 := fun g => if g = 1 then 0 else 1
@@ -985,18 +986,18 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
     · rw [← sq, hz₀_sq]
       simp [toZ2, hz₀_ne]
       rfl
-  have hout_mk : ∀ q : G ⧸ Z, QuotientGroup.mk (Quotient.out q) = q :=
+  have hout_mk : ∀ q : G ⧸ Z, mk (Quotient.out q) = q :=
     fun q => Quotient.out_eq q
   let Q : V → ZMod 2 := fun v => toZ2 ((Quotient.out v.toMul) ^ 2)
-  have hQ_mk : ∀ g : G, Q (Additive.ofMul (QuotientGroup.mk g)) = toZ2 (g ^ 2) := by
+  have hQ_mk : ∀ g : G, Q (ofMul (mk g)) = toZ2 (g ^ 2) := by
     intro g
     dsimp [Q]
-    let qg : G ⧸ Z := QuotientGroup.mk g
-    have hq : QuotientGroup.mk (Quotient.out qg) = qg := hout_mk qg
+    let qg : G ⧸ Z := mk g
+    have hq : mk (Quotient.out qg) = qg := hout_mk qg
     have hc : ∃ c ∈ Z, Quotient.out qg = g * c := by
       have hdiv : g⁻¹ * Quotient.out qg ∈ Z :=
-        (QuotientGroup.eq_one_iff (N := Z) _).mp
-          (by rw [QuotientGroup.mk_mul, QuotientGroup.mk_inv, hq, inv_mul_cancel])
+        (eq_one_iff (N := Z) _).mp
+          (by rw [mk_mul, mk_inv, hq, inv_mul_cancel])
       exact ⟨g⁻¹ * Quotient.out qg, hdiv, by group⟩
     obtain ⟨c, hc, hgc⟩ := hc
     have hsq_eq : (Quotient.out qg) ^ 2 = g ^ 2 := by
@@ -1011,39 +1012,39 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
         _ = g ^ 2 := by rw [hc2, mul_one]
     rw [hsq_eq]
   have hω_comm : ∀ g h : G,
-      Q (Additive.ofMul (QuotientGroup.mk g) + Additive.ofMul (QuotientGroup.mk h)) +
-        Q (Additive.ofMul (QuotientGroup.mk g)) + Q (Additive.ofMul (QuotientGroup.mk h)) =
+      Q (ofMul (mk g) + ofMul (mk h)) +
+        Q (ofMul (mk g)) + Q (ofMul (mk h)) =
       toZ2 ⁅g, h⁆ := by
     intro g h
-    have hadd : (Additive.ofMul (QuotientGroup.mk g : G ⧸ Z) : V) +
-        (Additive.ofMul (QuotientGroup.mk h : G ⧸ Z) : V) =
-        (Additive.ofMul (QuotientGroup.mk (g * h) : G ⧸ Z) : V) := by
-      rw [QuotientGroup.mk_mul, ofMul_mul]
+    have hadd : (ofMul (mk g : G ⧸ Z) : V) +
+        (ofMul (mk h : G ⧸ Z) : V) =
+        (ofMul (mk (g * h) : G ⧸ Z) : V) := by
+      rw [mk_mul, ofMul_mul]
     rw [hadd, hQ_mk, hQ_mk, hQ_mk]
     obtain ⟨hmem, _, hsq_gh⟩ := commutator_eq_swap_sq hcomm hcardZ g h
     rw [hsq_gh, htoZ2_mul _ _ (mul_mem (hsqZ g) (hsqZ h)) hmem, htoZ2_mul _ _ (hsqZ g) (hsqZ h)]
     calc toZ2 (g ^ 2) + toZ2 (h ^ 2) + toZ2 ⁅g, h⁆ + toZ2 (g ^ 2) + toZ2 (h ^ 2)
         = (toZ2 (g ^ 2) + toZ2 (g ^ 2)) + (toZ2 (h ^ 2) + toZ2 (h ^ 2)) + toZ2 ⁅g, h⁆ := by ring
-      _ = toZ2 ⁅g, h⁆ := by rw [zmod2_add_self, zmod2_add_self, zero_add, zero_add]
+      _ = toZ2 ⁅g, h⁆ := by rw [q2, q2, zero_add, zero_add]
   have hS_Q0 : Q 0 = 0 := by
-    have h0 : (0 : V) = Additive.ofMul (QuotientGroup.mk (1 : G)) := rfl
+    have h0 : (0 : V) = ofMul (mk (1 : G)) := rfl
     rw [h0, hQ_mk, one_pow]
     simp [toZ2]
   have hS_ω_add : ∀ u₁ u₂ v : V,
       Q (u₁ + u₂ + v) + Q (u₁ + u₂) + Q v =
         (Q (u₁ + v) + Q u₁ + Q v) + (Q (u₂ + v) + Q u₂ + Q v) := by
     intro u₁ u₂ v
-    obtain ⟨g₁, hg₁⟩ := QuotientGroup.mk_surjective u₁.toMul
-    obtain ⟨g₂, hg₂⟩ := QuotientGroup.mk_surjective u₂.toMul
-    obtain ⟨h, hh⟩ := QuotientGroup.mk_surjective v.toMul
-    have hu1 : u₁ = Additive.ofMul (QuotientGroup.mk g₁) := congrArg Additive.ofMul hg₁.symm
-    have hu2 : u₂ = Additive.ofMul (QuotientGroup.mk g₂) := congrArg Additive.ofMul hg₂.symm
-    have hv : v = Additive.ofMul (QuotientGroup.mk h) := congrArg Additive.ofMul hh.symm
+    obtain ⟨g₁, hg₁⟩ := mk_surjective u₁.toMul
+    obtain ⟨g₂, hg₂⟩ := mk_surjective u₂.toMul
+    obtain ⟨h, hh⟩ := mk_surjective v.toMul
+    have hu1 : u₁ = ofMul (mk g₁) := congrArg ofMul hg₁.symm
+    have hu2 : u₂ = ofMul (mk g₂) := congrArg ofMul hg₂.symm
+    have hv : v = ofMul (mk h) := congrArg ofMul hh.symm
     rw [hu1, hu2, hv]
-    have hsum : (Additive.ofMul (QuotientGroup.mk g₁ : G ⧸ Z) : V) +
-        (Additive.ofMul (QuotientGroup.mk g₂ : G ⧸ Z) : V) =
-        (Additive.ofMul (QuotientGroup.mk (g₁ * g₂) : G ⧸ Z) : V) := by
-      rw [QuotientGroup.mk_mul, ofMul_mul]
+    have hsum : (ofMul (mk g₁ : G ⧸ Z) : V) +
+        (ofMul (mk g₂ : G ⧸ Z) : V) =
+        (ofMul (mk (g₁ * g₂) : G ⧸ Z) : V) := by
+      rw [mk_mul, ofMul_mul]
     rw [hsum, hω_comm (g₁ * g₂) h, hω_comm g₁ h, hω_comm g₂ h, commutator_mul_left hcomm]
     have hc1 : ⁅g₁, h⁆ ∈ Z := by
       change ⁅g₁, h⁆ ∈ Subgroup.center G
@@ -1056,12 +1057,12 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
     exact htoZ2_mul _ _ hc1 hc2
   have hS_ω_nondeg : ∀ u : V, (∀ v : V, Q (u + v) + Q u + Q v = 0) → u = 0 := by
     intro u hu
-    obtain ⟨g, hg⟩ := QuotientGroup.mk_surjective u.toMul
-    have hu' : u = Additive.ofMul (QuotientGroup.mk g) := congrArg Additive.ofMul hg.symm
+    obtain ⟨g, hg⟩ := mk_surjective u.toMul
+    have hu' : u = ofMul (mk g) := congrArg ofMul hg.symm
     rw [hu'] at hu ⊢
     have hcomm_all : ∀ h : G, ⁅g, h⁆ = 1 := by
       intro h
-      have h0 := hu (Additive.ofMul (QuotientGroup.mk h))
+      have h0 := hu (ofMul (mk h))
       rw [hω_comm g h] at h0
       dsimp [toZ2] at h0
       by_contra hne
@@ -1075,7 +1076,7 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
       calc h * g = (g * h * g⁻¹ * h⁻¹)⁻¹ * (g * h) := by group
         _ = 1⁻¹ * (g * h) := by rw [h1]
         _ = g * h := by simp
-    rw [(QuotientGroup.eq_one_iff g).mpr hgZ]
+    rw [(eq_one_iff g).mpr hgZ]
     rfl
   let S : QuadSymp V :=
     { Q := Q
@@ -1086,14 +1087,14 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
   refine ⟨ε, hε_pm, ?_, ?_⟩
   · have heq_inv : {g : G // g ^ 2 = 1} ≃ ({v : V // S.Q v = 0} × Z) :=
       { toFun := fun ⟨g, hg⟩ =>
-          let qg : G ⧸ Z := QuotientGroup.mk g
-          (⟨Additive.ofMul qg, by
-            change S.Q (Additive.ofMul (QuotientGroup.mk g)) = 0
-            change Q (Additive.ofMul (QuotientGroup.mk g)) = 0
+          let qg : G ⧸ Z := mk g
+          (⟨ofMul qg, by
+            change S.Q (ofMul (mk g)) = 0
+            change Q (ofMul (mk g)) = 0
             rw [hQ_mk, hg]; simp [toZ2]⟩,
            ⟨(Quotient.out qg)⁻¹ * g,
-            (QuotientGroup.eq_one_iff (N := Z) _).mp
-              (by rw [QuotientGroup.mk_mul, QuotientGroup.mk_inv, hout_mk qg, inv_mul_cancel])⟩)
+            (eq_one_iff (N := Z) _).mp
+              (by rw [mk_mul, mk_inv, hout_mk qg, inv_mul_cancel])⟩)
         invFun := fun p =>
           ⟨Quotient.out p.1.1.toMul * p.2.1, by
             rcases p with ⟨⟨v, hv⟩, ⟨c, hc⟩⟩
@@ -1115,18 +1116,18 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
               _ = 1 := by rw [hout2, hc2, mul_one]⟩
         left_inv := fun ⟨g, _⟩ => by
           apply Subtype.ext
-          change Quotient.out (QuotientGroup.mk g) * ((Quotient.out (QuotientGroup.mk g))⁻¹ * g) = g
+          change Quotient.out (mk g) * ((Quotient.out (mk g))⁻¹ * g) = g
           exact mul_inv_cancel_left _ g
         right_inv := fun ⟨⟨v, _⟩, ⟨c, hc⟩⟩ => by
           apply Prod.ext
           · apply Subtype.ext
-            change Additive.ofMul (QuotientGroup.mk (Quotient.out v.toMul * c)) = v
-            rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff c).mpr hc, mul_one, hout_mk v.toMul]
+            change ofMul (mk (Quotient.out v.toMul * c)) = v
+            rw [mk_mul, (eq_one_iff c).mpr hc, mul_one, hout_mk v.toMul]
             rfl
           · apply Subtype.ext
-            have hmk : QuotientGroup.mk (Quotient.out v.toMul * c) = v.toMul := by
-              rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff c).mpr hc, mul_one, hout_mk v.toMul]
-            change (Quotient.out (QuotientGroup.mk (Quotient.out v.toMul * c)))⁻¹ *
+            have hmk : mk (Quotient.out v.toMul * c) = v.toMul := by
+              rw [mk_mul, (eq_one_iff c).mpr hc, mul_one, hout_mk v.toMul]
+            change (Quotient.out (mk (Quotient.out v.toMul * c)))⁻¹ *
                 (Quotient.out v.toMul * c) = c
             rw [hmk]
             exact inv_mul_cancel_left _ c }
@@ -1141,15 +1142,15 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
     let WSet := {W : Submodule (ZMod 2) V //
       (∀ v ∈ W, S.Q v = 0) ∧ Module.finrank (ZMod 2) W = k - 1}
     let mapSub (H : Subgroup G) : Submodule (ZMod 2) V :=
-      { carrier := {v : V | ∃ g ∈ H, Additive.ofMul (QuotientGroup.mk g) = v}
+      { carrier := {v : V | ∃ g ∈ H, ofMul (mk g) = v}
         zero_mem' := ⟨1, H.one_mem, rfl⟩
         add_mem' := by
           rintro _ _ ⟨g₁, hg₁, rfl⟩ ⟨g₂, hg₂, rfl⟩
           refine ⟨g₁ * g₂, H.mul_mem hg₁ hg₂, ?_⟩
-          rw [QuotientGroup.mk_mul, ofMul_mul]
+          rw [mk_mul, ofMul_mul]
         smul_mem' := by
           rintro c _ ⟨g, hg, rfl⟩
-          rcases zmod2_eq_zero_or_one c with rfl | rfl
+          rcases q0 c with rfl | rfl
           · refine ⟨1, H.one_mem, ?_⟩
             rw [zero_smul]; rfl
           · refine ⟨g, hg, ?_⟩
@@ -1158,47 +1159,47 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
       rcases hH with ⟨H, hZH, hHab, hHcard⟩
       refine ⟨mapSub H, ?_, ?_⟩
       · rintro _ ⟨g, hg, rfl⟩
-        change Q (Additive.ofMul (QuotientGroup.mk g)) = 0
+        change Q (ofMul (mk g)) = 0
         rw [hQ_mk, hHab.2 g hg]
         simp [toZ2]
       · have hH_iso : H ≃ (Z × mapSub H) :=
           { toFun := fun ⟨g, hg⟩ =>
-              let qg : G ⧸ Z := QuotientGroup.mk g
+              let qg : G ⧸ Z := mk g
               (⟨(Quotient.out qg)⁻¹ * g,
-                (QuotientGroup.eq_one_iff (N := Z) _).mp
-                  (by rw [QuotientGroup.mk_mul, QuotientGroup.mk_inv, hout_mk qg, inv_mul_cancel])⟩,
-               ⟨Additive.ofMul qg, ⟨g, hg, rfl⟩⟩)
+                (eq_one_iff (N := Z) _).mp
+                  (by rw [mk_mul, mk_inv, hout_mk qg, inv_mul_cancel])⟩,
+               ⟨ofMul qg, ⟨g, hg, rfl⟩⟩)
             invFun := fun p =>
               ⟨Quotient.out p.2.1.toMul * p.1.1, by
                 rcases p with ⟨⟨c, hc⟩, ⟨v, hv⟩⟩
                 obtain ⟨g, hg, hgv⟩ := hv
-                let qg : G ⧸ Z := QuotientGroup.mk g
-                have hmk : qg = QuotientGroup.mk (Quotient.out v.toMul) := by
+                let qg : G ⧸ Z := mk g
+                have hmk : qg = mk (Quotient.out v.toMul) := by
                   dsimp [qg]; rw [hout_mk v.toMul, ← hgv]; rfl
                 have hdiv : g⁻¹ * Quotient.out v.toMul ∈ Z :=
-                  (QuotientGroup.eq_one_iff (N := Z) _).mp
-                    (by rw [QuotientGroup.mk_mul, QuotientGroup.mk_inv]; change qg⁻¹ * _ = 1; rw [hmk, inv_mul_cancel])
+                  (eq_one_iff (N := Z) _).mp
+                    (by rw [mk_mul, mk_inv]; change qg⁻¹ * _ = 1; rw [hmk, inv_mul_cancel])
                 have hmem1 : Quotient.out v.toMul ∈ H := by
                   have := H.mul_mem hg (hZH hdiv)
                   simpa using this
                 exact H.mul_mem hmem1 (hZH hc)⟩
             left_inv := fun ⟨g, _⟩ => by
               apply Subtype.ext
-              change Quotient.out (QuotientGroup.mk g) * ((Quotient.out (QuotientGroup.mk g))⁻¹ * g) = g
+              change Quotient.out (mk g) * ((Quotient.out (mk g))⁻¹ * g) = g
               exact mul_inv_cancel_left _ g
             right_inv := fun ⟨⟨c, hc⟩, ⟨v, _⟩⟩ => by
               apply Prod.ext
               · apply Subtype.ext
-                have h1 : QuotientGroup.mk (Quotient.out v.toMul * c) = v.toMul := by
-                  rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff c).mpr hc, mul_one,
+                have h1 : mk (Quotient.out v.toMul * c) = v.toMul := by
+                  rw [mk_mul, (eq_one_iff c).mpr hc, mul_one,
                     hout_mk v.toMul]
-                change (Quotient.out (QuotientGroup.mk (Quotient.out v.toMul * c)))⁻¹ *
+                change (Quotient.out (mk (Quotient.out v.toMul * c)))⁻¹ *
                     (Quotient.out v.toMul * c) = c
                 rw [h1]
                 exact inv_mul_cancel_left _ c
               · apply Subtype.ext
-                change Additive.ofMul (QuotientGroup.mk (Quotient.out v.toMul * c)) = v
-                rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff c).mpr hc, mul_one,
+                change ofMul (mk (Quotient.out v.toMul * c)) = v
+                rw [mk_mul, (eq_one_iff c).mpr hc, mul_one,
                   hout_mk v.toMul]
                 rfl }
         have hc := Nat.card_congr hH_iso
@@ -1208,38 +1209,38 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
         have hinj := Nat.pow_right_injective (by decide : 1 < 2) hpow_eq
         omega
     let liftSub (W : Submodule (ZMod 2) V) : Subgroup G :=
-      Subgroup.comap (QuotientGroup.mk' Z)
-        { carrier := {x : G ⧸ Z | Additive.ofMul x ∈ W}
+      Subgroup.comap (mk' Z)
+        { carrier := {x : G ⧸ Z | ofMul x ∈ W}
           one_mem' := W.zero_mem
           mul_mem' := fun hx hy => W.add_mem hx hy
           inv_mem' := fun {x} hx => by
-            have hinv : Additive.ofMul x⁻¹ = Additive.ofMul x := by
-              change -Additive.ofMul x = Additive.ofMul x
-              exact (perpSub_neg_eq (Additive.ofMul x))
-            change Additive.ofMul x⁻¹ ∈ W
+            have hinv : ofMul x⁻¹ = ofMul x := by
+              change -ofMul x = ofMul x
+              exact (perpSub_neg_eq (ofMul x))
+            change ofMul x⁻¹ ∈ W
             rw [hinv]; exact hx }
     let invFun_W (hW : WSet) : HSet :=
       ⟨liftSub hW.1,
        by
          intro g hg
-         change Additive.ofMul (QuotientGroup.mk g) ∈ hW.1
-         rw [(QuotientGroup.eq_one_iff g).mpr hg]
+         change ofMul (mk g) ∈ hW.1
+         rw [(eq_one_iff g).mpr hg]
          exact hW.1.zero_mem,
        ⟨by
          intro ⟨g₁, hg₁⟩ ⟨g₂, hg₂⟩
          apply Subtype.ext
-         have hv1 : Additive.ofMul (QuotientGroup.mk g₁) ∈ hW.1 := hg₁
-         have hv2 : Additive.ofMul (QuotientGroup.mk g₂) ∈ hW.1 := hg₂
-         have hv12 : Additive.ofMul (QuotientGroup.mk (g₁ * g₂)) ∈ hW.1 := hW.1.add_mem hv1 hv2
-         have hq1 : Q (Additive.ofMul (QuotientGroup.mk g₁)) = 0 := hW.2.1 _ hv1
-         have hq2 : Q (Additive.ofMul (QuotientGroup.mk g₂)) = 0 := hW.2.1 _ hv2
-         have hq12 : Q (Additive.ofMul (QuotientGroup.mk (g₁ * g₂))) = 0 := hW.2.1 _ hv12
+         have hv1 : ofMul (mk g₁) ∈ hW.1 := hg₁
+         have hv2 : ofMul (mk g₂) ∈ hW.1 := hg₂
+         have hv12 : ofMul (mk (g₁ * g₂)) ∈ hW.1 := hW.1.add_mem hv1 hv2
+         have hq1 : Q (ofMul (mk g₁)) = 0 := hW.2.1 _ hv1
+         have hq2 : Q (ofMul (mk g₂)) = 0 := hW.2.1 _ hv2
+         have hq12 : Q (ofMul (mk (g₁ * g₂))) = 0 := hW.2.1 _ hv12
          have hcomm_el : toZ2 ⁅g₁, g₂⁆ = 0 := by
            have hc := hω_comm g₁ g₂
-           have hadd : (Additive.ofMul (QuotientGroup.mk g₁ : G ⧸ Z) : V) +
-               (Additive.ofMul (QuotientGroup.mk g₂ : G ⧸ Z) : V) =
-               (Additive.ofMul (QuotientGroup.mk (g₁ * g₂) : G ⧸ Z) : V) := by
-             rw [QuotientGroup.mk_mul, ofMul_mul]
+           have hadd : (ofMul (mk g₁ : G ⧸ Z) : V) +
+               (ofMul (mk g₂ : G ⧸ Z) : V) =
+               (ofMul (mk (g₁ * g₂) : G ⧸ Z) : V) := by
+             rw [mk_mul, ofMul_mul]
            rw [hadd, hq12, hq1, hq2, zero_add, zero_add] at hc
            exact hc.symm
          have h1 : ⁅g₁, g₂⁆ = 1 := by
@@ -1252,8 +1253,8 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
            _ = g₂ * g₁ := by group,
         by
          intro g hg
-         have hv : Additive.ofMul (QuotientGroup.mk g) ∈ hW.1 := hg
-         have hq : Q (Additive.ofMul (QuotientGroup.mk g)) = 0 := hW.2.1 _ hv
+         have hv : ofMul (mk g) ∈ hW.1 := hg
+         have hq : Q (ofMul (mk g)) = 0 := hW.2.1 _ hv
          rw [hQ_mk] at hq
          dsimp [toZ2] at hq
          by_contra hne
@@ -1262,35 +1263,35 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
        by
          have hH_iso : liftSub hW.1 ≃ (Z × hW.1) :=
            { toFun := fun ⟨g, hg⟩ =>
-               let qg : G ⧸ Z := QuotientGroup.mk g
+               let qg : G ⧸ Z := mk g
                (⟨(Quotient.out qg)⁻¹ * g,
-                 (QuotientGroup.eq_one_iff (N := Z) _).mp
-                   (by rw [QuotientGroup.mk_mul, QuotientGroup.mk_inv, hout_mk qg, inv_mul_cancel])⟩,
-                ⟨Additive.ofMul qg, hg⟩)
+                 (eq_one_iff (N := Z) _).mp
+                   (by rw [mk_mul, mk_inv, hout_mk qg, inv_mul_cancel])⟩,
+                ⟨ofMul qg, hg⟩)
              invFun := fun p =>
                ⟨Quotient.out p.2.1.toMul * p.1.1, by
                  rcases p with ⟨⟨c, hc⟩, ⟨v, hv⟩⟩
-                 change Additive.ofMul (QuotientGroup.mk (Quotient.out v.toMul * c)) ∈ hW.1
-                 rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff c).mpr hc, mul_one,
+                 change ofMul (mk (Quotient.out v.toMul * c)) ∈ hW.1
+                 rw [mk_mul, (eq_one_iff c).mpr hc, mul_one,
                    hout_mk v.toMul]
                  exact hv⟩
              left_inv := fun ⟨g, _⟩ => by
                apply Subtype.ext
-               change Quotient.out (QuotientGroup.mk g) * ((Quotient.out (QuotientGroup.mk g))⁻¹ * g) = g
+               change Quotient.out (mk g) * ((Quotient.out (mk g))⁻¹ * g) = g
                exact mul_inv_cancel_left _ g
              right_inv := fun ⟨⟨c, hc⟩, ⟨v, _⟩⟩ => by
                apply Prod.ext
                · apply Subtype.ext
-                 have h1 : QuotientGroup.mk (Quotient.out v.toMul * c) = v.toMul := by
-                   rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff c).mpr hc, mul_one,
+                 have h1 : mk (Quotient.out v.toMul * c) = v.toMul := by
+                   rw [mk_mul, (eq_one_iff c).mpr hc, mul_one,
                      hout_mk v.toMul]
-                 change (Quotient.out (QuotientGroup.mk (Quotient.out v.toMul * c)))⁻¹ *
+                 change (Quotient.out (mk (Quotient.out v.toMul * c)))⁻¹ *
                      (Quotient.out v.toMul * c) = c
                  rw [h1]
                  exact inv_mul_cancel_left _ c
                · apply Subtype.ext
-                 change Additive.ofMul (QuotientGroup.mk (Quotient.out v.toMul * c)) = v
-                 rw [QuotientGroup.mk_mul, (QuotientGroup.eq_one_iff c).mpr hc, mul_one,
+                 change ofMul (mk (Quotient.out v.toMul * c)) = v
+                 rw [mk_mul, (eq_one_iff c).mpr hc, mul_one,
                    hout_mk v.toMul]
                  rfl }
          have hc := Nat.card_congr hH_iso
@@ -1306,15 +1307,15 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
           apply Subtype.ext
           change liftSub (mapSub H) = H
           ext g
-          simp only [liftSub, mapSub, Subgroup.mem_comap, QuotientGroup.mk'_apply, Subgroup.mem_mk,
+          simp only [liftSub, mapSub, Subgroup.mem_comap, mk'_apply, Subgroup.mem_mk,
             Submonoid.mem_mk, Subsemigroup.mem_mk, Set.mem_ofPred_eq, Submodule.mem_mk,
             AddSubmonoid.mem_mk, AddSubsemigroup.mem_mk]
           constructor
           · rintro ⟨g', hg', hgg'⟩
-            have hmk : QuotientGroup.mk g' = QuotientGroup.mk g := hgg'
+            have hmk : mk g' = mk g := hgg'
             have hdiv : g'⁻¹ * g ∈ Z :=
-              (QuotientGroup.eq_one_iff (N := Z) _).mp
-                (by rw [QuotientGroup.mk_mul, QuotientGroup.mk_inv, hmk, inv_mul_cancel])
+              (eq_one_iff (N := Z) _).mp
+                (by rw [mk_mul, mk_inv, hmk, inv_mul_cancel])
             have := H.mul_mem hg' (hZH hdiv)
             simpa using this
           · intro hg
@@ -1326,12 +1327,12 @@ private lemma mo311654_main_aux : type_of% @OMA.S_mo_311654.main := by
           ext v
           simp only [mapSub, liftSub, Submodule.mem_mk, AddSubmonoid.mem_mk,
             AddSubsemigroup.mem_mk, Set.mem_ofPred_eq, Subgroup.mem_comap,
-            QuotientGroup.mk'_apply, Subgroup.mem_mk, Submonoid.mem_mk, Subsemigroup.mem_mk]
+            mk'_apply, Subgroup.mem_mk, Submonoid.mem_mk, Subsemigroup.mem_mk]
           constructor
           · rintro ⟨g, hg, rfl⟩; exact hg
           · intro hv
-            obtain ⟨g, hg⟩ := QuotientGroup.mk_surjective v.toMul
-            have hv' : Additive.ofMul (QuotientGroup.mk g) = v := congrArg Additive.ofMul hg
+            obtain ⟨g, hg⟩ := mk_surjective v.toMul
+            have hv' : ofMul (mk g) = v := congrArg ofMul hg
             refine ⟨g, ?_, hv'⟩
             rw [hv']
             exact hv }

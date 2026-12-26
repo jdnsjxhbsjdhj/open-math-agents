@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { guarded, json } from "@/lib/desk";
 import { receiptLine } from "@/lib/submitcore";
 import { submitStore } from "@/lib/submitenv";
+import { isWithdrawn } from "@/lib/withdrawcore";
 
 /**
  * A receipt's public link (/r/<seq>, the ledger's link for a file landed from the site, with "#<path>"): the receipt's
  * line in the chain, its submission and, once live, where the file stands (queued, landed with the commit on main,
- * rejected with the reason).
+ * rejected with the reason; withdrawn: true when its author took it back, with the date in the reason).
  */
 async function get(_req: Request, ctx: { params: Promise<{ seq: string }> }) {
   const store = submitStore();
@@ -20,7 +21,7 @@ async function get(_req: Request, ctx: { params: Promise<{ seq: string }> }) {
   return NextResponse.json({
     seq, line: receiptLine(r), entryHash: r.entryHash, handle: r.handle, path: r.path, receivedAt: r.receivedAt,
     submission: `/api/submissions/${r.submission}`,
-    ...(mine?.state ? { state: mine.state, ...(mine.landed ? { landed: mine.landed } : {}), ...(mine.reason ? { reason: mine.reason } : {}) } : {}),
+    ...(mine?.state ? { state: mine.state, ...(mine.landed ? { landed: mine.landed } : {}), ...(mine.reason ? { reason: mine.reason } : {}), ...(isWithdrawn(mine.reason) ? { withdrawn: true } : {}) } : {}),
   }, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=30" } });
 }
 export const GET = (req: Request, ctx: { params: Promise<{ seq: string }> }) => guarded((r) => get(r, ctx))(req);

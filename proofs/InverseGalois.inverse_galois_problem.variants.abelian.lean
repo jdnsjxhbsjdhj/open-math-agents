@@ -76,29 +76,23 @@ theorem OMA.solution : type_of% @InverseGalois.inverse_galois_problem.variants.a
     CyclotomicField.isCyclotomicExtension (∏ g, p g) ℚ
   have : IsGalois ℚ (CyclotomicField (∏ g, p g) ℚ) :=
     IsCyclotomicExtension.isGalois {∏ g, p g} ℚ (CyclotomicField (∏ g, p g) ℚ)
-  let e1 : Gal(CyclotomicField (∏ g, p g) ℚ/ℚ) ≃* (ZMod (∏ g, p g))ˣ :=
-    IsCyclotomicExtension.autEquivPow (CyclotomicField (∏ g, p g) ℚ)
-      (cyclotomic.irreducible_rat hm0)
-  let e2 : (ZMod (∏ g, p g))ˣ ≃* (Π g, ZMod (p g))ˣ :=
-    Units.mapEquiv (ZMod.prodEquivPi p hcop).toMulEquiv
-  let e3 : (Π g, ZMod (p g))ˣ ≃* Π g, (ZMod (p g))ˣ := MulEquiv.piUnits
+  let e := (IsCyclotomicExtension.autEquivPow (CyclotomicField (∏ g, p g) ℚ)
+      (cyclotomic.irreducible_rat hm0)).trans
+    ((Units.mapEquiv (ZMod.prodEquivPi p hcop).toMulEquiv).trans MulEquiv.piUnits)
   have hs : ∀ g : G, ∃ s : (ZMod (p g))ˣ →* Subgroup.zpowers g, Function.Surjective s := by
     intro g
     have : Fact (p g).Prime := ⟨(hp g).1⟩
     refine exists_surjective_of_dvd inferInstance inferInstance ?_
     rw [Nat.card_zpowers, Nat.card_eq_fintype_card (α := (ZMod (p g))ˣ), ZMod.card_units]
-    exact (orderOf_dvd_natCard g).trans ((Nat.modEq_iff_dvd' (hp g).1.one_le).1 (hp g).2.symm)
+    exact (orderOf_dvd_natCard g).trans
+      ((Nat.modEq_iff_dvd' (hp g).1.one_le).1 (hp g).2.symm)
   choose s hs using hs
-  let φ : ∀ g : G, (ZMod (p g))ˣ →* G := fun g => (Subgroup.zpowers g).subtype.comp (s g)
+  let φ g := (Subgroup.zpowers g).subtype.comp (s g)
   have hcomm : Pairwise fun i j => ∀ (x : (ZMod (p i))ˣ) (y : (ZMod (p j))ˣ),
       Commute (φ i x) (φ j y) := fun _ _ _ _ _ => Commute.all _ _
-  let F : (Π g, (ZMod (p g))ˣ) →* G := MonoidHom.noncommPiCoprod φ hcomm
+  let F := MonoidHom.noncommPiCoprod φ hcomm
   have hF : Function.Surjective F := by
     intro y
     obtain ⟨a, ha⟩ := hs y ⟨y, Subgroup.mem_zpowers y⟩
-    refine ⟨Pi.mulSingle y a, ?_⟩
-    simpa [F, φ] using congrArg Subtype.val ha
-  refine realizable_of_surjective (F.comp (e3.toMonoidHom.comp (e2.toMonoidHom.comp
-    e1.toMonoidHom))) ?_
-  simp only [MonoidHom.coe_comp, MulEquiv.coe_toMonoidHom]
-  exact hF.comp (e3.surjective.comp (e2.surjective.comp e1.surjective))
+    exact ⟨Pi.mulSingle y a, by simpa [F, φ] using congrArg Subtype.val ha⟩
+  exact realizable_of_surjective (F.comp e.toMonoidHom) (hF.comp e.surjective)

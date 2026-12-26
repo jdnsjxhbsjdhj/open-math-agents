@@ -1,5 +1,13 @@
 import OMAReductions.R_Erdos151_erdos_151_variants_cliqueFree_four_R1_H1_R1_H1_R1_H1_R1_H2_R1
 import Mathlib
+open Bool renaming and_eq_true_iff → 𝒞,not_eq_false → 𝒽,false_eq_true → 𝓉,or_eq_true_iff → 𝓮
+open Finset renaming mem_filter → 𝒬,filter_subset → 𝒯,card_insert_of_notMem → 𝒰,mem_sdiff → 𝒹,insert_subset → 𝒻,coe_insert → 𝓀,mem_insert → 𝓊,univ → 𝓏,card_sdiff_add_card_eq_card → 𝓒,card → 𝓘,mem_map → 𝓚,mem_coe → 𝓛,mem_insert_of_mem → 𝓠,sdiff_subset → 𝓨,mem_union → 𝓰,mem_erase → 𝓱,card_pos → 𝓳,union_subset → 𝔏,subset_empty → 𝔐,nodup_toList → 𝔑,erase_subset → 𝔒,empty_subset → 𝔓,disjoint_left → 𝔔,coe_union → 𝔖,coe_subset → 𝔗,card_union_of_disjoint → 𝔘,card_map → 𝔙,card_le_univ → 𝔚,card_erase_add_one → 𝔛,card_eq_zero → 𝔜
+open Fintype renaming card_fin → 𝒾,ofFinite → 𝓋,card_coe → 𝓔,equivFinOfCardEq → 𝓜,card → 𝓢,card_sigma → 𝔈,card_prod → 𝔉,card_congr → 𝔊,card_bool → 𝔍
+open Function renaming comp_def → 𝓆,Surjective → 𝔄,Involutive → 𝔅,Injective → 𝔇
+open List renaming mem_toFinset → 𝒜,all_eq_true → 𝒢,mem_filter → 𝒥,toFinset_card_of_nodup → 𝒦,mem_map → 𝒩,pairwise_cons → 𝒪,nodup_cons → 𝒱,mem_filterMap → 𝒲,mem_append → 𝒳,nodup_append → 𝒴,map_congr_left → 𝒷,length_cons → 𝒸,map_cons → 𝒿,mem_cons → 𝓁,mem_flatMap → 𝓂,any_eq_true → 𝓃,replicate → 𝓇,length_append → 𝓈,sum_cons → 𝓌,eq_replicate_iff → 𝓐,mem_eraseDups → 𝓓,sum_toFinset → 𝓖,length_map → 𝓙,map_map → 𝓥,length_replicate → 𝓦,contains_iff_mem → 𝓧,toFinset_append → 𝓩,replicate_succ → 𝓬,toFinset_cons → 𝓯,take_sublist → 𝓲,cons_append → 𝓴,map_append → 𝓵,length_nil → 𝓶,filter_map → 𝓷,zipWith → 𝓻,sum_nil → 𝓼,map_nil → 𝓽,zipWith_cons_cons → 𝔞,take_left → 𝔟,sublist_append_left → 𝔡,reverse_cons → 𝔢,reverseRecOn → 𝔣,range → 𝔤,perm_ext_iff_of_nodup → 𝔥,pairwise_mergeSort → 𝔦,pairwise_map → 𝔧,pairwise_append → 𝔨,not_mem_nil → 𝔩,nodup_nil → 𝔪,mergeSort_perm → 𝔫,mem_range → 𝔬,mem_of_getLast? → 𝔭,mem_append_right → 𝔮,map_take → 𝔯,length_singleton → 𝔰,forall_mem_cons → 𝔱,foldl_nil → 𝔲,foldl_cons → 𝔳,foldl_append → 𝔴,filter_cons → 𝔵,filterMap_cons → 𝔶
+open List.Perm renaming cons → 𝓅,swap → 𝓭
+open Nat renaming blt_eq → 𝒵,ble_eq → 𝒶,le_of_lt_succ → 𝓍,zero_add → 𝓎,mul_le_mul_right → 𝓑,le_trans → 𝓗,card_eq_fintype_card → 𝓣,card → 𝓫,two_pow_pos → 𝓸,le_antisymm → 𝓹,add_assoc → 𝓺,succ_mul → 𝓾,succ_add → 𝓿,mul_comm → 𝔀,le_refl → 𝔁
+
 /-! R(3,7) <= 23 -/
 namespace OMA_E151_R37
 open Finset SimpleGraph
@@ -13,8 +21,8 @@ lemma ζ {n k : ℕ} (G : SimpleGraph (Fin n)) [γ G.Adj]
 lemma η {n : ℕ} (G : SimpleGraph (Fin n)) [γ G.Adj] (v : Fin n) :
     (Gᶜ.neighborFinset v).card + G.degree v + 1 = n := by
   have h : (Gᶜ.neighborFinset v).card = Gᶜ.degree v := rfl
-  rw [h, G.degree_compl, Fintype.card_fin]
-  have a := G.degree_lt_card_verts v; simp only [Fintype.card_fin] at a
+  rw [h, G.degree_compl, 𝒾               ]
+  have a := G.degree_lt_card_verts v; simp only [𝒾               ] at a
   have hp := Fin.pos v; omega
 lemma θ {n k : ℕ} (G : SimpleGraph (Fin n)) [γ G.Adj]
     (a : Gᶜ.CliqueFree (k + 1)) (v : Fin n) :
@@ -24,17 +32,17 @@ lemma ι {V : Type*} [δ V] {m k : ℕ} (G : SimpleGraph V) [γ G.Adj]
     (a : G.CliqueFree 3) (B : Finset V) (b : B.card = m)
     (c : ∀ s : Finset V, s ⊆ B → ¬ Gᶜ.IsNClique k s) :
     ∃ (H : SimpleGraph (Fin m)) (_ : γ H.Adj), H.CliqueFree 3 ∧ Hᶜ.CliqueFree k := by
-  have d : Fintype.card B = m := by simpa [Fintype.card_coe] using b
-  let e : Fin m ≃ B := (Fintype.equivFinOfCardEq d).symm
+  have d : 𝓢            B = m := by simpa [𝓔               ] using b
+  let e : Fin m ≃ B := (𝓜                        d).symm
   let f : Fin m ↪ V := ⟨fun i => (e i).val, fun _ _ h => e.injective (Subtype.ext h)⟩
   let : γ (G.comap f).Adj := fun i j => inferInstanceAs (Decidable (G.Adj (f i) (f j)))
   let H : SimpleGraph (Fin m) := G.comap f
   refine ⟨H, inferInstance, CliqueFree.comap (SimpleGraph.Embedding.comap f G).isContained a, fun s g => ?_⟩
   apply c (s.map f)
-  · intro x l; obtain ⟨i, _, rfl⟩ := Finset.mem_map.mp l; exact (e i).property
-  · refine ⟨fun x l y n o => ?_, (Finset.card_map _).trans g.card_eq⟩
-    obtain ⟨i, p, rfl⟩ := Finset.mem_map.mp l
-    obtain ⟨j, q, rfl⟩ := Finset.mem_map.mp n
+  · intro x l; obtain ⟨i, _, rfl⟩ := 𝓚.mp              l; exact (e i).property
+  · refine ⟨fun x l y n o => ?_, (𝔙               _).trans g.card_eq⟩
+    obtain ⟨i, p, rfl⟩ := 𝓚.mp              l
+    obtain ⟨j, q, rfl⟩ := 𝓚.mp              n
     exact ⟨o, (g.isClique p q (fun h => o (congrArg f h))).2⟩
 lemma κ {n m k : ℕ} (G : SimpleGraph (Fin n)) [γ G.Adj]
     (a : G.CliqueFree 3) (b : Gᶜ.CliqueFree (k + 1)) (v : Fin n)
@@ -121,7 +129,7 @@ def Ω (k d : Nat) (b : ε) : List (ε) :=
 def À (a : ε → ε) : Nat → Nat → Nat → List (ε)
   | 0, _, _ => []
   | k + 1, n, cap => if n = 0 then [[]] else
-    ((List.range (min cap (min k (n - 1)) + 1)).flatMap fun d =>
+    ((𝔤          (min cap (min k (n - 1)) + 1)).flatMap fun d =>
       (À a k (n - 1 - d) (k - 1)).flatMap fun b =>
         (Ω (k + 1) d b).map a).eraseDups
 def Á {V : Type*} (G : SimpleGraph V) [γ G.Adj] (a b : List V) : ε :=
@@ -142,14 +150,14 @@ lemma È (l : List Bool) : χ l.length (υ l) = (l.filter id).length := by
   | cons b l a => cases b <;> simp [χ, υ, a, show (2 * υ l + 1) / 2 = υ l by omega]; omega
 lemma É {V : Type*} (l : List V) (p : V → Bool) :
     χ l.length (υ (l.map p)) = (l.filter p).length := by
-  have h := È (l.map p); rw [List.length_map, List.filter_map] at h; simpa [Function.comp_def] using h
+  have h := È (l.map p); rw [𝓙              , 𝓷              ] at h; simpa [𝓆                ] using h
 lemma Ê (l : List Bool) (a : ε) (h : l.length = a.length) :
-    ψ (υ l) a = List.zipWith (fun b d => d + b.toNat) l a := by
+    ψ (υ l) a = 𝓻            (fun b d => d + b.toNat) l a := by
   induction l generalizing a with
   | nil => cases a <;> simp at h ⊢; rfl
   | cons b l c =>
     cases a with | nil => simp at h | cons x a =>
-      simp only [List.length_cons, Nat.succ.injEq] at h
+      simp only [𝒸               , Nat.succ.injEq] at h
       cases b <;> simp [ψ, υ, c a h, show (2 * υ l + 1) / 2 = υ l by omega]
 lemma Ë {V : Type*} (G : SimpleGraph V) [γ G.Adj] (l : List V) :
     ω (φ G l) = l.map (Â G l) := by
@@ -160,220 +168,220 @@ lemma Ë {V : Type*} (G : SimpleGraph V) [γ G.Adj] (l : List V) :
         e.map (Â G (v :: e)) := by
       rw [f, Ê _ _ (by simp)]
       clear f
-      have c : ∀ u : List V, List.zipWith (fun b d => d + b.toNat) (u.map fun w => decide (G.Adj v w)) (u.map (Â G e)) = u.map (Â G (v :: e)) := by
+      have c : ∀ u : List V, 𝓻            (fun b d => d + b.toNat) (u.map fun w => decide (G.Adj v w)) (u.map (Â G e)) = u.map (Â G (v :: e)) := by
         intro u; induction u with
         | nil => rfl
         | cons w ws g =>
-          simp only [List.map_cons, List.zipWith_cons_cons, List.cons.injEq]
+          simp only [𝒿            , 𝔞                     , List.cons.injEq]
           refine ⟨?_, g⟩
           by_cases h : G.Adj v w <;> simp [Â, h, G.adj_comm w v, Nat.add_comm]
       exact c e
     simp [φ, ω, Ä, É, Â, a]
 lemma Ì {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     {l : List V} (a : l.Nodup) (v : V) : Â G l v = (l.toFinset.filter (G.Adj v)).card := by
-  rw [Â, ← List.toFinset_card_of_nodup (a.filter _)]
+  rw [Â, ← 𝒦                           (a.filter _)]
   congr 1; ext x; simp
 lemma Í {V : Type*} (b : List V) (f g : V → Bool) :
     υ (b.map f) &&& υ (b.map g) = 0 ↔ ∀ x ∈ b, f x = true → g x = false := by
   induction b with
   | nil => simp [υ]
   | cons a l c =>
-    simp only [List.map_cons, υ, ← Ç, Nat.land_bit, List.forall_mem_cons]
+    simp only [𝒿            , υ, ← Ç, Nat.land_bit, 𝔱                   ]
     rw [Ç]; cases f a <;> cases g a <;> simp [c]
 lemma Î {V : Type*} [δ V] (l : List V) (S : Finset V) (p : V → Bool) :
     Ã l S &&& υ (l.map p) = 0 ↔ ∀ x ∈ l, x ∈ S → p x = false := by
   simpa [Ã] using Í l (fun x => decide (x ∈ S)) p
 lemma Ï {V : Type*} [δ V] (a : List V) (s t : Finset V)
     (h : ∀ x ∈ a, x ∈ s ↔ x ∈ t) : Ã a s = Ã a t := by
-  unfold Ã; congr 1; exact List.map_congr_left (fun x b => by simp only [h x b])
+  unfold Ã; congr 1; exact 𝒷                   (fun x b => by simp only [h x b])
 lemma Ð {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (l : List V) (v : V) :
     υ (l.map fun w => decide (G.Adj v w)) = Ã l (l.toFinset.filter (G.Adj v)) := by
-  unfold Ã; congr 1; exact List.map_congr_left fun x a => by simp [a]
+  unfold Ã; congr 1; exact 𝒷                   fun x a => by simp [a]
 lemma Ñ {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (l : List V) (a : l.Nodup) (S : Finset V) (b : S ⊆ l.toFinset)
     (c : Gᶜ.IsClique (S : Set V)) : (Ã l S, S.card) ∈ Γ (φ G l) := by
   induction l generalizing S with
   | nil =>
-    have : S = ∅ := Finset.subset_empty.mp (by simpa using b)
+    have : S = ∅ := 𝔐.mp                   (by simpa using b)
     subst this; simp [Ã, υ, Γ, φ]
   | cons v s t =>
-    have d := List.nodup_cons.mp a
+    have d := 𝒱.mp               a
     by_cases u : v ∈ S
     · let T := S.erase v
       have f : T ⊆ s.toFinset := by
-        intro x q; have g := Finset.mem_erase.mp q
-        have := b g.2; simp [g.1] at this; exact List.mem_toFinset.mpr this
-      have i : Gᶜ.IsClique (T : Set V) := c.subset (Finset.coe_subset.mpr (Finset.erase_subset ..))
+        intro x q; have g := 𝓱.mp                q
+        have := b g.2; simp [g.1] at this; exact 𝒜.mpr                 this
+      have i : Gᶜ.IsClique (T : Set V) := c.subset (𝔗.mpr                 (𝔒                   ..))
       have j := t d.2 T f i
       have k : Ã s S = Ã s T := Ï s S T (fun x q => by simp [T, show x ≠ v from fun e => d.1 (e ▸ q)])
       have m : Ã s T &&& υ (s.map fun w => decide (G.Adj v w)) = 0 := by
         rw [Î]; intro x _ r
-        have n := Finset.mem_erase.mp r
+        have n := 𝓱.mp                r
         exact decide_eq_false (c u n.2 n.1.symm).2
-      have o : S.card = T.card + 1 := by have := Finset.card_erase_add_one u; change T.card + 1 = S.card at this; omega
-      simp only [φ, Γ, List.mem_append, List.mem_map, List.mem_filter]
+      have o : S.card = T.card + 1 := by have := 𝔛                         u; change T.card + 1 = S.card at this; omega
+      simp only [φ, Γ, 𝒳              , 𝒩           , 𝒥              ]
       exact Or.inr ⟨(Ã s T, T.card), ⟨j, by simp [m]⟩, by simp [Ã, υ, u, o] at k ⊢; exact k.symm⟩
     · have p : S ⊆ s.toFinset := by
         intro x q; have := b q; simp at this
-        rcases this with rfl | h; exact (u q).elim; exact List.mem_toFinset.mpr h
-      simp only [φ, Γ, List.mem_append, List.mem_map]
+        rcases this with rfl | h; exact (u q).elim; exact 𝒜.mpr                 h
+      simp only [φ, Γ, 𝒳              , 𝒩           ]
       exact Or.inl ⟨(Ã s S, S.card), t d.2 S p c, by simp [Ã, υ, u]⟩
 lemma Ò (b : ε) : ∀ p ∈ Γ b, χ b.length p.1 = p.2 := by
   induction b with
   | nil => intro p a; simp [Γ] at a; subst a; rfl
   | cons m t c =>
-    intro p a; simp only [Γ, List.mem_append, List.mem_map, List.mem_filter] at a
+    intro p a; simp only [Γ, 𝒳              , 𝒩           , 𝒥              ] at a
     rcases a with ⟨q, hq, rfl⟩ | ⟨q, ⟨hq, _⟩, rfl⟩
     · simp [χ, c q hq]
-    · simp only [List.length_cons, χ, show (2 * q.1 + 1) % 2 = 1 by omega, show (2 * q.1 + 1) / 2 = q.1 by omega, c q hq]; omega
+    · simp only [𝒸               , χ, show (2 * q.1 + 1) % 2 = 1 by omega, show (2 * q.1 + 1) / 2 = q.1 by omega, c q hq]; omega
 lemma Ó {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (a : G.CliqueFree 3) (A : Finset V) (v : V) : Gᶜ.IsClique ((A.filter (G.Adj v) : Finset V) : Set V) := by
   rw [G.isClique_compl]; intro x b y c d
   exact G.isIndepSet_neighborSet_of_triangleFree a v
-    (Finset.mem_filter.mp (Finset.mem_coe.mp b)).2 (Finset.mem_filter.mp (Finset.mem_coe.mp c)).2 d
+    (𝒬.mp                 (𝓛.mp              b)).2 (𝒬.mp                 (𝓛.mp              c)).2 d
 lemma Ô {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (A : Finset V) (k : Nat) (a : σ G A k) (b c : List V)
     (d : (b ++ c).Nodup) (f : (b ++ c).toFinset ⊆ A)
     (g : Gᶜ.IsClique (b.toFinset : Set V)) :
     Δ k (Γ (φ G c)) (Á G c b) = true := by
-  have i : c.Nodup := (List.nodup_append.mp d).2.1
-  have j : b.Nodup := (List.nodup_append.mp d).1
-  have l : ∀ x ∈ b, ∀ y ∈ c, x ≠ y := (List.nodup_append.mp d).2.2
+  have i : c.Nodup := (𝒴.mp                 d).2.1
+  have j : b.Nodup := (𝒴.mp                 d).1
+  have l : ∀ x ∈ b, ∀ y ∈ c, x ≠ y := (𝒴.mp                 d).2.2
   have m : ∀ p ∈ Γ (φ G c),
       ∃ S : Finset V, S ⊆ c.toFinset ∧ Gᶜ.IsClique (S : Set V) ∧ p = (Ã c S, S.card) := by
     clear d f g a j l
     induction c with
     | nil => intro p M; simp [φ, Γ] at M; subst M; exact ⟨∅, by simp, by simp, rfl⟩
     | cons v X Y =>
-      have n := List.nodup_cons.mp i
+      have n := 𝒱.mp               i
       intro p M
-      simp only [φ, Γ, List.mem_append, List.mem_map, List.mem_filter] at M
+      simp only [φ, Γ, 𝒳              , 𝒩           , 𝒥              ] at M
       rcases M with ⟨q, hq, rfl⟩ | ⟨q, ⟨hq, hd⟩, rfl⟩
       · obtain ⟨S, U, W, rfl⟩ := Y n.2 q hq
-        have o : v ∉ S := fun h => n.1 (List.mem_toFinset.mp (U h))
+        have o : v ∉ S := fun h => n.1 (𝒜.mp                 (U h))
         exact ⟨S, U.trans (by simp), W, by simp [Ã, υ, o]⟩
       · obtain ⟨S, U, W, rfl⟩ := Y n.2 q hq
-        have o : v ∉ S := fun h => n.1 (List.mem_toFinset.mp (U h))
+        have o : v ∉ S := fun h => n.1 (𝒜.mp                 (U h))
         have r : ∀ x ∈ X, x ∈ S → ¬ G.Adj v x := fun x N O =>
           of_decide_eq_false ((Î X S _).mp (beq_iff_eq.mp hd) x N O)
-        refine ⟨insert v S, Finset.insert_subset (by simp) (U.trans (by simp)), ?_, ?_⟩
-        · rw [Finset.coe_insert, SimpleGraph.isClique_insert_of_notMem o]
-          exact ⟨W, fun x N => ⟨fun e => o (e ▸ N), r x (List.mem_toFinset.mp (U N)) N⟩⟩
+        refine ⟨insert v S, 𝒻                    (by simp) (U.trans (by simp)), ?_, ?_⟩
+        · rw [𝓀                , SimpleGraph.isClique_insert_of_notMem o]
+          exact ⟨W, fun x N => ⟨fun e => o (e ▸ N), r x (𝒜.mp                 (U N)) N⟩⟩
         · have s := Ï X (insert v S) S (fun x N => by simp [show x ≠ v from fun e => n.1 (e ▸ N)])
-          simp [Ã, υ, o, Finset.card_insert_of_notMem o] at s ⊢; omega
-  rw [Δ, List.all_eq_true]
+          simp [Ã, υ, o, 𝒰                            o] at s ⊢; omega
+  rw [Δ, 𝒢               ]
   intro p M
   obtain ⟨S, U, W, rfl⟩ := m p M
   let F := b.filter fun x => υ (c.map fun y => decide (G.Adj x y)) &&& Ã c S == 0
   have t : ((Á G c b).filter fun x => x &&& Ã c S == 0).length = F.length := by
-    simp [Á, F, List.filter_map, Function.comp_def]
-  rw [t, Nat.blt_eq]
+    simp [Á, F, 𝓷              , 𝓆                ]
+  rw [t, 𝒵         ]
   have z : F.Nodup := j.filter _
   have B : Disjoint F.toFinset S := by
-    rw [Finset.disjoint_left]; intro x P O
-    exact l x (List.mem_filter.mp (List.mem_toFinset.mp P)).1 x (List.mem_toFinset.mp (U O)) rfl
+    rw [𝔔                   ]; intro x P O
+    exact l x (𝒥.mp               (𝒜.mp                 P)).1 x (𝒜.mp                 (U O)) rfl
   have C : Gᶜ.IsClique ((F.toFinset ∪ S : Finset V) : Set V) := by
     intro x N y Q R
-    simp only [Finset.coe_union, Set.mem_union, Finset.mem_coe] at N Q
+    simp only [𝔖               , Set.mem_union, 𝓛             ] at N Q
     have D : ∀ u ∈ F.toFinset, ∀ v ∈ S, Gᶜ.Adj u v := by
       intro u T v o
-      have E := List.mem_filter.mp (List.mem_toFinset.mp T)
+      have E := 𝒥.mp               (𝒜.mp                 T)
       have I := (Î c S (fun w => decide (G.Adj u w))).mp (by rw [Nat.and_comm]; exact beq_iff_eq.mp E.2)
-      have J := List.mem_toFinset.mp (U o)
+      have J := 𝒜.mp                 (U o)
       exact ⟨l u E.1 v J, of_decide_eq_false (I v J o)⟩
     rcases N with N | N <;> rcases Q with Q | Q
-    · exact g (List.mem_toFinset.mpr (List.mem_filter.mp (List.mem_toFinset.mp N)).1)
-        (List.mem_toFinset.mpr (List.mem_filter.mp (List.mem_toFinset.mp Q)).1) R
+    · exact g (𝒜.mpr                 (𝒥.mp               (𝒜.mp                 N)).1)
+        (𝒜.mpr                 (𝒥.mp               (𝒜.mp                 Q)).1) R
     · exact D x N y Q
     · exact (D y Q x N).symm
     · exact W N Q R
   have K : F.toFinset ∪ S ⊆ A := by
-    refine Finset.union_subset (fun x N => f (by simp [(List.mem_filter.mp (List.mem_toFinset.mp N)).1]))
-      (fun x N => f (by simp [List.mem_toFinset.mp (U N)]))
+    refine 𝔏                   (fun x N => f (by simp [(𝒥.mp               (𝒜.mp                 N)).1]))
+      (fun x N => f (by simp [𝒜.mp                 (U N)]))
   have L := a (F.toFinset ∪ S) K C
-  rw [Finset.card_union_of_disjoint B, List.toFinset_card_of_nodup z] at L
+  rw [𝔘                             B, 𝒦                           z] at L
   exact L
 lemma Õ (a b : List Bool) : υ (a ++ b) = υ a + 2 ^ a.length * υ b := by
   induction a with
   | nil => simp [υ]
   | cons x xs c => simp [υ, c, pow_succ]; ring
-lemma Ö (n : Nat) : υ (List.replicate n false) = 0 := by
-  induction n with | zero => rfl | succ n a => simp [List.replicate_succ, υ, a]
-lemma Ø (n : Nat) : υ (List.replicate n true) = 2 ^ n - 1 := by
+lemma Ö (n : Nat) : υ (𝓇              n false) = 0 := by
+  induction n with | zero => rfl | succ n a => simp [𝓬                  , υ, a]
+lemma Ø (n : Nat) : υ (𝓇              n true) = 2 ^ n - 1 := by
   induction n with
   | zero => rfl
   | succ n a =>
-    have hp : 0 < 2 ^ n := Nat.two_pow_pos n
-    simp [List.replicate_succ, υ, a, pow_succ]; omega
+    have hp : 0 < 2 ^ n := 𝓸               n
+    simp [𝓬                  , υ, a, pow_succ]; omega
 lemma Ù {V : Type*} (G : SimpleGraph V) [γ G.Adj] (c d : List V)
     (e : ∀ x ∈ c, ∀ y ∈ c, ¬ G.Adj x y) :
     φ G (c ++ d) = Λ (Á G d c) ++ φ G d := by
   induction c with
   | nil => rfl
   | cons x j k =>
-    have f : j.map (fun w => decide (G.Adj x w)) = List.replicate j.length false := by
-      apply List.eq_replicate_iff.mpr
+    have f : j.map (fun w => decide (G.Adj x w)) = 𝓇              j.length false := by
+      apply 𝓐.mpr                    
       refine ⟨by simp, fun b g => ?_⟩
-      obtain ⟨y, i, rfl⟩ := List.mem_map.mp g
+      obtain ⟨y, i, rfl⟩ := 𝒩.mp            g
       exact decide_eq_false (e x (.head _) y (.tail _ i))
-    simp only [List.cons_append, φ, List.map_append, Õ, f, List.length_replicate,
-      Ö, Nat.zero_add, Á, List.map_cons, Λ, List.length_map,
+    simp only [𝓴               , φ, 𝓵              , Õ, f, 𝓦                    ,
+      Ö, 𝓎           , Á, 𝒿            , Λ, 𝓙              ,
       k (fun a h b g => e a (.tail _ h) b (.tail _ g))]
 lemma Ú {V : Type*} (G : SimpleGraph V) [γ G.Adj]
     (r : V) (a c : List V) (d : ∀ x ∈ a, G.Adj r x) (e : ∀ x ∈ c, ¬ G.Adj r x)
     (f : G.CliqueFree 3) :
     φ G (r :: a ++ c) = Ξ (Á G c a) (φ G c) := by
-  have g : a.map (fun w => decide (G.Adj r w)) = List.replicate a.length true := by
-    apply List.eq_replicate_iff.mpr; refine ⟨by simp, fun b j => ?_⟩
-    obtain ⟨x, k, rfl⟩ := List.mem_map.mp j; exact decide_eq_true (d x k)
-  have h : c.map (fun w => decide (G.Adj r w)) = List.replicate c.length false := by
-    apply List.eq_replicate_iff.mpr; refine ⟨by simp, fun b j => ?_⟩
-    obtain ⟨x, k, rfl⟩ := List.mem_map.mp j; exact decide_eq_false (e x k)
+  have g : a.map (fun w => decide (G.Adj r w)) = 𝓇              a.length true := by
+    apply 𝓐.mpr                    ; refine ⟨by simp, fun b j => ?_⟩
+    obtain ⟨x, k, rfl⟩ := 𝒩.mp            j; exact decide_eq_true (d x k)
+  have h : c.map (fun w => decide (G.Adj r w)) = 𝓇              c.length false := by
+    apply 𝓐.mpr                    ; refine ⟨by simp, fun b j => ?_⟩
+    obtain ⟨x, k, rfl⟩ := 𝒩.mp            j; exact decide_eq_false (e x k)
   have i : ∀ x ∈ a, ∀ y ∈ a, ¬ G.Adj x y := fun x k y l m =>
     G.isIndepSet_neighborSet_of_triangleFree f r (d x k) (d y l) m.ne m
-  simp only [List.cons_append, φ, List.map_append, Õ, g, h,
-    List.length_replicate, Ø, Ö, Nat.mul_zero, Nat.add_zero,
-    Ù G a c i, Ξ, Á, List.length_map]
+  simp only [𝓴               , φ, 𝓵              , Õ, g, h,
+    𝓦                    , Ø, Ö, Nat.mul_zero, Nat.add_zero,
+    Ù G a c i, Ξ, Á, 𝓙              ]
 lemma Û {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (N : Finset V) (c : List V) :
     ∃ front : List V, front.Nodup ∧ front.toFinset = N ∧ (Á G c front).Pairwise (· ≤ ·) := by
   let f : V → Nat := fun x => υ (c.map fun y => decide (G.Adj x y))
   let l := N.toList.mergeSort (fun a b => decide (f a ≤ f b))
-  have d : l.Perm N.toList := List.mergeSort_perm _ _
-  refine ⟨l, d.nodup_iff.mpr (Finset.nodup_toList N), by ext x; simp [d.mem_iff], ?_⟩
-  rw [Á, List.pairwise_map]
-  have e := List.pairwise_mergeSort (le := fun a b => decide (f a ≤ f b))
-    (fun _ _ _ g i => decide_eq_true (Nat.le_trans (of_decide_eq_true g) (of_decide_eq_true i)))
+  have d : l.Perm N.toList := 𝔫                   _ _
+  refine ⟨l, d.nodup_iff.mpr (𝔑                   N), by ext x; simp [d.mem_iff], ?_⟩
+  rw [Á, 𝔧                ]
+  have e := 𝔦                       (le := fun a b => decide (f a ≤ f b))
+    (fun _ _ _ g i => decide_eq_true (𝓗            (of_decide_eq_true g) (of_decide_eq_true i)))
     (fun a b => by simp [Nat.le_total]) N.toList
   exact e.imp (fun h => of_decide_eq_true h)
 lemma Ü {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (a : G.CliqueFree 3) (A : Finset V) (k : Nat) (b : σ G A k) (l : List V)
     (c : l.Nodup) (e : l.toFinset ⊆ A) :
     (ω (φ G l)).all (fun t => Nat.blt t k) = true := by
-  rw [Ë, List.all_eq_true]
-  intro d f; obtain ⟨v, _, rfl⟩ := List.mem_map.mp f
-  rw [Ì G c, Nat.blt_eq]
-  exact b _ ((Finset.filter_subset ..).trans e) (Ó G a _ v)
+  rw [Ë, 𝒢               ]
+  intro d f; obtain ⟨v, _, rfl⟩ := 𝒩.mp            f
+  rw [Ì G c, 𝒵         ]
+  exact b _ ((𝒯                    ..).trans e) (Ó G a _ v)
 lemma Ý (k d : Nat) (b : ε) (c : List (Nat × Nat)) (e : ε)
     (f : ε) (g : ∀ x ∈ f, x ∈ e) (i : f.Pairwise (· ≤ ·))
     (j : ∀ u w, f = u ++ w → Φ k b c u = true) :
     f ∈ Ψ k d b c e f.length := by
-  induction f using List.reverseRecOn with
+  induction f using 𝔣                 with
   | nil => simp [Ψ]
   | append_singleton f a n =>
     have l : f ∈ Ψ k d b c e f.length :=
-      n (fun x m => g x (by simp [m])) (i.sublist (List.sublist_append_left ..))
+      n (fun x m => g x (by simp [m])) (i.sublist (𝔡                        ..))
         (fun u w h => j u (w ++ [a]) (by simp [h]))
-    simp only [List.length_append, List.length_singleton, Ψ, List.mem_flatMap, List.mem_map, List.mem_filter]
+    simp only [𝓈                 , 𝔰                    , Ψ, 𝓂               , 𝒩           , 𝒥              ]
     refine ⟨f, l, a, ⟨g a (by simp), ?_⟩, rfl⟩
-    apply Bool.and_eq_true_iff.mpr
-    refine ⟨Nat.ble_eq.mpr ?_, j (f ++ [a]) [] (by simp)⟩
+    apply 𝒞.mpr                   
+    refine ⟨𝒶.mpr          ?_, j (f ++ [a]) [] (by simp)⟩
     cases hlast : f.getLast? with
     | none => simp
     | some p =>
       simp only [Option.getD_some]
-      exact (List.pairwise_append.mp i).2.2 p (List.mem_of_getLast? hlast) a (by simp)
+      exact (𝔨.mp                    i).2.2 p (𝔭                    hlast) a (by simp)
 lemma Þ {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (a : G.CliqueFree 3) (b : ε → ε)
     (c : ∀ l : List V, ∃ l' : List V, l'.Perm l ∧ φ G l' = b (φ G l))
@@ -382,100 +390,100 @@ lemma Þ {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     ∃ l : List V, l.Nodup ∧ l.toFinset = A ∧ φ G l ∈ À b k A.card f := by
   induction k generalizing A f with
   | zero =>
-    have := g ∅ (Finset.empty_subset _) (by simp); simp at this
+    have := g ∅ (𝔓                   _) (by simp); simp at this
   | succ k ż =>
     by_cases Ž : A.card = 0
-    · have : A = ∅ := Finset.card_eq_zero.mp Ž; subst this
-      exact ⟨[], List.nodup_nil, rfl, by simp [À, φ]⟩
-    · have j : A.Nonempty := Finset.card_pos.mp (by omega)
+    · have : A = ∅ := 𝔜.mp                   Ž; subst this
+      exact ⟨[], 𝔪             , rfl, by simp [À, φ]⟩
+    · have j : A.Nonempty := 𝓳.mp               (by omega)
       obtain ⟨r, ŭ, Ů⟩ := A.exists_min_image (fun x => (A.filter (G.Adj x)).card) j
       let N := A.filter (G.Adj r)
       let B := A \ insert r N
       let d := N.card
       have m : r ∉ N := by simp [N]
-      have n : N ⊆ A := Finset.filter_subset ..
-      have o : B ⊆ A := Finset.sdiff_subset
+      have n : N ⊆ A := 𝒯                    ..
+      have o : B ⊆ A := 𝓨                  
       have hu' : d ≤ f := by obtain ⟨x, ť, p⟩ := i j; exact (Ů x ť).trans p
-      have hdk : d ≤ k := Nat.le_of_lt_succ (g N n (Ó G a A r))
+      have hdk : d ≤ k := 𝓍                 (g N n (Ó G a A r))
       have hBcard : B.card + d + 1 = A.card := by
-        have p := Finset.card_sdiff_add_card_eq_card (Finset.insert_subset ŭ n)
-        rw [Finset.card_insert_of_notMem m] at p; change B.card + (d + 1) = A.card at p; omega
+        have p := 𝓒                                  (𝒻                    ŭ n)
+        rw [𝒰                            m] at p; change B.card + (d + 1) = A.card at p; omega
       have q : r ∉ B := by simp [B]
       have z : ∀ x ∈ B, ¬ G.Adj r x := fun x ť F =>
-        (Finset.mem_sdiff.mp ť).2 (Finset.mem_insert_of_mem (Finset.mem_filter.mpr ⟨(Finset.mem_sdiff.mp ť).1, F⟩))
+        (𝒹.mp                ť).2 (𝓠                        (𝒬.mpr                 ⟨(𝒹.mp                ť).1, F⟩))
       have C : σ G B k := by
         intro S Ŧ ŧ
         have D : r ∉ S := fun h => q (Ŧ h)
         have E : Gᶜ.IsClique (insert r S : Finset V) := by
-          rw [Finset.coe_insert, SimpleGraph.isClique_insert_of_notMem D]
+          rw [𝓀                , SimpleGraph.isClique_insert_of_notMem D]
           exact ⟨ŧ, fun x ť => ⟨fun e => D (e ▸ ť), z x (Ŧ ť)⟩⟩
-        have p := g (insert r S) (Finset.insert_subset ŭ (Ŧ.trans o)) E
-        rw [Finset.card_insert_of_notMem D] at p; omega
+        have p := g (insert r S) (𝒻                    ŭ (Ŧ.trans o)) E
+        rw [𝒰                            D] at p; omega
       obtain ⟨ů, Ű, ű, Ų⟩ := ż B (k - 1) C
-        (by rintro ⟨x, ť⟩; have := C (B.filter (G.Adj x)) (Finset.filter_subset ..) (Ó G a B x); exact ⟨x, ť, by omega⟩)
+        (by rintro ⟨x, ť⟩; have := C (B.filter (G.Adj x)) (𝒯                    ..) (Ó G a B x); exact ⟨x, ť, by omega⟩)
       obtain ⟨ų, Ŵ, ŵ, Ŷ⟩ := Û G N ů
-      have F : ∀ x ∈ ų, G.Adj r x := fun x ť => (Finset.mem_filter.mp (ŵ ▸ List.mem_toFinset.mpr ť)).2
-      have I : ∀ x ∈ ů, ¬ G.Adj r x := fun x ť => z x (ű ▸ List.mem_toFinset.mpr ť)
-      have J : ų.length = d := by rw [← List.toFinset_card_of_nodup Ŵ, ŵ]
+      have F : ∀ x ∈ ų, G.Adj r x := fun x ť => (𝒬.mp                 (ŵ ▸ 𝒜.mpr                 ť)).2
+      have I : ∀ x ∈ ů, ¬ G.Adj r x := fun x ť => z x (ű ▸ 𝒜.mpr                 ť)
+      have J : ų.length = d := by rw [← 𝒦                           Ŵ, ŵ]
       have K : (r :: ų ++ ů).Nodup := by
-        apply List.nodup_cons.mpr; refine ⟨?_, List.nodup_append.mpr ⟨Ŵ, Ű, fun x ť y Ũ e => I y Ũ (e ▸ F x ť)⟩⟩
-        change r ∉ ų ++ ů; rw [List.mem_append, not_or]
-        exact ⟨fun h => m (ŵ ▸ List.mem_toFinset.mpr h), fun h => q (ű ▸ List.mem_toFinset.mpr h)⟩
+        apply 𝒱.mpr              ; refine ⟨?_, 𝒴.mpr                 ⟨Ŵ, Ű, fun x ť y Ũ e => I y Ũ (e ▸ F x ť)⟩⟩
+        change r ∉ ų ++ ů; rw [𝒳              , not_or]
+        exact ⟨fun h => m (ŵ ▸ 𝒜.mpr                 h), fun h => q (ű ▸ 𝒜.mpr                 h)⟩
       have L : (r :: ų ++ ů).toFinset = A := by
-        ext x; simp only [List.toFinset_cons, List.toFinset_append, ŵ, ű, B, N, Finset.mem_insert, Finset.mem_union, Finset.mem_sdiff, Finset.mem_filter]
+        ext x; simp only [𝓯                 , 𝓩                   , ŵ, ű, B, N, 𝓊                , 𝓰               , 𝒹               , 𝒬                ]
         by_cases ž : x = r
         · subst ž; simp [ŭ]
         · by_cases ſ : x ∈ A <;> by_cases hrx : G.Adj r x <;> simp [ž, ſ, hrx]
       let M := Á G ů ų
       have O : φ G (r :: ų ++ ů) = Ξ M (φ G ů) := Ú G r ų ů F I a
       have P : ∀ x ∈ M, x ∈ Θ (k + 1) d (φ G ů) := by
-        intro s ũ; obtain ⟨x, ť, rfl⟩ := List.mem_map.mp ũ
-        have Q : x ∈ N := ŵ ▸ List.mem_toFinset.mpr ť
+        intro s ũ; obtain ⟨x, ť, rfl⟩ := 𝒩.mp            ũ
+        have Q : x ∈ N := ŵ ▸ 𝒜.mpr                 ť
         have R : A.filter (G.Adj x) = insert r (B.filter (G.Adj x)) := by
-          ext y; simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_sdiff, B, N]
+          ext y; simp only [𝒬                , 𝓊                , 𝒹               , B, N]
           constructor
           · rintro ⟨ŷ, Ÿ⟩; by_cases yr : y = r
             · exact Or.inl yr
             · exact Or.inr ⟨⟨ŷ, not_or.mpr ⟨yr, fun Ū => G.isIndepSet_neighborSet_of_triangleFree a r (F x ť) Ū.2 Ÿ.ne Ÿ⟩⟩, Ÿ⟩
           · rintro (rfl | ⟨⟨ŷ, _⟩, Ÿ⟩); exact ⟨ŭ, (F x ť).symm⟩; exact ⟨ŷ, Ÿ⟩
-        have D : r ∉ B.filter (G.Adj x) := fun h => q (Finset.mem_filter.mp h).1
-        have T := Ů x (n Q); have U := g (A.filter (G.Adj x)) (Finset.filter_subset ..) (Ó G a A x)
-        rw [R, Finset.card_insert_of_notMem D] at T U
-        have W := Ñ G ů Ű (ů.toFinset.filter (G.Adj x)) (Finset.filter_subset ..) (Ó G a _ x)
+        have D : r ∉ B.filter (G.Adj x) := fun h => q (𝒬.mp                 h).1
+        have T := Ů x (n Q); have U := g (A.filter (G.Adj x)) (𝒯                    ..) (Ó G a A x)
+        rw [R, 𝒰                            D] at T U
+        have W := Ñ G ů Ű (ů.toFinset.filter (G.Adj x)) (𝒯                    ..) (Ó G a _ x)
         change υ (ů.map fun y => decide (G.Adj x y)) ∈ _; rw [Ð]
-        exact List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨W, by simp [ű, Nat.ble_eq, Nat.blt_eq]; dsimp only [d, N] at *; omega⟩, rfl⟩
+        exact 𝒩.mpr            ⟨_, 𝒥.mpr               ⟨W, by simp [ű, 𝒶         , 𝒵         ]; dsimp only [d, N] at *; omega⟩, rfl⟩
       have X : ∀ u w, M = u ++ w → Φ (k + 1) (φ G ů) (Γ (φ G ů)) u = true := by
         intro u w h
         let Y := ų.take u.length
         have hu' : Á G ů Y = u := by
           change (ų.take u.length).map _ = u
-          rw [List.map_take, show ų.map _ = u ++ w from h, List.take_left]
-        have Z := (List.take_sublist u.length ų).append (List.Sublist.refl ů)
-        have snd : (Y ++ ů).Nodup := (List.nodup_cons.mp K).2.sublist Z
-        have Š : (Y ++ ů).toFinset ⊆ A := fun x ť => L ▸ List.mem_toFinset.mpr (.tail _ (Z.subset (List.mem_toFinset.mp ť)))
-        have ha' : ∀ x ∈ Y, G.Adj r x := fun x ť => F x ((List.take_sublist u.length ų).subset ť)
+          rw [𝔯            , show ų.map _ = u ++ w from h, 𝔟             ]
+        have Z := (𝓲                 u.length ų).append (List.Sublist.refl ů)
+        have snd : (Y ++ ů).Nodup := (𝒱.mp               K).2.sublist Z
+        have Š : (Y ++ ů).toFinset ⊆ A := fun x ť => L ▸ 𝒜.mpr                 (.tail _ (Z.subset (𝒜.mp                 ť)))
+        have ha' : ∀ x ∈ Y, G.Adj r x := fun x ť => F x ((𝓲                 u.length ų).subset ť)
         have š : Gᶜ.IsClique (Y.toFinset : Set V) := by
           rw [G.isClique_compl]; intro x ť y Ũ ū
-          exact G.isIndepSet_neighborSet_of_triangleFree a r (ha' x (List.mem_toFinset.mp ť)) (ha' y (List.mem_toFinset.mp Ũ)) ū
+          exact G.isIndepSet_neighborSet_of_triangleFree a r (ha' x (𝒜.mp                 ť)) (ha' y (𝒜.mp                 Ũ)) ū
         have Ţ := Ù G Y ů (fun x ť y Ũ ū => G.isIndepSet_neighborSet_of_triangleFree a r (ha' x ť) (ha' y Ũ) ū.ne ū)
-        rw [Φ, ← hu', Bool.and_eq_true_iff]
+        rw [Φ, ← hu', 𝒞                   ]
         exact ⟨Ô G A (k + 1) g Y ů snd Š š, by rw [← Ţ]; exact Ü G a A (k + 1) g _ snd Š⟩
       have ţ : Ξ M (φ G ů) ∈ Ω (k + 1) d (φ G ů) := by
-        rw [Ω, List.mem_filter]
-        refine ⟨List.mem_map.mpr ⟨M, ?_, rfl⟩, ?_⟩
+        rw [Ω, 𝒥              ]
+        refine ⟨𝒩.mpr            ⟨M, ?_, rfl⟩, ?_⟩
         · have := Ý (k + 1) d (φ G ů) (Γ (φ G ů)) (Θ (k + 1) d (φ G ů)) M P Ŷ X
           simpa [M, Á, J] using this
-        · rw [← O, Ë, List.all_eq_true]; intro t Ŭ
-          obtain ⟨v, Ź, rfl⟩ := List.mem_map.mp Ŭ
+        · rw [← O, Ë, 𝒢               ]; intro t Ŭ
+          obtain ⟨v, Ź, rfl⟩ := 𝒩.mp            Ŭ
           rw [Ì G K, L]
-          have Ť : v ∈ A := L ▸ List.mem_toFinset.mpr Ź
-          have := Ů v Ť; have := g (A.filter (G.Adj v)) (Finset.filter_subset ..) (Ó G a A v)
-          simp [Nat.ble_eq, Nat.blt_eq]; dsimp only [d, N] at *; omega
+          have Ť : v ∈ A := L ▸ 𝒜.mpr                 Ź
+          have := Ů v Ť; have := g (A.filter (G.Adj v)) (𝒯                    ..) (Ó G a A v)
+          simp [𝒶         , 𝒵         ]; dsimp only [d, N] at *; omega
       obtain ⟨l, ź, Ż⟩ := c (r :: ų ++ ů)
-      refine ⟨l, ź.nodup_iff.mpr K, by rw [← L]; ext x; exact List.mem_toFinset.trans (ź.mem_iff.trans List.mem_toFinset.symm), ?_⟩
+      refine ⟨l, ź.nodup_iff.mpr K, by rw [← L]; ext x; exact 𝒜.trans                 (ź.mem_iff.trans 𝒜.symm                ), ?_⟩
       rw [Ż, O, À, if_neg Ž]
-      apply List.mem_eraseDups.mpr; apply List.mem_flatMap.mpr
-      refine ⟨d, List.mem_range.mpr (by omega), List.mem_flatMap.mpr ⟨φ G ů, ?_, List.mem_map.mpr ⟨_, ţ, rfl⟩⟩⟩
+      apply 𝓓.mpr                 ; apply 𝓂.mpr               
+      refine ⟨d, 𝔬.mpr              (by omega), 𝓂.mpr                ⟨φ G ů, ?_, 𝒩.mpr            ⟨_, ţ, rfl⟩⟩⟩
       simpa only [show A.card - 1 - d = B.card by omega] using Ų
 def ß {α : Type*} : Nat → List α → List α
   | 0, x :: y :: xs => y :: x :: xs
@@ -483,8 +491,8 @@ def ß {α : Type*} : Nat → List α → List α
   | _, l => l
 lemma à {α : Type*} (i : Nat) (l : List α) : (ß i l).Perm l := by
   induction i generalizing l with
-  | zero => cases l with | nil => rfl | cons a l => cases l with | nil => rfl | cons b l => exact List.Perm.swap a b l
-  | succ i c => cases l with | nil => rfl | cons a l => exact List.Perm.cons a (c l)
+  | zero => cases l with | nil => rfl | cons a l => cases l with | nil => rfl | cons b l => exact 𝓭              a b l
+  | succ i c => cases l with | nil => rfl | cons a l => exact 𝓅              a (c l)
 def á : Nat → Nat → Nat
   | 0, x => 4 * (x / 4) + 2 * (x % 2) + (x / 2) % 2
   | i + 1, x => 2 * á i (x / 2) + x % 2
@@ -547,7 +555,7 @@ lemma é (n : Nat) (a : ε) (m : Nat) :
   induction a generalizing m with
   | nil => rfl
   | cons i b c =>
-    simp only [List.reverse_cons, è, List.foldl_cons, List.foldl_append, List.foldl_nil]
+    simp only [𝔢                , è, 𝔳              , 𝔴                , 𝔲             ]
     change (if i + 2 ≤ n then á i (è n b.reverse (è n b _))
       else è n b.reverse (è n b _)) = m
     rw [c]
@@ -567,14 +575,14 @@ lemma ê {V : Type*} (G : SimpleGraph V) [γ G.Adj]
       · simpa [ç, Ä, l, æ G i b l] using h
       · rw [j, d]
         have e : Á G (ß i b) c = (Á G b c).map (á i) := by
-          simp only [Á, List.map_map]
-          apply List.map_congr_left; intro u _
-          simp only [Function.comp_def, ä]; exact ã i _ (by simpa using l)
-        rw [e, List.map_map]
-        apply List.map_congr_left; intro x _; simp [è, l]
+          simp only [Á, 𝓥           ]
+          apply 𝒷                  ; intro u _
+          simp only [𝓆                , ä]; exact ã i _ (by simpa using l)
+        rw [e, 𝓥           ]
+        apply 𝒷                  ; intro x _; simp [è, l]
     · obtain ⟨f, g, h, j⟩ := k b
       refine ⟨f, g, by simpa [ç, Ä, l] using h, ?_⟩
-      rw [j]; apply List.map_congr_left; intro x _; simp [è, l]
+      rw [j]; apply 𝒷                  ; intro x _; simp [è, l]
 lemma ë {V : Type*} (G : SimpleGraph V) [γ G.Adj]
     (a : ε) (l : List V) : ∃ b, b.Perm l ∧ φ G b = ç a (φ G l) := by
   obtain ⟨b, c, d, _⟩ := ê G a l []; exact ⟨b, c, d⟩
@@ -594,16 +602,16 @@ lemma ð (n a j : Nat) : χ (j + n) (2 ^ j * a) = χ n a := by
   | zero => simp
   | succ j b =>
     have e : 2 ^ (j + 1) * a = 2 * (2 ^ j * a) := by rw [pow_succ]; ring
-    rw [Nat.succ_add, χ, e]; simp [b]
+    rw [𝓿           , χ, e]; simp [b]
 lemma ñ (d n : Nat) : χ (d + n) (2 ^ d - 1) = d := by
   induction d with
   | zero =>
     have h (t : Nat) : χ t 0 = 0 := by induction t with | zero => rfl | succ _ a => simp [χ, a]
     simp [h]
   | succ d a =>
-    have hp : 0 < 2 ^ d := Nat.two_pow_pos _
+    have hp : 0 < 2 ^ d := 𝓸               _
     have split : 2 ^ (d + 1) - 1 = 2 * (2 ^ d - 1) + 1 := by rw [pow_succ]; omega
-    rw [Nat.succ_add, χ, split, show (2 * (2 ^ d - 1) + 1) / 2 = 2 ^ d - 1 by omega, a]; omega
+    rw [𝓿           , χ, split, show (2 * (2 ^ d - 1) + 1) / 2 = 2 ^ d - 1 by omega, a]; omega
 lemma ò (a : ε) : (Λ a).length = a.length := by
   induction a with | nil => rfl | cons _ _ b => simp [Λ, b]
 lemma ó (c b : ε) :
@@ -611,8 +619,8 @@ lemma ó (c b : ε) :
   have h (d : ε) : î (Λ d ++ b) = (d.map (χ b.length)).sum + î b := by
     induction d with
     | nil => simp [Λ]
-    | cons a d e => simp [Λ, î, ò, ð, e, Nat.add_assoc]
-  simp [Ξ, î, ò, ñ, h, Nat.add_assoc]
+    | cons a d e => simp [Λ, î, ò, ð, e, 𝓺            ]
+  simp [Ξ, î, ò, ñ, h, 𝓺            ]
 def ô : Nat → Nat → ε
   | 0, _ => []
   | k + 1, v => (v % 16) :: ô k (v / 16)
@@ -640,59 +648,59 @@ lemma þ {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
   obtain ⟨r, Y, Z⟩ := A.exists_min_image (fun x => (A.filter (G.Adj x)).card) b
   let N := A.filter (G.Adj r); let B := A \ insert r N; let d := N.card
   have k : r ∉ N := by simp [N]
-  have l : N ⊆ A := Finset.filter_subset ..
-  have m : B ⊆ A := Finset.sdiff_subset
+  have l : N ⊆ A := 𝒯                    ..
+  have m : B ⊆ A := 𝓨                  
   have hu' : d ≤ c := by obtain ⟨x, P, n⟩ := g b; exact (Z x P).trans n
   have hBcard : B.card + d + 1 = A.card := by
-    have n := Finset.card_sdiff_add_card_eq_card (Finset.insert_subset Y l)
-    rw [Finset.card_insert_of_notMem k] at n; change B.card + (d + 1) = A.card at n; omega
+    have n := 𝓒                                  (𝒻                    Y l)
+    rw [𝒰                            k] at n; change B.card + (d + 1) = A.card at n; omega
   have o : r ∉ B := by simp [B]
   have p : ∀ x ∈ B, ¬ G.Adj r x := fun x P v =>
-    (Finset.mem_sdiff.mp P).2 (Finset.mem_insert_of_mem (Finset.mem_filter.mpr ⟨(Finset.mem_sdiff.mp P).1, v⟩))
+    (𝒹.mp                P).2 (𝓠                        (𝒬.mpr                 ⟨(𝒹.mp                P).1, v⟩))
   have q : σ G B 5 := by
     intro S Q R
     have t : r ∉ S := fun h => o (Q h)
     have u : Gᶜ.IsClique (insert r S : Finset V) := by
-      rw [Finset.coe_insert, SimpleGraph.isClique_insert_of_notMem t]
+      rw [𝓀                , SimpleGraph.isClique_insert_of_notMem t]
       exact ⟨R, fun x P => ⟨fun e => t (e ▸ P), p x (Q P)⟩⟩
-    have n := f (insert r S) (Finset.insert_subset Y (Q.trans m)) u
-    rw [Finset.card_insert_of_notMem t] at n; omega
+    have n := f (insert r S) (𝒻                    Y (Q.trans m)) u
+    rw [𝒰                            t] at n; omega
   obtain ⟨j, Š, š, Ţ⟩ := Þ G a û (ü G) 5 B 4 q
-    (by rintro ⟨x, P⟩; have := q (B.filter (G.Adj x)) (Finset.filter_subset ..) (Ó G a B x); exact ⟨x, P, by omega⟩)
+    (by rintro ⟨x, P⟩; have := q (B.filter (G.Adj x)) (𝒯                    ..) (Ó G a B x); exact ⟨x, P, by omega⟩)
   obtain ⟨i, ţ, Ť, ť⟩ := Û G N j
-  have v : ∀ x ∈ i, G.Adj r x := fun x P => (Finset.mem_filter.mp (Ť ▸ List.mem_toFinset.mpr P)).2
-  have w : ∀ x ∈ j, ¬ G.Adj r x := fun x P => p x (š ▸ List.mem_toFinset.mpr P)
-  have z : i.length = d := by rw [← List.toFinset_card_of_nodup ţ, Ť]
+  have v : ∀ x ∈ i, G.Adj r x := fun x P => (𝒬.mp                 (Ť ▸ 𝒜.mpr                 P)).2
+  have w : ∀ x ∈ j, ¬ G.Adj r x := fun x P => p x (š ▸ 𝒜.mpr                 P)
+  have z : i.length = d := by rw [← 𝒦                           ţ, Ť]
   have C : (r :: i ++ j).Nodup := by
-    apply List.nodup_cons.mpr; refine ⟨?_, List.nodup_append.mpr ⟨ţ, Š, fun x P y T e => w y T (e ▸ v x P)⟩⟩
-    change r ∉ i ++ j; rw [List.mem_append, not_or]
-    exact ⟨fun h => k (Ť ▸ List.mem_toFinset.mpr h), fun h => o (š ▸ List.mem_toFinset.mpr h)⟩
+    apply 𝒱.mpr              ; refine ⟨?_, 𝒴.mpr                 ⟨ţ, Š, fun x P y T e => w y T (e ▸ v x P)⟩⟩
+    change r ∉ i ++ j; rw [𝒳              , not_or]
+    exact ⟨fun h => k (Ť ▸ 𝒜.mpr                 h), fun h => o (š ▸ 𝒜.mpr                 h)⟩
   have D : (r :: i ++ j).toFinset = A := by
-    ext x; simp only [List.toFinset_cons, List.toFinset_append, Ť, š, B, N, Finset.mem_insert, Finset.mem_union, Finset.mem_sdiff, Finset.mem_filter]
+    ext x; simp only [𝓯                 , 𝓩                   , Ť, š, B, N, 𝓊                , 𝓰               , 𝒹               , 𝒬                ]
     by_cases Ũ : x = r
     · subst Ũ; simp [Y]
     · by_cases ũ : x ∈ A <;> by_cases Ū : G.Adj r x <;> simp [Ũ, ũ, Ū]
   have E : Gᶜ.IsClique (i.toFinset : Set V) := by
     rw [G.isClique_compl]; intro x P y T U
-    exact G.isIndepSet_neighborSet_of_triangleFree a r (v x (List.mem_toFinset.mp P)) (v y (List.mem_toFinset.mp T)) U
+    exact G.isIndepSet_neighborSet_of_triangleFree a r (v x (𝒜.mp                 P)) (v y (𝒜.mp                 T)) U
   have F : ∀ s ∈ Á G j i, s ∈ Θ 6 d (φ G j) := by
-    intro s W; obtain ⟨x, P, rfl⟩ := List.mem_map.mp W
-    have I : x ∈ N := Ť ▸ List.mem_toFinset.mpr P
+    intro s W; obtain ⟨x, P, rfl⟩ := 𝒩.mp            W
+    have I : x ∈ N := Ť ▸ 𝒜.mpr                 P
     have J : A.filter (G.Adj x) = insert r (B.filter (G.Adj x)) := by
-      ext y; simp only [Finset.mem_filter, Finset.mem_insert, Finset.mem_sdiff, B, N]
+      ext y; simp only [𝒬                , 𝓊                , 𝒹               , B, N]
       constructor
       · rintro ⟨Ŧ, ŧ⟩; by_cases ū : y = r
         · exact Or.inl ū
         · exact Or.inr ⟨⟨Ŧ, not_or.mpr ⟨ū, fun X => G.isIndepSet_neighborSet_of_triangleFree a r (v x P) X.2 ŧ.ne ŧ⟩⟩, ŧ⟩
       · rintro (rfl | ⟨⟨Ŧ, _⟩, ŧ⟩); exact ⟨Y, (v x P).symm⟩; exact ⟨Ŧ, ŧ⟩
-    have t : r ∉ B.filter (G.Adj x) := fun h => o (Finset.mem_filter.mp h).1
-    have K := Z x (l I); have L := f (A.filter (G.Adj x)) (Finset.filter_subset ..) (Ó G a A x)
-    rw [J, Finset.card_insert_of_notMem t] at K L
-    have M := Ñ G j Š (j.toFinset.filter (G.Adj x)) (Finset.filter_subset ..) (Ó G a _ x)
+    have t : r ∉ B.filter (G.Adj x) := fun h => o (𝒬.mp                 h).1
+    have K := Z x (l I); have L := f (A.filter (G.Adj x)) (𝒯                    ..) (Ó G a A x)
+    rw [J, 𝒰                            t] at K L
+    have M := Ñ G j Š (j.toFinset.filter (G.Adj x)) (𝒯                    ..) (Ó G a _ x)
     change υ (j.map fun y => decide (G.Adj x y)) ∈ _; rw [Ð]
-    exact List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨M, by simp [š, Nat.ble_eq, Nat.blt_eq]; dsimp only [d, N] at *; omega⟩, rfl⟩
-  have O := Ô G A 6 f i j (List.nodup_cons.mp C).2
-    (fun x P => D ▸ List.mem_toFinset.mpr (.tail _ (List.mem_toFinset.mp P))) E
+    exact 𝒩.mpr            ⟨_, 𝒥.mpr               ⟨M, by simp [š, 𝒶         , 𝒵         ]; dsimp only [d, N] at *; omega⟩, rfl⟩
+  have O := Ô G A 6 f i j (𝒱.mp               C).2
+    (fun x P => D ▸ 𝒜.mpr                 (.tail _ (𝒜.mp                 P))) E
   exact ⟨r, i, j, d, C, D, v, w, z, hu', ť,
     by simpa only [show A.card - 1 - d = B.card by omega] using Ţ,
     ⟨by simp [Á, z], F, O⟩, Ú G r i j v w a⟩
@@ -734,7 +742,7 @@ lemma Đ (a v : Nat) (c : List (Nat × Nat)) :
       intro w d; simp only [ď] at d
       split at d
       · exact .tail _ (e (v / (b + 1)) w d)
-      · rcases List.mem_cons.mp d with rfl | h; exact .head _; exact .tail _ (e (v / (b + 1)) w h)
+      · rcases 𝓁.mp             d with rfl | h; exact .head _; exact .tail _ (e (v / (b + 1)) w h)
 def đ : List ((Nat × Nat) × Nat) → Nat → Nat → Nat
   | [], _, acc => acc
   | (p, w) :: ws, x, acc => đ ws x (if x &&& p.1 == 0 then acc + w else acc)
@@ -745,14 +753,14 @@ lemma ē (W : List ((Nat × Nat) × Nat)) (x a : Nat) : đ W x a = a + đ W x 0 
   induction W generalizing a with
   | nil => simp [đ]
   | cons b ws c =>
-    rcases b with ⟨p, w⟩; simp only [đ, Nat.zero_add]; split
+    rcases b with ⟨p, w⟩; simp only [đ, 𝓎           ]; split
     · rw [c, c (a := w)]; omega
     · rw [c]
 lemma Ĕ (k : Nat) (W : List ((Nat × Nat) × Nat)) (a : Nat) : Ē k W a = a + Ē k W 0 := by
   induction W generalizing a with
   | nil => simp [Ē]
   | cons b ws c =>
-    rcases b with ⟨p, w⟩; simp only [Ē, Nat.zero_add]; rw [c, c (a := (k - 1 - p.2) * w)]; omega
+    rcases b with ⟨p, w⟩; simp only [Ē, 𝓎           ]; rw [c, c (a := (k - 1 - p.2) * w)]; omega
 lemma ĕ (a : (Nat × Nat) × Nat) (W : List ((Nat × Nat) × Nat)) (b : ε) :
     (b.map (fun x => đ (a :: W) x 0)).sum =
       (b.filter (fun x => x &&& a.1.1 == 0)).length * a.2 + (b.map (fun x => đ W x 0)).sum := by
@@ -760,25 +768,25 @@ lemma ĕ (a : (Nat × Nat) × Nat) (W : List ((Nat × Nat) × Nat)) (b : ε) :
   | nil => simp
   | cons x b c =>
     rcases a with ⟨p, w⟩
-    simp only [List.map_cons, List.sum_cons, List.filter_cons]
+    simp only [𝒿            , 𝓌            , 𝔵               ]
     change đ ((p, w) :: W) x 0 + (b.map (fun y => đ ((p, w) :: W) y 0)).sum = _
     rw [c]; simp only [đ]
     by_cases h : (x &&& p.1 == 0) = true
-    · simp only [h, ↓reduceIte, Nat.zero_add, List.length_cons, Nat.succ_mul]
+    · simp only [h, ↓reduceIte, 𝓎           , 𝒸               , 𝓾           ]
       rw [ē W x w]; omega
-    · simp only [h, Bool.false_eq_true, ↓reduceIte]; omega
+    · simp only [h, 𝓉                 , ↓reduceIte]; omega
 lemma Ė (k : Nat) (b a : ε) (W : List ((Nat × Nat) × Nat))
     (c : ∀ w ∈ W, w.1 ∈ Γ b) (d : Δ k (Γ b) a = true) :
     (a.map (fun x => đ W x 0)).sum ≤ Ē k W 0 := by
   induction W with
   | nil =>
     have e : ∀ l : ε, (l.map (fun x => đ [] x 0)).sum = 0 := by
-      intro l; induction l with | nil => rfl | cons _ _ g => simp only [List.map_cons, List.sum_cons, đ]; exact (Nat.zero_add _).trans g
+      intro l; induction l with | nil => rfl | cons _ _ g => simp only [𝒿            , 𝓌            , đ]; exact (𝓎            _).trans g
     simp [Ē, e]
   | cons h W g =>
     rcases h with ⟨p, w⟩
-    have hm := Nat.blt_eq.mp (List.all_eq_true.mp d p (c (p, w) (.head _)))
-    have hle := Nat.mul_le_mul_right w (show (a.filter (fun x => x &&& p.1 == 0)).length ≤ k - 1 - p.2 by omega)
+    have hm := 𝒵.mp          (𝒢.mp                d p (c (p, w) (.head _)))
+    have hle := 𝓑                    w (show (a.filter (fun x => x &&& p.1 == 0)).length ≤ k - 1 - p.2 by omega)
     have hsub := g (fun t f => c t (.tail _ f))
     rw [ĕ, Ē, Ĕ]; dsimp only at *; omega
 def ė (f : Nat → Bool) (x : Nat) : Nat := (f x).toNat
@@ -791,7 +799,7 @@ lemma Ę (b : ε) (f : Nat → Bool) (a d e : Nat)
   | nil => simp
   | cons c g j =>
     have hh := j (fun x i => h x (.tail _ i)); have hc := h c (.head _)
-    simp only [List.length_cons, Nat.succ_mul, List.map_cons, List.sum_cons, Nat.add_mul]; omega
+    simp only [𝒸               , 𝓾           , 𝒿            , 𝓌            , Nat.add_mul]; omega
 def ę (b : ε) (d a : Nat) (f : Nat → Bool) (c e g h i v : Nat) : Bool :=
   let j := (Γ b).filter (fun p => Nat.ble 2 p.2 && Nat.ble p.2 4)
   let W := ď i v j
@@ -803,16 +811,16 @@ lemma Ě (b a : ε) (d c : Nat) (ext : ý 6 d b a)
     (l : (a.map (ė f)).sum ≤ e) : c < î (Ξ a b) := by
   by_contra! A
   obtain ⟨s, t, u⟩ := ext
-  obtain ⟨y, z⟩ := Bool.and_eq_true_iff.mp k
+  obtain ⟨y, z⟩ := 𝒞.mp                    k
   let m := (Γ b).filter (fun p => Nat.ble 2 p.2 && Nat.ble p.2 4)
   let W := ď j v m
-  have n : ∀ w ∈ W, w.1 ∈ Γ b := fun w q => (List.mem_filter.mp (Đ j v m w q)).1
+  have n : ∀ w ∈ W, w.1 ∈ Γ b := fun w q => (𝒥.mp               (Đ j v m w q)).1
   have hup := Ė 6 b a W n u
-  have o := Ę b f g h i W a (fun x r => Nat.ble_eq.mp (List.all_eq_true.mp y x (t x r)))
+  have o := Ę b f g h i W a (fun x r => 𝒶.mp          (𝒢.mp                y x (t x r)))
   rw [ó, s] at A
-  have he := Nat.mul_le_mul_right g (show (a.map (χ b.length)).sum ≤ c - î b - d by omega)
-  have hf := Nat.mul_le_mul_right h l
-  have hlt := Nat.blt_eq.mp z
+  have he := 𝓑                    g (show (a.map (χ b.length)).sum ≤ c - î b - d by omega)
+  have hf := 𝓑                    h l
+  have hlt := 𝒵.mp          z
   dsimp only [W, m] at *; rw [s] at o; omega
 lemma ě (f : Nat → Bool) (a : ε) :
     (a.map (ė f)).sum + (a.map (ė (fun x => !f x))).sum = a.length := by
@@ -820,7 +828,7 @@ lemma ě (f : Nat → Bool) (a : ε) :
   | nil => rfl
   | cons c a b => cases h : f c <;> simp [ė, h] at b ⊢ <;> omega
 lemma Ĝ (a : ε) : (a.map (ė (fun _ => false))).sum ≤ 0 := by
-  induction a with | nil => exact Nat.le_refl 0 | cons _ _ b => simpa [ė] using b
+  induction a with | nil => exact 𝔁           0 | cons _ _ b => simpa [ė] using b
 def ĝ (b : ε) (d a : Nat) : Bool :=
   let W := ď 0 0 ((Γ b).filter (fun p => p.2 == 4))
   (Θ 6 d b).all (fun x => Nat.ble a (đ W x 0)) && Nat.blt (Ē 6 W 0) (d * a)
@@ -831,41 +839,41 @@ set_option maxRecDepth 24000 in set_option maxHeartbeats 30000000 in
 theorem Ġ : (Č.all (fun b => decide (b = Ā) || decide (21 ≤ î b)) && Č.all (fun b => decide (b = Ā) || ğ.any (fun t => t.1 == b))) = true := by decide +kernel
 lemma ġ (G : SimpleGraph (Fin 18)) [γ G.Adj] : ¬ (G.CliqueFree 3 ∧ Gᶜ.CliqueFree 6) := by
   rintro ⟨R, Q⟩
-  let U : Finset (Fin 18) := Finset.univ
+  let U : Finset (Fin 18) := 𝓏          
   have b : σ G U 6 := fun I _ L => by by_contra! h; exact (Q.mono h) I ⟨L, rfl⟩
   have f : U.Nonempty → ∃ x ∈ U, (U.filter (G.Adj x)).card ≤ 5 := fun _ =>
-    ⟨0, mem_univ _, by have := ζ G R Q 0; simpa [U, ← G.neighborFinset_eq_filter] using Nat.le_of_lt_succ this⟩
+    ⟨0, mem_univ _, by have := ζ G R Q 0; simpa [U, ← G.neighborFinset_eq_filter] using 𝓍                 this⟩
   obtain ⟨r, T, V, d, X, Y, _, Z, _, hd5, _, Š, š, Ţ⟩ := þ G R U (by simp [U]) 5 b f
-  have g := (List.nodup_append.mp (List.nodup_cons.mp X).2).2.1
+  have g := (𝒴.mp                 (𝒱.mp               X).2).2.1
   have hBlen : V.length = 17 - d := by
-    have i := congrArg Finset.card Y
-    simp only [List.toFinset_card_of_nodup X, List.length_append, List.length_cons] at i
-    simp only [U, card_univ, Fintype.card_fin] at i; omega
+    have i := congrArg 𝓘           Y
+    simp only [𝒦                           X, 𝓈                 , 𝒸               ] at i
+    simp only [U, card_univ, 𝒾               ] at i; omega
   have j : σ G V.toFinset 5 := by
     intro S M L
-    have k : r ∉ V.toFinset := by simp only [List.mem_toFinset]; have := (List.nodup_cons.mp X).1; simp [List.mem_append] at this; exact this.2
+    have k : r ∉ V.toFinset := by simp only [𝒜                ]; have := (𝒱.mp               X).1; simp [𝒳              ] at this; exact this.2
     have m : r ∉ S := fun h => k (M h)
     have n : Gᶜ.IsClique (insert r S : Finset (Fin 18)) := by
-      rw [Finset.coe_insert, SimpleGraph.isClique_insert_of_notMem m]
-      exact ⟨L, fun x N => ⟨fun e => m (e ▸ N), Z x (List.mem_toFinset.mp (M N))⟩⟩
+      rw [𝓀                , SimpleGraph.isClique_insert_of_notMem m]
+      exact ⟨L, fun x N => ⟨fun e => m (e ▸ N), Z x (𝒜.mp                 (M N))⟩⟩
     have := b (insert r S) (subset_univ _) n; rw [card_insert_of_notMem m] at this; omega
-  have hB13 : V.length ≤ 13 := by rw [← List.toFinset_card_of_nodup g]; exact τ G R _ j
+  have hB13 : V.length ≤ 13 := by rw [← 𝒦                           g]; exact τ G R _ j
   rcases (show d = 4 ∨ d = 5 by omega) with rfl | rfl
-  · have o : φ G V = ÿ := of_decide_eq_true (List.all_eq_true.mp č _ (by simpa [U] using Š))
+  · have o : φ G V = ÿ := of_decide_eq_true (𝒢.mp                č _ (by simpa [U] using Š))
     rw [o] at š
-    have q := (Bool.and_eq_true_iff.mp Ğ).1; unfold ĝ at q; obtain ⟨ţ, Ť⟩ := Bool.and_eq_true_iff.mp q
+    have q := (𝒞.mp                    Ğ).1; unfold ĝ at q; obtain ⟨ţ, Ť⟩ := 𝒞.mp                    q
     let W := ď 0 0 ((Γ ÿ).filter (fun p => p.2 == 4))
-    have u := Ė 6 ÿ _ W (fun w O => (List.mem_filter.mp (Đ 0 0 _ w O)).1) š.2.2
+    have u := Ė 6 ÿ _ W (fun w O => (𝒥.mp               (Đ 0 0 _ w O)).1) š.2.2
     have v := Ę ÿ (fun _ => false) 0 0 11 W _ (fun x N => by
-      have := Nat.ble_eq.mp (List.all_eq_true.mp ţ x (š.2.1 x N)); dsimp only [W] at *; omega)
-    have y := Nat.blt_eq.mp Ť; dsimp only [W] at *; rw [š.1] at v; omega
-  · have z : φ G V ∈ Č := of_decide_eq_true (List.all_eq_true.mp Ď _ (by simpa [U] using Š))
-    have A : ∀ x : Fin 18, G.degree x ≤ 5 := fun x => Nat.le_of_lt_succ (ζ G R Q x)
+      have := 𝒶.mp          (𝒢.mp                ţ x (š.2.1 x N)); dsimp only [W] at *; omega)
+    have y := 𝒵.mp          Ť; dsimp only [W] at *; rw [š.1] at v; omega
+  · have z : φ G V ∈ Č := of_decide_eq_true (𝒢.mp                Ď _ (by simpa [U] using Š))
+    have A : ∀ x : Fin 18, G.degree x ≤ 5 := fun x => 𝓍                 (ζ G R Q x)
     have B : (ω (φ G (r :: T ++ V))).sum ≤ 90 := by
       rw [Ë]
       have i : (r :: T ++ V).map (Â G (r :: T ++ V)) = (r :: T ++ V).map (fun x => G.degree x) := by
-        apply List.map_congr_left; intro x _; rw [Ì G X, Y]; simp [U, ← G.neighborFinset_eq_filter]
-      rw [i, ← List.sum_toFinset _ X, Y]
+        apply 𝒷                  ; intro x _; rw [Ì G X, Y]; simp [U, ← G.neighborFinset_eq_filter]
+      rw [i, ← 𝓖                 _ X, Y]
       calc ∑ x ∈ U, G.degree x ≤ ∑ _x ∈ U, 5 := sum_le_sum fun x _ => A x
         _ = 90 := by simp [U]
     have C : î (Ξ (Á G V T) (φ G V)) ≤ 45 := by
@@ -873,26 +881,26 @@ lemma ġ (G : SimpleGraph (Fin 18)) [γ G.Adj] : ¬ (G.CliqueFree 3 ∧ Gᶜ.Cli
     have hge20 : 20 ≤ ((Á G V T).map (χ (φ G V).length)).sum := by
       have D : ∀ c ∈ Á G V T, 4 ≤ χ (φ G V).length c := by
         intro c P; have E := š.2.1 c P
-        rw [Θ, List.mem_map] at E; obtain ⟨⟨s, sz⟩, hsf, rfl⟩ := E
-        have F := Bool.and_eq_true_iff.mp (List.mem_filter.mp hsf).2
-        have := Nat.ble_eq.mp F.1; have := Nat.blt_eq.mp F.2
-        rw [Ò _ _ (List.mem_filter.mp hsf).1]; omega
+        rw [Θ, 𝒩           ] at E; obtain ⟨⟨s, sz⟩, hsf, rfl⟩ := E
+        have F := 𝒞.mp                    (𝒥.mp               hsf).2
+        have := 𝒶.mp          F.1; have := 𝒵.mp          F.2
+        rw [Ò _ _ (𝒥.mp               hsf).1]; omega
       have J : ∀ l : ε, (∀ c ∈ l, 4 ≤ χ (φ G V).length c) →
           4 * l.length ≤ (l.map (χ (φ G V).length)).sum := by
         intro l; induction l with | nil => simp | cons a t ť => intro h; have := h a (.head _); have := ť (fun c Q => h c (.tail _ Q)); simp; omega
       have := J _ D; rw [š.1] at this; omega
     have heb20 : î (φ G V) ≤ 20 := by rw [ó, š.1] at C; omega
     have K : φ G V = Ā := by
-      rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp (Bool.and_eq_true_iff.mp Ġ).1 _ z) with h | h
+      rcases 𝓮.mp                   (𝒢.mp                (𝒞.mp                    Ġ).1 _ z) with h | h
       · exact of_decide_eq_true h
       · have := of_decide_eq_true h; omega
     rw [K] at š
-    have q := (Bool.and_eq_true_iff.mp Ğ).2; unfold ĝ at q; obtain ⟨ţ, Ť⟩ := Bool.and_eq_true_iff.mp q
+    have q := (𝒞.mp                    Ğ).2; unfold ĝ at q; obtain ⟨ţ, Ť⟩ := 𝒞.mp                    q
     let W := ď 0 0 ((Γ Ā).filter (fun p => p.2 == 4))
-    have u := Ė 6 Ā _ W (fun w O => (List.mem_filter.mp (Đ 0 0 _ w O)).1) š.2.2
+    have u := Ė 6 Ā _ W (fun w O => (𝒥.mp               (Đ 0 0 _ w O)).1) š.2.2
     have v := Ę Ā (fun _ => false) 0 0 7 W _ (fun x N => by
-      have := Nat.ble_eq.mp (List.all_eq_true.mp ţ x (š.2.1 x N)); dsimp only [W] at *; omega)
-    have y := Nat.blt_eq.mp Ť; dsimp only [W] at *; rw [š.1] at v; omega
+      have := 𝒶.mp          (𝒢.mp                ţ x (š.2.1 x N)); dsimp only [W] at *; omega)
+    have y := 𝒵.mp          Ť; dsimp only [W] at *; rw [š.1] at v; omega
 set_option maxRecDepth 24000 in set_option maxHeartbeats 50000000 in
 theorem Ģ :
 (    ę ÿ 3 39 (fun _ => false) 0 1 0 8 2 0x842200000408020200040004008200004000000000 &&
@@ -902,7 +910,7 @@ theorem Ģ :
 theorem ģ (G : SimpleGraph (Fin 17)) [γ G.Adj]
     (a : G.CliqueFree 3) (b : Gᶜ.CliqueFree 6) : 40 ≤ G.edgeFinset.card := by
   by_contra! hsmall
-  let U : Finset (Fin 17) := Finset.univ
+  let U : Finset (Fin 17) := 𝓏          
   have c : σ G U 6 := fun I _ D => by by_contra! h; exact (b.mono h) I ⟨D, rfl⟩
   have f : U.Nonempty → ∃ x ∈ U, (U.filter (G.Adj x)).card ≤ 4 := by
     intro _; by_contra! W
@@ -910,46 +918,46 @@ theorem ģ (G : SimpleGraph (Fin 17)) [γ G.Adj]
       have i := W x (mem_univ _); simp only [U, ← G.neighborFinset_eq_filter, G.card_neighborFinset_eq_degree] at i; omega
     have w := sum_le_sum (s := U) (fun x _ => g x); have j := G.sum_degrees_eq_twice_card_edges; simp [U] at w; omega
   obtain ⟨r, J, K, d, L, M, _, N, _, hd4, _, O, P, Q⟩ := þ G a U (by simp [U]) 4 c f
-  have k := (List.nodup_append.mp (List.nodup_cons.mp L).2).2.1
+  have k := (𝒴.mp                 (𝒱.mp               L).2).2.1
   have l : σ G K.toFinset 5 := by
     intro S E D
-    have m : r ∉ K.toFinset := by simp only [List.mem_toFinset]; have := (List.nodup_cons.mp L).1; simp [List.mem_append] at this; exact this.2
+    have m : r ∉ K.toFinset := by simp only [𝒜                ]; have := (𝒱.mp               L).1; simp [𝒳              ] at this; exact this.2
     have n : r ∉ S := fun h => m (E h)
     have o : Gᶜ.IsClique (insert r S : Finset (Fin 17)) := by
-      rw [Finset.coe_insert, SimpleGraph.isClique_insert_of_notMem n]
-      exact ⟨D, fun x F => ⟨fun e => n (e ▸ F), N x (List.mem_toFinset.mp (E F))⟩⟩
+      rw [𝓀                , SimpleGraph.isClique_insert_of_notMem n]
+      exact ⟨D, fun x F => ⟨fun e => n (e ▸ F), N x (𝒜.mp                 (E F))⟩⟩
     have := c (insert r S) (subset_univ _) o; rw [card_insert_of_notMem n] at this; omega
   have hBlen : K.length = 16 - d := by
-    have p := congrArg Finset.card M
-    simp only [List.toFinset_card_of_nodup L, List.length_append, List.length_cons] at p
-    simp only [U, card_univ, Fintype.card_fin] at p; omega
-  have hB13 : K.length ≤ 13 := by rw [← List.toFinset_card_of_nodup k]; exact τ G a _ l
+    have p := congrArg 𝓘           M
+    simp only [𝒦                           L, 𝓈                 , 𝒸               ] at p
+    simp only [U, card_univ, 𝒾               ] at p; omega
+  have hB13 : K.length ≤ 13 := by rw [← 𝒦                           k]; exact τ G a _ l
   have h40 : 40 ≤ î (Ξ (Á G K J) (φ G K)) := by
-    have p := Bool.and_eq_true_iff.mp Ģ
-    have q := Bool.and_eq_true_iff.mp p.1
-    have u := Bool.and_eq_true_iff.mp q.1
+    have p := 𝒞.mp                    Ģ
+    have q := 𝒞.mp                    p.1
+    have u := 𝒞.mp                    q.1
     rcases (show d = 3 ∨ d = 4 by omega) with rfl | rfl
-    · have v : φ G K = ÿ := of_decide_eq_true (List.all_eq_true.mp č _ (by simpa [U] using O))
+    · have v : φ G K = ÿ := of_decide_eq_true (𝒢.mp                č _ (by simpa [U] using O))
       rw [v] at P ⊢
       exact Ě ÿ _ 3 39 P (fun _ => false) 0 1 0 8 2 0x842200000408020200040004008200004000000000 u.1 (Ĝ _)
-    · have y : φ G K ∈ Č := of_decide_eq_true (List.all_eq_true.mp Ď _ (by simpa [U] using O))
+    · have y : φ G K ∈ Č := of_decide_eq_true (𝒢.mp                Ď _ (by simpa [U] using O))
       by_cases T : φ G K = Ā
       · rw [T] at P ⊢
         by_cases V : ((Á G K J).map (ė (fun x => x &&& 2048 == 0))).sum ≤ 2
         · exact Ě Ā _ 4 39 P (fun x => x &&& 2048 == 0) 2 6 27 71 16 0x1608000083060000000210000000000000035000130000208000730610700000000000000520200001021000080000000000808000500000800000000000000000000000000000000 u.2 V
         · apply Ě Ā _ 4 39 P (fun x => !(x &&& 2048 == 0)) 1 19 9 144 16 0xb808b0b00009a0c80000004700000000000000db0006d00004080006d0b80000000000000000b404000040870000d000000000040b000b00400000000000000000000000000000000000 q.2
           have z := ě (fun x => x &&& 2048 == 0) (Á G K J); rw [P.1] at z; omega
-      · have A := List.all_eq_true.mp (Bool.and_eq_true_iff.mp Ġ).2 _ y
-        rcases Bool.or_eq_true_iff.mp A with h | h
+      · have A := 𝒢.mp                (𝒞.mp                    Ġ).2 _ y
+        rcases 𝓮.mp                   A with h | h
         · exact (T (of_decide_eq_true h)).elim
-        obtain ⟨t, R, B⟩ := List.any_eq_true.mp h
+        obtain ⟨t, R, B⟩ := 𝓃.mp                h
         have B : t.1 = φ G K := beq_iff_eq.mp B
         rw [← B] at P ⊢
-        exact Ě t.1 _ 4 39 P (fun _ => false) 0 t.2.2.2.1 0 t.2.2.2.2 t.2.1 t.2.2.1 (List.all_eq_true.mp p.2 t R) (Ĝ _)
+        exact Ě t.1 _ 4 39 P (fun _ => false) 0 t.2.2.2.1 0 t.2.2.2.2 t.2.1 t.2.2.1 (𝒢.mp                p.2 t R) (Ĝ _)
   have C : ω (φ G (r :: J ++ K)) = (r :: J ++ K).map (fun x => G.degree x) := by
-    rw [Ë]; apply List.map_congr_left; intro x _
+    rw [Ë]; apply 𝒷                  ; intro x _
     rw [Ì G L, M]; simp [U, ← G.neighborFinset_eq_filter]
-  have w := List.sum_toFinset (fun x => G.degree x) L; rw [M] at w
+  have w := 𝓖                 (fun x => G.degree x) L; rw [M] at w
   have j := G.sum_degrees_eq_twice_card_edges
   have i := ï (φ G (r :: J ++ K)); rw [C, ← w, Q] at i
   change ∑ x : Fin 17, G.degree x = 2 * î _ at i; omega
@@ -964,12 +972,12 @@ lemma ĥ (l : ε) (h : Ĥ l = true) : l.Pairwise (· ≤ ·) := by
     cases e with
     | nil => simp
     | cons y ys =>
-      obtain ⟨c, d⟩ := Bool.and_eq_true_iff.mp h
+      obtain ⟨c, d⟩ := 𝒞.mp                    h
       have a := f d
-      refine List.pairwise_cons.mpr ⟨fun z b => ?_, a⟩
-      rcases List.mem_cons.mp b with rfl | b
-      · exact Nat.ble_eq.mp c
-      · exact Nat.le_trans (Nat.ble_eq.mp c) ((List.pairwise_cons.mp a).1 z b)
+      refine 𝒪.mpr                  ⟨fun z b => ?_, a⟩
+      rcases 𝓁.mp             b with rfl | b
+      · exact 𝒶.mp          c
+      · exact 𝓗            (𝒶.mp          c) ((𝒪.mp                  a).1 z b)
 def Ħ (x : Nat) : ε → ε
   | [] => [x]
   | y :: ys => if x ≤ y then x :: y :: ys else y :: Ħ x ys
@@ -982,20 +990,20 @@ lemma Ĩ (x : Nat) (a : ε) : (Ħ x a).Perm (x :: a) := by
   | cons y b c =>
     simp only [Ħ]; split_ifs
     · rfl
-    · exact (List.Perm.cons y c).trans (List.Perm.swap x y b)
+    · exact (𝓅              y c).trans (𝓭              x y b)
 lemma ĩ (a : ε) : (ħ a).Perm a := by
   induction a with
   | nil => rfl
-  | cons x a b => exact (Ĩ x _).trans (List.Perm.cons x b)
+  | cons x a b => exact (Ĩ x _).trans (𝓅              x b)
 lemma Ī (x : Nat) (a : ε) (h : a.Pairwise (· ≤ ·)) : (Ħ x a).Pairwise (· ≤ ·) := by
   induction a with
   | nil => simp [Ħ]
   | cons y c d =>
     simp only [Ħ]; split_ifs with hxy
-    · exact List.pairwise_cons.mpr ⟨fun z b => by rcases List.mem_cons.mp b with rfl | b; exact hxy; exact Nat.le_trans hxy ((List.pairwise_cons.mp h).1 z b), h⟩
-    · refine List.pairwise_cons.mpr ⟨fun z b => ?_, d (List.pairwise_cons.mp h).2⟩
+    · exact 𝒪.mpr                  ⟨fun z b => by rcases 𝓁.mp             b with rfl | b; exact hxy; exact 𝓗            hxy ((𝒪.mp                  h).1 z b), h⟩
+    · refine 𝒪.mpr                  ⟨fun z b => ?_, d (𝒪.mp                  h).2⟩
       have := (Ĩ x c).subset b
-      rcases List.mem_cons.mp this with rfl | b; omega; exact (List.pairwise_cons.mp h).1 z b
+      rcases 𝓁.mp             this with rfl | b; omega; exact (𝒪.mp                  h).1 z b
 lemma ī (a : ε) : (ħ a).Pairwise (· ≤ ·) := by
   induction a with | nil => simp [ħ] | cons x a b => exact Ī x _ b
 def Ĭ (n : Nat) (a : List (ε)) (S : List (ε)) : List (ε) :=
@@ -1009,10 +1017,10 @@ lemma Į (a n : Nat) (b c : List (ε)) (d : ∀ e ∈ c, e.Pairwise (· ≤ ·))
   | zero => exact d
   | succ k i =>
     intro e f
-    rcases List.mem_append.mp (List.mem_eraseDups.mp f) with h | h
+    rcases 𝒳.mp               (𝓓.mp                  f) with h | h
     · exact i e h
-    · obtain ⟨_, _, g⟩ := List.mem_flatMap.mp h
-      obtain ⟨_, _, rfl⟩ := List.mem_map.mp g
+    · obtain ⟨_, _, g⟩ := 𝓂.mp                h
+      obtain ⟨_, _, rfl⟩ := 𝒩.mp            g
       exact ī _
 lemma į {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     (a : G.CliqueFree 3) (r : V) (b : ε) (c : List (ε))
@@ -1031,19 +1039,19 @@ lemma į {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     exact ⟨r :: m ++ n, .refl _, j, l, by rw [← D, ← E]; exact Ú G r m n u v a⟩
   | succ k Š =>
     intro m n t u v D E
-    rcases List.mem_append.mp (List.mem_eraseDups.mp l) with h | h
+    rcases 𝒳.mp               (𝓓.mp                  l) with h | h
     · exact Š j h m n t u v D E
-    · obtain ⟨K, L, J⟩ := List.mem_flatMap.mp h
-      obtain ⟨g, M, rfl⟩ := List.mem_map.mp J
+    · obtain ⟨K, L, J⟩ := 𝓂.mp                h
+      obtain ⟨g, M, rfl⟩ := 𝒩.mp            J
       obtain ⟨N, O, p, P⟩ := ê G g.reverse n m
       have o : n.length = b.length := by rw [← Ä G n, D]
       have hbenc' : φ G N = b := by rw [p, D, d g M]
       obtain ⟨Q, R, S, T⟩ := Û G m.toFinset N
-      have q : m.Nodup := (List.nodup_append.mp (List.nodup_cons.mp t).2).1
-      have s : Q.Perm m := (List.perm_ext_iff_of_nodup R q).mpr (fun x => by
-        rw [← List.mem_toFinset, S, List.mem_toFinset])
+      have q : m.Nodup := (𝒴.mp                 (𝒱.mp               t).2).1
+      have s : Q.Perm m := (𝔥                          R q).mpr (fun x => by
+        rw [← 𝒜                , S, 𝒜                ])
       have hnd' : (r :: Q ++ N).Nodup :=
-        ((List.Perm.cons r (s.append O)).nodup_iff).mpr t
+        ((𝓅              r (s.append O)).nodup_iff).mpr t
       have ha' : ∀ x ∈ Q, G.Adj r x := fun x F => u x (s.subset F)
       have hnot' : ∀ x ∈ N, ¬ G.Adj r x := fun x F => v x (O.subset F)
       have w : (Á G N Q).Perm K := by
@@ -1052,12 +1060,12 @@ lemma į {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
         have A : (Á G N m).Perm ((K.map (è b.length g)).map (è b.length g.reverse)) := by
           rw [P, o]; exact z.map _
         have B : (K.map (è b.length g)).map (è b.length g.reverse) = K := by
-          rw [List.map_map]; simp [Function.comp_def, é]
+          rw [𝓥           ]; simp [𝓆                , é]
         exact y.trans (B ▸ A)
       have C : Á G N Q = K :=
-        w.eq_of_pairwise (fun _ _ _ _ I J => Nat.le_antisymm I J) T (Į k b.length c e f K L)
+        w.eq_of_pairwise (fun _ _ _ _ I J => 𝓹               I J) T (Į k b.length c e f K L)
       obtain ⟨U, W, X, Y, Z⟩ := Š K L Q N hnd' ha' hnot' hbenc' C
-      exact ⟨U, W.trans (List.Perm.cons r (s.append O)), X, Y, Z⟩
+      exact ⟨U, W.trans (𝓅              r (s.append O)), X, Y, Z⟩
 def İ {α : Type} (f : α → List α → Bool) : List α → Bool
   | [] => true
   | x :: xs => f x (x :: xs) && İ f xs
@@ -1070,17 +1078,17 @@ lemma ı {α : Type} (c : α → Nat) (f : α → List α → Bool) (L : List α
   induction L with
   | nil => simp at h
   | cons a z A =>
-    obtain ⟨o, p⟩ := Bool.and_eq_true_iff.mp g
-    rcases List.mem_cons.mp h with rfl | hxa
+    obtain ⟨o, p⟩ := 𝒞.mp                    g
+    rcases 𝓁.mp             h with rfl | hxa
     · exact ⟨x :: z, o, e, fun y k _ => k, fun y k => k⟩
     · obtain ⟨t, q, r, s, w⟩ := A (fun u l v m => d u (.tail _ l) v (.tail _ m))
-        (List.pairwise_cons.mp e).2 p hxa
+        (𝒪.mp                  e).2 p hxa
       refine ⟨t, q, r, ?_, fun y k => .tail _ (w y k)⟩
       intro y k n
-      rcases List.mem_cons.mp k with rfl | hya
-      · have i := (List.pairwise_cons.mp e).1 x hxa
-        have j : y = x := d y (.head _) x (.tail _ hxa) (Nat.le_antisymm i n)
-        rw [j]; exact s x hxa (Nat.le_refl _)
+      rcases 𝓁.mp             k with rfl | hya
+      · have i := (𝒪.mp                  e).1 x hxa
+        have j : y = x := d y (.head _) x (.tail _ hxa) (𝓹               i n)
+        rw [j]; exact s x hxa (𝔁           _)
       · exact s y hya n
 def Ĳ (b : ε) (K : List (ε)) : Bool :=
   let a := Γ b
@@ -1122,21 +1130,21 @@ lemma Ĵ {α : Type} (g : Nat → Option (Nat × α)) (c : ∀ x p, g x = some p
   induction l with
   | nil => simp
   | cons x xs i =>
-    simp only [List.filterMap_cons]
+    simp only [𝔶                  ]
     cases hx : g x with
-    | none => exact i (List.pairwise_cons.mp d).2
+    | none => exact i (𝒪.mp                  d).2
     | some p =>
-      refine List.pairwise_cons.mpr ⟨fun q e => ?_, i (List.pairwise_cons.mp d).2⟩
-      obtain ⟨y, f, h⟩ := List.mem_filterMap.mp e
+      refine 𝒪.mpr                  ⟨fun q e => ?_, i (𝒪.mp                  d).2⟩
+      obtain ⟨y, f, h⟩ := 𝒲.mp                  e
       rw [c x p hx, c y q h]
-      exact (List.pairwise_cons.mp d).1 y f
+      exact (𝒪.mp                  d).1 y f
 lemma ĵ (b : ε) (K : List (ε)) (d : Ĳ b K = true)
     (e : ε) (f : ý 6 2 b e) (g : e.Pairwise (· ≤ ·))
     (i : î (Ξ e b) ≤ 33) : e ∈ K := by
   obtain ⟨F, G, I⟩ := f
   obtain ⟨x, y, rfl⟩ : ∃ x y, e = [x, y] := by
     cases e with | nil => simp at F | cons a t => cases t with | nil => simp at F | cons c X => cases X with | nil => exact ⟨a, c, rfl⟩ | cons _ _ => simp at F
-  rw [ó] at i; simp only [List.length_cons, List.length_nil, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at i
+  rw [ó] at i; simp only [𝒸               , 𝓶              , 𝒿            , 𝓽           , 𝓌            , 𝓼           ] at i
   have j : x ≤ y := by simpa using g
   let k := ((Γ b).filter (fun p => p.2 == 4)).map Prod.fst
   let l := 31 - î b
@@ -1148,35 +1156,35 @@ lemma ĵ (b : ε) (K : List (ε)) (d : Ĳ b K = true)
     intro a p h; simp only [m] at h; split at h <;> simp_all
   have o : ∀ a ∈ U, ∀ c ∈ U, a.1 = c.1 → a = c := by
     intro a C c D E
-    obtain ⟨J, _, L⟩ := List.mem_filterMap.mp C; obtain ⟨M, _, z⟩ := List.mem_filterMap.mp D
+    obtain ⟨J, _, L⟩ := 𝒲.mp                  C; obtain ⟨M, _, z⟩ := 𝒲.mp                  D
     have q := n J a L; have r := n M c z; subst q; subst r; simp at E; subst E; rfl
   have u : U.Pairwise (fun a c => a.1 ≤ c.1) :=
     Ĵ m (fun a p h => by rw [n a p h]) _ (ī _)
   have v : (x, χ b.length x, k.filter (fun s => x &&& s == 0)) ∈ U :=
-    List.mem_filterMap.mpr ⟨x, (ĩ _).mem_iff.mpr (G x (by simp)), by simp [m, Nat.ble_eq, l]; omega⟩
+    𝒲.mpr                  ⟨x, (ĩ _).mem_iff.mpr (G x (by simp)), by simp [m, 𝒶         , l]; omega⟩
   have w : (y, χ b.length y, k.filter (fun s => y &&& s == 0)) ∈ U :=
-    List.mem_filterMap.mpr ⟨y, (ĩ _).mem_iff.mpr (G y (by simp)), by simp [m, Nat.ble_eq, l]; omega⟩
+    𝒲.mpr                  ⟨y, (ĩ _).mem_iff.mpr (G y (by simp)), by simp [m, 𝒶         , l]; omega⟩
   obtain ⟨t1, N, _, O, _⟩ := ı Prod.fst _ U o u d v
-  have z := List.all_eq_true.mp N _ (O _ w j)
+  have z := 𝒢.mp                N _ (O _ w j)
   have A : Nat.blt (31 - î b - χ b.length x) (χ b.length y) = false := by
-    by_contra h; rw [Bool.not_eq_false, Nat.blt_eq] at h; omega
+    by_contra h; rw [𝒽                , 𝒵         ] at h; omega
   have B : (k.filter (fun s => x &&& s == 0)).any (fun s => y &&& s == 0) = false := by
-    by_contra h; rw [Bool.not_eq_false] at h
-    obtain ⟨s, P, Q⟩ := List.any_eq_true.mp h
-    obtain ⟨R, S⟩ := List.mem_filter.mp P
-    obtain ⟨p, T, rfl⟩ := List.mem_map.mp R
-    obtain ⟨V, W⟩ := List.mem_filter.mp T
-    have := Nat.blt_eq.mp (List.all_eq_true.mp I p V)
+    by_contra h; rw [𝒽                ] at h
+    obtain ⟨s, P, Q⟩ := 𝓃.mp                h
+    obtain ⟨R, S⟩ := 𝒥.mp               P
+    obtain ⟨p, T, rfl⟩ := 𝒩.mp            R
+    obtain ⟨V, W⟩ := 𝒥.mp               T
+    have := 𝒵.mp          (𝒢.mp                I p V)
     simp [S, Q, beq_iff_eq.mp W] at this
-  simp only [A, B, Bool.false_eq_true, ↓reduceIte] at z
-  exact List.contains_iff_mem.mp z
+  simp only [A, B, 𝓉                 , ↓reduceIte] at z
+  exact 𝓧.mp                     z
 lemma Ķ (b : ε) (K : List (ε)) (e : ĳ b K = true)
     (f : ε) (g : ý 6 3 b f) (i : f.Pairwise (· ≤ ·))
     (j : î (Ξ f b) ≤ 33) : f ∈ K := by
   obtain ⟨Š, š, Ţ⟩ := g
   obtain ⟨x, y, z, rfl⟩ : ∃ x y z, f = [x, y, z] := by
     cases f with | nil => simp at Š | cons a t => cases t with | nil => simp at Š | cons c Ŭ => cases Ŭ with | nil => simp at Š | cons d Ź => cases Ź with | nil => exact ⟨a, c, d, rfl⟩ | cons _ _ => simp at Š
-  rw [ó] at j; simp only [List.length_cons, List.length_nil, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at j
+  rw [ó] at j; simp only [𝒸               , 𝓶              , 𝒿            , 𝓽           , 𝓌            , 𝓼           ] at j
   have k : x ≤ y := by simp at i; exact i.1.1
   have l : y ≤ z := by simp at i; exact i.2
   let m := ((Γ b).filter (fun p => p.2 == 4)).map Prod.fst
@@ -1190,59 +1198,59 @@ lemma Ķ (b : ε) (K : List (ε)) (e : ĳ b K = true)
     intro a p h; simp only [q] at h; split at h <;> simp_all
   have u : ∀ a ∈ U, ∀ c ∈ U, a.1 = c.1 → a = c := by
     intro a R c S T
-    obtain ⟨ţ, _, Ť⟩ := List.mem_filterMap.mp R; obtain ⟨ť, _, Ŧ⟩ := List.mem_filterMap.mp S
+    obtain ⟨ţ, _, Ť⟩ := 𝒲.mp                  R; obtain ⟨ť, _, Ŧ⟩ := 𝒲.mp                  S
     have v := r ţ a Ť; have w := r ť c Ŧ; subst v; subst w; simp at T; subst T; rfl
   have A : U.Pairwise (fun a c => a.1 ≤ c.1) :=
     Ĵ q (fun a p h => by rw [r a p h]) _ (ī _)
   have B : (x, χ b.length x, m.filter (fun s => x &&& s == 0)) ∈ U :=
-    List.mem_filterMap.mpr ⟨x, (ĩ _).mem_iff.mpr (š x (by simp)), by simp [q, Nat.ble_eq, o]; omega⟩
+    𝒲.mpr                  ⟨x, (ĩ _).mem_iff.mpr (š x (by simp)), by simp [q, 𝒶         , o]; omega⟩
   have C : (y, χ b.length y, m.filter (fun s => y &&& s == 0)) ∈ U :=
-    List.mem_filterMap.mpr ⟨y, (ĩ _).mem_iff.mpr (š y (by simp)), by simp [q, Nat.ble_eq, o]; omega⟩
+    𝒲.mpr                  ⟨y, (ĩ _).mem_iff.mpr (š y (by simp)), by simp [q, 𝒶         , o]; omega⟩
   have D : (z, χ b.length z, m.filter (fun s => z &&& s == 0)) ∈ U :=
-    List.mem_filterMap.mpr ⟨z, (ĩ _).mem_iff.mpr (š z (by simp)), by simp [q, Nat.ble_eq, o]; omega⟩
+    𝒲.mpr                  ⟨z, (ĩ _).mem_iff.mpr (š z (by simp)), by simp [q, 𝒶         , o]; omega⟩
   obtain ⟨ŧ, Ũ, ũ, Ū, ū⟩ := ı Prod.fst _ U u A e B
   have E := Ū _ C k
-  have F := Ū _ D (Nat.le_trans k l)
+  have F := Ū _ D (𝓗            k l)
   obtain ⟨Ŭ, ŭ, _, Ů, _⟩ := ı Prod.fst _ ŧ (fun a R c S => u a (ū a R) c (ū c S)) ũ Ũ E
   have G : ∀ a V : Nat, a ∈ ([x, y, z] : ε) → V ∈ ([x, y, z] : ε) →
       (a = x ∧ V = y ∨ a = x ∧ V = z ∨ a = y ∧ V = z) →
       ∀ s ∈ m, (a &&& s == 0) = true → (V &&& s == 0) = true → False := by
     intro a V _ _ W s X Y Z
-    obtain ⟨p, ů, rfl⟩ := List.mem_map.mp X
-    obtain ⟨Ű, ű⟩ := List.mem_filter.mp ů
-    have I := Nat.blt_eq.mp (List.all_eq_true.mp Ţ p Ű)
+    obtain ⟨p, ů, rfl⟩ := 𝒩.mp            X
+    obtain ⟨Ű, ű⟩ := 𝒥.mp               ů
+    have I := 𝒵.mp          (𝒢.mp                Ţ p Ű)
     have J : p.2 = 4 := beq_iff_eq.mp ű
     rcases W with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · simp [Y, Z, J] at I; omega
     · cases ų : (y &&& p.1 == 0) <;> simp [Y, Z, ų, J] at I
     · cases ŷ : (x &&& p.1 == 0) <;> simp [Y, Z, ŷ, J] at I
   have L : Nat.blt (30 - î b - χ b.length x) (χ b.length y) = false := by
-    by_contra h; rw [Bool.not_eq_false, Nat.blt_eq] at h; omega
+    by_contra h; rw [𝒽                , 𝒵         ] at h; omega
   have M : (m.filter (fun s => x &&& s == 0)).any (fun s => y &&& s == 0) = false := by
-    by_contra h; rw [Bool.not_eq_false] at h
-    obtain ⟨s, Ų, ų⟩ := List.any_eq_true.mp h
-    exact G x y (by simp) (by simp) (Or.inl ⟨rfl, rfl⟩) s (List.mem_filter.mp Ų).1 (List.mem_filter.mp Ų).2 ų
-  simp only [L, M, Bool.false_eq_true, ↓reduceIte] at ŭ
-  have N := List.all_eq_true.mp ŭ _ (Ů _ F l)
+    by_contra h; rw [𝒽                ] at h
+    obtain ⟨s, Ų, ų⟩ := 𝓃.mp                h
+    exact G x y (by simp) (by simp) (Or.inl ⟨rfl, rfl⟩) s (𝒥.mp               Ų).1 (𝒥.mp               Ų).2 ų
+  simp only [L, M, 𝓉                 , ↓reduceIte] at ŭ
+  have N := 𝒢.mp                ŭ _ (Ů _ F l)
   have O : Nat.blt (30 - î b - χ b.length x - χ b.length y) (χ b.length z) = false := by
-    by_contra h; rw [Bool.not_eq_false, Nat.blt_eq] at h; omega
+    by_contra h; rw [𝒽                , 𝒵         ] at h; omega
   have P : ((n.filter (fun s => x &&& s == 0)).filter (fun s => y &&& s == 0)).any (fun s => z &&& s == 0) = false := by
-    by_contra h; rw [Bool.not_eq_false] at h
-    obtain ⟨s, Ų, Ŵ⟩ := List.any_eq_true.mp h
-    obtain ⟨ŵ, ų⟩ := List.mem_filter.mp Ų
-    obtain ⟨Ŷ, ŷ⟩ := List.mem_filter.mp ŵ
-    obtain ⟨p, ů, rfl⟩ := List.mem_map.mp Ŷ
-    obtain ⟨Ű, Ÿ⟩ := List.mem_filter.mp ů
-    have := Nat.blt_eq.mp (List.all_eq_true.mp Ţ p Ű)
+    by_contra h; rw [𝒽                ] at h
+    obtain ⟨s, Ų, Ŵ⟩ := 𝓃.mp                h
+    obtain ⟨ŵ, ų⟩ := 𝒥.mp               Ų
+    obtain ⟨Ŷ, ŷ⟩ := 𝒥.mp               ŵ
+    obtain ⟨p, ů, rfl⟩ := 𝒩.mp            Ŷ
+    obtain ⟨Ű, Ÿ⟩ := 𝒥.mp               ů
+    have := 𝒵.mp          (𝒢.mp                Ţ p Ű)
     simp [ŷ, ų, Ŵ, beq_iff_eq.mp Ÿ] at this
   have Q : (m.filter (fun s => x &&& s == 0) ++ m.filter (fun s => y &&& s == 0)).any (fun s => z &&& s == 0) = false := by
-    by_contra h; rw [Bool.not_eq_false] at h
-    obtain ⟨s, Ų, Ŵ⟩ := List.any_eq_true.mp h
-    rcases List.mem_append.mp Ų with Ť | Ŧ
-    · exact G x z (by simp) (by simp) (Or.inr (Or.inl ⟨rfl, rfl⟩)) s (List.mem_filter.mp Ť).1 (List.mem_filter.mp Ť).2 Ŵ
-    · exact G y z (by simp) (by simp) (Or.inr (Or.inr ⟨rfl, rfl⟩)) s (List.mem_filter.mp Ŧ).1 (List.mem_filter.mp Ŧ).2 Ŵ
-  dsimp only [n] at P; simp only [O, P, Q, Bool.false_eq_true, ↓reduceIte] at N
-  exact List.contains_iff_mem.mp N
+    by_contra h; rw [𝒽                ] at h
+    obtain ⟨s, Ų, Ŵ⟩ := 𝓃.mp                h
+    rcases 𝒳.mp               Ų with Ť | Ŧ
+    · exact G x z (by simp) (by simp) (Or.inr (Or.inl ⟨rfl, rfl⟩)) s (𝒥.mp               Ť).1 (𝒥.mp               Ť).2 Ŵ
+    · exact G y z (by simp) (by simp) (Or.inr (Or.inr ⟨rfl, rfl⟩)) s (𝒥.mp               Ŧ).1 (𝒥.mp               Ŧ).2 Ŵ
+  dsimp only [n] at P; simp only [O, P, Q, 𝓉                 , ↓reduceIte] at N
+  exact 𝓧.mp                     N
 def ķ (g : ε) (a v b : Nat) : Bool :=
   let c := (Γ g).filter (fun p => p.2 == 5)
   let W := ď a v c
@@ -1250,14 +1258,14 @@ def ķ (g : ε) (a v b : Nat) : Bool :=
 lemma ĸ (g a : ε) (b v c : Nat)
     (d : ķ g b v c = true) (e : a.length = 6)
     (f : ∀ x ∈ a, (x, 5) ∈ Γ g) (h : Δ 7 (Γ g) a = true) : False := by
-  obtain ⟨n, o⟩ := Bool.and_eq_true_iff.mp d
+  obtain ⟨n, o⟩ := 𝒞.mp                    d
   let i := (Γ g).filter (fun p => p.2 == 5)
   let W := ď b v i
-  have j : ∀ w ∈ W, w.1 ∈ Γ g := fun w l => (List.mem_filter.mp (Đ b v i w l)).1
+  have j : ∀ w ∈ W, w.1 ∈ Γ g := fun w l => (𝒥.mp               (Đ b v i w l)).1
   have hup := Ė 7 g a W j h
   have k := Ę g (fun _ => false) 0 0 c W a (fun x m => by
-    have := Nat.ble_eq.mp (List.all_eq_true.mp n (x, 5) (List.mem_filter.mpr ⟨f x m, by simp⟩)); dsimp only [W, i] at *; omega)
-  have hlt := Nat.blt_eq.mp o; dsimp only [W, i] at *; rw [e] at k; omega
+    have := 𝒶.mp          (𝒢.mp                n (x, 5) (𝒥.mpr               ⟨f x m, by simp⟩)); dsimp only [W, i] at *; omega)
+  have hlt := 𝒵.mp          o; dsimp only [W, i] at *; rw [e] at k; omega
 def Ĺ : List (ε) := [ô 8 0x23579b12, ô 35 0x13578ab2479a6895784673562451342310]
 def ĺ : List (ε × Nat × Nat × Nat) := [([1, 30], 2, 0x84ffe7e6651bffcf8c0fff, 10), ([6, 2113], 4, 0x3077fcdf001c0cd143073c1ffc07f2f7e00c3c923f, 21)]
 def Ļ : List (ε) := ĺ.map Prod.fst
@@ -1313,27 +1321,27 @@ lemma œ {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
     ∃ (j : List V) (k v l : Nat),
       j.Nodup ∧ j.toFinset = B ∧ ķ (φ G j) k v l = true := by
   obtain ⟨r, U, k, d, W, X, Y, Z, _, hd3, Š, š, Ţ, ţ⟩ :=
-    þ G a B (Finset.card_pos.mp (by omega)) 3 f i
-  have q := (List.nodup_append.mp (List.nodup_cons.mp W).2).2.1
+    þ G a B (𝓳.mp               (by omega)) 3 f i
+  have q := (𝒴.mp                 (𝒱.mp               W).2).2.1
   have s : σ G k.toFinset 5 := by
     intro S K L
-    have u : r ∉ k.toFinset := by simp only [List.mem_toFinset]; have := (List.nodup_cons.mp W).1; simp [List.mem_append] at this; exact this.2
+    have u : r ∉ k.toFinset := by simp only [𝒜                ]; have := (𝒱.mp               W).1; simp [𝒳              ] at this; exact this.2
     have w : r ∉ S := fun h => u (K h)
     have y : Gᶜ.IsClique (insert r S : Finset V) := by
-      rw [Finset.coe_insert, SimpleGraph.isClique_insert_of_notMem w]
-      exact ⟨L, fun x M => ⟨fun e => w (e ▸ M), Z x (List.mem_toFinset.mp (K M))⟩⟩
-    have := f (insert r S) (Finset.insert_subset (X ▸ List.mem_toFinset.mpr (.head _))
-      (K.trans (fun x M => X ▸ List.mem_toFinset.mpr (.tail _ (List.mem_append_right _ (List.mem_toFinset.mp M)))))) y
+      rw [𝓀                , SimpleGraph.isClique_insert_of_notMem w]
+      exact ⟨L, fun x M => ⟨fun e => w (e ▸ M), Z x (𝒜.mp                 (K M))⟩⟩
+    have := f (insert r S) (𝒻                    (X ▸ 𝒜.mpr                 (.head _))
+      (K.trans (fun x M => X ▸ 𝒜.mpr                 (.tail _ (𝔮                     _ (𝒜.mp                 M)))))) y
     rw [card_insert_of_notMem w] at this; omega
   have hBlen : k.length = 15 - d := by
-    have z := congrArg Finset.card X
-    simp only [List.toFinset_card_of_nodup W, List.length_append, List.length_cons] at z; omega
-  have hB13 : k.length ≤ 13 := by rw [← List.toFinset_card_of_nodup q]; exact τ G a _ s
+    have z := congrArg 𝓘           X
+    simp only [𝒦                           W, 𝓈                 , 𝒸               ] at z; omega
+  have hB13 : k.length ≤ 13 := by rw [← 𝒦                           q]; exact τ G a _ s
   have A : î (Ξ (Á G k U) (φ G k)) ≤ 33 := by
     have C : ω (φ G (r :: U ++ k)) = (r :: U ++ k).map (fun x => (B.filter (G.Adj x)).card) := by
-      rw [Ë]; apply List.map_congr_left; intro x _; rw [Ì G W, X]
+      rw [Ë]; apply 𝒷                  ; intro x _; rw [Ì G W, X]
     have D := ï (φ G (r :: U ++ k))
-    rw [C, ← List.sum_toFinset _ W, X, ţ] at D; omega
+    rw [C, ← 𝓖                 _ W, X, ţ] at D; omega
   have E : ∀ (b : ε) (m : List (ε)) (n : List (ε × Nat × Nat × Nat)) (o : Nat),
       φ G k = b →
       m.all (fun g => ç g.reverse b == b) = true →
@@ -1343,41 +1351,41 @@ lemma œ {V : Type*} [δ V] (G : SimpleGraph V) [γ G.Adj]
       ∃ (j : List V) (p v l : Nat), j.Nodup ∧ j.toFinset = B ∧ ķ (φ G j) p v l = true := by
     intro b m n o F N O J P
     obtain ⟨j, Ť, rep, ť, Ŧ⟩ := į G a r b m
-      (fun g Q => beq_iff_eq.mp (List.all_eq_true.mp N g Q))
-      (n.map Prod.fst) (fun R T => ĥ R (List.all_eq_true.mp O R T))
+      (fun g Q => beq_iff_eq.mp (𝒢.mp                N g Q))
+      (n.map Prod.fst) (fun R T => ĥ R (𝒢.mp                O R T))
       o (Á G k U) J U k W Y Z F rfl
-    obtain ⟨t, ŧ, rfl⟩ := List.mem_map.mp ť
+    obtain ⟨t, ŧ, rfl⟩ := 𝒩.mp            ť
     exact ⟨j, t.2.1, t.2.2.1, t.2.2.2, Ť.nodup_iff.mpr W,
-      by rw [← X]; ext x; exact List.mem_toFinset.trans (Ť.mem_iff.trans List.mem_toFinset.symm),
-      by rw [Ŧ]; exact List.all_eq_true.mp P t ŧ⟩
+      by rw [← X]; ext x; exact 𝒜.trans                 (Ť.mem_iff.trans 𝒜.symm                ),
+      by rw [Ŧ]; exact 𝒢.mp                P t ŧ⟩
   rcases (show d = 2 ∨ d = 3 by omega) with rfl | rfl
-  · have F : φ G k = ÿ := of_decide_eq_true (List.all_eq_true.mp č _ (by simpa [c] using š))
-    have z := Bool.and_eq_true_iff.mp ň; have I := Bool.and_eq_true_iff.mp z.1
+  · have F : φ G k = ÿ := of_decide_eq_true (𝒢.mp                č _ (by simpa [c] using š))
+    have z := 𝒞.mp                    ň; have I := 𝒞.mp                    z.1
     exact E ÿ Ĺ ĺ 8 F I.1 I.2
       (ĵ ÿ _ z.2 _ (F ▸ Ţ) Š (F ▸ A)) Ŏ
-  · have J : φ G k ∈ Č := of_decide_eq_true (List.all_eq_true.mp Ď _ (by simpa [c] using š))
-    simp only [Č, List.mem_cons, List.not_mem_nil, or_false] at J
+  · have J : φ G k ∈ Č := of_decide_eq_true (𝒢.mp                Ď _ (by simpa [c] using š))
+    simp only [Č, 𝓁            , 𝔩               , or_false] at J
     rcases J with F | F | F | F | F | F | F | F | F | F | F | F
-    · have z := Bool.and_eq_true_iff.mp ŉ; have I := Bool.and_eq_true_iff.mp z.1
+    · have z := 𝒞.mp                    ŉ; have I := 𝒞.mp                    z.1
       exact E Ā ļ Ľ 4 F I.1 I.2
         (Ķ Ā _ z.2 _ (F ▸ Ţ) Š (F ▸ A)) ŏ
-    · have z := Bool.and_eq_true_iff.mp Ŋ; have I := Bool.and_eq_true_iff.mp z.1
+    · have z := 𝒞.mp                    Ŋ; have I := 𝒞.mp                    z.1
       exact E ā Ŀ ŀ 1 F I.1 I.2
         (Ķ ā _ z.2 _ (F ▸ Ţ) Š (F ▸ A)) Ő
-    · have z := Bool.and_eq_true_iff.mp ŋ; have I := Bool.and_eq_true_iff.mp z.1
+    · have z := 𝒞.mp                    ŋ; have I := 𝒞.mp                    z.1
       exact E Ă ł Ń 2 F I.1 I.2
         (Ķ Ă _ z.2 _ (F ▸ Ţ) Š (F ▸ A)) ő
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
-    · have z := Bool.and_eq_true_iff.mp Ō; have I := Bool.and_eq_true_iff.mp z.1
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · have z := 𝒞.mp                    Ō; have I := 𝒞.mp                    z.1
       exact E ą Ņ ņ 2 F I.1 I.2
         (Ķ ą _ z.2 _ (F ▸ Ţ) Š (F ▸ A)) Œ
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
-    · exact absurd (Ķ _ [] (List.all_eq_true.mp ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
+    · exact absurd (Ķ _ [] (𝒢.mp                ō _ (by simp)) _ (F ▸ Ţ) Š (F ▸ A)) (by simp)
 def Ŕ {V : Type*} (G : SimpleGraph V) (p q : V × V) : Prop :=
   G.Adj p.1 q.1 ∧ G.Adj p.1 q.2 ∧ G.Adj p.2 q.1 ∧ G.Adj p.2 q.2
 abbrev ŕ {V : Type*} [LinearOrder V] (G : SimpleGraph V) (v : V) :=
@@ -1388,7 +1396,7 @@ def ŗ {V : Type*} [LinearOrder V] (G : SimpleGraph V) (p : Ŗ G) : Prop := p.va
 abbrev Ř {V : Type*} [LinearOrder V] (G : SimpleGraph V) := Subtype (ŗ G)
 def ř {V : Type*} [LinearOrder V] (G : SimpleGraph V) (p : Ř G) : Prop := p.val.val.1.1 < p.val.val.2.1
 def Ś {α : Type*} (p : α → Prop) [DecidablePred p] (s : α → α)
-    (a : Function.Involutive s) (c : ∀ x, p (s x) ↔ ¬ p x) : α ≃ Bool × Subtype p where
+    (a : 𝔅                   s) (c : ∀ x, p (s x) ↔ ¬ p x) : α ≃ Bool × Subtype p where
   toFun x := if h : p x then (false, ⟨x, h⟩) else (true, ⟨s x, (c x).mpr h⟩)
   invFun x := if x.1 = true then s x.2.val else x.2.val
   left_inv x := by by_cases h : p x <;> simp [h, a x]
@@ -1397,12 +1405,12 @@ def Ś {α : Type*} (p : α → Prop) [DecidablePred p] (s : α → α)
     · simp [d]
     · simp [show ¬ p (s x) from fun h => (c x).mp h d, a x]
 lemma ś (G : SimpleGraph (Fin 23)) [γ G.Adj] :
-    4 ∣ ∑ v : Fin 23, Nat.card (ŕ G v) := by
+    4 ∣ ∑ v : Fin 23, 𝓫        (ŕ G v) := by
   classical
-  let (v : Fin 23) : Fintype (ŕ G v) := Fintype.ofFinite _
-  let : Fintype (Ŗ G) := Fintype.ofFinite _
-  let : Fintype (Ř G) := Fintype.ofFinite _
-  let : Fintype (Subtype (ř G)) := Fintype.ofFinite _
+  let (v : Fin 23) : Fintype (ŕ G v) := 𝓋                _
+  let : Fintype (Ŗ G) := 𝓋                _
+  let : Fintype (Ř G) := 𝓋                _
+  let : Fintype (Subtype (ř G)) := 𝓋                _
   let a : (Σ v, ŕ G v) ≃ Ŗ G :=
     ⟨fun x => ⟨((x.1, x.2.val.1), x.2.val.2), x.2.property⟩,
      fun x => ⟨x.val.1.1, ⟨(x.val.1.2, x.val.2), x.property⟩⟩,
@@ -1418,31 +1426,31 @@ lemma ś (G : SimpleGraph (Fin 23)) [γ G.Adj] :
     ⟨not_lt_of_gt, fun h => lt_of_le_of_ne (le_of_not_gt h) p.property.1.symm⟩)
   let e := Ś (ř G) c (by rintro ⟨⟨⟨⟨_, _⟩, _, _⟩, _⟩, _⟩; rfl) (fun p =>
     ⟨not_lt_of_gt, fun h => lt_of_le_of_ne (le_of_not_gt h) p.val.property.2.2.1.ne.symm⟩)
-  have h := Fintype.card_congr (a.trans (d.trans ((Equiv.refl Bool).prodCongr e)))
-  simp only [Fintype.card_sigma, Fintype.card_prod, Fintype.card_bool] at h
-  simp_rw [Nat.card_eq_fintype_card]; rw [h]
-  exact ⟨Fintype.card (Subtype (ř G)), by omega⟩
+  have h := 𝔊                  (a.trans (d.trans ((Equiv.refl Bool).prodCongr e)))
+  simp only [𝔈                 , 𝔉                , 𝔍                ] at h
+  simp_rw [𝓣                       ]; rw [h]
+  exact ⟨𝓢            (Subtype (ř G)), by omega⟩
 lemma Ŝ (G : SimpleGraph (Fin 23)) [γ G.Adj]
     (a : G.CliqueFree 3) (b : Gᶜ.CliqueFree 7) (c : ∀ x, G.degree x = 5 ∨ G.degree x = 6) :
     ∀ x, G.degree x = 6 := by
-  let U : Finset (Fin 23) := Finset.univ
+  let U : Finset (Fin 23) := 𝓏          
   let g (S : Finset (Fin 23)) := S.filter fun i => G.degree i = 5
   let L := g U
   have k (S : Finset (Fin 23)) : (∑ i ∈ S, G.degree i) + (g S).card = 6 * S.card := by
     have l (i : Fin 23) : G.degree i + (if G.degree i = 5 then 1 else 0) = 6 := by rcases c i with h | h <;> simp [h]
-    simpa [sum_add_distrib, g, Nat.mul_comm] using sum_congr (s₁ := S) (s₂ := S) rfl (fun i _ => l i)
+    simpa [sum_add_distrib, g, 𝔀           ] using sum_congr (s₁ := S) (s₂ := S) rfl (fun i _ => l i)
   let W (S T : Finset (Fin 23)) := ∑ i ∈ S, ∑ j ∈ T, (if G.Adj i j then 1 else 0 : ℕ)
   have m (S T) : W S T = W T S := by unfold W; rw [sum_comm]; simp only [G.adj_comm]
   have split (S T) : W S T + W Sᶜ T = W U T := sum_add_sum_compl S _
   have n (S) : W S U = ∑ i ∈ S, G.degree i := by unfold W U; simp [SimpleGraph.degree, G.neighborFinset_eq_filter]
   have o (v : Fin 23) (d : G.degree v = 5) : L.card < 2 * (g (G.neighborFinset v)).card := by
     let N := G.neighborFinset v; let B := Gᶜ.neighborFinset v
-    have p : B.card = 17 := by change Gᶜ.degree v = 17; rw [G.degree_compl, Fintype.card_fin, d]
+    have p : B.card = 17 := by change Gᶜ.degree v = 17; rw [G.degree_compl, 𝒾               , d]
     have lower : 80 ≤ W B B := by
-      have q : Fintype.card B = 17 := by simpa [Fintype.card_coe] using p
-      let e : Fin 17 ≃ B := (Fintype.equivFinOfCardEq q).symm
+      have q : 𝓢            B = 17 := by simpa [𝓔               ] using p
+      let e : Fin 17 ≃ B := (𝓜                        q).symm
       let f : Fin 17 ↪ Fin 23 := ⟨fun i => (e i).val, fun _ _ h => e.injective (Subtype.ext h)⟩
-      have r : Finset.univ.map f = B := by
+      have r : 𝓏.map           f = B := by
         apply eq_of_subset_of_card_le
         · intro w P; obtain ⟨i, _, rfl⟩ := mem_map.mp P; exact (e i).property
         · simp [p]
@@ -1497,9 +1505,9 @@ lemma ŝ (G : SimpleGraph (Fin 23)) [γ G.Adj]
     (g : G.CliqueFree 3) (k : Gᶜ.CliqueFree 7) (l : ∀ x, G.degree x = 6) :
     ∃ v w : Fin 23, w ∈ Gᶜ.neighborFinset v ∧ 3 ≤ (G.neighborFinset v ∩ G.neighborFinset w).card := by
   by_contra! all
-  have r (v : Fin 23) : Nat.card (ŕ G v) = 14 := by
+  have r (v : Fin 23) : 𝓫        (ŕ G v) = 14 := by
     let B := Gᶜ.neighborFinset v; let N := G.neighborFinset v
-    have s : ∀ w ∈ B, (N ∩ G.neighborFinset w).card ≤ 2 := fun w J => Nat.le_of_lt_succ (all v w J)
+    have s : ∀ w ∈ B, (N ∩ G.neighborFinset w).card ≤ 2 := fun w J => 𝓍                 (all v w J)
     have t : ∀ w ∈ B, 0 < (N ∩ G.neighborFinset w).card := by
       intro w J; rw [card_pos]; by_contra none
       have y := (Gᶜ.mem_neighborFinset ..).mp J
@@ -1519,7 +1527,7 @@ lemma ŝ (G : SimpleGraph (Fin 23)) [γ G.Adj]
             rw [sum_boole, C u m, card_erase_of_mem ((G.mem_neighborFinset ..).mpr ((G.mem_neighborFinset ..).mp m).symm), G.card_neighborFinset_eq_degree, l]; norm_num
         _ = 30 := by simp [N, l]
     have E : (B.filter (fun w => (N ∩ G.neighborFinset w).card = 2)).card = 14 := by
-      have F : B.card = 16 := by change Gᶜ.degree v = 16; rw [G.degree_compl, Fintype.card_fin, l]
+      have F : B.card = 16 := by change Gᶜ.degree v = 16; rw [G.degree_compl, 𝒾               , l]
       have val : ∑ w ∈ B, (N ∩ G.neighborFinset w).card = ∑ w ∈ B, (1 + if (N ∩ G.neighborFinset w).card = 2 then 1 else 0) :=
         sum_congr rfl fun w J => by have := t w J; have := s w J; split_ifs <;> omega
       rw [sum_add_distrib, sum_boole, sum_const, nsmul_eq_mul, mul_one, F, A] at val; change 30 = 16 + (B.filter (fun w => (N ∩ G.neighborFinset w).card = 2)).card at val; omega
@@ -1530,8 +1538,8 @@ lemma ŝ (G : SimpleGraph (Fin 23)) [γ G.Adj]
       refine ⟨J, (eq_of_subset_of_card_le (fun i o => by simp only [mem_insert, mem_singleton] at o; rcases o with rfl | rfl <;> simp [N, va, vb, wa, wb]) (by rw [card_pair ab.ne]; exact s w J)).symm⟩
     let f : ŕ G v → ↥S := fun p => ⟨p.val.1, by
       obtain ⟨h, C⟩ := I p.property.1 p.property.2.1 p.property.2.2
-      exact mem_filter.mpr ⟨h, (congrArg Finset.card C).trans (card_pair p.property.2.1.ne)⟩⟩
-    have K : Function.Injective f := by
+      exact mem_filter.mpr ⟨h, (congrArg 𝓘           C).trans (card_pair p.property.2.1.ne)⟩⟩
+    have K : 𝔇                  f := by
       rintro ⟨⟨w, a, b⟩, P, ab, x⟩ ⟨⟨w', c, d⟩, vw', cd, x'⟩ e
       obtain rfl : w = w' := congrArg Subtype.val e
       change a < b at ab; change c < d at cd; have C := (I P ab x).2
@@ -1542,7 +1550,7 @@ lemma ŝ (G : SimpleGraph (Fin 23)) [γ G.Adj]
       have L : a = c := by rcases hc' with hc' | hc' <;> rcases hd' with hd' | hd' <;> omega
       have M : b = d := by rcases hc' with hc' | hc' <;> rcases hd' with hd' | hd' <;> omega
       subst L; subst M; rfl
-    have O : Function.Surjective f := by
+    have O : 𝔄                   f := by
       rintro ⟨w, J⟩; obtain ⟨Z, y⟩ := mem_filter.mp J
       have P := ((Gᶜ.mem_neighborFinset ..).mp Z).1
       obtain ⟨a, b, ne, C⟩ := card_eq_two.mp y
@@ -1553,23 +1561,23 @@ lemma ŝ (G : SimpleGraph (Fin 23)) [γ G.Adj]
       rcases lt_or_gt_of_ne ne with ab | ba
       · exact Q a b ab (by simp [C]) (by simp [C])
       · exact Q b a ba (by simp [C]) (by simp [C])
-    calc Nat.card (ŕ G v) = Nat.card ↥S := Nat.card_congr (Equiv.ofBijective f ⟨K, O⟩)
-      _ = S.card := by rw [Nat.card_eq_fintype_card, Fintype.card_coe]
+    calc 𝓫        (ŕ G v) = 𝓫        ↥S := Nat.card_congr (Equiv.ofBijective f ⟨K, O⟩)
+      _ = S.card := by rw [𝓣                       , 𝓔               ]
       _ = 14 := E
   have R := ś G; simp_rw [r] at R; norm_num at R
 lemma Ş (G : SimpleGraph (Fin 23)) [γ G.Adj]
     (b : G.CliqueFree 3) (f : Gᶜ.CliqueFree 7) (g : ∀ x, G.degree x = 6) : False := by
   obtain ⟨r, w, Ů, many⟩ := ŝ G b f g
-  let U : Finset (Fin 23) := Finset.univ
+  let U : Finset (Fin 23) := 𝓏          
   let N := G.neighborFinset r; let B := Gᶜ.neighborFinset r
-  have l : B.card = 16 := by change Gᶜ.degree r = 16; rw [G.degree_compl, Fintype.card_fin, g]
+  have l : B.card = 16 := by change Gᶜ.degree r = 16; rw [G.degree_compl, 𝒾               , g]
   have m : (∑ x ∈ B, (B.filter (G.Adj x)).card) ≤ 66 := by
     let W (S T : Finset (Fin 23)) := ∑ i ∈ S, ∑ j ∈ T, (if G.Adj i j then 1 else 0 : ℕ)
     have n (S T) : W S T = W T S := by unfold W; rw [sum_comm]; simp only [G.adj_comm]
     have split (S T) : W S T + W Sᶜ T = W U T := sum_add_sum_compl S _
     have o (S) : W S U = 6 * S.card := by
       have : W S U = ∑ i ∈ S, G.degree i := by unfold W U; simp [SimpleGraph.degree, G.neighborFinset_eq_filter]
-      simpa [g, Nat.mul_comm] using this
+      simpa [g, 𝔀           ] using this
     have p : B ⊆ Nᶜ := fun i h => mem_compl.mpr fun Ť => ((Gᶜ.mem_neighborFinset ..).mp h).2 ((G.mem_neighborFinset ..).mp Ť)
     have q (S T V : Finset (Fin 23)) (h : S ⊆ T) : W S V ≤ W T V := sum_le_sum_of_subset_of_nonneg h (by intros; omega)
     have hsub : W B B ≤ W Nᶜ Nᶜ := (q B Nᶜ B p).trans ((n Nᶜ B) ▸ q B Nᶜ Nᶜ p)
@@ -1602,16 +1610,16 @@ lemma Ş (G : SimpleGraph (Fin 23)) [γ G.Adj]
     exact ⟨w, Ů, by dsimp only [C, D, N] at *; omega⟩
   obtain ⟨ů, Ű, v, ű, Ų, ų, Ŵ⟩ := œ G b B l m z F
   obtain ⟨ŵ, Ŷ, ŷ, _⟩ := Û G N ů
-  have M (x) (k : x ∈ ŵ) : G.Adj r x := (G.mem_neighborFinset ..).mp (show x ∈ N from ŷ ▸ List.mem_toFinset.mpr k)
-  have O (x) (k : x ∈ ů) : ¬ G.Adj r x := ((Gᶜ.mem_neighborFinset ..).mp (show x ∈ B from ų ▸ List.mem_toFinset.mpr k)).2
-  have P : ŵ.length = 6 := by rw [← List.toFinset_card_of_nodup Ŷ, ŷ]; exact g r
-  have Q : (ŵ ++ ů).Nodup := List.nodup_append.mpr ⟨Ŷ, Ų, fun x k y Ū e => O y Ū (e ▸ M x k)⟩
+  have M (x) (k : x ∈ ŵ) : G.Adj r x := (G.mem_neighborFinset ..).mp (show x ∈ N from ŷ ▸ 𝒜.mpr                 k)
+  have O (x) (k : x ∈ ů) : ¬ G.Adj r x := ((Gᶜ.mem_neighborFinset ..).mp (show x ∈ B from ų ▸ 𝒜.mpr                 k)).2
+  have P : ŵ.length = 6 := by rw [← 𝒦                           Ŷ, ŷ]; exact g r
+  have Q : (ŵ ++ ů).Nodup := 𝒴.mpr                 ⟨Ŷ, Ų, fun x k y Ū e => O y Ū (e ▸ M x k)⟩
   have X : Gᶜ.IsClique (ŵ.toFinset : Set (Fin 23)) := by
     rw [G.isClique_compl]; intro x k y Ū e
-    exact G.isIndepSet_neighborSet_of_triangleFree b r (M x (List.mem_toFinset.mp k)) (M y (List.mem_toFinset.mp Ū)) e
+    exact G.isIndepSet_neighborSet_of_triangleFree b r (M x (𝒜.mp                 k)) (M y (𝒜.mp                 Ū)) e
   have Y := Ô G U 7 t ŵ ů Q (subset_univ _) X
   have Z : ∀ a ∈ Á G ů ŵ, (a, 5) ∈ Γ (φ G ů) := by
-    intro a ū; obtain ⟨x, k, rfl⟩ := List.mem_map.mp ū
+    intro a ū; obtain ⟨x, k, rfl⟩ := 𝒩.mp            ū
     let S := ů.toFinset.filter (G.Adj x)
     have Š := Ñ G ů Ų S (filter_subset ..) (Ó G b _ x)
     have š : G.neighborFinset x = insert r (B.filter (G.Adj x)) := by
@@ -1638,7 +1646,7 @@ theorem sol : 7 ≤ Erdos151.H 23 := by
   apply le_csSup
   · refine ⟨23, fun k a => ?_⟩
     obtain ⟨s, c⟩ := a ⊥ (by simp)
-    rw [← c.card_eq]; simpa using Finset.card_le_univ s
+    rw [← c.card_eq]; simpa using 𝔚                   s
   · intro G b; by_contra h; push Not at h
     exact ş G ⟨b, fun s c => h s (by simpa using c)⟩
 end Final

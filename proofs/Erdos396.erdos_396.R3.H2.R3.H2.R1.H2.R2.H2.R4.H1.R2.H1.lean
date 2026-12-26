@@ -1,8 +1,4 @@
 import OMAReductions.R_Erdos396_erdos_396_R3_H2_R3_H2_R1_H2_R2_H2_R4_H1_R2
-import Mathlib
-
-namespace A9E396C
-
 theorem carry_dvd {m p j : ℕ} (hm : 0 < m) (hp : p.Prime) (hj : 1 ≤ j)
     (hc : p ^ j ≤ 2 * (m % p ^ j)) : p ∣ m.centralBinom := by
   have := Fact.mk hp
@@ -23,9 +19,7 @@ theorem carry_dvd {m p j : ℕ} (hm : 0 < m) (hp : p.Prime) (hj : 1 ≤ j)
     exact Finset.card_pos.mpr ⟨j, hmem⟩
   rw [Nat.centralBinom_eq_two_mul_choose]
   exact dvd_of_one_le_padicValNat hpos
-
-theorem h1 : ∀ m p : ℕ, 0 < m → p.Prime →
-    (p = 2 ∨ ∃ d ∈ Nat.digits p m, p ≤ 2 * d) → p ∣ m.centralBinom := by
+theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R3_H2_R1_H2_R2_H2_R4_H1_R2.H1 := by
   intro m p hm hp h
   rcases h with rfl | ⟨d, hd, hpd⟩
   · exact Nat.two_dvd_centralBinom_of_one_le hm
@@ -40,7 +34,3 @@ theorem h1 : ∀ m p : ℕ, 0 < m → p.Prime →
     rw [Nat.mod_pow_succ, pow_succ]
     have h3 : p ^ i * p ≤ p ^ i * (2 * (m / p ^ i % p)) := Nat.mul_le_mul_left _ hpd
     nlinarith [Nat.zero_le (m % p ^ i)]
-
-end A9E396C
-
-theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R3_H2_R1_H2_R2_H2_R4_H1_R2.H1 := A9E396C.h1

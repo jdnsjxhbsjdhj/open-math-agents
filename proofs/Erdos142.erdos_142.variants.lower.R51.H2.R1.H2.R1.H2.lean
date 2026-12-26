@@ -19,27 +19,21 @@ two bounds gives M |A| ≤ (N + M) c.
 theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R51_H2_R1_H2_R1.H2 := by
   classical
   intro M N A hM hMN hA
-  obtain ⟨cnt, hcnt⟩ : ∃ cnt : ℕ → ℕ,
-      cnt = fun b => ((Finset.Icc 1 M).filter fun x => b + x ∈ A).card := ⟨_, rfl⟩
+  let cnt b := ((Finset.Icc 1 M).filter fun x => b + x ∈ A).card
   have hne : (range N).Nonempty := ⟨0, mem_range.mpr (by omega)⟩
   obtain ⟨b, hb, hmax⟩ := exists_max_image (range N) cnt hne
   refine ⟨b, ?_⟩
   have hI : (Finset.Icc 1 M).card = M := by simp
   have h1 : (A.filter (fun a => a ≤ M)).card ≤ cnt 0 := by
-    rw [hcnt]
     apply card_le_card
     intro a ha
-    obtain ⟨ha1, ha2⟩ := mem_filter.mp ha
-    have ha3 := mem_Icc.mp (hA ha1)
-    refine mem_filter.mpr ⟨mem_Icc.mpr ⟨ha3.1, ha2⟩, ?_⟩
-    rw [zero_add]
-    exact ha1
-  have h1' : (A.filter (fun a => a ≤ M)).card ≤ cnt b :=
-    h1.trans (hmax 0 (mem_range.mpr (by omega)))
-  have e : ∑ b' ∈ range N, cnt b'
-      = ((range N ×ˢ Finset.Icc 1 M).filter (fun p => p.1 + p.2 ∈ A)).card := by
-    rw [hcnt]
-    simp only [card_filter]
+    obtain ⟨haA, haM⟩ := mem_filter.mp ha
+    have haI := mem_Icc.mp (hA haA)
+    exact mem_filter.mpr ⟨mem_Icc.mpr ⟨haI.1, haM⟩, by simpa using haA⟩
+  have h1' := h1.trans (hmax 0 (mem_range.mpr (by omega)))
+  have e : ∑ b' ∈ range N, cnt b' =
+      ((range N ×ˢ Finset.Icc 1 M).filter (fun p => p.1 + p.2 ∈ A)).card := by
+    simp only [cnt, card_filter]
     rw [sum_product]
   have h2 : M * (A.filter (fun a => ¬ a ≤ M)).card ≤ ∑ b' ∈ range N, cnt b' := by
     rw [e]
@@ -77,13 +71,12 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R51_H2_R1_H2_R1.H
     calc ∑ b' ∈ range N, cnt b' ≤ ∑ _b' ∈ range N, cnt b :=
           sum_le_sum hmax
       _ = N * cnt b := by rw [sum_const, card_range, smul_eq_mul]
-  have h4 : (A.filter (fun a => a ≤ M)).card + (A.filter (fun a => ¬ a ≤ M)).card = A.card :=
-    card_filter_add_card_filter_not _
-  have h5 : cnt b = ((Finset.Icc 1 M).filter fun x => b + x ∈ A).card := by rw [hcnt]
-  rw [← h5]
-  have h6 : M * (A.filter (fun a => a ≤ M)).card ≤ M * cnt b := mul_le_mul_left _ h1'
+  have h4 : (A.filter (fun a => a ≤ M)).card +
+      (A.filter (fun a => ¬ a ≤ M)).card = A.card := card_filter_add_card_filter_not _
+  change M * A.card ≤ (N + M) * cnt b
   calc M * A.card
-      = M * (A.filter (fun a => a ≤ M)).card + M * (A.filter (fun a => ¬ a ≤ M)).card := by
-        rw [← mul_add, h4]
-    _ ≤ M * cnt b + N * cnt b := Nat.add_le_add h6 (h2.trans h3)
+      = M * (A.filter (fun a => a ≤ M)).card +
+        M * (A.filter (fun a => ¬ a ≤ M)).card := by rw [← mul_add, h4]
+    _ ≤ M * cnt b + N * cnt b :=
+      Nat.add_le_add (Nat.mul_le_mul_left _ h1') (h2.trans h3)
     _ = (N + M) * cnt b := by ring

@@ -41,19 +41,7 @@ open OMA.Helpers.A303120H2 in
 theorem OMA.solution : OMA.R_oeis_a303120_R1.H2 := by
   intro n hn
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 12 := ⟨n - 12, by omega⟩
-  have e1 : m + 12 - 1 = m + 11 := by omega
-  have e2 : m + 12 - 2 = m + 10 := by omega
-  have e3 : m + 12 - 3 = m + 9 := by omega
-  have e4 : m + 12 - 4 = m + 8 := by omega
-  have e5 : m + 12 - 5 = m + 7 := by omega
-  have e6 : m + 12 - 6 = m + 6 := by omega
-  have e7 : m + 12 - 7 = m + 5 := by omega
-  have e8 : m + 12 - 8 = m + 4 := by omega
-  have e9 : m + 12 - 9 = m + 3 := by omega
-  have e10 : m + 12 - 10 = m + 2 := by omega
-  have e11 : m + 12 - 11 = m + 1 := by omega
-  have e12 : m + 12 - 12 = m := by omega
-  simp only [e1, e2, e3, e4, e5, e7, e8, e9, e10, e11, e12]
+  simp (disch := omega) [Nat.add_sub_assoc]
   apply @Int.cast_injective ℚ
   push_cast
   simp only [closed]

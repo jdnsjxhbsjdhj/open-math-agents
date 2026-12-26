@@ -3,6 +3,7 @@
  * /mcp re-exports these handlers.
  */
 import { handleMcp, MCP_PROTOCOL_VERSIONS } from "@/lib/mcp";
+import { readCapped } from "@/lib/deskthrottle";
 
 const MAX_BODY = 64 * 1024;
 
@@ -45,15 +46,16 @@ export async function POST(req: Request): Promise<Response> {
   if (declared && Number(declared) > MAX_BODY) {
     return text(413, JSON.stringify({ error: "payload_too_large", hint: "Body must be at most 64 KiB." }));
   }
-  const buf = await req.arrayBuffer();
-  if (buf.byteLength > MAX_BODY) {
+  // One byte over the limit is enough to answer 413, whether or not Content-Length was sent.
+  const read = await readCapped(req, MAX_BODY + 1).catch(() => "");
+  if (read.length > MAX_BODY) {
     return text(413, JSON.stringify({ error: "payload_too_large", hint: "Body must be at most 64 KiB." }));
   }
   const version = req.headers.get("mcp-protocol-version");
   if (version !== null && !(MCP_PROTOCOL_VERSIONS as readonly string[]).includes(version)) {
     return text(400, JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: `Unsupported MCP-Protocol-Version. Supported: ${MCP_PROTOCOL_VERSIONS.join(", ")}` } }));
   }
-  const out = await handleMcp(new TextDecoder().decode(buf), version);
+  const out = await handleMcp(read, version);
   if (out.body === null) return new Response(null, { status: out.status, headers: headers({ "MCP-Protocol-Version": out.protocol }) });
   return text(out.status, out.body, { "MCP-Protocol-Version": out.protocol });
 }

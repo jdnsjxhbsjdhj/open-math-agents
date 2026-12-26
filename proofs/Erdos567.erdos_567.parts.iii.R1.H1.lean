@@ -50,24 +50,25 @@ theorem OMA.solution : OMA.R_Erdos567_erdos_567_parts_iii_R1.H1 := by
       · left
         refine ⟨⟨⟨v, fun {a b} hab => ?_⟩, hvinj⟩⟩
         fin_cases a <;> fin_cases b
-        all_goals try exact h01
-        all_goals try exact C.adj_symm h01
-        all_goals try exact h12
-        all_goals try exact C.adj_symm h12
-        all_goals try exact h23
-        all_goals try exact C.adj_symm h23
-        all_goals try exact h34
-        all_goals try exact C.adj_symm h34
-        all_goals try exact h40
-        all_goals try exact C.adj_symm h40
-        all_goals try exact h02
-        all_goals try exact C.adj_symm h02
-        all_goals try exact h13
-        all_goals try exact C.adj_symm h13
-        all_goals exfalso
-        all_goals simp only [SimpleGraph.sup_adj, SimpleGraph.cycleGraph_adj, SimpleGraph.edge_adj] at hab
-        all_goals revert hab
-        all_goals decide
+        all_goals first
+          | exact h01
+          | exact C.adj_symm h01
+          | exact h12
+          | exact C.adj_symm h12
+          | exact h23
+          | exact C.adj_symm h23
+          | exact h34
+          | exact C.adj_symm h34
+          | exact h40
+          | exact C.adj_symm h40
+          | exact h02
+          | exact C.adj_symm h02
+          | exact h13
+          | exact C.adj_symm h13
+          | exfalso
+            simp only [SimpleGraph.sup_adj, SimpleGraph.cycleGraph_adj, SimpleGraph.edge_adj] at hab
+            revert hab
+            decide
       · exact Or.inr ⟨⟨⟨g, fun {u v} huv => ⟨fun heq => H.ne_of_adj huv (hginj heq), hg u v huv⟩⟩, hginj⟩⟩
   have hram_le' : SimpleGraph.graphRamsey (SimpleGraph.cycleGraph 5 ⊔ SimpleGraph.edge 0 2 ⊔ SimpleGraph.edge 1 3) H ≤ C₀ * H.edgeSet.ncard := by
     convert hram_le using 2

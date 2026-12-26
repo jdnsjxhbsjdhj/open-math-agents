@@ -12,25 +12,25 @@ theorem OMA.solution : OMA.R_WeierstrassCurve_Affine_NumberField_weakBSD_R2_H2_R
   intro L m hL hm
   obtain ⟨g, hg, hg₁, heq⟩ := (meromorphicOrderAt_eq_int_iff hL).mp hm
   let p (z : ℂ) := (z - 1) ^ m
-  have hfactor : L =ᶠ[𝓝[≠] (1 : ℂ)] (fun z => p z * g z) := by
+  have hf : L =ᶠ[𝓝[≠] (1 : ℂ)] fun z => p z * g z := by
     simpa [Filter.EventuallyEq, p, smul_eq_mul] using heq
-  have hderivEq := logDeriv_congr_nhdsNE hfactor
-  have hnonzero : ∀ᶠ z : ℂ in 𝓝 (1 : ℂ), g z ≠ 0 := hg.continuousAt.eventually_ne hg₁
-  have hlog : ContinuousAt (logDeriv g) (1 : ℂ) :=
-    hg.deriv.continuousAt.div hg.continuousAt hg₁
+  have hderiv := logDeriv_congr_nhdsNE hf
+  have hnonzero : ∀ᶠ z : ℂ in 𝓝 (1 : ℂ), g z ≠ 0 :=
+    hg.continuousAt.eventually_ne hg₁
+  have hlog := hg.deriv.continuousAt.div hg.continuousAt hg₁
   have hrem : ContinuousAt (fun z : ℂ => |((z - 1) * logDeriv g z).re|) 1 :=
-    (Complex.continuous_re.continuousAt.comp ((continuousAt_id.sub continuousAt_const).mul hlog)).abs
+    (Complex.continuous_re.continuousAt.comp
+      ((continuousAt_id.sub continuousAt_const).mul hlog)).abs
   have hsmall : ∀ᶠ z : ℂ in 𝓝 (1 : ℂ), |((z - 1) * logDeriv g z).re| < 1 / 2 :=
     hrem.eventually_lt continuousAt_const (by norm_num)
-  have hpunctured : ∀ᶠ z : ℂ in 𝓝[≠] (1 : ℂ), z ≠ 1 := by
-    filter_upwards [self_mem_nhdsWithin] with z hz
-    simpa only [Set.mem_compl_iff, Set.mem_singleton_iff] using hz
   have hnear : ∀ᶠ z : ℂ in 𝓝[≠] (1 : ℂ),
       L z ≠ 0 ∧ |((z - 1) * logDeriv L z).re - (m : ℝ)| ≤ 1 / 2 := by
-    filter_upwards [hpunctured, hfactor, hderivEq, hnonzero.filter_mono nhdsWithin_le_nhds,
+    filter_upwards [self_mem_nhdsWithin, hf, hderiv,
+      hnonzero.filter_mono nhdsWithin_le_nhds,
       hg.eventually_analyticAt.filter_mono nhdsWithin_le_nhds,
       hsmall.filter_mono nhdsWithin_le_nhds] with z hz hfact hderiv hgz hgan herr
-    have hsub : z - 1 ≠ 0 := sub_ne_zero.mpr hz
+    have hz' : z ≠ 1 := by simpa only [Set.mem_compl_iff, Set.mem_singleton_iff] using hz
+    have hsub : z - 1 ≠ 0 := sub_ne_zero.mpr hz'
     have hpow : p z ≠ 0 := zpow_ne_zero _ hsub
     have hd : DifferentiableAt ℂ (fun w : ℂ => w - 1) z := by fun_prop
     have hp : logDeriv p z = (m : ℂ) / (z - 1) := by
@@ -46,8 +46,7 @@ theorem OMA.solution : OMA.R_WeierstrassCurve_Affine_NumberField_weakBSD_R2_H2_R
     exact herr.le
   have hreal : Tendsto (fun x : ℝ => (x : ℂ)) (𝓝[>] (1 : ℝ)) (𝓝[≠] (1 : ℂ)) := by
     refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
-    · have h := Complex.continuous_ofReal.continuousAt (x := (1 : ℝ))
-      simpa using h.tendsto.mono_left nhdsWithin_le_nhds
+    · exact (Complex.continuous_ofReal.continuousAt (x := (1 : ℝ))).tendsto.mono_left nhdsWithin_le_nhds
     · filter_upwards [self_mem_nhdsWithin] with x hx
       change (x : ℂ) ≠ 1
       exact_mod_cast ne_of_gt hx

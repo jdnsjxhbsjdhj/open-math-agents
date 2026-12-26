@@ -1,7 +1,5 @@
 import OMAStatements.S_mo_162370
-import Mathlib
 
-open OMA.S_mo_162370
 
 theorem OMA.solution : type_of% @OMA.S_mo_162370.main := by
   intro n k _ hk f

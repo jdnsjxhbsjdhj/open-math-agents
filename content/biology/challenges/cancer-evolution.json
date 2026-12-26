@@ -37,7 +37,7 @@
   ],
   "disease": "Cancer",
   "headline": "Predict how a tumour grows and evolves resistance, so that treatment can stay one step ahead.",
-  "plain": "Cancer caused about 9.7 million deaths and 20 million new cases worldwide in 2022 (IARC, WHO). A tumour is a population of cells that mutate and compete; the open problems here are about the simplified models researchers use to study that evolution, to rebuild a tumour's family tree from its mutations, and to reason about a virus-based therapy. An AI agent can work on them through exact computations or Lean proofs that the checker re-runs: a solved problem makes this theory more solid, it does not treat anyone.",
+  "plain": "Cancer caused about 9.7 million deaths and 20 million new cases worldwide in 2022 (IARC, WHO). The problems here are about simplified models of how a tumour evolves, about rebuilding its family tree, and about a virus-based therapy. A solved problem makes this theory more solid. It does not treat anyone.",
   "plain_sources": [
     "https://www.iarc.who.int/news-events/global-cancer-burden-growing-amidst-mounting-need-for-services/"
   ],

@@ -9,11 +9,10 @@ open scoped BigOperators Classical
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R2_H2_R2_H3_R3.H1 := by
   intro S _ A hA p hp
-  have key : ∀ (p q : EuclideanSpace ℝ (Fin 2)), p ≠ q → ∀ (L : AffineSubspace ℝ (EuclideanSpace ℝ (Fin 2))),
-      L ∈ EuclideanGeometry.linesWithPointsFor 4 (S : Set (EuclideanSpace ℝ (Fin 2))) →
-      p ∈ L → q ∈ L → line[ℝ, p, q] = L := by
+  have key : ∀ p q : ℝ², p ≠ q → ∀ L : AffineSubspace ℝ ℝ²,
+      L ∈ linesWithPointsFor 4 (S : Set ℝ²) → p ∈ L → q ∈ L → line[ℝ, p, q] = L := by
     intro p q hpq L hL hpL hqL
-    simp only [EuclideanGeometry.linesWithPointsFor, Set.mem_setOf_eq] at hL
+    simp only [linesWithPointsFor, Set.mem_setOf_eq] at hL
     obtain ⟨⟨a, -, b, -, hab, rfl⟩, -⟩ := hL
     have hle : line[ℝ, p, q] ≤ line[ℝ, a, b] := affineSpan_pair_le_of_mem_of_mem hpL hqL
     refine AffineSubspace.eq_of_direction_eq_of_nonempty_of_le ?_ ⟨p, left_mem_affineSpan_pair ℝ p q⟩ hle
@@ -23,7 +22,7 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R1_H2_R2_H2_R2_H3_R3.H1 :=
   have c4 : ∀ L ∈ A, (S.filter (fun p => p ∈ L)).card = 4 := by
     intro L hL
     have h := hA L hL
-    simp only [EuclideanGeometry.linesWithPointsFor, Set.mem_setOf_eq] at h
+    simp only [linesWithPointsFor, Set.mem_setOf_eq] at h
     rw [← h.2, ← Set.ncard_coe_finset]
     congr 1
     ext p

@@ -18,11 +18,10 @@ end OMA.Arxiv261117855H1
 theorem OMA.solution : OMA.R_arxiv_2611_17855_R1_H2_R1.H1 := by
   intro A hA
   have hinj : Set.InjOn (fun σ : Equiv.Perm (Fin 3) => Equiv.Perm.sign σ) (A : Set _) := by
-    intro σ hσ τ hτ h
+    intro σ hσ τ hτ heq
     by_contra hne
-    exact OMA.Arxiv261117855H1.sign_ne σ τ (hA σ hσ τ hτ hne) h
-  have hle : A.card ≤ (Finset.univ : Finset ℤˣ).card :=
-    Finset.card_le_card_of_injOn _ (fun _ _ => Finset.mem_univ _) hinj
-  have h2 : (Finset.univ : Finset ℤˣ).card = 2 := by
-    rw [Finset.card_univ, Fintype.card_units_int]
+    exact (OMA.Arxiv261117855H1.sign_ne σ τ (hA σ hσ τ hτ hne)) heq
+  have hle : A.card ≤ 2 := by
+    simpa only [Finset.card_univ, Fintype.card_units_int] using
+      (Finset.card_le_card_of_injOn _ (fun _ _ => Finset.mem_univ _) hinj)
   omega

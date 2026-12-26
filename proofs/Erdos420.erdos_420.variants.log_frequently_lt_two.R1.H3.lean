@@ -16,15 +16,13 @@ theorem OMA.solution : OMA.R_Erdos420_erdos_420_variants_log_frequently_lt_two_R
   intro c hc
   have h0 : Tendsto (fun m : ℕ => log (m : ℝ)) atTop atTop :=
     tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
-  have h2 : Tendsto (fun m : ℕ => log (log (m : ℝ))) atTop atTop :=
-    tendsto_log_atTop.comp h0
-  have h1 : Tendsto (fun m : ℕ => log (log (log (m : ℝ)))) atTop atTop :=
-    tendsto_log_atTop.comp h2
+  have h2 := tendsto_log_atTop.comp h0
+  have h1 := tendsto_log_atTop.comp h2
   filter_upwards [h1.eventually_ge_atTop (max (exp 1) (216 * c)),
     h2.eventually_gt_atTop 0, h0.eventually_gt_atTop 0] with m hu hL2 hL1
-  set L1 := log (m : ℝ) with hL1def
-  set L2 := log L1 with hL2def
-  set u := log L2 with hudef
+  set L1 := log (m : ℝ)
+  set L2 := log L1
+  set u := log L2
   have hue : exp 1 ≤ u := le_trans (le_max_left _ _) hu
   have huc : 216 * c ≤ u := le_trans (le_max_right _ _) hu
   have hupos : 0 < u := lt_of_lt_of_le (exp_pos 1) hue

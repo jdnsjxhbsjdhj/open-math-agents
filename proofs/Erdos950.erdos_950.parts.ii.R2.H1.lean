@@ -17,11 +17,9 @@ theorem OMA.solution : OMA.R_Erdos950_erdos_950_parts_ii_R2.H1 := by
     intro N
     obtain ⟨n, hn, hM⟩ := h M N
     refine ⟨n, hn, ?_⟩
-    have hQ : ((M : ℚ) : ℝ) ≤ ((_ : ℚ) : ℝ) := Rat.cast_le.mpr hM
     have hR : (M : ℝ) ≤ Erdos950.f n := by
       unfold Erdos950.f
-      push_cast at hQ
-      exact hQ
+      exact_mod_cast hM
     exact EReal.coe_le_coe_iff.mpr hR
   by_contra hne
   have hlt : atTop.limsup (fun n : ℕ ↦ (Erdos950.f n : EReal)) < ⊤ := lt_top_iff_ne_top.mpr hne

@@ -1,6 +1,10 @@
 import FormalConjectures.ErdosProblems.«675»
 
-/-! Preserve small prime squares with a factorial-squared period and bound large-square exceptions in ℕ. -/
+/-!
+Preserve small prime squares with a factorial-squared period and bound large-square exceptions in ℕ.
+The original proof is by Genbox, https://github.com/GuillaumeBAUD-coder/open-math-agents/pull/40.
+This revision preserves its factorial period, exceptional-set count, and telescoping bound.
+-/
 
 open Finset in
 theorem OMA.solution : type_of% @Erdos675.erdos_675.variants.squarefree := by
@@ -32,19 +36,17 @@ theorem OMA.solution : type_of% @Erdos675.erdos_675.variants.squarefree := by
             have hc := hp.coprime_factorial_of_lt (mem_Ioc.1 hpI).1
             have hc := hc.mul_left hc
             simpa using card_le_card_of_injOn (t := range (K / d + 1)) (· / d)
-              (fun k hk => mem_range.2 <| Nat.lt_succ_of_le <|
-                Nat.div_le_div_right (mem_Icc.1 (mem_filter.1 hk).1).2)
+              (by intro k hk; grind [Nat.div_le_div_right])
               (fun k hk l hl h => by
                 have hm := (Nat.ModEq.add_left_cancel' a
                   ((mem_filter.1 hk).2.2.modEq_zero_nat.trans
                     (mem_filter.1 hl).2.2.zero_modEq_nat)).cancel_left_of_coprime (hc.mul_right hc)
-                rw [← Nat.mod_add_div k d, ← Nat.mod_add_div l d]
-                exact congrArg₂ (· + d * ·) hm h)
+                exact Nat.ext_div_modEq h hm)
           · simp [hp]
     simp at hle
-    have hS := Nat.le_of_add_right_le (hsum m hPm)
-    rw [Nat.mul_div_cancel_left m (by omega)] at hS
-    have := hle.trans (Nat.mul_le_mul_left n hS)
+    have := Nat.mul_le_mul_left n (hsum m hPm)
+    rw [Nat.mul_div_cancel_left m (by omega)] at this
+    have := Nat.zero_le (n * (K / m))
     dsimp [P, K] at *; nlinarith
   obtain ⟨k, hk, hnot⟩ := exists_mem_notMem_of_card_lt_card (t := Icc 1 K) (by simpa using hB)
   simp [B] at hnot hk

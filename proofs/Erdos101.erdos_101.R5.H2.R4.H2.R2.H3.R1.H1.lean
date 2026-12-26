@@ -64,23 +64,14 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R5_H2_R4_H2_R2_H3_R1.H1 := by
     refine Finset.card_le_card_of_injOn
       (fun t => ((t.1 0, t.2 0), (t.1 1, t.2 1))) ?_ ?_
     · intro t ht
-      obtain ⟨e, he, h0, h3⟩ := hQ t ht 0 0
-      obtain ⟨e', he', h0', h3'⟩ := hQ t ht 1 1
-      refine Finset.mem_product.2 ⟨Finset.mem_image.2 ⟨e, he, ?_⟩, Finset.mem_image.2 ⟨e', he', ?_⟩⟩
-      · rw [h0, h3]
-      · rw [h0', h3']
-    · intro t _ t' _ htt
-      simp only [Prod.mk.injEq] at htt
-      obtain ⟨⟨h1, h2⟩, h3, h4⟩ := htt
-      have e1 : t.1 = t'.1 := by
-        funext k; fin_cases k
-        · exact h1
-        · exact h3
-      have e2 : t.2 = t'.2 := by
-        funext k; fin_cases k
-        · exact h2
-        · exact h4
-      exact Prod.ext e1 e2
+      have h (i : Fin 2) : (t.1 i, t.2 i) ∈ M := by
+        obtain ⟨e, he, a, b⟩ := hQ t ht i i
+        exact Finset.mem_image.2 ⟨e, he, Prod.ext a b⟩
+      exact Finset.mem_product.2 ⟨h 0, h 1⟩
+    · intro t _ u _ h
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨⟨a, b⟩, c, d⟩ := h
+      apply Prod.ext <;> funext k <;> fin_cases k <;> assumption
   rw [Finset.card_product] at hQM
   have hMn : M.card ≤ n * n := by
     have hsub : M ⊆ S 0 ×ˢ S 3 := by
@@ -90,30 +81,25 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R5_H2_R4_H2_R2_H3_R1.H1 := by
     refine (Finset.card_le_card hsub).trans ?_
     rw [Finset.card_product]
     exact Nat.mul_le_mul (hS 0) (hS 3)
-  have hME : M.card ≤ E.card := Finset.card_image_le
-  have hnR : (0 : ℝ) < n := by exact_mod_cast hn
   have hEbig : η * (n : ℝ) ^ 2 ≤ E.card := by
-    have q1 : (Q.card : ℝ) ≤ (M.card : ℝ) * M.card := by exact_mod_cast hQM
-    have q2 : (M.card : ℝ) ≤ (n : ℝ) * n := by exact_mod_cast hMn
-    have q3 : (M.card : ℝ) ≤ E.card := by exact_mod_cast hME
-    have q4 : 0 ≤ (M.card : ℝ) := Nat.cast_nonneg _
-    have q5 : η * (n : ℝ) ^ 2 * (n : ℝ) ^ 2 ≤ M.card * (n : ℝ) ^ 2 := by nlinarith
-    have q6 : η * (n : ℝ) ^ 2 ≤ M.card := le_of_mul_le_mul_right q5 (by positivity)
-    linarith
+    apply le_of_mul_le_mul_right _ (show 0 < (n : ℝ) ^ 2 by positivity)
+    rw [mul_assoc, ← pow_add]
+    refine hQc.trans ?_
+    rw [sq]
+    exact_mod_cast hQM.trans (Nat.mul_le_mul (show M.card ≤ E.card from Finset.card_image_le) hMn)
   have hKle : (∑ i, (E.image (fun g => g i)).card : ℕ) ≤ 4 * n := by
-    calc (∑ i, (E.image (fun g => g i)).card : ℕ) ≤ ∑ _i : Fin 4, n := by
-          apply Finset.sum_le_sum
-          intro i _
-          refine (Finset.card_le_card ?_).trans (hS i)
-          intro x hx
-          obtain ⟨e, he, rfl⟩ := Finset.mem_image.1 hx
-          exact hE e he i
+    calc
+      _ ≤ ∑ _i : Fin 4, n := by
+        apply Finset.sum_le_sum
+        intro i _
+        refine (Finset.card_le_card ?_).trans (hS i)
+        intro x hx
+        obtain ⟨e, he, rfl⟩ := Finset.mem_image.1 hx
+        exact hE e he i
       _ = 4 * n := by simp
-  have hK : ((∑ i, (E.image (fun g => g i)).card : ℕ) : ℝ) ≤ 4 * n := by exact_mod_cast hKle
-  have hlt : η / 8 * (n : ℝ) * ((∑ i, (E.image (fun g => g i)).card : ℕ) : ℝ) < E.card := by
-    have : η / 8 * (n : ℝ) * ((∑ i, (E.image (fun g => g i)).card : ℕ) : ℝ) ≤
-        η / 8 * (n : ℝ) * (4 * n) := by gcongr
-    have e : η / 8 * (n : ℝ) * (4 * n) = η * (n : ℝ) ^ 2 / 2 := by ring
-    have hp : 0 < η * (n : ℝ) ^ 2 := by positivity
-    linarith
-  exact OMA.E101E1Q.pruneC (η / 8 * n) (by positivity) E.card E rfl hlt
+  refine OMA.E101E1Q.pruneC (η / 8 * n) (by positivity) E.card E rfl ?_
+  have hK : ((∑ i, (E.image (fun g => g i)).card : ℕ) : ℝ) ≤ 4 * n := by
+    exact_mod_cast hKle
+  refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left hK (by positivity)) ?_
+  have hp : 0 < η * (n : ℝ) ^ 2 := by positivity
+  linarith

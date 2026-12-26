@@ -24,7 +24,7 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R1_H2_R2_H3_R2_H1_R2_H2_R2
       omega
     have hdn := Finset.card_le_card hsub
     rw [Finset.card_range] at hdn
-    have hnX : 2 * K * (X / (2 * K)) ≤ X := Nat.mul_div_le X (2 * K)
+    have hnX := Nat.mul_div_le X (2 * K)
     have hdK := Nat.mul_le_mul_left (2 * K) hdn
     rw [← hsplit] at hcard
     nlinarith [hcard, hdK, hnX]
@@ -37,6 +37,4 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R1_H2_R2_H3_R2_H1_R2_H2_R2
     have h2 : p ^ 2 ≤ M * (t + 1) := Nat.le_of_mul_le_mul_left h1 (by omega)
     have h3 : 2 ≤ M * (t + 1) :=
       le_trans hM (Nat.le_mul_of_pos_right M (by omega))
-    generalize p ^ 2 = P at h2 ⊢
-    generalize M * (t + 1) = Y at h2 h3 ⊢
     omega

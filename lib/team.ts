@@ -1,5 +1,5 @@
 import "server-only";
-import { postgresRouteOff, beat, claim2, deskCall, deskRpc, deskScopeOf, DeskUnavailable, getActiveIds, type DeskScope, type Event } from "@/lib/db";
+import { postgresRouteOff, beat, claim2, deskCall, deskRpc, deskScopeOf, DeskUnavailable, isActive, type DeskScope, type Event } from "@/lib/db";
 import type { Mate, TeamNote } from "@/lib/collab";
 
 /**
@@ -155,12 +155,13 @@ export const verdict3 = (a: {
 /**
  * Dead ends of a problem across every team that worked on it: its DEAD END notes among the last 100 notes, newest
  * first (cached 10 minutes per data centre; plain notes, so it works without 022). Empty for a problem with no history.
+ * old (the brief; never the desk): without a recent list of the problems that have a history, its notes are asked for (lib/db.ts isActive).
  */
-export async function deadEnds(problem: string, limit = 8): Promise<TeamNote[]> {
+export async function deadEnds(problem: string, limit = 8, old = false): Promise<TeamNote[]> {
   try {
     // A biology problem on its own desk skips the mathematics' list of active ids: building it merges the credit
     // ledger (seconds of CPU on a cold isolate), which a biology claim must never wait for. Its read is cached anyway.
-    if (deskScopeOf({ problem }) === "main" && !(await getActiveIds()).has(problem)) return [];
+    if (deskScopeOf({ problem }) === "main" && !(await isActive(problem, old))) return [];
     const ev = await deskCall<Event[]>("events", { limit: 100, problem, kind: "note" }, 600);
     return ev.filter((e) => /^\s*DEAD[ _-]?END/i.test(e.detail ?? "")).slice(0, limit).map(asNote);
   } catch (e) {

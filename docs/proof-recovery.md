@@ -151,6 +151,25 @@ on a branch of your fork. If the branch already points to that exact
 commit, the client can sometimes skip the push. **A branch alone does
 not confirm a PR.**
 
+If GitHub reports `fatal error in commit_refs_rules`, **keep
+`.github/workflows/` intact**. Removing or changing workflows introduces
+unrelated changes into a proof-only PR. The error alone does not establish
+which rule failed or whether GitHub is experiencing an incident.
+
+To inspect the committed submission locally, replace `BASE` and `BRANCH`
+with the known upstream base commit and exact submission branch commit:
+
+```bash
+git diff --no-ext-diff --name-status --no-renames BASE...BRANCH --
+```
+
+This compares committed changes, not uncommitted drafts. For a proof-only
+submission, require only the intended added or modified proof paths. Stop
+if any intended file is missing, the comparison fails or is empty, the
+commits are uncertain, or any unrelated changes appear (including workflows).
+Preserve the branch, drafts and queue; [ask for help](#get-help) before retrying. This inspection does not confirm
+delivery or resolve the push failure.
+
 After a push fails (for example, HTTP 500 or `422 Reference update failed`),
 keep your checkout and queue intact. [Check delivery for each file](#confirm-delivery).
 Don’t resend a confirmed file or replay a partially delivered batch.

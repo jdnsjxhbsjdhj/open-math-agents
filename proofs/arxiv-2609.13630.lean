@@ -9,27 +9,25 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2609_13630.main := by
       = μ * (h₁ + h₂ - (u₁ + u₂)) + ν * (h₂ + h₃ - (u₂ + u₃))
         - 8 * ((h₁ - u₁)^2 * (h₁ + 2*u₁) + (h₂ - u₂)^2 * (h₂ + 2*u₂) + (h₃ - u₃)^2 * (h₃ + 2*u₃)) := by
     linear_combination hN + (h₁ - u₁) * hD₁ + (h₂ - u₂) * hD₂ + (h₃ - u₃) * hD₃
-  have t1 : 0 ≤ (h₁ - u₁)^2 * (h₁ + 2*u₁) := mul_nonneg (sq_nonneg _) (by linarith)
-  have t2 : 0 ≤ (h₂ - u₂)^2 * (h₂ + 2*u₂) := mul_nonneg (sq_nonneg _) (by linarith)
-  have t3 : 0 ≤ (h₃ - u₃)^2 * (h₃ + 2*u₃) := mul_nonneg (sq_nonneg _) (by linarith)
+  have tt (h u : ℝ) (hh : 0 ≤ h) (hu : 0 ≤ u) : 0 ≤ (h - u)^2 * (h + 2*u) :=
+    mul_nonneg (sq_nonneg _) (by linarith)
+  have t1 := tt _ _ hh₁ hu₁
+  have t2 := tt _ _ hh₂ hu₂
+  have t3 := tt _ _ hh₃ hu₃
   have m1 : μ * (h₁ + h₂ - (u₁ + u₂)) ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hμ (by linarith)
   have m2 : ν * (h₂ + h₃ - (u₂ + u₃)) ≤ 0 := mul_nonpos_of_nonneg_of_nonpos hν (by linarith)
   set N := h₁ * D₁ + h₂ * D₂ + h₃ * D₃ - 8 * (h₁^3 + h₂^3 + h₃^3) with hNdef
   set Den := 16 + 432 * (h₁ + h₂ + h₃) with hDen
   have hDpos : 0 < Den := by rw [hDen]; linarith
   have hpi := Real.pi_pos
-  have hNle : N ≤ r * Den := by linarith
   have hrD : 0 < r * Den := mul_pos hr hDpos
-  have hmax : max N 0 ≤ r * Den := max_le hNle hrD.le
+  have hmax : max N 0 ≤ r * Den := max_le (by linarith) hrD.le
   have hpd : 0 < Real.pi * Den := mul_pos hpi hDpos
   have eqv : max N 0 / (Real.pi * Den) = r / Real.pi ↔ max N 0 = r * Den := by
     rw [div_eq_div_iff hpd.ne' hpi.ne']
     constructor
     · intro h
-      have : (max N 0 - r * Den) * Real.pi = 0 := by linarith
-      rcases mul_eq_zero.1 this with h | h
-      · linarith
-      · linarith
+      rcases mul_eq_zero.1 (by linarith : (max N 0 - r * Den) * Real.pi = 0) with h | h <;> linarith
     · intro h; rw [h]; ring
   refine ⟨?_, ?_⟩
   · show max N 0 / (Real.pi * Den) ≤ r / Real.pi
@@ -49,11 +47,9 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2609_13630.main := by
       have g : ∀ h u : ℝ, 0 ≤ h → 0 ≤ u → (h - u)^2 * (h + 2*u) = 0 → h = u := by
         intro h u hh hu he
         rcases mul_eq_zero.1 he with h' | h'
-        · have := pow_eq_zero_iff (n := 2) (by norm_num) |>.1 h'
-          linarith
+        · linarith [pow_eq_zero_iff (n := 2) (by norm_num) |>.1 h']
         · linarith
       exact ⟨g _ _ hh₁ hu₁ e1, g _ _ hh₂ hu₂ e2, g _ _ hh₃ hu₃ e3⟩
     · rintro ⟨rfl, rfl, rfl⟩
-      have hNeq : N = r * Den := by linarith
       rw [max_eq_left (by linarith)]
-      exact hNeq
+      linarith

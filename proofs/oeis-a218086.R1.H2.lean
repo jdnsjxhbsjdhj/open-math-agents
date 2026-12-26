@@ -21,8 +21,7 @@ theorem m127 : (2 ^ 127 - 1).Prime := by
 set_option maxRecDepth 100000 in
 theorem OMA.solution : OMA.R_oeis_a218086_R1.H2 := by
   intro n hn
-  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hn
-  show IsTerm n
+  simp at hn
   rcases hn with rfl | rfl | rfl | rfl | rfl
   · exact term_of (k := 1) (by decide +kernel) (by norm_num) (Or.inr (by norm_num))
   · exact term_of (k := 2) (by decide +kernel) (by norm_num) (Or.inl (by norm_num))

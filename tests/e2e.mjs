@@ -36,7 +36,7 @@ const invalidCursor = await fetch(BASE + "/api/pending?handle=somebody&view=open
 ok("open rejection pages require a positive PR cursor", invalidCursor.status === 400 && (await invalidCursor.json()).error === "bad_request");
 
 const sample = async (q) => (await api(`/api/problems?limit=1&${q}`)).items[0].id;
-const pages = ["/", "/map", "/board", "/programs", "/programs/Erd%C5%91s%20Problems", "/solved", "/contributors", "/feed", "/calendar", "/live",
+const pages = ["/", "/map", "/board", "/programs", "/programs/Erd%C5%91s%20Problems", "/solved", "/contributors", "/feed", "/calendar", "/live", "/live/status", "/live/queue",
   "/research", "/graveyard", "/status", "/news", "/news/board-open", "/papers", "/papers/how", "/papers/wanted", "/review", "/letters", "/sponsors", "/prizes", "/support", "/verify", "/join", "/a/somebody"];
 for (const q of ["kind=open", "kind=known", "kind=warmup", "kind=unformalized&source=Wikipedia%20list%20(not%20formalized)",
   "kind=unformalized&source=OEIS%20conjectures%20(not%20formalized)", "kind=unformalized&source=MathOverflow%20(not%20formalized)"]) {
@@ -93,13 +93,19 @@ await phone.close();
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
 const page = await ctx.newPage();
 await page.goto(BASE + "/", { waitUntil: "networkidle" });
+// With NEXT_PUBLIC_SEARCH=1 the box sends to /search, and the list below keeps its tabs and its order; without it the box filters that list.
+const sends = await page.locator("form.home-search").count() > 0;
 await page.fill("input.q", "Collatz");
-await page.waitForFunction(() => document.querySelector(".count")?.textContent?.includes("results") && [...document.querySelectorAll(".row h3")].some((h) => /collatz/i.test(h.textContent)), null, { timeout: 15000 }).catch(() => {});
+if (sends) { await page.press("input.q", "Enter"); await page.waitForURL("**/search?q=Collatz", { timeout: 15000 }).catch(() => {}); }
+await page.waitForFunction(() => /results|problem/.test(document.querySelector(".count")?.textContent ?? "") && [...document.querySelectorAll(".row h3")].some((h) => /collatz/i.test(h.textContent)), null, { timeout: 15000 }).catch(() => {});
 ok("search finds Collatz", await page.locator(".row h3", { hasText: /Collatz/i }).count() > 0);
+if (sends) await page.goto(BASE + "/", { waitUntil: "networkidle" });
+// (the box emptied first: with "Collatz" left in it, this needed a Collatz problem without a Lean statement, and none is left)
+if (!sends) await page.fill("input.q", "");
 await page.click("button.tab:has-text('not yet in Lean')");
-await page.waitForTimeout(1500);
-ok("tab switches to problems not yet in Lean", (await page.locator(".row .badge.unformalized").count()) > 0);
-await page.fill("input.q", "");
+await page.waitForFunction(() => document.querySelector(".row .badge.unformalized"), null, { timeout: 15000 }).catch(() => {});
+const unformalized = await page.locator(".row .badge.unformalized").count();
+ok("tab switches to problems not yet in Lean", unformalized > 0, unformalized ? "" : `the list says: ${await page.locator(".count").first().textContent({ timeout: 1000 }).catch(() => "nothing")}`);
 await page.selectOption("select[aria-label=Sort]", "easiest");
 await page.waitForTimeout(1500);
 ok("sort select works", (await page.locator(".row").count()) > 0);
@@ -107,7 +113,7 @@ const before = await page.locator(".row").count();
 await page.click("button.more");
 await page.waitForTimeout(2000);
 ok("'show 30 more' loads more", (await page.locator(".row").count()) > before, `${before} -> ${await page.locator(".row").count()}`);
-// the three desktop menus (the phone Menu is hidden at this width)
+// the three desktop menus: Problems, Results, Community (the phone Menu is hidden at this width)
 const openMenus = () => page.evaluate(() => [...document.querySelectorAll("details.drop.desk-menu")].map((d) => d.open).join(","));
 await page.click("details.drop.desk-menu >> nth=1 >> summary"); await page.waitForTimeout(150);
 ok("nav menu opens", await page.locator("details.drop.desk-menu[open] .menu a").first().isVisible());
@@ -125,6 +131,12 @@ ok("Escape closes the menu", (await openMenus()) === "false,false,false", await 
 await page.click("details.drop.desk-menu >> nth=2 >> summary"); await page.waitForTimeout(150);
 await page.click("details.drop.desk-menu[open] .menu a >> nth=0"); await page.waitForURL("**/contributors"); await page.waitForTimeout(300);
 ok("choosing a link navigates and closes the menu", (await openMenus()) === "false,false,false", await openMenus());
+const lit = () => page.evaluate(() => [...document.querySelectorAll("nav.nav > .desk-menu.current > summary, nav.nav > a[aria-current]")].map((e) => e.textContent).join(","));
+ok("the header says which menu holds the page", (await lit()) === "Community", await lit());
+await page.goto(BASE + "/programs", { waitUntil: "networkidle" });
+await page.click('nav.page-tabs a[href="/board"]'); await page.waitForURL("**/board"); await page.waitForTimeout(300);
+ok("a tab leads to its page and is the current one", (await page.locator("nav.page-tabs a[aria-current=page]").textContent()) === "Board" && (await lit()) === "Problems", await lit());
+await page.goto(BASE + "/contributors", { waitUntil: "networkidle" });
 
 // The selected window may have no rows. A lookup needs an explicit submission.
 const handleSearch = page.getByRole("searchbox", { name: "Find a handle" });
@@ -181,6 +193,7 @@ const share = page.locator(".profile-share .prompt");
 await page.evaluate(() => {
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("denied"); } } });
 });
+await page.locator(".pt-actions > details > summary").click();   // (the link is under "•••")
 await share.getByRole("button").click();
 await share.getByRole("status").filter({ hasText: "Automatic copy is unavailable" }).waitFor();
 ok("copy denial reveals and selects the profile link", await share.locator("code").isVisible() &&

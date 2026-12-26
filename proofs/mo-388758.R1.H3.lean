@@ -14,16 +14,14 @@ theorem OMA.solution : OMA.R_mo_388758_R1.H3 := by
   · rw [h0]
     simp only [Nat.cast_zero, zero_mul]
     exact Finset.sum_nonneg fun v _ => by positivity
-  · have hn : s.card ≠ 0 := hpos.ne'
-    have hnR : (0 : ℝ) < s.card := by exact_mod_cast hpos
+  · have hnR : (0 : ℝ) < s.card := Nat.cast_pos.mpr hpos
     have hamgm := Real.geom_mean_le_arith_mean_weighted s (fun _ => (s.card : ℝ)⁻¹)
       (fun v => ‖f v‖ ^ s.card) (fun _ _ => by positivity)
       (by rw [Finset.sum_const, nsmul_eq_mul]; field_simp)
       (fun _ _ => by positivity)
     have hl : ∏ v ∈ s, (‖f v‖ ^ s.card) ^ ((s.card : ℝ)⁻¹) = ∏ v ∈ s, ‖f v‖ :=
-      Finset.prod_congr rfl fun v _ => Real.pow_rpow_inv_natCast (norm_nonneg _) hn
+      Finset.prod_congr rfl fun v _ => Real.pow_rpow_inv_natCast (norm_nonneg _) hpos.ne'
     rw [hl, ← Finset.mul_sum] at hamgm
     rw [norm_prod]
-    have := mul_le_mul_of_nonneg_left hamgm hnR.le
-    rw [← mul_assoc, mul_inv_cancel₀ hnR.ne', one_mul] at this
-    exact this
+    simpa [← mul_assoc, hnR.ne'] using
+      (mul_le_mul_of_nonneg_left hamgm hnR.le)

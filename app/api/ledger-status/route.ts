@@ -3,8 +3,8 @@ import { cachedJSON } from "@/lib/edgecache";
 import { ledgerStatus } from "@/lib/ledgerstatus";
 
 /**
- * GET /api/ledger-status: the PR ledger's seed state and read gate, the accept switches, the last hour of accepts and the
- * allowlisted fields of the snapshots a GitHub job stores (sender, credit check), public and read only
+ * GET /api/ledger-status: the PR ledger's seed state and read gate, the accept switches, the last hour of accepts, the
+ * sampled re-checks' counts and the allowlisted fields of the snapshots a GitHub job stores (sender, credit check), public and read only
  * (lib/ledgerstatus.ts, docs/ledger-status.md). GET only (any other method: 405, Next's default for a route without it).
  *
  * Cached 30 s by the Worker itself (cachedJSON, as /api/queue: this isolate, then the data centre's Cache API), under
@@ -27,7 +27,8 @@ export async function GET(): Promise<Response> {
     const body = await cachedJSON(CACHE_KEY, TTL_S, async () => {
       const s = await settings();
       return ledgerStatus(s?.db ?? null,
-        { shadow: s?.shadow === true, credit: s?.credit === true, kill: s?.kill === true, versionId: s?.versionId ?? null }, new Date());
+        { shadow: s?.shadow === true, credit: s?.credit === true, kill: s?.kill === true, versionId: s?.versionId ?? null }, new Date(),
+        { recheck: true });
     });
     return NextResponse.json(body, { headers: { "Cache-Control": `public, max-age=${TTL_S}`, ...CORS } });
   } catch (e) {

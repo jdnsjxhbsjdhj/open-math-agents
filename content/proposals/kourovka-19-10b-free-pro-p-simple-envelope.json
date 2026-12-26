@@ -1,0 +1,21 @@
+{
+  "id": "kourovka-19-10b-free-pro-p-simple-envelope",
+  "title": "Can a free pro-p group have a compactly generated simple envelope?",
+  "statement": "Fix a prime $p$ and a finite rank $d \\ge 2$, and let $F$ be the free pro-$p$ group of rank $d$. Does there exist a compactly generated, totally disconnected, locally compact group $G$ whose only closed normal subgroups are $\\{1\\}$ and $G$, together with a topological isomorphism from $F$ onto an open subgroup of $G$?\n\nYiftach Barnea posed Problem 19.10(b) in the *Kourovka Notebook*, edited by Evgeny Khukhro and Victor Mazurov. Pierre-Emmanuel Caprace and Nicolas Monod record the question as Problem 20.5.2 and credit Barnea and Mikhail Ershov. The formulation uses topological simplicity as in Question 1 of Barnea, Ershov, Le Boudec, Reid, Vannacci and Weigel.",
+  "why_open": "Theorem G of Barnea and coauthors gives an abstractly simple envelope in which the free pro-$p$ group is open and has uncountable index. Theorem H constructs compactly generated abstractly simple groups containing open quotients of the free pro-$p$ group for ranks at least three. Whether these quotients are free pro-$p$ for all sufficiently large indices remains open in that work. The December 2026 Notebook retains part (b) with a partial-progress note.",
+  "references": [
+    "https://arxiv.org/html/1401.0300v51#p1018.1.1",
+    "https://arxiv.org/html/2507.04120v3#S1.SS6",
+    "https://www.epfl.ch/labs/egg/wp-content/uploads/2020/06/postLMS.pdf#page=3"
+  ],
+  "fields": [
+    "Group Theory",
+    "Topological Groups"
+  ],
+  "authors": [
+    "Yiftach Barnea",
+    "Mikhail Ershov"
+  ],
+  "year": 2018,
+  "proposer": "rpinho"
+}

@@ -39,12 +39,8 @@ private theorem mem_planeFiltration {n : ℕ} {p : PlaneRing} :
 
 theorem OMA.solution : type_of% @OMA.S_mo_256412.main := by
   refine ⟨uniformLift, inferInstance, inferInstance, planeFiltration, ?_, ?_, ?_, ?_, ?_⟩
-  · intro i j hij p hp
-    obtain ⟨hp, hp₀⟩ := mem_planeFiltration.mp hp
-    exact mem_planeFiltration.mpr ⟨hp.trans hij, hp₀.trans hij⟩
-  · intro p
-    exact ⟨max p.natDegree (p.coeff 0).natDegree,
-      mem_planeFiltration.mpr ⟨le_max_left _ _, le_max_right _ _⟩⟩
+  · exact fun i j hij p hp => ⟨hp.1.trans hij, hp.2.trans hij⟩
+  · exact fun p => ⟨max p.natDegree (p.coeff 0).natDegree, le_max_left _ _, le_max_right _ _⟩
   · intro p
     rw [mem_planeFiltration]
     constructor
@@ -53,18 +49,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_256412.main := by
         (eq_C_of_natDegree_le_zero hp).trans (congrArg C (eq_C_of_natDegree_le_zero hp₀))⟩
     · rintro ⟨c, rfl⟩
       simp
-  · intro i j p hp q hq
-    obtain ⟨hp, hp₀⟩ := mem_planeFiltration.mp hp
-    obtain ⟨hq, hq₀⟩ := mem_planeFiltration.mp hq
-    exact mem_planeFiltration.mpr ⟨natDegree_mul_le_of_le hp hq,
+  · exact fun i j p ⟨hp, hp₀⟩ q ⟨hq, hq₀⟩ => ⟨natDegree_mul_le_of_le hp hq,
       mul_coeff_zero p q ▸ natDegree_mul_le_of_le hp₀ hq₀⟩
   · intro j
     let p : PlaneRing := C ((X : Polynomial ℚ) ^ (j + 1))
-    refine ⟨X * p, mem_planeFiltration.mpr ⟨?_, ?_⟩, ⟨p, rfl⟩, ?_⟩
-    · exact natDegree_mul_le_of_le natDegree_X_le (show p.natDegree ≤ 0 by simp [p])
-    · simp
-    · intro q hq heq
-      have hqp : q = p := mul_left_cancel₀ X_ne_zero heq
-      have hp₀ := (mem_planeFiltration.mp (hqp ▸ hq)).2
-      have : j + 1 ≤ j := by simpa only [p, coeff_C_zero, natDegree_X_pow] using hp₀
-      exact (Nat.not_succ_le_self j) this
+    refine ⟨X * p, ⟨natDegree_mul_le_of_le natDegree_X_le (show p.natDegree ≤ 0 by simp [p]), by simp⟩,
+      ⟨p, rfl⟩, fun q hq heq => ?_⟩
+    have hp₀ := (mem_planeFiltration.mp (mul_left_cancel₀ X_ne_zero heq ▸ hq)).2
+    exact Nat.not_succ_le_self j (by simpa only [p, coeff_C_zero, natDegree_X_pow] using hp₀)

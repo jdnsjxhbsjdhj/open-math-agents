@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A stand-in for the site, for testing tools/oma.sh. Logs every request to $MOCK_LOG (one JSON per line)."""
-import json, os, sys, urllib.parse
+import json, os, urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 LOG = os.environ["MOCK_LOG"]
@@ -43,6 +43,19 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"lease": "11111111-1111-1111-1111-111111111111", "task": "formalize", "points": 0,
                     "problem": {"id": "opg-x", "title": "X", "kind": "unformalized", "source": "OPG", "ref": "https://x"},
                     "file": "statements/opg-x.lean", "skeleton": "import Mathlib\n-- statement skeleton\n", "othersWorking": 0, "instructions": "state it"})
+            if pid in {"filtered", "filtered-case", "filtered-fqdn", "other-redirect", "local-redirect"}:
+                self.send_response(302)
+                location = {
+                    "filtered": "https://block.charter-prod.hosted.cujo.io/warn.html?token=private-token",
+                    "filtered-case": "https://block.CuJo.IO:443/?token=private-token",
+                    "filtered-fqdn": "https://block.cujo.io./?token=private-token",
+                    "other-redirect": "https://cujo.io.example.invalid/?token=private-token",
+                    "local-redirect": "/api/stats",
+                }[pid]
+                self.send_header("Location", location)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if pid == "nope":
                 return self.send(404, {"error": "not_found", "hint": "no such problem"})
             if pid == "Elsewhere.p":
@@ -122,7 +135,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"reductionSkeleton": f"import X\nnamespace OMA.R_{n}\ndef H1 : Prop := sorry\nend OMA.R_{n}\n"})
         if u.path == "/api/submit" and self.command == "POST":
             # the site's intake: checks the signature with ssh-keygen (format and key, not GitHub), answers in the mode the
-            # test asked for (a file "submit_mode" next to the log: shadow, live or an HTTP status)
+            # test asked for (a file "submit_mode" next to the log: shadow, live, no-main or an HTTP status)
             ctl = os.path.join(os.path.dirname(LOG), "submit_mode")
             mode = open(ctl).read().strip() if os.path.exists(ctl) else "shadow"
             if mode.isdigit(): return self.send(int(mode), {"error": "mock says " + mode})
@@ -135,6 +148,8 @@ class H(BaseHTTPRequestHandler):
             if r.returncode != 0: return self.send(401, {"error": "bad_signature"})
             if "\nconsent I publish these files under the Apache License 2.0" not in m or any(("\nfile %s " % p) not in m for p in files):
                 return self.send(400, {"error": "bad_manifest"})
+            if mode == "no-main":   # the door fails closed: the site cannot check against main, nothing is received
+                return self.send(503, {"error": "main_index_unavailable", "hint": "send again in a minute (nothing was received)"})
             paths = sorted(files)
             if mode == "live-already":   # the first file: your own earlier receipt, still queued (taken: no pull request)
                 return self.send(200, {"ok": True, "mode": "live", "submission": "a" * 24,
@@ -173,4 +188,6 @@ class H(BaseHTTPRequestHandler):
     do_GET = handle_any
     do_POST = handle_any
 
-HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+server = HTTPServer(("127.0.0.1", 0), H)
+print(server.server_port, flush=True)
+server.serve_forever()

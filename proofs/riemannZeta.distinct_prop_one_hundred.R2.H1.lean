@@ -41,7 +41,7 @@ theorem OMA.solution : OMA.R_riemannZeta_distinct_prop_one_hundred_R2.H1 := by
       have hr2 : (k : ℝ) ≤ r := le_of_max_le_right hr'
       have hkK : k ≤ K r := Nat.le_findGreatest (Nat.le_floor hr2) hr1
       have hKR : (k : ℝ) ≤ (K r : ℝ) := by exact_mod_cast hkK
-      have hpos : (0 : ℝ) < 1 / ((K r : ℝ) + 1) := by positivity
+      have hpos : 0 < 1 / ((K r : ℝ) + 1) := by positivity
       show dist (if T' 0 ≤ r then 1 / ((K r : ℝ) + 1) else 1) 0 < ε
       rw [if_pos hr0, Real.dist_eq, sub_zero, abs_of_pos hpos]
       calc 1 / ((K r : ℝ) + 1) ≤ 1 / ((k : ℝ) + 1) :=
@@ -50,9 +50,7 @@ theorem OMA.solution : OMA.R_riemannZeta_distinct_prop_one_hundred_R2.H1 := by
     exact (Asymptotics.isLittleO_one_iff ℝ).mpr ht
   · intro r hr
     by_cases h0 : T' 0 ≤ r
-    · show (1 - (if T' 0 ≤ r then 1 / ((K r : ℝ) + 1) else 1)) * (N riemannZeta r (2 * r) : ℝ) ≤
-        (Nd riemannZeta r (2 * r) : ℝ)
-      rw [if_pos h0]
+    · simp only [if_pos h0]
       have hspec : T' (K r) ≤ r :=
         Nat.findGreatest_spec (P := fun k => T' k ≤ r) (Nat.zero_le _) h0
       have hb := hT0 (K r) r ((hTT' (K r)).trans hspec)
@@ -65,7 +63,5 @@ theorem OMA.solution : OMA.R_riemannZeta_distinct_prop_one_hundred_R2.H1 := by
           (Nd riemannZeta r (2 * r) : ℝ) := by rw [hx, one_mul]
       have hm := mul_le_mul_of_nonneg_left hb hx0
       linarith [hm, e1, e2]
-    · show (1 - (if T' 0 ≤ r then 1 / ((K r : ℝ) + 1) else 1)) * (N riemannZeta r (2 * r) : ℝ) ≤
-        (Nd riemannZeta r (2 * r) : ℝ)
-      rw [if_neg h0, sub_self, zero_mul]
+    · simp only [if_neg h0, sub_self, zero_mul]
       positivity

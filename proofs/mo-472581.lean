@@ -1,6 +1,4 @@
 import OMAStatements.S_mo_472581
-import Mathlib
-open OMA.S_mo_472581
 theorem OMA.solution : type_of% @OMA.S_mo_472581.main := by
   intro n k hn hk G hG E hE Q hQ hd ⟨s, hs, hsec⟩ f hf hi
   refine ⟨f ∘ s, (hE f hf).comp hs, fun x => by_contra fun h => ?_⟩

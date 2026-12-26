@@ -1,8 +1,5 @@
 import OMAReductions.R_wp_hilbert_arnold_problem_R1_H1_R1
-
-namespace HilbertArnoldRolleQ32
 open Set
-
 theorem rolle_chain (m : ℕ) : ∀ (l u : ℝ) (g : ℝ → ℝ), ContDiffOn ℝ m g (Ioo l u) →
     ∀ t : Fin (m + 1) → ℝ, StrictMono t → (∀ i, t i ∈ Ioo l u) → (∀ i, g (t i) = 0) →
     ∃ s ∈ Ioo l u, iteratedDeriv m g s = 0 := by
@@ -31,9 +28,7 @@ theorem rolle_chain (m : ℕ) : ∀ (l u : ℝ) (g : ℝ → ℝ), ContDiffOn �
       hg.deriv_of_isOpen isOpen_Ioo (by push_cast; exact le_rfl)
     obtain ⟨c, hc, hc0⟩ := ih l u (deriv g) hg' s hsmono hsin hs0
     exact ⟨c, hc, by rw [iteratedDeriv_succ']; exact hc0⟩
-
-theorem H3 : ∀ (m : ℕ) (l u : ℝ) (g : ℝ → ℝ), ContDiffOn ℝ m g (Ioo l u) →
-    (∀ t ∈ Ioo l u, iteratedDeriv m g t ≠ 0) → {t ∈ Ioo l u | g t = 0}.encard ≤ m := by
+theorem OMA.solution : OMA.R_wp_hilbert_arnold_problem_R1_H1_R1.H3 := by
   intro m l u g hg hd
   by_contra hlt
   rw [not_le] at hlt
@@ -52,8 +47,3 @@ theorem H3 : ∀ (m : ℕ) (l u : ℝ) (g : ℝ → ℝ), ContDiffOn ℝ m g (Io
   obtain ⟨c, hc, hc0⟩ := rolle_chain m l u g hg f f.strictMono (fun i => (hTsub (hfT i)).1)
     (fun i => (hTsub (hfT i)).2)
   exact hd c hc hc0
-
-end HilbertArnoldRolleQ32
-
-theorem OMA.solution : OMA.R_wp_hilbert_arnold_problem_R1_H1_R1.H3 :=
-  HilbertArnoldRolleQ32.H3

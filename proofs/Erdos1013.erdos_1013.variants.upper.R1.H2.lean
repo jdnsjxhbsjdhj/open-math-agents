@@ -55,7 +55,7 @@ end E1013H2
 open E1013H2 in
 theorem OMA.solution : OMA.R_Erdos1013_erdos_1013_variants_upper_R1.H2 := by
   intro n k hk hkS
-  set S := {χ : ℕ | ∃ G : SimpleGraph (Fin n), G.CliqueFree 3 ∧ G.chromaticNumber = χ} with hS
+  set S := {χ : ℕ | ∃ G : SimpleGraph (Fin n), G.CliqueFree 3 ∧ G.chromaticNumber = χ}
   have hbdd : BddAbove S := by
     refine ⟨n, ?_⟩
     rintro χ ⟨G, _, hG⟩
@@ -67,38 +67,24 @@ theorem OMA.solution : OMA.R_Erdos1013_erdos_1013_variants_upper_R1.H2 := by
     obtain ⟨m, hm⟩ := ENat.ne_top_iff_exists.mp (chromaticNumber_ne_top_iff_exists.mpr ⟨_, h⟩)
     exact ⟨m, ⊥, cliqueFree_bot (by norm_num), hm.symm⟩
   obtain ⟨G, hG3, hGχ⟩ := Nat.sSup_mem hne hbdd
-  have hfin : ∀ j, (trunc G j).chromaticNumber = ((trunc G j).chromaticNumber.toNat : ℕ∞) := by
-    intro j
-    exact (ENat.natCast_toNat (chromaticNumber_ne_top_iff_exists.mpr
-      ⟨_, (trunc G j).colorable_of_fintype⟩)).symm
-  have hc0 : (trunc G 0).chromaticNumber.toNat ≤ 1 := by
+  have hfin (j : ℕ) := (ENat.natCast_toNat (chromaticNumber_ne_top_iff_exists.mpr
+    ⟨_, (trunc G j).colorable_of_fintype⟩)).symm
+  have hex : ∃ j, k ≤ (trunc G j).chromaticNumber.toNat := by
+    refine ⟨n, ?_⟩
+    rwa [trunc_n, hGχ, ENat.toNat_natCast]
+  classical
+  refine Erdos1013.h3_le (trunc G (Nat.find hex)) (hG3.anti (trunc_le _ _)) ?_
+  rw [hfin]
+  congr 1
+  refine le_antisymm ?_ (Nat.find_spec hex)
+  cases hj : Nat.find hex with
+  | zero =>
     have h := (colorable_zero G).chromaticNumber_le
     rw [hfin 0] at h
-    exact_mod_cast h
-  have hcn : k ≤ (trunc G n).chromaticNumber.toNat := by
-    rw [trunc_n, hGχ, ENat.toNat_natCast]
-    exact hkS
-  have hstep : ∀ j, (trunc G (j + 1)).chromaticNumber.toNat ≤
-      (trunc G j).chromaticNumber.toNat + 1 := by
-    intro j
-    have h := (colorable_succ G j
-      ((trunc G j).colorable_chromaticNumber_of_fintype)).chromaticNumber_le
+    exact le_trans (by exact_mod_cast h) hk
+  | succ j =>
+    have hp : ¬ k ≤ (trunc G j).chromaticNumber.toNat :=
+      Nat.find_min hex (by omega)
+    have h := (colorable_succ G j (trunc G j).colorable_chromaticNumber_of_fintype).chromaticNumber_le
     rw [hfin (j + 1)] at h
-    exact_mod_cast h
-  have hex : ∃ j, k ≤ (trunc G j).chromaticNumber.toNat := ⟨n, hcn⟩
-  classical
-  have hj0 := Nat.find_spec hex
-  have hmin : ∀ m, m < Nat.find hex → ¬ k ≤ (trunc G m).chromaticNumber.toNat :=
-    fun m hm => Nat.find_min hex hm
-  set j0 := Nat.find hex with hj0def
-  have hj0eq : (trunc G j0).chromaticNumber.toNat = k := by
-    rcases Nat.eq_zero_or_pos j0 with h | h
-    · rw [h] at hj0 ⊢
-      omega
-    · have hprev := hmin (j0 - 1) (by omega)
-      have := hstep (j0 - 1)
-      rw [Nat.sub_add_cancel h] at this
-      omega
-  have hχ : (trunc G j0).chromaticNumber = (k : ℕ∞) := by
-    rw [hfin j0, hj0eq]
-  exact Erdos1013.h3_le (trunc G j0) (hG3.anti (trunc_le G j0)) hχ
+    exact le_trans (by exact_mod_cast h) (Nat.succ_le_of_lt (lt_of_not_ge hp))

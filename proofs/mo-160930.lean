@@ -1,264 +1,18 @@
 import OMAStatements.S_mo_160930
+import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
+import Mathlib.Analysis.PSeries
+import Mathlib.Analysis.Normed.Group.Tannery
+
+-- Credit: @Solfanbtc, original Lean proof in #41958.
+-- Source: https://mathoverflow.net/questions/160930
+-- Johannes Trost pointed to Ismail and Muldoon, Eq. (5.1), and Rademacher
+-- in https://mathoverflow.net/questions/160930#comment412102_160930.
+-- This version uses Mathlib's Euler limit formula and Tannery's theorem.
 
 namespace OMA.mo_160930_proof
 
 open scoped Real BigOperators Topology
 open Filter MeasureTheory Set
-
-private noncomputable def gammaSeq (s : ℂ) (n : ℕ) : ℂ :=
-  (n : ℂ) ^ s * (Nat.factorial n : ℂ) / ∏ j ∈ Finset.range (n + 1), (s + j)
-
-private lemma continuousOn_cpow_mul_one_sub {u : ℂ} (hu : 0 < u.re) (k : ℕ) :
-    ContinuousOn (fun x : ℝ => ((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ (u - 1 + 1)) (Icc 0 1) := by
-  refine ContinuousOn.mul (by fun_prop) ?_
-  intro x hx
-  have hre : 0 < (u - 1 + 1).re := by simpa using hu
-  have h_eq : (fun x : ℝ => (x : ℂ) ^ (u - 1 + 1)) = (fun z : ℂ => z ^ u) ∘ ((↑) : ℝ → ℂ) := by
-    ext y; simp [sub_add_cancel]
-  rw [h_eq]
-  have hcont : ContinuousAt (fun z : ℂ => z ^ u) (x : ℂ) :=
-    Complex.continuousAt_cpow_const_of_re_pos (Or.inl (by simpa using hx.1)) hu
-  exact (hcont.comp Complex.continuous_ofReal.continuousAt).continuousWithinAt
-
-private lemma integral_one_sub_pow_mul_cpow (k : ℕ) :
-    ∀ u : ℂ, 0 < u.re →
-      ∫ x in (0 : ℝ)..1, ((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ (u - 1) =
-        (Nat.factorial k : ℂ) / ∏ j ∈ Finset.range (k + 1), (u + j) := by
-  induction k with
-  | zero =>
-    intro u hu
-    have hu_ne : u ≠ 0 := by intro h; rw [h, Complex.zero_re] at hu; exact lt_irrefl 0 hu
-    have hcont : ContinuousOn (fun x : ℝ => (x : ℂ) ^ u / u) (Icc 0 1) := by
-      have := (continuousOn_cpow_mul_one_sub hu 0).div_const u
-      simpa [sub_add_cancel] using this
-    have hderiv : ∀ x ∈ Ioo (0 : ℝ) 1,
-        HasDerivAt (fun x : ℝ => (x : ℂ) ^ u / u) ((x : ℂ) ^ (u - 1)) x := by
-      intro x hx
-      have hx_slit : (x : ℂ) ∈ Complex.slitPlane := Or.inl (by simpa using hx.1)
-      have hd : HasDerivAt (fun z : ℂ => z ^ u) (u * (x : ℂ) ^ (u - 1)) (x : ℂ) := by
-        convert @HasDerivAt.cpow_const _ _ _ u (hasDerivAt_id (x : ℂ)) hx_slit using 1
-        · simp only [id_eq]
-        · simp only [id_eq, mul_one]
-      have hdc : HasDerivAt (fun y : ℝ => (y : ℂ) ^ u) (u * (x : ℂ) ^ (u - 1)) x := by
-        simpa [id_eq] using hd.comp_ofReal
-      exact (hdc.div_const u).congr_deriv (by field_simp [hu_ne])
-    have hint : IntervalIntegrable (fun x : ℝ => (x : ℂ) ^ (u - 1)) volume 0 1 := by
-      refine intervalIntegral.intervalIntegrable_cpow' ?_
-      simpa using hu
-    have hev := intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le zero_le_one hcont
-      (fun x hx => hderiv x hx) hint
-    have h0 : ((0 : ℝ) : ℂ) ^ u / u = 0 := by
-      simp [Complex.zero_cpow hu_ne]
-    have h1 : ((1 : ℝ) : ℂ) ^ u / u = 1 / u := by simp
-    rw [h0, h1, sub_zero] at hev
-    simpa [Nat.factorial_zero, Finset.prod_range_one] using hev
-  | succ k ih =>
-    intro u hu
-    have hu_ne : u ≠ 0 := by intro h; rw [h, Complex.zero_re] at hu; exact lt_irrefl 0 hu
-    have hu1 : 0 < (u + 1).re := by simp; linarith
-    have ih_u1 := ih (u + 1) hu1
-    let F_fn : ℝ → ℂ := fun x => ((1 - x : ℝ) ^ (k + 1) : ℂ) * ((x : ℂ) ^ u / u)
-    have hF_cont : ContinuousOn F_fn (Icc 0 1) := by
-      have := (continuousOn_cpow_mul_one_sub hu (k + 1)).div_const u
-      simpa [F_fn, sub_add_cancel, mul_div_assoc] using this
-    have hF_deriv : ∀ x ∈ Ioo (0 : ℝ) 1,
-        HasDerivAt F_fn
-          (((1 - x : ℝ) ^ (k + 1) : ℂ) * (x : ℂ) ^ (u - 1) -
-            ((k + 1 : ℂ) / u) * (((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ u)) x := by
-      intro x hx
-      have h1 : HasDerivAt (fun y : ℝ => ((1 - y : ℝ) ^ (k + 1) : ℂ))
-          (-((k + 1 : ℂ) * ((1 - x : ℝ) ^ k : ℂ))) x := by
-        have hsub : HasDerivAt (fun y : ℝ => ((1 - y : ℝ) : ℂ)) (-1) x := by
-          simpa using ((hasDerivAt_id x).const_sub 1).ofReal_comp
-        refine (hsub.pow (k + 1)).congr_deriv ?_
-        simp only [Nat.add_sub_cancel]; push_cast; ring
-      have h2 : HasDerivAt (fun y : ℝ => (y : ℂ) ^ u / u) ((x : ℂ) ^ (u - 1)) x := by
-        have hx_slit : (x : ℂ) ∈ Complex.slitPlane := Or.inl (by simpa using hx.1)
-        have hd : HasDerivAt (fun z : ℂ => z ^ u) (u * (x : ℂ) ^ (u - 1)) (x : ℂ) := by
-          convert @HasDerivAt.cpow_const _ _ _ u (hasDerivAt_id (x : ℂ)) hx_slit using 1
-          · simp only [id_eq]
-          · simp only [id_eq, mul_one]
-        have hdc : HasDerivAt (fun y : ℝ => (y : ℂ) ^ u) (u * (x : ℂ) ^ (u - 1)) x := by
-          simpa [id_eq] using hd.comp_ofReal
-        exact (hdc.div_const u).congr_deriv (by field_simp [hu_ne])
-      exact (h1.mul h2).congr_deriv (by ring)
-    have hint1 : IntervalIntegrable (fun x : ℝ => ((1 - x : ℝ) ^ (k + 1) : ℂ) * (x : ℂ) ^ (u - 1)) volume 0 1 := by
-      refine IntervalIntegrable.continuousOn_mul ?_ (by fun_prop)
-      refine intervalIntegral.intervalIntegrable_cpow' ?_
-      simpa using hu
-    have hint2 : IntervalIntegrable (fun x : ℝ => ((k + 1 : ℂ) / u) * (((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ u)) volume 0 1 := by
-      refine IntervalIntegrable.const_mul ?_ _
-      have h_eq : (fun x : ℝ => ((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ u) =
-          (fun x : ℝ => ((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ ((u + 1) - 1)) := by
-        ext x; simp
-      rw [h_eq]
-      refine IntervalIntegrable.continuousOn_mul ?_ (by fun_prop)
-      refine intervalIntegral.intervalIntegrable_cpow' ?_
-      simp only [Complex.sub_re, Complex.one_re]
-      linarith
-    have hev := intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le zero_le_one hF_cont
-      hF_deriv (hint1.sub hint2)
-    have hF0 : F_fn 0 = 0 := by simp [F_fn, Complex.zero_cpow hu_ne]
-    have hF1 : F_fn 1 = 0 := by simp [F_fn]
-    rw [hF0, hF1, sub_zero, intervalIntegral.integral_sub hint1 hint2,
-      intervalIntegral.integral_const_mul] at hev
-    have h_eq : ∫ x in (0 : ℝ)..1, ((1 - x : ℝ) ^ (k + 1) : ℂ) * (x : ℂ) ^ (u - 1) =
-        ((k + 1 : ℂ) / u) * ∫ x in (0 : ℝ)..1, ((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ u :=
-      sub_eq_zero.mp hev
-    rw [h_eq]
-    have h_eq2 : ∫ x in (0 : ℝ)..1, ((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ u =
-        ∫ x in (0 : ℝ)..1, ((1 - x : ℝ) ^ k : ℂ) * (x : ℂ) ^ ((u + 1) - 1) := by
-      congr 1; ext x; simp
-    rw [h_eq2, ih_u1]
-    conv_rhs => rw [Finset.prod_range_succ', Nat.cast_zero, add_zero, Nat.factorial_succ]
-    have hprod : ∏ x ∈ Finset.range (k + 1), (u + ↑(x + 1)) =
-        ∏ j ∈ Finset.range (k + 1), (u + 1 + ↑j) := by
-      refine Finset.prod_congr rfl fun j _ => ?_
-      push_cast; ring
-    rw [hprod]
-    push_cast
-    ring
-
-private lemma gammaSeq_eq_approx_integral {s : ℂ} (hs : 0 < s.re) {n : ℕ} (hn : n ≠ 0) :
-    gammaSeq s n = ∫ x in (0 : ℝ)..n, (((1 - x / n : ℝ) ^ n : ℝ) : ℂ) * (x : ℂ) ^ (s - 1) := by
-  have hn_pos : (0 : ℝ) < n := Nat.cast_pos.mpr (Nat.pos_of_ne_zero hn)
-  have hn_ne : (n : ℝ) ≠ 0 := hn_pos.ne'
-  have hcomp := intervalIntegral.integral_comp_div (a := (0 : ℝ)) (b := (n : ℝ))
-    (fun x : ℝ => (((1 - x : ℝ) ^ n : ℝ) : ℂ) * ((x * n : ℝ) : ℂ) ^ (s - 1)) hn_ne
-  have hlhs : ∫ x in (0 : ℝ)..(n : ℝ), (((1 - x / n : ℝ) ^ n : ℝ) : ℂ) * (x : ℂ) ^ (s - 1) =
-      ∫ x in (0 : ℝ)..(n : ℝ), (((1 - x / n : ℝ) ^ n : ℝ) : ℂ) * (((x / n) * n : ℝ) : ℂ) ^ (s - 1) := by
-    refine intervalIntegral.integral_congr fun x _ => ?_
-    rw [div_mul_cancel₀ x hn_ne]
-  rw [hlhs, hcomp, zero_div, div_self hn_ne]
-  have hmul : (n : ℝ) • ∫ x in (0 : ℝ)..1, (((1 - x : ℝ) ^ n : ℝ) : ℂ) * ((x * n : ℝ) : ℂ) ^ (s - 1) =
-      (n : ℂ) ^ s * ∫ x in (0 : ℝ)..1, ((1 - x : ℝ) ^ n : ℂ) * (x : ℂ) ^ (s - 1) := by
-    rw [Complex.real_smul, ← intervalIntegral.integral_const_mul, ← intervalIntegral.integral_const_mul]
-    refine intervalIntegral.integral_congr fun x hx => ?_
-    rw [Set.uIcc_of_le zero_le_one] at hx
-    have hcp : ((x * n : ℝ) : ℂ) ^ (s - 1) = (x : ℂ) ^ (s - 1) * (n : ℂ) ^ (s - 1) := by
-      push_cast
-      rw [← Complex.ofReal_natCast, Complex.mul_cpow_ofReal_nonneg hx.1 hn_pos.le]
-    have hns : (n : ℂ) * (n : ℂ) ^ (s - 1) = (n : ℂ) ^ s := by
-      conv_rhs => rw [show s = 1 + (s - 1) by ring, Complex.cpow_add _ _ (Nat.cast_ne_zero.mpr hn),
-        Complex.cpow_one]
-    rw [hcp]
-    push_cast
-    calc
-      (n : ℂ) * (((1 - x : ℂ) ^ n) * ((x : ℂ) ^ (s - 1) * (n : ℂ) ^ (s - 1)))
-          = ((n : ℂ) * (n : ℂ) ^ (s - 1)) * (((1 - x : ℂ) ^ n) * (x : ℂ) ^ (s - 1)) := by ring
-      _ = (n : ℂ) ^ s * (((1 - x : ℂ) ^ n) * (x : ℂ) ^ (s - 1)) := by rw [hns]
-  rw [hmul, integral_one_sub_pow_mul_cpow n s hs, gammaSeq, mul_div_assoc]
-
-private lemma tendsto_one_sub_div_pow_exp_neg (x : ℝ) (hx : 0 < x) :
-    Filter.Tendsto (fun n : ℕ => (1 - x / n) ^ n) Filter.atTop (nhds (Real.exp (-x))) := by
-  have hlog : Filter.Tendsto (fun n : ℕ => (n : ℝ) * Real.log (1 - x / n)) Filter.atTop (nhds (-x)) := by
-    have h_ev : ∀ᶠ n : ℕ in Filter.atTop,
-        -(x / (1 - x / n)) ≤ (n : ℝ) * Real.log (1 - x / n) ∧ (n : ℝ) * Real.log (1 - x / n) ≤ -x := by
-      filter_upwards [Filter.eventually_gt_atTop (Nat.ceil (2 * x))] with n hn
-      have hn_pos : (0 : ℝ) < n := by
-        have : 2 * x < n := lt_of_le_of_lt (Nat.le_ceil _) (Nat.cast_lt.mpr hn)
-        linarith
-      have h2x : 2 * x < n := lt_of_le_of_lt (Nat.le_ceil _) (Nat.cast_lt.mpr hn)
-      have hy_lt : x / n < 1 / 2 := by rw [div_lt_div_iff₀ hn_pos two_pos]; linarith
-      have h1y_pos : 0 < 1 - x / n := by linarith
-      have hupper : Real.log (1 - x / n) ≤ -(x / n) := by
-        have := Real.log_le_sub_one_of_pos h1y_pos
-        linarith
-      have hlower_inv : Real.log ((1 - x / n)⁻¹) ≤ x / n / (1 - x / n) := by
-        have := Real.log_le_sub_one_of_pos (inv_pos.mpr h1y_pos)
-        have hnx : (n : ℝ) - x ≠ 0 := by linarith
-        have heq : (1 - x / n)⁻¹ - 1 = (x / n) / (1 - x / n) := by
-          field_simp [hn_pos.ne', h1y_pos.ne', hnx]
-          ring
-        linarith
-      rw [Real.log_inv] at hlower_inv
-      constructor
-      · have hmul := mul_le_mul_of_nonneg_left (neg_le.mp hlower_inv) hn_pos.le
-        have h_eq : (n : ℝ) * -(x / n / (1 - x / n)) = -(x / (1 - x / n)) := by
-          field_simp [hn_pos.ne', h1y_pos.ne']
-        linarith
-      · have hmul := mul_le_mul_of_nonneg_left hupper hn_pos.le
-        have h_eq : (n : ℝ) * -(x / n) = -x := by field_simp [hn_pos.ne']
-        linarith
-    have hleft : Filter.Tendsto (fun n : ℕ => -(x / (1 - x / n))) Filter.atTop (nhds (-x)) := by
-      have hdiv : Filter.Tendsto (fun n : ℕ => x / (n : ℝ)) Filter.atTop (nhds 0) :=
-        tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop
-      have hsub : Filter.Tendsto (fun n : ℕ => 1 - x / (n : ℝ)) Filter.atTop (nhds (1 - 0)) :=
-        tendsto_const_nhds.sub hdiv
-      rw [sub_zero] at hsub
-      have hq : Filter.Tendsto (fun n : ℕ => x / (1 - x / (n : ℝ))) Filter.atTop (nhds (x / 1)) :=
-        tendsto_const_nhds.div hsub one_ne_zero
-      rw [div_one] at hq
-      exact hq.neg
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le' hleft tendsto_const_nhds
-      (h_ev.mono fun _ h => h.1) (h_ev.mono fun _ h => h.2)
-  have hexp : Filter.Tendsto (fun n : ℕ => Real.exp ((n : ℝ) * Real.log (1 - x / n)))
-      Filter.atTop (nhds (Real.exp (-x))) :=
-    Real.continuous_exp.continuousAt.tendsto.comp hlog
-  refine hexp.congr' ?_
-  filter_upwards [Filter.eventually_gt_atTop (Nat.ceil (2 * x))] with n hn
-  have hn_pos : (0 : ℝ) < n := by
-    have : 2 * x < n := lt_of_le_of_lt (Nat.le_ceil _) (Nat.cast_lt.mpr hn)
-    linarith
-  have h2x : 2 * x < n := lt_of_le_of_lt (Nat.le_ceil _) (Nat.cast_lt.mpr hn)
-  have h1y_pos : 0 < 1 - x / n := by
-    have : x / n < 1 / 2 := by rw [div_lt_div_iff₀ hn_pos two_pos]; linarith
-    linarith
-  rw [← Real.log_pow, Real.exp_log (pow_pos h1y_pos n)]
-
-private lemma tendsto_gammaSeq {s : ℂ} (hs : 0 < s.re) :
-    Filter.Tendsto (gammaSeq s) Filter.atTop (nhds (Complex.Gamma s)) := by
-  rw [Complex.Gamma_eq_integral hs]
-  let f : ℕ → ℝ → ℂ := fun n =>
-    indicator (Ioc 0 (n : ℝ)) fun x : ℝ => (((1 - x / n : ℝ) ^ n : ℝ) : ℂ) * (x : ℂ) ^ (s - 1)
-  have f_ible : ∀ n : ℕ, Integrable (f n) (volume.restrict (Ioi 0)) := by
-    intro n
-    rw [integrable_indicator_iff measurableSet_Ioc, IntegrableOn,
-      Measure.restrict_restrict_of_subset Ioc_subset_Ioi_self, ← IntegrableOn,
-      ← intervalIntegrable_iff_integrableOn_Ioc_of_le (by positivity : (0 : ℝ) ≤ n)]
-    apply IntervalIntegrable.continuousOn_mul
-    · refine intervalIntegral.intervalIntegrable_cpow' ?_
-      simpa using hs
-    · fun_prop
-  have f_tends : ∀ x : ℝ, x ∈ Ioi (0 : ℝ) →
-      Filter.Tendsto (fun n : ℕ => f n x) Filter.atTop (nhds ((Real.exp (-x) : ℂ) * (x : ℂ) ^ (s - 1))) := by
-    intro x hx
-    apply Filter.Tendsto.congr'
-    · change ∀ᶠ n : ℕ in Filter.atTop, (((1 - x / n : ℝ) ^ n : ℝ) : ℂ) * (x : ℂ) ^ (s - 1) = f n x
-      filter_upwards [Filter.eventually_ge_atTop (Nat.ceil x)] with n hn
-      rw [Nat.ceil_le] at hn
-      dsimp only [f]
-      rw [indicator_of_mem (mem_Ioc.mpr ⟨hx, hn⟩)]
-    · have hc : Filter.Tendsto (fun n : ℕ => (((1 - x / n : ℝ) ^ n : ℝ) : ℂ))
-          Filter.atTop (nhds ((Real.exp (-x) : ℝ) : ℂ)) :=
-        Complex.continuous_ofReal.continuousAt.tendsto.comp (tendsto_one_sub_div_pow_exp_neg x hx)
-      exact hc.mul_const ((x : ℂ) ^ (s - 1))
-  have h_tend := MeasureTheory.tendsto_integral_of_dominated_convergence
-    (fun x : ℝ => Real.exp (-x) * x ^ (s.re - 1))
-    (fun n => (f_ible n).1)
-    (Real.GammaIntegral_convergent hs)
-    (fun n => by
-      rw [ae_restrict_iff' measurableSet_Ioi]
-      filter_upwards with x hx
-      simp only [mem_Ioi, f] at hx ⊢
-      rcases lt_or_ge (n : ℝ) x with hxn | hxn
-      · rw [indicator_of_notMem (notMem_Ioc_of_gt hxn), norm_zero]
-        exact mul_nonneg (Real.exp_pos _).le (Real.rpow_nonneg hx.le _)
-      · rw [indicator_of_mem (mem_Ioc.mpr ⟨hx, hxn⟩), norm_mul,
-          Complex.norm_of_nonneg (pow_nonneg (sub_nonneg.mpr (div_le_one_of_le₀ hxn (by positivity))) _),
-          Complex.norm_cpow_eq_rpow_re_of_pos hx, Complex.sub_re, Complex.one_re]
-        exact mul_le_mul_of_nonneg_right (Real.one_sub_div_pow_le_exp_neg hxn)
-          (Real.rpow_nonneg hx.le _))
-    ((ae_restrict_iff' measurableSet_Ioi).mpr (ae_of_all _ f_tends))
-  have h_lim_eq : ∫ x in Ioi (0 : ℝ), (Real.exp (-x) : ℂ) * (x : ℂ) ^ (s - 1) = s.GammaIntegral := rfl
-  rw [h_lim_eq] at h_tend
-  refine h_tend.congr' ?_
-  filter_upwards [Filter.eventually_ne_atTop 0] with n hn
-  have h1 : ∫ x in Ioi (0 : ℝ), f n x = ∫ x in (0 : ℝ)..(n : ℝ), (((1 - x / n : ℝ) ^ n : ℝ) : ℂ) * (x : ℂ) ^ (s - 1) := by
-    rw [MeasureTheory.integral_indicator measurableSet_Ioc,
-      intervalIntegral.integral_of_le (by positivity : (0 : ℝ) ≤ n),
-      Measure.restrict_restrict_of_subset Ioc_subset_Ioi_self]
-  simpa using (h1.trans (gammaSeq_eq_approx_integral hs hn).symm)
 
 private noncomputable def F (a u : ℝ) (N : ℕ) : ℝ :=
   (N : ℝ) ^ (4 * a) * ∏ j ∈ Finset.range (N + 1), (((j + 1 - a) ^ 2 + u) / ((j + 1 + a) ^ 2 + u))
@@ -272,7 +26,7 @@ private lemma F_pos {a u : ℝ} (ha0 : 0 < a) (ha1 : a < 1) (hu : 0 ≤ u) {N : 
   exact div_pos (by positivity) (by positivity)
 
 private lemma norm_gammaSeq_div_sq {s : ℂ} (hs1 : 1 < s.re) (hs2 : s.re < 2) {N : ℕ} (hN : 1 ≤ N) :
-    ‖gammaSeq s N / gammaSeq (2 - s) N‖ ^ 2 = F (s.re - 1) (s.im ^ 2) N := by
+    ‖Complex.GammaSeq s N / Complex.GammaSeq (2 - s) N‖ ^ 2 = F (s.re - 1) (s.im ^ 2) N := by
   have hN_pos : (0 : ℝ) < N := Nat.cast_pos.mpr hN
   set a : ℝ := s.re - 1
   set u : ℝ := s.im ^ 2
@@ -291,10 +45,10 @@ private lemma norm_gammaSeq_div_sq {s : ℂ} (hs1 : 1 < s.re) (hs2 : s.re < 2) {
     simp at hre
     linarith [Nat.cast_nonneg (α := ℝ) j]
   have hfac_ne : (Nat.factorial N : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero N)
-  have hq : gammaSeq s N / gammaSeq (2 - s) N =
+  have hq : Complex.GammaSeq s N / Complex.GammaSeq (2 - s) N =
       ((N : ℂ) ^ s / (N : ℂ) ^ (2 - s)) *
         ∏ j ∈ Finset.range (N + 1), ((2 - s + j) / (s + j)) := by
-    rw [gammaSeq, gammaSeq, div_div_div_eq, Finset.prod_div_distrib]
+    rw [Complex.GammaSeq, Complex.GammaSeq, div_div_div_eq, Finset.prod_div_distrib]
     field_simp [hfac_ne, hprod_s_ne, hprod_2s_ne]
   rw [hq, norm_mul, mul_pow]
   have hcpow : ‖(N : ℂ) ^ s / (N : ℂ) ^ (2 - s)‖ ^ 2 = (N : ℝ) ^ (4 * a) := by
@@ -728,49 +482,19 @@ private lemma euler_maclaurin_step {a v : ℝ} (ha0 : 0 < a) (ha1 : a < 1) (hv :
     ∫ x in (n : ℝ)..(n + 1 : ℝ), (1 / 2 * (x - n) * ((n + 1 : ℝ) - x)) * phi2 x
   linarith [hev]
 
-private lemma summable_one_div_succ_sq : Summable (fun n : ℕ => 1 / ((n : ℝ) + 1) ^ 2) := by
-  refine summable_of_sum_range_le (c := 2) (fun _ => by positivity) fun N => ?_
-  have hle : ∀ n : ℕ, 1 / ((n : ℝ) + 1) ^ 2 ≤ 1 / ((n : ℝ) + 1 / 2) - 1 / ((n : ℝ) + 3 / 2) := by
-    intro n
-    have hp1 : (0 : ℝ) < (n : ℝ) + 1 / 2 := by positivity
-    have hp2 : (0 : ℝ) < (n : ℝ) + 3 / 2 := by positivity
-    have hp0 : (0 : ℝ) < ((n : ℝ) + 1) ^ 2 := by positivity
-    have heq : 1 / ((n : ℝ) + 1 / 2) - 1 / ((n : ℝ) + 3 / 2) =
-        1 / (((n : ℝ) + 1 / 2) * ((n : ℝ) + 3 / 2)) := by
-      field_simp [hp1.ne', hp2.ne']; ring
-    rw [heq]
-    exact one_div_le_one_div_of_le (by positivity) (by nlinarith)
-  have htel : ∑ n ∈ Finset.range N, (1 / ((n : ℝ) + 1 / 2) - 1 / ((n : ℝ) + 3 / 2)) =
-      2 - 1 / ((N : ℝ) + 1 / 2) := by
-    have h_eq := Finset.sum_range_sub' (fun n : ℕ => 1 / ((n : ℝ) + 1 / 2)) N
-    have hsum : ∑ n ∈ Finset.range N, (1 / ((n : ℝ) + 1 / 2) - 1 / ((n : ℝ) + 3 / 2)) =
-        ∑ n ∈ Finset.range N, (1 / ((n : ℝ) + 1 / 2) - 1 / (((n + 1 : ℕ) : ℝ) + 1 / 2)) := by
-      refine Finset.sum_congr rfl fun n _ => ?_; push_cast; ring_nf
-    rw [hsum, h_eq]
-    norm_num
-  calc
-    ∑ n ∈ Finset.range N, 1 / ((n : ℝ) + 1) ^ 2
-        ≤ ∑ n ∈ Finset.range N, (1 / ((n : ℝ) + 1 / 2) - 1 / ((n : ℝ) + 3 / 2)) :=
-          Finset.sum_le_sum fun n _ => hle n
-    _ = 2 - 1 / ((N : ℝ) + 1 / 2) := htel
-    _ ≤ 2 := by
-      have : 0 ≤ 1 / ((N : ℝ) + 1 / 2) := by positivity
-      linarith
+private lemma summable_div_shifted_sq (c a : ℝ) :
+    Summable (fun n : ℕ => c / ((n : ℝ) + a) ^ 2) := by
+  simpa only [Real.rpow_two, sq_abs, div_eq_mul_inv, one_mul] using
+    ((Real.summable_one_div_nat_add_rpow a 2).2 (by norm_num)).mul_left c
 
-private lemma summable_bound_phi {a : ℝ} (ha1 : a < 1) :
+private lemma summable_bound_phi (a : ℝ) :
     Summable (fun n : ℕ => 4 / ((n : ℝ) + 1 - a) ^ 2) := by
-  rw [← summable_nat_add_iff 1]
-  have h_inv : Summable (fun n : ℕ => 4 / ((n : ℝ) + 1) ^ 2) := by
-    simpa [div_eq_mul_inv] using summable_one_div_succ_sq.mul_left 4
-  refine Summable.of_nonneg_of_le (fun _ => by positivity) (fun n => ?_) h_inv
-  have hn1 : (0 : ℝ) < (n : ℝ) + 1 := by positivity
-  have hle : (n : ℝ) + 1 ≤ ((n + 1 : ℕ) : ℝ) + 1 - a := by push_cast; linarith
-  exact div_le_div_of_nonneg_left (by norm_num) (by positivity) (by nlinarith)
+  simpa only [add_sub_assoc] using summable_div_shifted_sq 4 (1 - a)
 
 private lemma summable_phi {a v : ℝ} (ha0 : 0 < a) (ha1 : a < 1) (hv : 0 ≤ v) :
     Summable (fun n : ℕ => phi a v n) :=
   Summable.of_nonneg_of_le (fun n => phi_nonneg ha0.le ha1 hv (Nat.cast_nonneg n))
-    (fun n => phi_le_inv_sq ha0.le ha1 hv n) (summable_bound_phi ha1)
+    (fun n => phi_le_inv_sq ha0.le ha1 hv n) (summable_bound_phi a)
 
 private lemma intervalIntegrable_inv_sq_add {c v x y : ℝ} (hc : 0 < c) (hv : 0 ≤ v)
     (hcx : c ≤ x) (hxy : x ≤ y) :
@@ -1320,14 +1044,7 @@ private lemma log_F_upper_bound {a u1 : ℝ} (ha0 : 0 < a) (ha1 : a < 1) (hu1 : 
       push_cast; ring_nf
     rw [h_shift]
     have hsum_conv : Summable (fun j : ℕ => 18 / (((j : ℝ) + 2) ^ 2 + u1)) := by
-      have h_inv : Summable (fun j : ℕ => 18 / ((j : ℝ) + 2) ^ 2) := by
-        have h0 : Summable (fun k : ℕ => 18 / ((k : ℝ) + 1) ^ 2) := by
-          simpa [div_eq_mul_inv] using summable_one_div_succ_sq.mul_left 18
-        have heq : (fun j : ℕ => 18 / ((j : ℝ) + 2) ^ 2) =
-            (fun k : ℕ => 18 / (((k + 1 : ℕ) : ℝ) + 1) ^ 2) := by
-          ext j; push_cast; ring_nf
-        rw [heq]
-        exact (summable_nat_add_iff (f := fun k : ℕ => 18 / ((k : ℝ) + 1) ^ 2) 1).mpr h0
+      have h_inv := summable_div_shifted_sq 18 2
       refine Summable.of_nonneg_of_le (fun _ => by positivity) (fun j => ?_) h_inv
       exact div_le_div_of_nonneg_left (by norm_num) (by positivity) (by linarith)
     exact hsum_conv.sum_le_tsum (Finset.range (N - 1)) (fun _ _ => by positivity)
@@ -1350,69 +1067,26 @@ private lemma log_F_upper_bound {a u1 : ℝ} (ha0 : 0 < a) (ha1 : a < 1) (hu1 : 
   linarith [hN_neg', hj0_neg, hjN_neg, hsum_T, hsum_tail, h_log_combine, h_sum_eq]
 
 private lemma tendsto_tail_err :
-    Filter.Tendsto (fun u1 : ℝ => ∑' j : ℕ, 18 / (((j : ℝ) + 2) ^ 2 + u1))
-      Filter.atTop (nhds 0) := by
-  rw [Metric.tendsto_atTop]
-  intro δ hδ
-  have hbase : Summable (fun j : ℕ => 18 / ((j : ℝ) + 2) ^ 2) := by
-    have h0 : Summable (fun k : ℕ => 18 / ((k : ℝ) + 1) ^ 2) := by
-      simpa [div_eq_mul_inv] using summable_one_div_succ_sq.mul_left 18
-    have heq : (fun j : ℕ => 18 / ((j : ℝ) + 2) ^ 2) =
-        (fun k : ℕ => 18 / (((k + 1 : ℕ) : ℝ) + 1) ^ 2) := by
-      ext j; push_cast; ring_nf
-    rw [heq]
-    exact (summable_nat_add_iff (f := fun k : ℕ => 18 / ((k : ℝ) + 1) ^ 2) 1).mpr h0
-  have hsum_nat := hbase.hasSum.tendsto_sum_nat
-  rw [Metric.tendsto_atTop] at hsum_nat
-  obtain ⟨K, hK⟩ := hsum_nat (δ / 2) (half_pos hδ)
-  have hK_tail : ∑' j : ℕ, 18 / (((j + K : ℕ) : ℝ) + 2) ^ 2 < δ / 2 := by
-    have hsplit := hbase.sum_add_tsum_nat_add K
-    have hdist := hK K le_rfl
-    rw [Real.dist_eq, abs_lt] at hdist
-    linarith [hsplit, hdist.1]
-  refine ⟨max 1 (36 * (K : ℝ) / δ + 1), fun u1 hu1 => ?_⟩
-  have hu1_pos : 0 < u1 := lt_of_lt_of_le zero_lt_one (le_trans (le_max_left _ _) hu1)
-  have hu1_bd : 36 * (K : ℝ) / δ < u1 := by
-    have := le_trans (le_max_right 1 _) hu1
-    linarith
-  have hconv_u1 : Summable (fun j : ℕ => 18 / (((j : ℝ) + 2) ^ 2 + u1)) := by
-    refine Summable.of_nonneg_of_le (fun _ => by positivity) (fun j => ?_) hbase
-    exact div_le_div_of_nonneg_left (by norm_num) (by positivity) (by linarith)
-  have hsplit_u1 := hconv_u1.sum_add_tsum_nat_add K
-  have hhead : ∑ j ∈ Finset.range K, 18 / (((j : ℝ) + 2) ^ 2 + u1) ≤ 18 * (K : ℝ) / u1 := by
-    calc
-      ∑ j ∈ Finset.range K, 18 / (((j : ℝ) + 2) ^ 2 + u1)
-          ≤ ∑ _j ∈ Finset.range K, 18 / u1 := by
-            refine Finset.sum_le_sum fun j _ => ?_
-            exact div_le_div_of_nonneg_left (by norm_num) hu1_pos (by linarith [sq_nonneg ((j : ℝ) + 2)])
-      _ = 18 * (K : ℝ) / u1 := by simp; ring
-  have hhead_lt : 18 * (K : ℝ) / u1 ≤ δ / 2 := by
-    rw [div_le_iff₀ hu1_pos]
-    have : 36 * (K : ℝ) < u1 * δ := (div_lt_iff₀ hδ).mp hu1_bd
-    linarith
-  have htail : ∑' j : ℕ, 18 / ((((j + K : ℕ) : ℝ) + 2) ^ 2 + u1) ≤
-      ∑' j : ℕ, 18 / (((j + K : ℕ) : ℝ) + 2) ^ 2 := by
-    have hconv_tail1 : Summable (fun j : ℕ => 18 / ((((j + K : ℕ) : ℝ) + 2) ^ 2 + u1)) :=
-      (summable_nat_add_iff K (f := fun n : ℕ => 18 / (((n : ℝ) + 2) ^ 2 + u1))).mpr hconv_u1
-    have hconv_tail2 : Summable (fun j : ℕ => 18 / (((j + K : ℕ) : ℝ) + 2) ^ 2) :=
-      (summable_nat_add_iff K (f := fun n : ℕ => 18 / ((n : ℝ) + 2) ^ 2)).mpr hbase
-    refine hconv_tail1.tsum_le_tsum (fun j => ?_) hconv_tail2
-    exact div_le_div_of_nonneg_left (by norm_num) (by positivity) (by linarith)
-  have hnonneg : 0 ≤ ∑' j : ℕ, 18 / (((j : ℝ) + 2) ^ 2 + u1) :=
-    tsum_nonneg fun _ => by positivity
-  rw [Real.dist_eq, sub_zero, abs_of_nonneg hnonneg]
-  linarith [hsplit_u1, hhead, hhead_lt, htail, hK_tail]
+    Tendsto (fun u : ℝ => ∑' j : ℕ, 18 / (((j : ℝ) + 2) ^ 2 + u)) atTop (nhds 0) := by
+  rw [show (0 : ℝ) = ∑' _ : ℕ, (0 : ℝ) by simp]
+  refine tendsto_tsum_of_dominated_convergence
+    (f := fun (u : ℝ) (j : ℕ) => 18 / (((j : ℝ) + 2) ^ 2 + u))
+    (g := fun _ => (0 : ℝ)) (summable_div_shifted_sq 18 2) ?_ ?_
+  · intro j
+    exact tendsto_const_nhds.div_atTop (tendsto_const_nhds.add_atTop tendsto_id)
+  · filter_upwards [eventually_ge_atTop (0 : ℝ)] with u hu
+    intro j
+    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
+    exact div_le_div_of_nonneg_left (by norm_num) (by positivity) (le_add_of_nonneg_right hu)
 
 end OMA.mo_160930_proof
 
 theorem OMA.solution : type_of% @OMA.S_mo_160930.main := by
   intro s hs1 hs2
-  by_cases hG2 : Complex.Gamma (2 - s) = 0
-  · simp [hG2]
-    exact Real.rpow_nonneg (norm_nonneg s) _
-  by_cases hG1 : Complex.Gamma s = 0
-  · simp [hG1]
-    exact Real.rpow_nonneg (norm_nonneg s) _
+  have hG1 : Complex.Gamma s ≠ 0 :=
+    Complex.Gamma_ne_zero_of_re_pos (by linarith)
+  have hG2 : Complex.Gamma (2 - s) ≠ 0 :=
+    Complex.Gamma_ne_zero_of_re_pos (by simp; linarith)
   set a : ℝ := s.re - 1
   set u0 : ℝ := s.im ^ 2
   have ha0 : 0 < a := sub_pos.mpr hs1
@@ -1422,13 +1096,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_160930.main := by
   have hL0_pos : 0 < L0 := by
     have : Complex.Gamma s / Complex.Gamma (2 - s) ≠ 0 := div_ne_zero hG1 hG2
     exact sq_pos_of_pos (norm_pos_iff.mpr this)
-  have hs_pos : 0 < s.re := by linarith
-  have h2s_pos : 0 < (2 - s).re := by simp; linarith
   have htend_F : Filter.Tendsto (OMA.mo_160930_proof.F a u0) Filter.atTop (nhds L0) := by
-    have hq : Filter.Tendsto (fun N => ‖OMA.mo_160930_proof.gammaSeq s N / OMA.mo_160930_proof.gammaSeq (2 - s) N‖ ^ 2)
+    have hq : Filter.Tendsto (fun N => ‖Complex.GammaSeq s N / Complex.GammaSeq (2 - s) N‖ ^ 2)
         Filter.atTop (nhds L0) :=
-      ((OMA.mo_160930_proof.tendsto_gammaSeq hs_pos).div
-        (OMA.mo_160930_proof.tendsto_gammaSeq h2s_pos) hG2).norm.pow 2
+      ((Complex.GammaSeq_tendsto_Gamma s).div
+        (Complex.GammaSeq_tendsto_Gamma (2 - s)) hG2).norm.pow 2
     refine hq.congr' ?_
     filter_upwards [Filter.eventually_ge_atTop 1] with N hN
     exact OMA.mo_160930_proof.norm_gammaSeq_div_sq hs1 hs2 hN
@@ -1481,7 +1153,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_160930.main := by
     rw [Real.dist_eq, sub_zero] at this
     exact lt_of_le_of_lt (le_abs_self _) this
   have hbound_sum : Summable (fun j : ℕ => 4 / ((j : ℝ) + 1 - a) ^ 2) :=
-    OMA.mo_160930_proof.summable_bound_phi ha1
+    OMA.mo_160930_proof.summable_bound_phi a
   set B : ℝ := ∑' j : ℕ, 4 / ((j : ℝ) + 1 - a) ^ 2
   have h_sum_cont : ∀ N : ℕ, ContinuousOn
       (fun v => ∑ j ∈ Finset.range (N + 1), OMA.mo_160930_proof.phi a v j)

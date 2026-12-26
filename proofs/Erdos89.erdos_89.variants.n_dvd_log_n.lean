@@ -4,6 +4,12 @@ import Mathlib
 /-! The Elekes–Sharir lines in coordinates (height, twice center-x, twice center-y).
 We use the reduction and finite Cauchy–Schwarz argument from the OMA Erdős 89
 and 100 reductions, including the Erdős 89 reduction credited to @marcusbuffett. -/
+/-
+Modified by bUbUsHeD: use reflection to identify the negative extension count with
+the positive count. Original incidence and triangulation arguments, authorship
+notices, and licenses are retained.
+-/
+
 namespace OMA
 open Filter Finset Asymptotics EuclideanGeometry
 open scoped Classical
@@ -2079,30 +2085,16 @@ def directions (s : Finset (Fin n → ℤ)) : Finset (Fin n) := (signs s).image 
 /-- A coordinate is a direction exactly when some vertex is nonzero there. -/
 @[simp]
 theorem mem_directions {i : Fin n} : i ∈ directions s ↔ ∃ x ∈ s, x i ≠ 0 := by
-  constructor
-  · intro hi
-    obtain ⟨p, hp, hpi⟩ := Finset.mem_image.1 hi
-    obtain ⟨j, b⟩ := p
-    simp only at hpi
-    subst hpi
-    cases b
-    · obtain ⟨x, hx, hxj⟩ := mem_signs_false.1 hp
-      exact ⟨x, hx, by omega⟩
-    · obtain ⟨x, hx, hxj⟩ := mem_signs_true.1 hp
-      exact ⟨x, hx, by omega⟩
-  · rintro ⟨x, hx, hxi⟩
-    rcases lt_or_gt_of_ne hxi with h | h
-    · exact Finset.mem_image.2 ⟨(i, false), mem_signs_false.2 ⟨x, hx, h⟩, rfl⟩
-    · exact Finset.mem_image.2 ⟨(i, true), mem_signs_true.2 ⟨x, hx, h⟩, rfl⟩
+  simp only [directions, Finset.mem_image, Prod.exists, exists_and_right]
+  simp only [Bool.exists_bool, mem_signs_false, mem_signs_true,
+    exists_eq_right]
+  grind
 
 /-- Signs of a subset are signs. -/
 theorem signs_subset {t : Finset (Fin n → ℤ)} (hts : t ⊆ s) : signs t ⊆ signs s := by
-  rintro ⟨i, b⟩ hp
-  cases b
-  · obtain ⟨x, hx, hxi⟩ := mem_signs_false.1 hp
-    exact mem_signs_false.2 ⟨x, hts hx, hxi⟩
-  · obtain ⟨x, hx, hxi⟩ := mem_signs_true.1 hp
-    exact mem_signs_true.2 ⟨x, hts hx, hxi⟩
+  intro p hp
+  simp only [signs, Finset.mem_filter, Finset.mem_univ, true_and] at hp ⊢
+  exact hp.imp fun x hx => ⟨hts hx.1, hx.2⟩
 
 /-- A simplex lies in one closed orthant: its signs contain no pair of opposite labels. -/
 theorem IsSimplex.not_mem_signs_negLabel (hs : IsSimplex N s) {p : Label n}
@@ -2149,18 +2141,54 @@ theorem directions_singleton_zero : directions ({0} : Finset (Fin n → ℤ)) = 
 /-- A simplex with no direction and a single vertex is the origin alone. -/
 theorem eq_singleton_zero (hs : IsSimplex N s) (h1 : s.card = 1)
     (hd : (directions s).card = 0) : s = {0} := by
-  obtain ⟨x, rfl⟩ := Finset.card_eq_one.1 h1
-  have hzero : ∀ i, x i = 0 := by
-    intro i
-    by_contra hcon
-    have hmem : i ∈ directions ({x} : Finset (Fin n → ℤ)) :=
-      mem_directions.2 ⟨x, Finset.mem_singleton_self x, hcon⟩
-    rw [Finset.card_eq_zero.1 hd] at hmem
-    exact absurd hmem (Finset.notMem_empty i)
-  have : x = 0 := by
+  obtain ⟨x, rfl⟩ := Finset.card_eq_one.mp h1
+  have hx : x = 0 := by
     ext i
-    exact hzero i
-  rw [this]
+    by_contra h
+    have := mem_directions.mpr ⟨x, Finset.mem_singleton_self _, h⟩
+    simp [Finset.card_eq_zero.mp hd] at this
+  simp [hx]
+
+/-- The reflection of a simplex in the origin is a simplex. -/
+theorem IsSimplex.neg (hs : IsSimplex N s) : IsSimplex N (-s) where
+  nonempty := hs.nonempty.neg
+  subset_grid := by
+    intro x hx
+    obtain ⟨y, hy, rfl⟩ := Finset.mem_neg.1 hx
+    exact neg_mem_grid (hs.subset_grid hy)
+  chain := by
+    rintro x hx y hy hne
+    obtain ⟨vx, hvx, rfl⟩ := Finset.mem_neg.mp hx
+    obtain ⟨vy, hvy, rfl⟩ := Finset.mem_neg.mp hy
+    exact (hs.chain hvx hvy (ne_of_apply_ne Neg.neg hne)).symm.imp neg_le_neg neg_le_neg
+  sub_le_one := by
+    intro x hx y hy i
+    obtain ⟨vx, hvx, rfl⟩ := Finset.mem_neg.mp hx
+    obtain ⟨vy, hvy, rfl⟩ := Finset.mem_neg.mp hy
+    simpa only [Pi.neg_apply, neg_sub_neg] using hs.sub_le_one vy hvy vx hvx i
+
+/-- Reflection reverses every sign. -/
+theorem mem_signs_neg {p : Label n} : p ∈ signs (-s) ↔ negLabel p ∈ signs s := by
+  rcases p with ⟨i, b⟩
+  cases b <;> simp only [signs, Finset.mem_filter, Finset.mem_univ, true_and,
+    Bool.false_eq_true, reduceIte, negLabel, Bool.not_false, Bool.not_true,
+    Finset.mem_neg] <;>
+    constructor <;> rintro ⟨x, hx, h⟩
+  all_goals
+    first
+    | obtain ⟨y, hy, rfl⟩ := hx
+      exact ⟨y, hy, by simpa using h⟩
+    | exact ⟨-x, ⟨x, hx, rfl⟩, by simpa using h⟩
+
+/-- Reflection reverses the set of signs. -/
+theorem signs_neg (s : Finset (Fin n → ℤ)) : signs (-s) = (signs s).image negLabel := by
+  ext p
+  rw [mem_signs_neg, mem_image_negLabel]
+
+/-- Reflection preserves the directions, since reversing a label keeps its coordinate. -/
+theorem directions_neg (s : Finset (Fin n → ℤ)) : directions (-s) = directions s := by
+  rw [directions, directions, signs_neg, Finset.image_image]
+  exact Finset.image_congr fun p _ => negLabel_fst p
 
 /- ### The least vertex -/
 
@@ -2168,32 +2196,14 @@ theorem eq_singleton_zero (hs : IsSimplex N s) (h1 : s.card = 1)
 coordinate sum. -/
 theorem exists_isLeast_of_isChain {t : Finset (Fin n → ℤ)} (ht : t.Nonempty)
     (hc : IsChain (· ≤ ·) (t : Set (Fin n → ℤ))) : ∃ a ∈ t, ∀ x ∈ t, a ≤ x := by
-  obtain ⟨a, ha, hmin⟩ := t.exists_min_image (fun x => ∑ i, x i) ht
-  refine ⟨a, ha, fun x hx => ?_⟩
-  rcases eq_or_ne a x with rfl | hne
-  · exact le_rfl
-  · rcases hc ha hx hne with h | h
-    · exact h
-    · exfalso
-      obtain ⟨j, hj⟩ := Function.ne_iff.1 (Ne.symm hne)
-      have hlt : ∑ i, x i < ∑ i, a i :=
-        Finset.sum_lt_sum (fun i _ => h i) ⟨j, Finset.mem_univ j, lt_of_le_of_ne (h j) hj⟩
-      exact absurd (hmin x hx) (not_le.2 hlt)
+  obtain ⟨a, ha, hmin⟩ := Finset.exists_minimal ht
+  exact ⟨a, ha, fun x hx => (hc.total ha hx).elim id (hmin hx)⟩
 
 /-- A nonempty finite chain of integer vectors has a greatest element. -/
 theorem exists_isGreatest_of_isChain {t : Finset (Fin n → ℤ)} (ht : t.Nonempty)
     (hc : IsChain (· ≤ ·) (t : Set (Fin n → ℤ))) : ∃ b ∈ t, ∀ x ∈ t, x ≤ b := by
-  obtain ⟨b, hb, hmax⟩ := t.exists_max_image (fun x => ∑ i, x i) ht
-  refine ⟨b, hb, fun x hx => ?_⟩
-  rcases eq_or_ne b x with rfl | hne
-  · exact le_rfl
-  · rcases hc hb hx hne with h | h
-    · exfalso
-      obtain ⟨j, hj⟩ := Function.ne_iff.1 hne
-      have hlt : ∑ i, b i < ∑ i, x i :=
-        Finset.sum_lt_sum (fun i _ => h i) ⟨j, Finset.mem_univ j, lt_of_le_of_ne (h j) hj⟩
-      exact absurd (hmax x hx) (not_le.2 hlt)
-    · exact h
+  obtain ⟨b, hb, hmax⟩ := Finset.exists_maximal ht
+  exact ⟨b, hb, fun x hx => (hc.total hx hb).elim id (hmax hx)⟩
 
 /-- A simplex has a least vertex. -/
 theorem IsSimplex.exists_bot (hs : IsSimplex N s) : ∃ a ∈ s, ∀ x ∈ s, a ≤ x :=
@@ -2434,77 +2444,30 @@ theorem IsSimplex.insert_vertex (hs : IsSimplex N s) {w : Fin n → ℤ} (hw : w
     (hspan : ∀ z ∈ s, ∀ i, z i - w i ≤ 1 ∧ w i - z i ≤ 1) :
     IsSimplex N (insert w s) where
   nonempty := Finset.insert_nonempty _ _
-  subset_grid := by
-    intro x hx
-    rcases Finset.mem_insert.1 hx with rfl | hxs
-    · exact hw
-    · exact hs.subset_grid hxs
+  subset_grid := Finset.insert_subset_iff.mpr ⟨hw, hs.subset_grid⟩
   chain := by
-    rintro x hx y hy hne
-    simp only [Finset.coe_insert, Set.mem_insert_iff, Finset.mem_coe] at hx hy
-    rcases hx with rfl | hxs
-    · rcases hy with rfl | hys
-      · exact absurd rfl hne
-      · exact hcomp y hys
-    · rcases hy with rfl | hys
-      · exact (hcomp x hxs).symm
-      · exact hs.chain hxs hys hne
+    rw [Finset.coe_insert]
+    exact hs.chain.insert (fun z hz _ => hcomp z hz)
   sub_le_one := by
     intro x hx y hy i
-    rcases Finset.mem_insert.1 hx with rfl | hxs
-    · rcases Finset.mem_insert.1 hy with rfl | hys
-      · omega
-      · exact (hspan y hys i).1
-    · rcases Finset.mem_insert.1 hy with rfl | hys
-      · exact (hspan x hxs i).2
-      · exact hs.sub_le_one x hxs y hys i
+    simp only [Finset.mem_insert] at hx hy
+    rcases hx with rfl | hx <;> rcases hy with rfl | hy
+    · omega
+    · exact (hspan y hy i).1
+    · exact (hspan x hx i).2
+    · exact hs.sub_le_one x hx y hy i
 
-/-- A new vertex that is neither below some vertex nor above another lies strictly between
-two consecutive vertices.  Applied to the least and the greatest vertex, this is the
-trichotomy for the position of a new vertex in the chain. -/
-theorem exists_between_of_insert {w a b : Fin n → ℤ}
+/-- If the new vertex is neither below the least nor above the greatest,
+it lies between these endpoints; finding its immediate neighbors is unnecessary. -/
+theorem bounds_of_insert {w a b : Fin n → ℤ}
     (hchain : IsChain (· ≤ ·) ((insert w s : Finset (Fin n → ℤ)) : Set (Fin n → ℤ)))
     (hws : w ∉ s) (ha : a ∈ s) (hb : b ∈ s) (h1 : ¬ w < a) (h2 : ¬ b < w) :
-    ∃ x ∈ s, ∃ y ∈ s, x < w ∧ w < y ∧ ∀ z ∈ s, ¬(x < z ∧ z < y) := by
-  classical
-  have hsub : (s : Set (Fin n → ℤ)) ⊆ ((insert w s : Finset (Fin n → ℤ)) : Set _) := by
-    intro z hz
-    exact_mod_cast Finset.mem_insert_of_mem (by exact_mod_cast hz)
-  have hchain' : IsChain (· ≤ ·) (s : Set (Fin n → ℤ)) := hchain.mono hsub
-  have hmemw : w ∈ (insert w s : Finset (Fin n → ℤ)) := Finset.mem_insert_self _ _
-  have hcomp : ∀ z ∈ s, z < w ∨ w < z := by
-    intro z hz
-    have hzw : z ≠ w := fun h => hws (h ▸ hz)
-    rcases hchain (hsub (by exact_mod_cast hz)) (by exact_mod_cast hmemw) hzw with h | h
-    · exact Or.inl (lt_of_le_of_ne h hzw)
-    · exact Or.inr (lt_of_le_of_ne h (Ne.symm hzw))
-  -- `w` is above the least vertex and below the greatest one.
-  have haw : a < w := by
-    rcases hcomp a ha with h | h
-    · exact h
-    · exact absurd h h1
-  have hwb : w < b := by
-    rcases hcomp b hb with h | h
-    · exact absurd h h2
-    · exact h
-  -- The largest vertex below `w` and the smallest one above it.
-  set L : Finset (Fin n → ℤ) := s.filter (fun z => z < w) with hL
-  set R : Finset (Fin n → ℤ) := s.filter (fun z => w < z) with hR
-  have hLs : L ⊆ s := Finset.filter_subset _ _
-  have hRs : R ⊆ s := Finset.filter_subset _ _
-  have hLne : L.Nonempty := ⟨a, Finset.mem_filter.2 ⟨ha, haw⟩⟩
-  have hRne : R.Nonempty := ⟨b, Finset.mem_filter.2 ⟨hb, hwb⟩⟩
-  obtain ⟨x, hxL, hxmax⟩ :=
-    exists_isGreatest_of_isChain hLne (hchain'.mono (by exact_mod_cast hLs))
-  obtain ⟨y, hyR, hymin⟩ :=
-    exists_isLeast_of_isChain hRne (hchain'.mono (by exact_mod_cast hRs))
-  obtain ⟨hxs, hxw⟩ := Finset.mem_filter.1 hxL
-  obtain ⟨hys, hwy⟩ := Finset.mem_filter.1 hyR
-  refine ⟨x, hxs, y, hys, hxw, hwy, ?_⟩
-  rintro z hz ⟨hxz, hzy⟩
-  rcases hcomp z hz with h | h
-  · exact absurd (lt_of_lt_of_le hxz (hxmax z (Finset.mem_filter.2 ⟨hz, h⟩))) (lt_irrefl x)
-  · exact absurd (lt_of_lt_of_le hzy (hymin z (Finset.mem_filter.2 ⟨hz, h⟩))) (lt_irrefl z)
+    a ≤ w ∧ w ≤ b := by
+  have hc (z) (hz : z ∈ s) : z < w ∨ w < z := by
+    have hne : z ≠ w := fun h => hws (h ▸ hz)
+    exact (hchain (Finset.mem_insert_of_mem hz) (Finset.mem_insert_self _ _) hne).imp
+      (fun h => lt_of_le_of_ne h hne) (fun h => lt_of_le_of_ne h hne.symm)
+  exact ⟨((hc a ha).resolve_right h1).le, ((hc b hb).resolve_left h2).le⟩
 
 /-- A vertex above the whole simplex is one unit step above its greatest vertex. -/
 theorem IsSimplex.exists_eq_top_add_single {w a b : Fin n → ℤ}
@@ -2878,6 +2841,29 @@ theorem mem_extensions {t : Finset (Label n)} {w : Fin n → ℤ} :
   rw [extensions, Finset.mem_filter]
   exact ⟨fun h => h.2, fun h => ⟨h.2.1.subset_grid (Finset.mem_insert_self _ _), h⟩⟩
 
+/-- Reflection transports both the simplex and the allowed labels of an extension. -/
+theorem extensions_neg {t : Finset (Label n)} :
+    extensions N (-s) (t.image negLabel) = -(extensions N s t) := by
+  classical
+  ext w
+  rw [Finset.mem_neg, mem_extensions]
+  constructor
+  · rintro ⟨hws, ht, hsub⟩
+    refine ⟨-w, mem_extensions.mpr ⟨by simpa using hws, ?_, ?_⟩, neg_neg w⟩
+    · simpa using ht.neg
+    · intro p hp
+      have h := hsub (x := negLabel p) ?_
+      · simpa only [mem_image_negLabel, negLabel_negLabel] using h
+      · have he : insert w (-s) = -(insert (-w) s) := by simp
+        simpa only [he, mem_signs_neg, negLabel_negLabel] using hp
+  · rintro ⟨v, hv, rfl⟩
+    obtain ⟨hvs, ht, hsub⟩ := mem_extensions.mp hv
+    refine ⟨by simpa using hvs, by simpa using ht.neg, ?_⟩
+    intro p hp
+    rw [mem_image_negLabel]
+    apply hsub
+    simpa only [← Finset.neg_insert, mem_signs_neg] using hp
+
 /-- An extension has no more directions than the allowed labels. -/
 theorem card_directions_insert_le {t : Finset (Label n)} {w : Fin n → ℤ}
     (hw : w ∈ extensions N s t) : (directions (insert w s)).card ≤ t.card := by
@@ -3020,104 +3006,25 @@ theorem extensions_eq_singleton_lower (hs : IsSimplex N s) (hN : 0 < N)
     (hbot : ∀ z ∈ s, a ≤ z) {j : Fin n} (hpos : ((j, true) : Label n) ∉ signs s)
     (hneg : ((j, false) : Label n) ∉ signs s) :
     extensions N s (insert (j, false) (signs s)) = {lower a j} := by
-  have hzero := eq_zero_of_not_mem_signs hpos hneg
-  obtain ⟨b, hb, htop⟩ := hs.exists_top
-  have haj : a j = 0 := hzero a ha
-  have hN' : (1 : ℤ) ≤ (N : ℤ) := by exact_mod_cast hN
-  have hmem : lower a j ∈ extensions N s (insert (j, false) (signs s)) := by
-    refine mem_extensions.2 ⟨?_, ?_, ?_⟩
-    · intro hcon
-      have h := hzero _ hcon
-      rw [lower_apply_self] at h
-      omega
-    · refine hs.insert_lower ha hbot (fun z hz => by rw [hzero z hz, haj]) ?_
-      omega
-    · rintro ⟨i, d⟩ hq
-      by_cases hij : i = j
-      · subst hij
-        cases d
-        · exact Finset.mem_insert_self _ _
-        · exfalso
-          obtain ⟨z, hz, hzi⟩ := mem_signs_true.1 hq
-          rcases Finset.mem_insert.1 hz with rfl | hzs
-          · rw [lower_apply_self] at hzi; omega
-          · rw [hzero z hzs] at hzi; omega
-      · refine Finset.mem_insert_of_mem ?_
-        cases d
-        · obtain ⟨z, hz, hzi⟩ := mem_signs_false.1 hq
-          rcases Finset.mem_insert.1 hz with rfl | hzs
-          · exact mem_signs_false.2 ⟨a, ha, by rwa [lower_apply_of_ne _ hij] at hzi⟩
-          · exact mem_signs_false.2 ⟨z, hzs, hzi⟩
-        · obtain ⟨z, hz, hzi⟩ := mem_signs_true.1 hq
-          rcases Finset.mem_insert.1 hz with rfl | hzs
-          · exact mem_signs_true.2 ⟨a, ha, by rwa [lower_apply_of_ne _ hij] at hzi⟩
-          · exact mem_signs_true.2 ⟨z, hzs, hzi⟩
-  refine Finset.eq_singleton_iff_unique_mem.2 ⟨hmem, fun w hw => ?_⟩
-  obtain ⟨hws, ht, hsub⟩ := mem_extensions.1 hw
-  have hcardins : (insert w s).card = s.card + 1 := Finset.card_insert_of_notMem hws
-  have hdle : (directions (insert w s)).card ≤ (directions s).card + 1 := by
-    rw [← ht.card_signs]
-    calc (signs (insert w s)).card ≤ (insert ((j, false) : Label n) (signs s)).card :=
-          Finset.card_le_card hsub
-      _ ≤ (signs s).card + 1 := Finset.card_insert_le _ _
-      _ = (directions s).card + 1 := by rw [hs.card_signs]
-  have hdge := ht.card_le_card_directions_succ
-  have hdeq : (directions (insert w s)).card = (directions s).card + 1 := by omega
-  have hwj : w j < 0 := by
-    rcases lt_trichotomy (w j) 0 with h | h | h
-    · exact h
-    · exfalso
-      have hsub' : signs (insert w s) ⊆ signs s := by
-        intro q hq
-        rcases Finset.mem_insert.1 (hsub hq) with heq | hq'
-        · exfalso
-          subst heq
-          obtain ⟨z, hz, hzi⟩ := mem_signs_false.1 hq
-          rcases Finset.mem_insert.1 hz with rfl | hzs
-          · omega
-          · rw [hzero z hzs] at hzi; omega
-        · exact hq'
-      have hdsub : directions (insert w s) ⊆ directions s :=
-        Finset.image_subset_image hsub'
-      have := Finset.card_le_card hdsub
-      omega
-    · exfalso
-      have hq : ((j, true) : Label n) ∈ signs (insert w s) :=
-        mem_signs_true.2 ⟨w, Finset.mem_insert_self _ _, h⟩
-      rcases Finset.mem_insert.1 (hsub hq) with heq | hq'
-      · exact absurd heq (by simp)
-      · exact hpos hq'
-  have hwa : w < a := by
-    have hne : w ≠ a := by
-      intro hcon
-      rw [hcon] at hwj
-      omega
-    rcases ht.chain (Finset.mem_insert_self _ _) (Finset.mem_insert_of_mem ha) hne with h | h
-    · exact lt_of_le_of_ne h hne
-    · exact absurd (Pi.le_def.1 h j) (by omega)
-  have hbot' : ∀ z ∈ insert w s, w ≤ z := by
+  have htop : ∀ z ∈ -s, z ≤ -a := by
     intro z hz
-    rcases Finset.mem_insert.1 hz with rfl | hzs
-    · exact le_rfl
-    · exact le_trans hwa.le (hbot z hzs)
-  have htop' : ∀ z ∈ insert w s, z ≤ b := by
-    intro z hz
-    rcases Finset.mem_insert.1 hz with rfl | hzs
-    · exact le_trans hwa.le (htop a ha)
-    · exact htop z hzs
-  have hstep : (insert w s).card = (step w b).card + 1 :=
-    ht.card_eq_card_step_succ (Finset.mem_insert_self _ _) hbot'
-      (Finset.mem_insert_of_mem hb) htop' (by omega)
-  obtain ⟨i, hi1, hi2⟩ := ht.exists_eq_add_single_bot ha hbot htop hwa hstep
-  have hij : i = j := by
-    by_contra hcon
-    have h := hi2 j fun hjj => hcon hjj.symm
-    omega
-  subst hij
-  refine funext fun j' => ?_
-  rcases eq_or_ne j' i with rfl | hne
-  · rw [lower_apply_self]; omega
-  · rw [lower_apply_of_ne _ hne]; exact hi2 j' hne
+    obtain ⟨y, hy, rfl⟩ := Finset.mem_neg.mp hz
+    exact neg_le_neg (hbot y hy)
+  have hr := extensions_eq_singleton_raise (j := j) hs.neg hN
+    (by simpa [directions_neg] using hcard)
+    (Finset.mem_neg.mpr ⟨a, ha, rfl⟩) htop
+    (by simpa only [mem_signs_neg, negLabel, Bool.not_true] using hneg)
+    (by simpa only [mem_signs_neg, negLabel, Bool.not_false] using hpos)
+  have he : extensions N (-s) (insert (j, true) (signs (-s))) =
+      -(extensions N s (insert (j, false) (signs s))) := by
+    simpa [signs_neg, Finset.image_insert, negLabel] using
+      extensions_neg (N := N) (s := s) (t := insert (j, false) (signs s))
+  have hn := congrArg Neg.neg (he.symm.trans hr)
+  have hrl : -(raise (-a) j) = lower a j := by
+    ext i
+    by_cases h : i = j <;> simp [raise, lower, h]
+    ring
+  simpa only [neg_neg, Finset.neg_singleton, hrl] using hn
 
 /-- **A simplex with one more vertex than it has directions extends in exactly one way when
 one further label is allowed.**
@@ -3263,18 +3170,18 @@ theorem card_extensions_eq_two_of_full (hs : IsSimplex N s) {a b : Fin n → ℤ
         calc (signs (insert w s)).card ≤ (signs s).card := Finset.card_le_card hsubs
           _ = (directions s).card := hs.card_signs
           _ = (step a b).card := by omega
-      obtain ⟨x', hx', y', hy', hx'w, hwy', hcons'⟩ :=
-        exists_between_of_insert ht.chain hws ha hb (ht.not_lt_of_insert ha hb htop hdle)
+      obtain ⟨haw, hwb⟩ :=
+        bounds_of_insert ht.chain hws ha hb (ht.not_lt_of_insert ha hb htop hdle)
           (ht.not_gt_of_insert ha hb hbot hdle)
       have hbot' : ∀ z ∈ insert w s, a ≤ z := by
         intro z hz
         rcases Finset.mem_insert.1 hz with rfl | hzs
-        · exact le_trans (hbot x' hx') hx'w.le
+        · exact haw
         · exact hbot z hzs
       have htop' : ∀ z ∈ insert w s, z ≤ b := by
         intro z hz
         rcases Finset.mem_insert.1 hz with rfl | hzs
-        · exact le_trans hwy'.le (htop y' hy')
+        · exact hwb
         · exact htop z hzs
       -- the rank of the new vertex is the missing one
       have hrw : rank a w = r := by
@@ -3286,54 +3193,35 @@ theorem card_extensions_eq_two_of_full (hs : IsSimplex N s) {a b : Fin n → ℤ
         have hwz : w = z := ht.injOn_rank (Finset.mem_insert_of_mem ha) hbot'
           (Finset.mem_insert_self _ _) (Finset.mem_insert_of_mem hz) hzr.symm
         exact hws (by rw [hwz]; exact hz)
-      have h3 : r < rank a y' := by
-        rw [← hrw]
-        exact ht.rank_lt_rank (Finset.mem_insert_of_mem ha) hbot'
-          (Finset.mem_insert_self _ _) (Finset.mem_insert_of_mem hy') hwy'
-      have h1 : rank a x' < r := by
-        rw [← hrw]
-        exact ht.rank_lt_rank (Finset.mem_insert_of_mem ha) hbot'
-          (Finset.mem_insert_of_mem hx') (Finset.mem_insert_self _ _) hx'w
-      -- so the two neighbours are the two vertices on either side of the gap
-      have hxx : x' = x := by
-        by_contra hcon
-        have h2 : rank a x' ≠ r - 1 := fun h =>
-          hcon (hs.injOn_rank ha hbot hx' hx (by omega))
-        obtain ⟨z, hz, hzr⟩ := hrothers (r - 1) (by omega) (by omega)
-        exact hcons' z hz ⟨hs.lt_of_rank_lt ha hbot hx' hz (by omega),
-          hs.lt_of_rank_lt ha hbot hz hy' (by omega)⟩
-      have hyy : y' = y := by
-        by_contra hcon
-        have h2 : rank a y' ≠ r + 1 := fun h =>
-          hcon (hs.injOn_rank ha hbot hy' hy (by omega))
-        obtain ⟨z, hz, hzr⟩ := hrothers (r + 1) (by omega) (by omega)
-        exact hcons' z hz ⟨hs.lt_of_rank_lt ha hbot hx' hz (by omega),
-          hs.lt_of_rank_lt ha hbot hz hy' (by omega)⟩
-      subst hxx
-      subst hyy
+      have hxw : x < w := ht.lt_of_rank_lt
+        (Finset.mem_insert_of_mem ha) hbot' (Finset.mem_insert_of_mem hx)
+        (Finset.mem_insert_self _ _) (by omega)
+      have hwy : w < y := ht.lt_of_rank_lt
+        (Finset.mem_insert_of_mem ha) hbot' (Finset.mem_insert_self _ _)
+        (Finset.mem_insert_of_mem hy) (by omega)
       -- the new vertex adds exactly one of the two coordinates
-      have hsub1 : step a x' ⊆ step a w := step_subset_step hx'w.le
-      have hsub2 : step a w ⊆ step a y' := step_subset_step hwy'.le
+      have hsub1 : step a x ⊆ step a w := step_subset_step hxw.le
+      have hsub2 : step a w ⊆ step a y := step_subset_step hwy.le
       obtain ⟨i, hi1, hi2⟩ := Finset.exists_eq_insert_iff.2
-        ⟨hsub1, show (step a x').card + 1 = (step a w).card by
+        ⟨hsub1, show (step a x).card + 1 = (step a w).card by
           have : (step a w).card = r := hrw
           omega⟩
       have hiw : i ∈ step a w := by rw [← hi2]; exact Finset.mem_insert_self _ _
-      have hi3 : i ∈ step a y' \ step a x' := Finset.mem_sdiff.2 ⟨hsub2 hiw, hi1⟩
+      have hi3 : i ∈ step a y \ step a x := Finset.mem_sdiff.2 ⟨hsub2 hiw, hi1⟩
       rw [hpq2] at hi3
-      have hweq : w = raise x' i := by
+      have hweq : w = raise x i := by
         refine funext fun j => ?_
         have hwj := ht.eq_add_ite (Finset.mem_insert_of_mem ha) hbot'
           (Finset.mem_insert_self _ _) j
-        have hxj := hs.eq_add_ite ha hbot hx' j
+        have hxj := hs.eq_add_ite ha hbot hx j
         rcases eq_or_ne j i with rfl | hne
         · rw [raise_apply_self, hwj, hxj, if_pos hiw, if_neg hi1]
           omega
         · rw [raise_apply_of_ne _ hne, hwj, hxj]
-          have hiff : j ∈ step a w ↔ j ∈ step a x' := by
+          have hiff : j ∈ step a w ↔ j ∈ step a x := by
             rw [← hi2]
             simp only [Finset.mem_insert, hne, false_or]
-          by_cases hj : j ∈ step a x'
+          by_cases hj : j ∈ step a x
           · rw [if_pos (hiff.2 hj), if_pos hj]
           · rw [if_neg fun h => hj (hiff.1 h), if_neg hj]
       rcases Finset.mem_insert.1 hi3 with rfl | hi4
@@ -3416,10 +3304,8 @@ theorem extensions_subset_of_saturated (hs : IsSimplex N s) {a b : Fin n → ℤ
     by_cases h2 : b < w
     · exact Or.inr h2
     exfalso
-    obtain ⟨x, hx, y, hy, hxw, hwy, -⟩ :=
-      exists_between_of_insert ht.chain hws ha hb h1 h2
-    exact ht.not_between_of_saturated ha hbot htop hws
-      (le_trans (hbot x hx) hxw.le) (le_trans hwy.le (htop y hy)) hsat
+    obtain ⟨haw, hwb⟩ := bounds_of_insert ht.chain hws ha hb h1 h2
+    exact ht.not_between_of_saturated ha hbot htop hws haw hwb hsat
   rcases hpos with hwa | hbw
   · have hbot' : ∀ z ∈ insert w s, w ≤ z := by
       intro z hz
@@ -3621,71 +3507,6 @@ theorem card_extensions_eq_one_of_isExtremal (hs : IsSimplex N s) (hN : 0 < N)
     · rw [Finset.mem_singleton] at hw
       subst hw
       exact h1
-
-/- ### Reflection -/
-
-/-- The reflection of a simplex in the origin is a simplex. -/
-theorem IsSimplex.neg (hs : IsSimplex N s) : IsSimplex N (-s) where
-  nonempty := hs.nonempty.neg
-  subset_grid := by
-    intro x hx
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_neg.1 hx
-    exact neg_mem_grid (hs.subset_grid hy)
-  chain := by
-    rintro x hx y hy hne
-    obtain ⟨x', hx', rfl⟩ := Finset.mem_neg.1 hx
-    obtain ⟨y', hy', rfl⟩ := Finset.mem_neg.1 hy
-    have hne' : x' ≠ y' := fun h => hne (by rw [h])
-    rcases hs.chain hx' hy' hne' with h | h
-    · refine Or.inr (Pi.le_def.2 fun i => ?_)
-      have := Pi.le_def.1 h i
-      simp only [Pi.neg_apply]
-      omega
-    · refine Or.inl (Pi.le_def.2 fun i => ?_)
-      have := Pi.le_def.1 h i
-      simp only [Pi.neg_apply]
-      omega
-  sub_le_one := by
-    intro x hx y hy i
-    obtain ⟨x', hx', rfl⟩ := Finset.mem_neg.1 hx
-    obtain ⟨y', hy', rfl⟩ := Finset.mem_neg.1 hy
-    have h1 := hs.sub_le_one x' hx' y' hy' i
-    have h2 := hs.sub_le_one y' hy' x' hx' i
-    simp only [Pi.neg_apply]
-    omega
-
-/-- Reflection reverses every sign. -/
-theorem mem_signs_neg {p : Label n} : p ∈ signs (-s) ↔ negLabel p ∈ signs s := by
-  obtain ⟨i, b⟩ := p
-  cases b
-  · rw [mem_signs_false]
-    show (∃ x ∈ -s, x i < 0) ↔ (i, true) ∈ signs s
-    rw [mem_signs_true]
-    constructor
-    · rintro ⟨x, hx, hxi⟩
-      obtain ⟨y, hy, rfl⟩ := Finset.mem_neg.1 hx
-      exact ⟨y, hy, by simpa using hxi⟩
-    · rintro ⟨y, hy, hyi⟩
-      exact ⟨-y, Finset.mem_neg.2 ⟨y, hy, rfl⟩, by simpa using hyi⟩
-  · rw [mem_signs_true]
-    show (∃ x ∈ -s, 0 < x i) ↔ (i, false) ∈ signs s
-    rw [mem_signs_false]
-    constructor
-    · rintro ⟨x, hx, hxi⟩
-      obtain ⟨y, hy, rfl⟩ := Finset.mem_neg.1 hx
-      exact ⟨y, hy, by simpa using hxi⟩
-    · rintro ⟨y, hy, hyi⟩
-      exact ⟨-y, Finset.mem_neg.2 ⟨y, hy, rfl⟩, by simpa using hyi⟩
-
-/-- Reflection reverses the set of signs. -/
-theorem signs_neg (s : Finset (Fin n → ℤ)) : signs (-s) = (signs s).image negLabel := by
-  ext p
-  rw [mem_signs_neg, mem_image_negLabel]
-
-/-- Reflection preserves the directions, since reversing a label keeps its coordinate. -/
-theorem directions_neg (s : Finset (Fin n → ℤ)) : directions (-s) = directions s := by
-  rw [directions, directions, signs_neg, Finset.image_image]
-  exact Finset.image_congr fun p _ => negLabel_fst p
 
 end GridSimplex
 end
@@ -4739,11 +4560,10 @@ theorem abs_one_sub_norm_le (x : Fin n → ℝ) : |1 - ‖x‖| ≤ ‖lift x‖
 /-- **The lift never comes near the origin.**  Either the point itself is large, or its
 slack is. -/
 theorem half_le_norm_lift (x : Fin n → ℝ) : (1 : ℝ) / 2 ≤ ‖lift x‖ := by
-  rcases le_total (1 / 2 : ℝ) ‖x‖ with h | h
-  · exact le_trans h (norm_le_norm_lift x)
-  · refine le_trans ?_ (abs_one_sub_norm_le x)
-    rw [abs_of_nonneg (by linarith [norm_nonneg x])]
-    linarith
+  have h1 := norm_le_norm_lift x
+  have h2 := abs_one_sub_norm_le x
+  have h3 := le_abs_self (1 - ‖x‖)
+  linarith
 
 /-- The lift is never the origin. -/
 theorem norm_lift_pos (x : Fin n → ℝ) : 0 < ‖lift x‖ :=
@@ -4758,14 +4578,9 @@ theorem lift_neg_of_norm_eq_one {x : Fin n → ℝ} (hx : ‖x‖ = 1) : lift (-
 
 /-- The lift is continuous. -/
 theorem continuous_lift : Continuous (lift : (Fin n → ℝ) → Fin (n + 1) → ℝ) := by
-  refine continuous_pi fun i => ?_
-  induction i using Fin.lastCases with
-  | last =>
-    simp only [lift_last]
-    exact continuous_const.sub continuous_norm
-  | cast j =>
-    simp only [lift_castSucc]
-    exact continuous_apply j
+  apply continuous_pi
+  intro i
+  induction i using Fin.lastCases <;> simp only [lift_last, lift_castSucc] <;> fun_prop
 
 /-- The radial projection of the lift onto the unit sphere of `ℝ^{n+1}`. -/
 noncomputable def proj (x : Fin n → ℝ) : Fin (n + 1) → ℝ := ‖lift x‖⁻¹ • lift x
@@ -4780,86 +4595,33 @@ theorem proj_neg_of_norm_eq_one {x : Fin n → ℝ} (hx : ‖x‖ = 1) : proj (-
 
 /-- The projection is continuous, because the lift stays away from the origin. -/
 theorem continuous_proj : Continuous (proj : (Fin n → ℝ) → Fin (n + 1) → ℝ) := by
-  have h1 : Continuous fun x : Fin n → ℝ => ‖lift x‖ := continuous_norm.comp continuous_lift
-  have h2 : Continuous fun x : Fin n → ℝ => (‖lift x‖)⁻¹ :=
-    h1.inv₀ fun x => ne_of_gt (norm_lift_pos x)
-  exact h2.smul continuous_lift
+  exact ((continuous_norm.comp continuous_lift).inv₀
+    (fun x => (norm_lift_pos x).ne')).smul continuous_lift
 
 end CubeSphere
 
-/-- **Borsuk–Ulam theorem for the sup norm.**
-
-A map into `ℝᵏ` with `k < m` that is odd and continuous on the unit sphere of
-`Fin m → ℝ`, taken with the sup norm, vanishes at some point of that sphere.
-
-The unit sphere of the sup norm is the boundary of the cube one dimension lower, reached
-by `CubeSphere.proj`; padding the values with zeros to `m - 1` coordinates turns the
-statement into `borsukUlam_cube`. -/
-theorem borsukUlam_pi {m k : ℕ} (hk : k < m) (f : (Fin m → ℝ) → (Fin k → ℝ))
-    (hf : ContinuousOn f (sphere 0 1)) (hodd : Function.Odd f) :
-    ∃ x ∈ sphere (0 : Fin m → ℝ) 1, f x = 0 := by
-  rcases Nat.eq_zero_or_pos k with rfl | hk1
-  · -- with no functional, any point of the sphere will do
-    have hmpos : 0 < m := hk
-    refine ⟨fun _ => 1, ?_, funext fun i => absurd i.2 (by omega)⟩
-    rw [mem_sphere_zero_iff_norm]
-    refine le_antisymm ((pi_norm_le_iff_of_nonneg zero_le_one).2 fun i => by simp) ?_
-    simpa using norm_le_pi_norm (fun _ : Fin m => (1 : ℝ)) ⟨0, hmpos⟩
-  · obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
-    have hn : 0 < n := by omega
-    have hkn : k ≤ n := by omega
-    -- pad the values with zeros to `n` coordinates
-    obtain ⟨pad, hpad⟩ : ∃ pad : (Fin k → ℝ) → (Fin n → ℝ),
-        ∀ z j, pad z j = if h : (j : ℕ) < k then z ⟨j, h⟩ else 0 := ⟨_, fun _ _ => rfl⟩
-    have hpadcont : Continuous pad := by
-      refine continuous_pi fun j => ?_
-      by_cases h : (j : ℕ) < k
-      · simp only [hpad, dif_pos h]
-        exact continuous_apply _
-      · simp only [hpad, dif_neg h]
-        exact continuous_const
-    have hpadodd : ∀ z : Fin k → ℝ, pad (-z) = -(pad z) := by
-      intro z
-      funext j
-      rw [Pi.neg_apply, hpad, hpad]
-      by_cases h : (j : ℕ) < k
-      · rw [dif_pos h, dif_pos h, Pi.neg_apply]
-      · rw [dif_neg h, dif_neg h, neg_zero]
-    have hpadzero : ∀ z : Fin k → ℝ, pad z = 0 → z = 0 := by
-      intro z hz
-      funext i
-      have hi : (i : ℕ) < n := lt_of_lt_of_le i.2 hkn
-      have h := congrFun hz ⟨i, hi⟩
-      rw [hpad, dif_pos i.2] at h
-      simpa using h
-    -- the map on the cube
-    obtain ⟨g, hgdef⟩ : ∃ g : (Fin n → ℝ) → (Fin n → ℝ),
-        ∀ x, g x = pad (f (CubeSphere.proj x)) := ⟨_, fun _ => rfl⟩
-    have hprojmem : ∀ x : Fin n → ℝ, CubeSphere.proj x ∈ sphere (0 : Fin (n + 1) → ℝ) 1 := by
-      intro x
-      rw [mem_sphere_zero_iff_norm]
-      exact CubeSphere.norm_proj x
-    have hgcont : Continuous g := by
-      have h1 : Continuous fun x : Fin n → ℝ => f (CubeSphere.proj x) :=
-        hf.comp_continuous CubeSphere.continuous_proj hprojmem
-      have h2 : g = fun x => pad (f (CubeSphere.proj x)) := funext hgdef
-      rw [h2]
-      exact hpadcont.comp h1
-    have hgodd : ∀ x : Fin n → ℝ, ‖x‖ = 1 → g (-x) = -g x := by
-      intro x hx
-      rw [hgdef, hgdef, CubeSphere.proj_neg_of_norm_eq_one hx, hodd, hpadodd]
-    obtain ⟨x, -, hgx⟩ := borsukUlam_cube hn g hgcont.continuousOn hgodd
-    refine ⟨CubeSphere.proj x, hprojmem x, hpadzero _ ?_⟩
-    rwa [hgdef] at hgx
 
 end
 
+/-- The equal-dimension cube version is sufficient for the odd-zero statement
+used by the polynomial partition argument. No padding to a larger target is needed. -/
 theorem OMA.odd_zero (m : ℕ) : OddZero m := by
   intro F hf ho
-  obtain ⟨x,hx,hzero⟩ := borsukUlam_pi (Nat.lt_succ_self m) F hf.continuousOn ho
-  refine ⟨x,?_,hzero⟩
-  rintro rfl
-  simp at hx
+  rcases Nat.eq_zero_or_pos m with rfl | hm
+  · refine ⟨fun _ => 1, ?_, funext fun i => Fin.elim0 i⟩
+    intro h
+    have := congrFun h 0
+    norm_num at this
+  · let g := fun x : Fin m → ℝ => F (CubeSphere.proj x)
+    have hg : Continuous g := hf.comp CubeSphere.continuous_proj
+    obtain ⟨x, -, hgx⟩ := borsukUlam_cube hm g hg.continuousOn (fun y hy => by
+      dsimp [g]
+      rw [CubeSphere.proj_neg_of_norm_eq_one hy, ho])
+    refine ⟨CubeSphere.proj x, ?_, hgx⟩
+    intro h
+    have := CubeSphere.norm_proj x
+    rw [h, norm_zero] at this
+    norm_num at this
 
 theorem OMA.solution : type_of% @Erdos89.erdos_89.variants.n_dvd_log_n :=
   solution_of_borsuk_ulam odd_zero

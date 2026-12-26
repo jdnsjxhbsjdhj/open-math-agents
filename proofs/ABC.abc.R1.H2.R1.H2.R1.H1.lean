@@ -61,32 +61,27 @@ theorem OMA.solution : OMA.R_ABC_abc_R1_H2_R1_H2_R1.H1 := by
     rw [hdisc_aux, hsym₂, hprod]
     linear_combination -27 * heq
   have hdisc : u * v * (u + v) = 27 * (z : ℤ) := by
-    have hnonneg1 : 0 ≤ u * v * (u + v) := mul_nonneg (mul_nonneg hu hv) (add_nonneg hu hv)
-    have hnonneg2 : 0 ≤ 27 * (z : ℤ) := by positivity
+    have := mul_nonneg (mul_nonneg hu hv) (add_nonneg hu hv)
     nlinarith
   let U : ℕ := u.toNat
   let V : ℕ := v.toNat
   have hU_eq : (U : ℤ) = u := Int.toNat_of_nonneg hu
   have hV_eq : (V : ℤ) = v := Int.toNat_of_nonneg hv
   have hQ : U ^ 2 + U * V + V ^ 2 = 9 * X := by
-    have hQ_int : ((U ^ 2 + U * V + V ^ 2 : ℕ) : ℤ) = ((9 * X : ℕ) : ℤ) := by
-      push_cast
+    exact_mod_cast (show (U : ℤ) ^ 2 + U * V + V ^ 2 = 9 * (X : ℤ) by
       rw [hU_eq, hV_eq]
-      exact hquad
-    exact Nat.cast_injective hQ_int
+      exact hquad)
   have hP : U * V * (U + V) = 27 * z := by
-    have hP_int : ((U * V * (U + V) : ℕ) : ℤ) = ((27 * z : ℕ) : ℤ) := by
-      push_cast
+    exact_mod_cast (show (U : ℤ) * V * (U + V) = 27 * (z : ℤ) by
       rw [hU_eq, hV_eq]
-      exact hdisc
-    exact Nat.cast_injective hP_int
+      exact hdisc)
   have hmod : U % 3 = 0 ∧ V % 3 = 0 := by
-    let q₁ : ℕ := U / 3
-    let q₂ : ℕ := V / 3
-    obtain ⟨r₁, hr₁_eq⟩ : ∃ r₁ : ℕ, U % 3 = r₁ := ⟨U % 3, rfl⟩
-    obtain ⟨r₂, hr₂_eq⟩ : ∃ r₂ : ℕ, V % 3 = r₂ := ⟨V % 3, rfl⟩
-    have hU_div : U = 3 * q₁ + r₁ := by rw [← hr₁_eq]; exact (Nat.div_add_mod U 3).symm
-    have hV_div : V = 3 * q₂ + r₂ := by rw [← hr₂_eq]; exact (Nat.div_add_mod V 3).symm
+    let q₁ := U / 3
+    let q₂ := V / 3
+    let r₁ := U % 3
+    let r₂ := V % 3
+    have hU_div : U = 3 * q₁ + r₁ := (Nat.div_add_mod U 3).symm
+    have hV_div : V = 3 * q₂ + r₂ := (Nat.div_add_mod V 3).symm
     have hQ_mod : (r₁ ^ 2 + r₁ * r₂ + r₂ ^ 2) % 3 = 0 := by
       have hexp : U ^ 2 + U * V + V ^ 2 =
           3 * (3 * q₁ ^ 2 + 2 * q₁ * r₁ + 3 * q₁ * q₂ + q₁ * r₂ + q₂ * r₁ +
@@ -102,18 +97,13 @@ theorem OMA.solution : OMA.R_ABC_abc_R1_H2_R1_H2_R1.H1 := by
         rw [hU_div, hV_div]
         ring
       omega
-    have hr₁ : r₁ < 3 := by rw [← hr₁_eq]; exact Nat.mod_lt U (by decide)
-    have hr₂ : r₂ < 3 := by rw [← hr₂_eq]; exact Nat.mod_lt V (by decide)
-    rw [hr₁_eq, hr₂_eq]
+    have hr₁ : r₁ < 3 := Nat.mod_lt U (by decide)
+    have hr₂ : r₂ < 3 := Nat.mod_lt V (by decide)
     interval_cases r₁ <;> interval_cases r₂ <;> omega
   let a : ℕ := U / 3
   let b : ℕ := V / 3
-  have hUa : U = 3 * a := by
-    have := Nat.div_add_mod U 3
-    omega
-  have hVb : V = 3 * b := by
-    have := Nat.div_add_mod V 3
-    omega
+  have hUa : U = 3 * a := by have := Nat.div_add_mod U 3; omega
+  have hVb : V = 3 * b := by have := Nat.div_add_mod V 3; omega
   have hX : X = a ^ 2 + a * b + b ^ 2 := by
     have : 9 * (a ^ 2 + a * b + b ^ 2) = 9 * X := by
       rw [← hQ, hUa, hVb]

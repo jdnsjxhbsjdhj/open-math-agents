@@ -7,33 +7,28 @@ namespace OMA.X_mo_353324
 
 variable {A : Type} [NormedCommRing A] [NormedAlgebra ℂ A] [CompleteSpace A]
 
-/-- An upper bound for the Gelfand transform of an inverse gives a ball of units. -/
 theorem isUnit_of_close (u : Aˣ) (x : A) (M : ℝ≥0)
     (hM : ‖gelfandTransform ℂ A (↑(u⁻¹) : A)‖₊ ≤ M)
-    (hclose : ‖x - (u : A)‖ * (‖(1 : A)‖ * (M : ℝ)) < 1) : IsUnit x := by
+    (hclose : ‖x - u‖ * (‖(1 : A)‖ * M) < 1) : IsUnit x := by
   by_contra h
   obtain ⟨χ, hχ⟩ := CharacterSpace.exists_apply_eq_zero h
-  have hval : ‖χ (u : A)‖ ≤ ‖x - (u : A)‖ * ‖(1 : A)‖ := by
-    simpa only [map_sub, hχ, zero_sub, norm_neg] using
-      AlgHom.norm_apply_le_self_mul_norm_one χ (x - (u : A))
-  have hinv : ‖χ (↑(u⁻¹) : A)‖ ≤ (M : ℝ) :=
+  have hval : ‖χ (u : A)‖ ≤ ‖x - u‖ * ‖(1 : A)‖ := by
+    simpa [hχ] using
+      AlgHom.norm_apply_le_self_mul_norm_one χ (x - u)
+  have hinv : ‖χ (↑(u⁻¹) : A)‖ ≤ M :=
     (ContinuousMap.norm_coe_le_norm (gelfandTransform ℂ A (↑(u⁻¹) : A)) χ).trans hM
-  have hprod : χ (u : A) * χ (↑(u⁻¹) : A) = 1 := by
-    rw [← map_mul, Units.mul_inv, map_one]
   refine (lt_irrefl (1 : ℝ)) ?_
   calc
-    (1 : ℝ) = ‖χ (u : A) * χ (↑(u⁻¹) : A)‖ := by rw [hprod, norm_one]
-    _ ≤ (‖x - (u : A)‖ * ‖(1 : A)‖) * (M : ℝ) := by
+    (1 : ℝ) = ‖χ (u : A) * χ (↑(u⁻¹) : A)‖ := by rw [← map_mul, Units.mul_inv, map_one, norm_one]
+    _ ≤ (‖x - u‖ * ‖(1 : A)‖) * M := by
       rw [norm_mul]
       exact mul_le_mul hval hinv (norm_nonneg _) (by positivity)
     _ < 1 := by rwa [mul_assoc]
 
-/-- Applying uniform openness near a unit and its normalized inverse forces
-an upper bound on the inverse norm. -/
 theorem bounded_inverses (hopen : UniformlyOpenMul A) (M : ℝ≥0) :
     ∃ D : ℝ≥0, ∀ u : Aˣ, ‖gelfandTransform ℂ A (↑(u⁻¹) : A)‖₊ ≤ M →
       ‖(↑(u⁻¹) : A)‖₊ ≤ D := by
-  let K : ℝ := ‖(1 : A)‖ * (M : ℝ)
+  let K : ℝ := ‖(1 : A)‖ * M
   have hK : 0 ≤ K := by positivity
   let ε : ℝ := 1 / (2 * (K + 1))
   have hden : 0 < 2 * (K + 1) := by positivity
@@ -61,11 +56,10 @@ theorem bounded_inverses (hopen : UniformlyOpenMul A) (M : ℝ≥0) :
     exact (div_lt_iff₀ hr).2 (by
       rw [mul_comm]
       exact (div_lt_iff₀ hδ).1 hrlarge)
-  obtain ⟨x, y, hx, hy, hxy⟩ := hδopen u b 0 (by simpa only [zero_sub, norm_neg] using hnormprod)
+  obtain ⟨x, y, hx, hy, hxy⟩ := hδopen u b 0 (by simpa using hnormprod)
   have hxunit := isUnit_of_close u x M hu ((mul_le_mul_of_nonneg_right hx.le hK).trans_lt hεK)
-  have hyzero : y = 0 := hxunit.mul_right_injective (by simpa only [mul_zero] using hxy)
-  rw [hyzero, zero_sub, norm_neg, hb] at hy
-  exact (not_lt_of_ge hε₁.le) hy
+  rw [hxunit.mul_right_injective (hxy.trans (mul_zero x).symm), zero_sub, norm_neg, hb] at hy
+  exact lt_asymm hy hε₁
 
 end OMA.X_mo_353324
 

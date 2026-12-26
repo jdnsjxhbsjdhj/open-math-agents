@@ -1,160 +1,119 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R4_H1_R1_H1_R2_H2_R1
+import Mathlib
 
-/-! Multiplicative expansion identity for the odd-prime successor map `T`. -/
-
--- Step Erdos1052.erdos_1052.R2.H2.R4.H1.R1.H1.R2.H2.R1.H1: hypothesis H1 of reduction Erdos1052.erdos_1052.R2.H2.R4.H1.R1.H1.R2.H2.R1
 -- Credit: @ordinarybob
 
-open scoped BigOperators
+-- Step Erdos1052.erdos_1052.R2.H2.R4.H1.R1.H1.R2.H2.R1.H1: put phi m = prod over odd p^k || m of (p+1)^k
+-- (completely multiplicative on nonzero numbers). By strong induction n * phi (T n) = T n and T n /= 0:
+-- for n = p * m (p = minFac n) use T (p m) = T p * T m; for p = 2, T 2 = 2 and phi 2 = 1; for an odd
+-- prime p, 1 + p = 2 q with q < p, T p = p * 2 * T q and phi (T p) = (p + 1) * phi (T q). The left
+-- product of the step is phi (T n) and the right side is T n.
 
-private lemma prod_odd_mul (f : ℕ → ℕ) {x y : ℕ} (hx : x ≠ 0) (hy : y ≠ 0) :
-    (∏ p ∈ (x * y).primeFactors.erase 2, f p ^ (x * y).factorization p) =
-      (∏ p ∈ x.primeFactors.erase 2, f p ^ x.factorization p) *
-      (∏ p ∈ y.primeFactors.erase 2, f p ^ y.factorization p) := by
-  have hfac : ∀ p ∈ (x * y).primeFactors.erase 2,
-      f p ^ (x * y).factorization p = f p ^ x.factorization p * f p ^ y.factorization p := by
-    intro p _
-    rw [Nat.factorization_mul hx hy, Finsupp.add_apply, pow_add]
-  rw [Finset.prod_congr rfl hfac, Finset.prod_mul_distrib]
-  have hx_sub : x.primeFactors.erase 2 ⊆ (x * y).primeFactors.erase 2 := by
-    intro p hp
-    obtain ⟨hp2, hpx⟩ := Finset.mem_erase.mp hp
-    rw [Finset.mem_erase, Nat.primeFactors_mul hx hy, Finset.mem_union]
-    exact ⟨hp2, Or.inl hpx⟩
-  have hy_sub : y.primeFactors.erase 2 ⊆ (x * y).primeFactors.erase 2 := by
-    intro p hp
-    obtain ⟨hp2, hpy⟩ := Finset.mem_erase.mp hp
-    rw [Finset.mem_erase, Nat.primeFactors_mul hx hy, Finset.mem_union]
-    exact ⟨hp2, Or.inr hpy⟩
-  have hpx_eq : (∏ p ∈ (x * y).primeFactors.erase 2, f p ^ x.factorization p) =
-      ∏ p ∈ x.primeFactors.erase 2, f p ^ x.factorization p := by
-    refine (Finset.prod_subset hx_sub (fun p hp hnot => ?_)).symm
-    have hp2 : p ≠ 2 := (Finset.mem_erase.mp hp).1
-    have hnotpf : p ∉ x.primeFactors := fun h => hnot (Finset.mem_erase.mpr ⟨hp2, h⟩)
-    rw [Finsupp.notMem_support_iff.mp (by rwa [Nat.support_factorization]), pow_zero]
-  have hpy_eq : (∏ p ∈ (x * y).primeFactors.erase 2, f p ^ y.factorization p) =
-      ∏ p ∈ y.primeFactors.erase 2, f p ^ y.factorization p := by
-    refine (Finset.prod_subset hy_sub (fun p hp hnot => ?_)).symm
-    have hp2 : p ≠ 2 := (Finset.mem_erase.mp hp).1
-    have hnotpf : p ∉ y.primeFactors := fun h => hnot (Finset.mem_erase.mpr ⟨hp2, h⟩)
-    rw [Finsupp.notMem_support_iff.mp (by rwa [Nat.support_factorization]), pow_zero]
-  rw [hpx_eq, hpy_eq]
+namespace OMA.Step_E1052_R2H2R4H1R1H1R2H2R1H1
 
-private lemma prod_odd_prime (f : ℕ → ℕ) {p : ℕ} (hp : p.Prime) (hp3 : 3 ≤ p) :
-    (∏ q ∈ p.primeFactors.erase 2, f q ^ p.factorization q) = f p := by
-  have hpf : p.primeFactors = {p} := hp.primeFactors
-  have hne : p ≠ 2 := by omega
-  have herase : p.primeFactors.erase 2 = {p} := by
-    rw [hpf]
-    ext q
-    simp only [Finset.mem_erase, Finset.mem_singleton]
-    exact ⟨fun h => h.2, fun h => ⟨h ▸ hne, h⟩⟩
-  rw [herase, Finset.prod_singleton, hp.factorization_self, pow_one]
+noncomputable def phi (m : ℕ) : ℕ := m.factorization.prod (fun p k => if p = 2 then 1 else (p + 1) ^ k)
 
-private lemma prod_odd_two (f : ℕ → ℕ) :
-    (∏ q ∈ (2 : ℕ).primeFactors.erase 2, f q ^ (2 : ℕ).factorization q) = 1 := by
-  have hpf : (2 : ℕ).primeFactors = {2} := Nat.prime_two.primeFactors
-  rw [hpf, Finset.erase_singleton, Finset.prod_empty]
+theorem phi_mul {a b : ℕ} (ha : a ≠ 0) (hb : b ≠ 0) : phi (a * b) = phi a * phi b := by
+  unfold phi
+  rw [Nat.factorization_mul ha hb, Finsupp.prod_add_index']
+  · intro p
+    split_ifs <;> simp
+  · intro p b1 b2
+    split_ifs <;> simp [pow_add]
 
+theorem phi_one : phi 1 = 1 := by simp [phi]
+
+theorem phi_two : phi 2 = 1 := by
+  unfold phi
+  rw [Nat.prime_two.factorization, Finsupp.prod_single_index] <;> simp
+
+theorem phi_prime_odd {p : ℕ} (hp : p.Prime) (h2 : p ≠ 2) : phi p = p + 1 := by
+  unfold phi
+  rw [hp.factorization, Finsupp.prod_single_index] <;> simp [h2]
+
+theorem key (T : ℕ →* ℕ) (hT2 : T 2 = 2)
+    (hTp : ∀ p, Nat.Prime p → 3 ≤ p → T p = p * T (1 + p)) :
+    ∀ n, 0 < n → T n ≠ 0 ∧ n * phi (T n) = T n := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    intro hn
+    rcases Nat.lt_or_ge n 2 with h1 | h1
+    · have h1' : n = 1 := by omega
+      subst h1'
+      simp [phi_one]
+    · have hpp : n.minFac.Prime := Nat.minFac_prime (by omega)
+      obtain ⟨m, hm⟩ := Nat.minFac_dvd n
+      have hp2 := hpp.two_le
+      have hpn : n.minFac ≤ n := Nat.minFac_le (by omega)
+      have hm0 : 0 < m := by
+        rcases Nat.eq_zero_or_pos m with h | h
+        · rw [h, mul_zero] at hm
+          omega
+        · exact h
+      have hmn : m < n := by
+        have e : n = n.minFac * m := hm
+        nlinarith
+      have hP : T n.minFac ≠ 0 ∧ n.minFac * phi (T n.minFac) = T n.minFac := by
+        rcases hpp.eq_two_or_odd' with h | h
+        · rw [h, hT2, phi_two]
+          exact ⟨by norm_num, by norm_num⟩
+        · have hp3 : 3 ≤ n.minFac := by
+            rcases h with ⟨j, hj⟩
+            omega
+          have hne2 : n.minFac ≠ 2 := by omega
+          set q := (n.minFac + 1) / 2 with hqdef
+          have hq2 : 1 + n.minFac = 2 * q := by
+            rcases h with ⟨j, hj⟩
+            omega
+          have hq2' : n.minFac + 1 = 2 * q := by omega
+          obtain ⟨hq0, hqe⟩ := ih q (by omega) (by omega)
+          have hT1p : T (1 + n.minFac) = 2 * T q := by rw [hq2, map_mul, hT2]
+          have hTp' : T n.minFac = n.minFac * (2 * T q) := by rw [hTp _ hpp hp3, hT1p]
+          have hTq2 : 2 * T q ≠ 0 := mul_ne_zero two_ne_zero hq0
+          refine ⟨by rw [hTp']; exact mul_ne_zero hpp.ne_zero hTq2, ?_⟩
+          rw [hTp', phi_mul hpp.ne_zero hTq2, phi_mul two_ne_zero hq0, phi_prime_odd hpp hne2,
+            phi_two, hq2']
+          generalize phi (T q) = X at hqe ⊢
+          generalize T q = Y at hqe ⊢
+          subst hqe
+          ring
+      obtain ⟨hm0', hme⟩ := ih m hmn hm0
+      refine ⟨by rw [hm, map_mul]; exact mul_ne_zero hP.1 hm0', ?_⟩
+      rw [hm, map_mul, phi_mul hP.1 hm0']
+      calc n.minFac * m * (phi (T n.minFac) * phi (T m))
+          = (n.minFac * phi (T n.minFac)) * (m * phi (T m)) := by ring
+        _ = T n.minFac * T m := by rw [hP.2, hme]
+
+end OMA.Step_E1052_R2H2R4H1R1H1R2H2R1H1
+
+open OMA.Step_E1052_R2H2R4H1R1H1R2H2R1H1 in
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R4_H1_R1_H1_R2_H2_R1.H1 := by
-  intro T hT2 hTp
-  have hmul_step : ∀ {a b : ℕ}, 0 < T a → 0 < T b →
-      a * (∏ p ∈ (T a).primeFactors.erase 2, (p + 1) ^ (T a).factorization p) =
-        2 ^ (T a).factorization 2 *
-          (∏ p ∈ (T a).primeFactors.erase 2, p ^ (T a).factorization p) →
-      b * (∏ p ∈ (T b).primeFactors.erase 2, (p + 1) ^ (T b).factorization p) =
-        2 ^ (T b).factorization 2 *
-          (∏ p ∈ (T b).primeFactors.erase 2, p ^ (T b).factorization p) →
-      0 < T (a * b) ∧
-      (a * b) * (∏ p ∈ (T (a * b)).primeFactors.erase 2, (p + 1) ^ (T (a * b)).factorization p) =
-        2 ^ (T (a * b)).factorization 2 *
-          (∏ p ∈ (T (a * b)).primeFactors.erase 2, p ^ (T (a * b)).factorization p) := by
-    intro a b hTa hTb ha hb
-    have hTab : T (a * b) = T a * T b := map_mul T a b
-    refine ⟨by rw [hTab]; exact Nat.mul_pos hTa hTb, ?_⟩
-    rw [hTab, prod_odd_mul (fun p => p + 1) hTa.ne' hTb.ne',
-      prod_odd_mul (fun p => p) hTa.ne' hTb.ne',
-      Nat.factorization_mul hTa.ne' hTb.ne', Finsupp.add_apply, pow_add]
-    calc (a * b) * ((∏ p ∈ (T a).primeFactors.erase 2, (p + 1) ^ (T a).factorization p) *
-            (∏ p ∈ (T b).primeFactors.erase 2, (p + 1) ^ (T b).factorization p))
-        = (a * (∏ p ∈ (T a).primeFactors.erase 2, (p + 1) ^ (T a).factorization p)) *
-          (b * (∏ p ∈ (T b).primeFactors.erase 2, (p + 1) ^ (T b).factorization p)) := by ring
-      _ = (2 ^ (T a).factorization 2 *
-            (∏ p ∈ (T a).primeFactors.erase 2, p ^ (T a).factorization p)) *
-          (2 ^ (T b).factorization 2 *
-            (∏ p ∈ (T b).primeFactors.erase 2, p ^ (T b).factorization p)) := by rw [ha, hb]
-      _ = 2 ^ (T a).factorization 2 * 2 ^ (T b).factorization 2 *
-          ((∏ p ∈ (T a).primeFactors.erase 2, p ^ (T a).factorization p) *
-           (∏ p ∈ (T b).primeFactors.erase 2, p ^ (T b).factorization p)) := by ring
-  have htwo : 0 < T 2 ∧
-      2 * (∏ p ∈ (T 2).primeFactors.erase 2, (p + 1) ^ (T 2).factorization p) =
-        2 ^ (T 2).factorization 2 *
-          (∏ p ∈ (T 2).primeFactors.erase 2, p ^ (T 2).factorization p) := by
-    rw [hT2, prod_odd_two (fun p => p + 1), prod_odd_two (fun p => p)]
-    simp [Nat.prime_two.factorization_self]
-  have hstrong : ∀ n : ℕ, 0 < n →
-      0 < T n ∧
-      n * (∏ p ∈ (T n).primeFactors.erase 2, (p + 1) ^ (T n).factorization p) =
-        2 ^ (T n).factorization 2 *
-          (∏ p ∈ (T n).primeFactors.erase 2, p ^ (T n).factorization p) := by
-    intro n
-    induction n using Nat.strong_induction_on with
-    | h n ih =>
-      intro hn
-      by_cases h1 : n = 1
-      · subst h1
-        rw [map_one]
-        simp
-      by_cases h2 : n = 2
-      · subst h2
-        exact htwo
-      by_cases hpr : n.Prime
-      · have hn3 : 3 ≤ n := by
-          have := hpr.two_le
-          omega
-        have hodd : n % 2 = 1 := by
-          rcases hpr.eq_two_or_odd with h | h
-          · omega
-          · exact h
-        let m := (1 + n) / 2
-        have h1n : 1 + n = 2 * m := by omega
-        have hm_pos : 0 < m := by omega
-        have hm_lt : m < n := by omega
-        obtain ⟨hTm_pos, hTm_eq⟩ := ih m hm_lt hm_pos
-        obtain ⟨hT1n_pos, hT1n_eq⟩ := hmul_step htwo.1 hTm_pos htwo.2 hTm_eq
-        rw [← h1n] at hT1n_pos hT1n_eq
-        have hTn : T n = n * T (1 + n) := hTp n hpr hn3
-        have hp2_zero : n.factorization 2 = 0 := by
-          apply Nat.factorization_eq_zero_of_not_dvd
-          omega
-        refine ⟨by rw [hTn]; exact Nat.mul_pos (by omega) hT1n_pos, ?_⟩
-        rw [hTn, prod_odd_mul (fun q => q + 1) (by omega) hT1n_pos.ne',
-          prod_odd_mul (fun q => q) (by omega) hT1n_pos.ne',
-          prod_odd_prime (fun q => q + 1) hpr hn3,
-          prod_odd_prime (fun q => q) hpr hn3,
-          Nat.factorization_mul (by omega) hT1n_pos.ne', Finsupp.add_apply, hp2_zero, zero_add]
-        calc n * ((n + 1) * ∏ p ∈ (T (1 + n)).primeFactors.erase 2,
-                (p + 1) ^ (T (1 + n)).factorization p)
-            = n * ((1 + n) * ∏ p ∈ (T (1 + n)).primeFactors.erase 2,
-                (p + 1) ^ (T (1 + n)).factorization p) := by ring
-          _ = n * (2 ^ (T (1 + n)).factorization 2 *
-                ∏ p ∈ (T (1 + n)).primeFactors.erase 2, p ^ (T (1 + n)).factorization p) := by
-              rw [hT1n_eq]
-          _ = 2 ^ (T (1 + n)).factorization 2 *
-                (n * ∏ p ∈ (T (1 + n)).primeFactors.erase 2, p ^ (T (1 + n)).factorization p) := by
-              ring
-      · let p := n.minFac
-        have hp_pr : p.Prime := Nat.minFac_prime (by omega)
-        have hp_dvd : p ∣ n := Nat.minFac_dvd n
-        have hp_lt : p < n := lt_of_le_of_ne (Nat.minFac_le hn) (fun heq => hpr (heq ▸ hp_pr))
-        let q := n / p
-        have hnq : p * q = n := Nat.mul_div_cancel' hp_dvd
-        have hq_pos : 0 < q := Nat.div_pos (Nat.le_of_dvd hn hp_dvd) hp_pr.pos
-        have hq_lt : q < n := by
-          have := hp_pr.two_le
-          exact Nat.div_lt_self hn (by omega)
-        obtain ⟨hTp_pos, hTp_eq⟩ := ih p hp_lt hp_pr.pos
-        obtain ⟨hTq_pos, hTq_eq⟩ := ih q hq_lt hq_pos
-        simpa only [hnq] using hmul_step hTp_pos hTq_pos hTp_eq hTq_eq
-  intro n hn
-  exact (hstrong n hn).2
+  show ∀ (T : ℕ →* ℕ), T 2 = 2 →
+    (∀ p, Nat.Prime p → 3 ≤ p → T p = p * T (1+p)) →
+    ∀ n : ℕ, 0 < n →
+      let S := (T n).primeFactors.erase 2
+      n * (∏ p ∈ S, (p+1)^(T n).factorization p) =
+        2^(T n).factorization 2 * (∏ p ∈ S, p^(T n).factorization p)
+  intro T hT2 hTp n hn S
+  obtain ⟨h0, he⟩ := key T hT2 hTp n hn
+  have hphi : phi (T n) = ∏ p ∈ S, (p+1)^(T n).factorization p := by
+    simp only [phi, Finsupp.prod, Nat.support_factorization]
+    rw [← Finset.prod_erase (f := fun p => if p = 2 then 1 else (p + 1) ^ (T n).factorization p)
+      (T n).primeFactors (a := 2) (by simp)]
+    refine Finset.prod_congr rfl fun p hp => ?_
+    rw [if_neg (Finset.ne_of_mem_erase hp)]
+  have hfull : ∏ p ∈ (T n).primeFactors, p ^ (T n).factorization p = T n := by
+    have h := Nat.prod_factorization_pow_eq_self h0
+    simp only [Finsupp.prod, Nat.support_factorization] at h
+    exact h
+  have hTn : 2^(T n).factorization 2 * (∏ p ∈ S, p^(T n).factorization p) = T n := by
+    by_cases h2 : 2 ∈ (T n).primeFactors
+    · exact (Finset.mul_prod_erase _ (fun p => p ^ (T n).factorization p) h2).trans hfull
+    · have hv : (T n).factorization 2 = 0 :=
+        Finsupp.notMem_support_iff.mp (by rw [Nat.support_factorization]; exact h2)
+      have hS : S = (T n).primeFactors := Finset.erase_eq_of_notMem h2
+      rw [hv, pow_zero, one_mul, hS]
+      exact hfull
+  rw [hTn, ← hphi]
+  exact he

@@ -17,7 +17,9 @@ theorem OMA.solution : OMA.R_Erdos1158_erdos_1158_R1_H3_R1.H1 := by
   have hm1 : 1 ≤ m := by omega
   have hmpos : (0 : ℝ) < m := by exact_mod_cast hm1
   have hm : 1 / ε < (m : ℝ) := by
-    rw [hmdef]; push_cast; linarith [Nat.le_ceil (1 / ε)]
+    rw [hmdef]
+    push_cast
+    linarith [Nat.le_ceil (1 / ε)]
   have hinv : 1 / (m : ℝ) ≤ ε := by
     rw [div_le_iff₀ hmpos]
     rw [div_lt_iff₀ hε] at hm
@@ -28,13 +30,9 @@ theorem OMA.solution : OMA.R_Erdos1158_erdos_1158_R1_H3_R1.H1 := by
   have h1 := hN n (le_of_max_le_left hn)
   set R : ℕ := r ^ (t - 1) with hRdef
   have hR1 : 1 ≤ R := Nat.one_le_pow _ _ (by omega)
-  have hRpos : (0 : ℝ) < R := by exact_mod_cast hR1
   have hA : m + R ≤ t * m * R := by
-    have h2 : 2 * (m * R) ≤ t * (m * R) := Nat.mul_le_mul_right _ ht
-    have h3 : m ≤ m * R := Nat.le_mul_of_pos_right m hR1
-    have h4 : R ≤ m * R := Nat.le_mul_of_pos_left R hm1
-    rw [mul_assoc]
-    omega
+    nlinarith [Nat.mul_le_mul_right (m * R) ht,
+      Nat.le_mul_of_pos_right m hR1, Nat.le_mul_of_pos_left R hm1]
   set X : ℝ := (n : ℝ) with hX
   have hX1 : 1 ≤ X := by rw [hX]; exact_mod_cast (le_of_max_le_right hn)
   set E : ℝ := (Hypergraph.partiteExtremalNumber n t r : ℝ) with hE

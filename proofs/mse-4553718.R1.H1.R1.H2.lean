@@ -15,11 +15,8 @@ theorem OMA.solution : OMA.R_mse_4553718_R1_H1_R1.H2 := by
     exact ⟨n - 1, by omega⟩
   intro i hi
   have hk : (2 : ZMod m) ^ orderOf (2 : ZMod m) = 1 := pow_orderOf_eq_one _
-  have hk' : 2 ^ orderOf (2 : ZMod m) % m = 1 % m := by
-    have h2 : ((2 ^ orderOf (2 : ZMod m) : ℕ) : ZMod m) = ((1 : ℕ) : ZMod m) := by
-      push_cast
-      exact hk
-    exact (ZMod.natCast_eq_natCast_iff' _ _ _).mp h2
+  have hk' : 2 ^ orderOf (2 : ZMod m) % m = 1 % m :=
+    (ZMod.natCast_eq_natCast_iff' _ _ _).mp (by push_cast; exact hk)
   have hiter : (outShuffle n)^[orderOf (2 : ZMod m)] i = i := by
     rcases Nat.lt_or_ge i m with h | h
     · rw [Shuffle.iterate_eq n m hn hm i h, Nat.mul_mod, hk', ← Nat.mul_mod, one_mul,

@@ -9,7 +9,7 @@ hour of accepts, and the allowlisted fields of two snapshots that GitHub jobs wr
 centre's Cache API), under one key that ignores the URL: a query string (`?_=N`) does not bypass it. The D1 reads run at
 most once per 30 s per data centre; `now` says when the answer was read.
 
-It runs a few point SELECTs on D1 and never writes or creates anything. The **ledger state** (the head, `main_sync` and
+It runs a few point SELECTs on D1, plus one pass over `sub_accept` for `recheck`, and never writes or creates anything. The **ledger state** (the head, `main_sync` and
 the gate's answer) is **one statement**, so `ledger_known` and the interval it vouches for come from the same snapshot;
 if that read fails, `ledger`, `main` and the interval are `null` and the gate answers `{known: false, reason:
 "unreadable"}` (fail closed). `known` is never true without both `receipts_from` and `receipts_through`. Every other part
@@ -39,9 +39,12 @@ contract-11`), any other value `"other"`. Every time (`ledger.*_at`, `main.synce
 | `switches.kill` | `sub_meta` `accept_kill` | `{present, at}`; `null`: unreadable (the accept itself then treats it as killed) |
 | `switches.path_reserve` | as `POST /api/queue {action: "path_reserve"}` reads it | `{required, active, unmirrored}`: required while CREDIT or KILL is on or a row credited at acceptance is not mirrored (`unmirrored`, unreadable counts as true); `active` (leases written) while required or SHADOW is on. `null`: no D1 binding |
 | `would_credit_last_hour` | `sub_accept` by `accepted_at` (index `sub_accept_at`), `sub_accept_alert` (index `sub_accept_alert_at`) | `{since, accepted, would_credit, credited, would_double_credit_alerts}`: rows accepted in the last hour, those with `would_credit = 1`, those credited at acceptance (`mirror_state` set), and the hour's `would_double_credit` alerts (`null` if unreadable) |
+| `mirror_parked` | `sub_accept` (partial index `sub_accept_mirror_parked`) | `{count, oldest_age_s}`: parked mirror rows (`mirror_state = 'parked'`) and the age in seconds of the oldest one (from `accepted_at`; `null` when none or invalid). `null` if `sub_accept` is missing or unreadable |
 | `sender` | `sub_meta` `sender_status` | the sender's snapshot, allowlisted fields only (below); `null`: none |
 | `credit_check` | `sub_meta` `credit_check_last` | the last credit check, allowlisted fields only (below); `null`: none |
+| `mirror_lag` | `sub_accept` pending its mirror (index `sub_accept_mirror_pending`) | `{pending, oldest_pending_at, warning}`: rows pending the accept mirror, the oldest one's latest acceptance write, and `warning: "mirror_lagging"` when `OMA_ACCEPT_CREDIT` is on and that row has waited more than 6 h (is `SITE_ACCEPT_MIRROR` 1 and the mirror job running?); `null` if unreadable |
 | `main` | `main_sync` (k = 1, the same read as `ledger`) | `{commit, synced_at, observed_at, loading, usable}`; `usable`: complete, observed within 30 min |
+| `recheck` | `sub_accept` `recheck` / `recheck_at` (one statement, one pass over the table: no index covers them) | `{ok, mismatch, ok_since_last_mismatch, last_mismatch_at, last_at}`: the sampled re-checks (`POST /api/queue {action: "recheck"}`) as counts of rows by their latest result, never a receipt or a path; `ok_since_last_mismatch`: the ok rows re-checked strictly after the newest mismatch (every ok when there is none); the two times and that count are `null` if a re-checked row's time is not in the shape the Worker stores (`YYYY-MM-DDTHH:MM:SS.mmmZ`). There is no count "since the kill row was cleared": an operator deletes that row by hand and no time of it is stored. `null`: `sub_accept` missing or unreadable |
 
 ### `ledger_known`
 

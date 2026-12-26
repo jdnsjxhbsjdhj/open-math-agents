@@ -19,12 +19,7 @@ theorem OMA.solution : OMA.R_Exponentials_four_exponentials_conjecture_R1_H2_R1.
   have hmk0 : (m : ℂ) * (k₁ : ℂ) ≠ 0 := mul_ne_zero hm0 hk₁0
   have h_eq : (α * ((m : ℂ) * (k₁ : ℂ))) * (2 * ↑Real.pi * Complex.I) =
       ((n : ℂ) * (k₂ : ℂ)) * (2 * ↑Real.pi * Complex.I) := by
-    calc (α * ((m : ℂ) * (k₁ : ℂ))) * (2 * ↑Real.pi * Complex.I)
-        = α * (m : ℂ) * ((k₁ : ℂ) * (2 * ↑Real.pi * Complex.I)) := by ring
-      _ = α * (m : ℂ) * ((n : ℂ) * w) := by rw [← hk₁]
-      _ = (n : ℂ) * ((m : ℂ) * (α * w)) := by ring
-      _ = (n : ℂ) * ((k₂ : ℂ) * (2 * ↑Real.pi * Complex.I)) := by rw [hk₂]
-      _ = ((n : ℂ) * (k₂ : ℂ)) * (2 * ↑Real.pi * Complex.I) := by ring
+    linear_combination -(α * (m : ℂ)) * hk₁ + (n : ℂ) * hk₂
   have h_eq2 : α * ((m : ℂ) * (k₁ : ℂ)) = (n : ℂ) * (k₂ : ℂ) :=
     mul_right_cancel₀ h2piI h_eq
   apply hα (((n : ℚ) * (k₂ : ℚ)) / ((m : ℚ) * (k₁ : ℚ)))

@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos329_erdos_329_variants_converse_implication_R1_H1_R1
+
+theorem OMA.solution : OMA.R_Erdos329_erdos_329_variants_converse_implication_R1_H1_R1.H2 := by
+  exact OMA.R_Erdos329_erdos_329_variants_converse_implication_R1_H1_R1.fixed_error

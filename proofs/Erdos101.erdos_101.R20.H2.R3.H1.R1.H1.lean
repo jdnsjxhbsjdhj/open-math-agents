@@ -14,15 +14,10 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R20_H2_R3_H1_R1.H1 := by
   intro p hp q hq hpq
   have e : p 0 + t * p 1 = q 0 + t * q 1 := by simpa [x] using hpq
   by_cases h1 : p 1 = q 1
-  · have h0 : p 0 = q 0 := by rw [h1] at e; linarith
-    ext i
-    fin_cases i
-    · exact h0
-    · exact h1
+  · ext i <;> fin_cases i <;> simp_all <;> linarith
   · exfalso
     apply ht
     rw [Finset.mem_image]
     refine ⟨(p, q), Finset.mem_product.mpr ⟨hp, hq⟩, ?_⟩
-    have hne : p 1 - q 1 ≠ 0 := sub_ne_zero.mpr h1
-    field_simp
+    field_simp [sub_ne_zero.mpr h1]
     linarith

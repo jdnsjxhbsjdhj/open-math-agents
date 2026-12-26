@@ -11,9 +11,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_267289.main := by
   have dis (n : ℕ) : (s n).card + (common M N (s (n+d))).card ≤ (s (n+d)).card := by
     let t := (s n).image wrap
     have ht : t ⊆ s (n+d) := by
-      intro x hx
-      obtain ⟨p,hp,rfl⟩ := Finset.mem_image.mp hx
-      exact (hs _ _).2 ((overhead p).trans (Nat.add_le_add_right ((hs _ _).1 hp) _))
+      grind
     have hd : Disjoint t (common M N (s (n+d))) := by
       rw [Finset.disjoint_left]
       intro x hx hc
@@ -24,8 +22,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_267289.main := by
     have hu := Finset.card_le_card (Finset.union_subset ht hs')
     rwa [Finset.card_union_of_disjoint hd, Finset.card_image_of_injective _ hinj] at hu
   have hc : (1:ℝ) - 1 / B < 1 := by
-    have hp : (0:ℝ) < B := by exact_mod_cast hB
-    linarith [one_div_pos.mpr hp]
+    simp_all
   obtain ⟨a,ha⟩ := eventually_atTop.1 (hlim.eventually (lt_mem_nhds hc))
   let m := max a (len (.falsum))
   have pos (n : ℕ) (hn : m ≤ n) : 0 < (s n).card :=

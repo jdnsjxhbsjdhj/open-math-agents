@@ -58,25 +58,21 @@ end OMAE396R29H1
 open OMAE396R29H1 in
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R29.H1 := by
   unfold OMA.R_Erdos396_erdos_396_R29.H1
-  refine ⟨fun n p hp h => part1 n p hp h, fun k n p hkn hp hkp h hd => part2 k n p hkn hp hkp h hd, ?_⟩
+  refine ⟨part1, part2, ?_⟩
   intro k n hkn
   have hD : n.descFactorial (k + 1) ≠ 0 := by
-    rw [Ne, Nat.descFactorial_eq_zero_iff_lt]; omega
-  have hC : n.centralBinom ≠ 0 := Nat.centralBinom_ne_zero n
+    rw [Ne, Nat.descFactorial_eq_zero_iff_lt]
+    omega
+  have hC := Nat.centralBinom_ne_zero n
   constructor
   · intro hDC
-    refine ⟨?_, ?_⟩
-    · intro p hpD
-      by_contra hlt
-      push_neg at hlt
-      have hp := Nat.prime_of_mem_primeFactors hpD
-      have h1 : 2 * k < p := lt_of_le_of_lt (le_max_left _ _) hlt
-      have h2 : Nat.sqrt (2 * n) < p := lt_of_le_of_lt (le_max_right _ _) hlt
-      rw [Nat.sqrt_lt'] at h2
-      exact part2 k n p hkn hp h1 h2 (Nat.dvd_of_mem_primeFactors hpD)
-        ((Nat.dvd_of_mem_primeFactors hpD).trans hDC)
-    · intro p _ _
-      exact (Nat.factorization_le_iff_dvd hD hC).mpr hDC p
+    refine ⟨?_, fun p _ _ => (Nat.factorization_le_iff_dvd hD hC).mpr hDC p⟩
+    intro p hpD
+    have hp := Nat.prime_of_mem_primeFactors hpD
+    by_contra! h
+    have hd := Nat.dvd_of_mem_primeFactors hpD
+    exact part2 k n p hkn hp (lt_of_le_of_lt (le_max_left _ _) h)
+      (Nat.sqrt_lt'.mp (lt_of_le_of_lt (le_max_right _ _) h)) hd (hd.trans hDC)
   · rintro ⟨h1, h2⟩
     rw [← Nat.factorization_le_iff_dvd hD hC, Finsupp.le_iff]
     intro p hp

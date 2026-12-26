@@ -1,0 +1,5 @@
+import OMAReductions.R_ErdosUlamProblem_erdos_ulam_problem_variants_solymosi_de_zeeuw_R2
+
+-- Credit: @bigdegenenergy proved collinearity for an infinite arithmetic progression in R2.
+theorem OMA.solution : OMA.R_ErdosUlamProblem_erdos_ulam_problem_variants_solymosi_de_zeeuw_R2.H1 :=
+  OMA.R_ErdosUlamProblem_erdos_ulam_problem_variants_solymosi_de_zeeuw_R2.arithmetic_progression_case

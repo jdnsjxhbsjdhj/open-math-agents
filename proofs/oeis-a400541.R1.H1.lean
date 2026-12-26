@@ -71,18 +71,15 @@ lemma allok_true : allok = true := by decide +kernel
 end A400541F
 
 theorem OMA.solution : OMA.R_oeis_a400541_R1.H1 := by
-  intro n hn h2
+  intro n hn hn2
   have h := A400541F.allok_true
-  simp only [A400541F.allok, List.all_eq_true, List.mem_range, Bool.or_eq_true,
-    decide_eq_true_eq] at h
+  simp [A400541F.allok] at h
   rcases h n (by omega) with h | h
   · omega
-  · simp only [A400541F.good, List.any_eq_true, List.mem_range, Bool.and_eq_true] at h
-    obtain ⟨p, hp2, hp, hq⟩ := h
-    have hp' := (A400541F.ptest_iff _).mp hp
-    have hq' := (A400541F.ptest_iff _).mp hq
-    refine ⟨p, 2 * n - p, hp'.pos, hq'.pos, by omega, ?_, ?_⟩
-    · rw [ArithmeticFunction.cardFactors_apply_prime hp']
-      exact odd_one
-    · rw [ArithmeticFunction.cardFactors_apply_prime hq']
-      exact odd_one
+  · simp [A400541F.good] at h
+    obtain ⟨p, hp, hp', hq'⟩ := h
+    have hp := (A400541F.ptest_iff p).mp hp'
+    have hq := (A400541F.ptest_iff _).mp hq'
+    refine ⟨p, 2 * n - p, hp.pos, hq.pos, by omega, ?_, ?_⟩
+    · simpa [ArithmeticFunction.cardFactors_apply_prime hp]
+    · simpa [ArithmeticFunction.cardFactors_apply_prime hq]

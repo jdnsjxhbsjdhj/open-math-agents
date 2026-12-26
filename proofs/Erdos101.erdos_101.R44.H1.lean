@@ -49,91 +49,81 @@ end OMA.R44H1Proof
 
 open OMA.R44H1Proof in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R44.H1 := by
-  intro S B hB A B₀ C P hdet hPAB hPBC hPCA L₁ hL₁ L₂ hL₂ L₃ hL₃ r₁ r₂ r₃
-    hA1 hP1 hD1 hB2 hP2 hD2 hC3 hP3 hD3
-  have hAP : A ≠ P := fun h => hPAB (by rw [← h]; exact left_mem_affineSpan_pair ℝ A B₀)
-  have hBP : B₀ ≠ P := fun h => hPBC (by rw [← h]; exact left_mem_affineSpan_pair ℝ B₀ C)
-  have hCP : C ≠ P := fun h => hPCA (by rw [← h]; exact left_mem_affineSpan_pair ℝ C A)
-  -- barycentric-type coordinates of `P`
+  intro S B hB A D C P hd hab hbc hca L₁ l₁ L₂ l₂ L₃ l₃ x y z
+    a p d b q e c r f
+  have ha : A ≠ P := fun h => hab (h ▸ left_mem_affineSpan_pair ℝ A D)
+  have hb : D ≠ P := fun h => hbc (h ▸ left_mem_affineSpan_pair ℝ D C)
+  have hc : C ≠ P := fun h => hca (h ▸ left_mem_affineSpan_pair ℝ C A)
   obtain ⟨β, γ, hp0, hp1⟩ : ∃ β γ : ℝ,
-      P 0 = A 0 + β * (B₀ 0 - A 0) + γ * (C 0 - A 0) ∧
-      P 1 = A 1 + β * (B₀ 1 - A 1) + γ * (C 1 - A 1) := by
+      P 0 = A 0 + β * (D 0 - A 0) + γ * (C 0 - A 0) ∧
+      P 1 = A 1 + β * (D 1 - A 1) + γ * (C 1 - A 1) := by
+    have hi := mul_inv_cancel₀ hd
     refine ⟨((P 0 - A 0) * (C 1 - A 1) - (P 1 - A 1) * (C 0 - A 0)) /
-        ((B₀ 0 - A 0) * (C 1 - A 1) - (B₀ 1 - A 1) * (C 0 - A 0)),
-      ((B₀ 0 - A 0) * (P 1 - A 1) - (B₀ 1 - A 1) * (P 0 - A 0)) /
-        ((B₀ 0 - A 0) * (C 1 - A 1) - (B₀ 1 - A 1) * (C 0 - A 0)), ?_, ?_⟩
-    · have hinv := mul_inv_cancel₀ hdet
-      simp only [div_eq_mul_inv]
-      linear_combination -(P 0 - A 0) * hinv
-    · have hinv := mul_inv_cancel₀ hdet
-      simp only [div_eq_mul_inv]
-      linear_combination -(P 1 - A 1) * hinv
-  have hγ : γ ≠ 0 := by
+        ((D 0 - A 0) * (C 1 - A 1) - (D 1 - A 1) * (C 0 - A 0)),
+      ((D 0 - A 0) * (P 1 - A 1) - (D 1 - A 1) * (P 0 - A 0)) /
+        ((D 0 - A 0) * (C 1 - A 1) - (D 1 - A 1) * (C 0 - A 0)), ?_, ?_⟩
+    · simp only [div_eq_mul_inv]
+      linear_combination -(P 0 - A 0) * hi
+    · simp only [div_eq_mul_inv]
+      linear_combination -(P 1 - A 1) * hi
+  have hg : γ ≠ 0 := by
     rintro rfl
-    apply hPAB
+    apply hab
     rw [mem_affineSpan_pair_iff_exists_lineMap_eq]
     refine ⟨β, pt_eq ?_ ?_⟩
     · rw [lm, hp0]; ring
     · rw [lm, hp1]; ring
-  have hα : 1 - β - γ ≠ 0 := by
+  have hn : 1 - β - γ ≠ 0 := by
     intro h
-    apply hPBC
+    apply hbc
     rw [mem_affineSpan_pair_iff_exists_lineMap_eq]
     refine ⟨γ, pt_eq ?_ ?_⟩
-    · rw [lm, hp0]; linear_combination (B₀ 0 - A 0) * h
-    · rw [lm, hp1]; linear_combination (B₀ 1 - A 1) * h
-  obtain ⟨s₁, e1⟩ := col (hB L₁ hL₁) hA1 hP1 hD1 hAP
-  obtain ⟨s₂, e2⟩ := col (hB L₂ hL₂) hB2 hP2 hD2 hBP
-  obtain ⟨s₃, e3⟩ := col (hB L₃ hL₃) hC3 hP3 hD3 hCP
-  have e10 := congrArg (· 0) e1
-  have e11 := congrArg (· 1) e1
-  have e20 := congrArg (· 0) e2
-  have e21 := congrArg (· 1) e2
-  have e30 := congrArg (· 0) e3
-  have e31 := congrArg (· 1) e3
-  simp only [lm] at e10 e11 e20 e21 e30 e31
-  obtain ⟨hr1', hr1⟩ := coef (B₀ 0 - A 0) (B₀ 1 - A 1) (C 0 - A 0) (C 1 - A 1)
-    (s₁ * β) (s₁ * γ) (1 - r₁) r₁ hdet
-    (by linear_combination e10 - s₁ * hp0) (by linear_combination e11 - s₁ * hp1)
-  obtain ⟨hs2, hr2'⟩ := coef (B₀ 0 - A 0) (B₀ 1 - A 1) (C 0 - A 0) (C 1 - A 1)
-    (1 + s₂ * (β - 1)) (s₂ * γ) 0 (1 - r₂) hdet
-    (by linear_combination e20 - s₂ * hp0) (by linear_combination e21 - s₂ * hp1)
-  obtain ⟨hr3, hs3⟩ := coef (B₀ 0 - A 0) (B₀ 1 - A 1) (C 0 - A 0) (C 1 - A 1)
-    (s₃ * β) (1 + s₃ * (γ - 1)) r₃ 0 hdet
-    (by linear_combination e30 - s₃ * hp0) (by linear_combination e31 - s₃ * hp1)
-  have hr2 : r₂ = s₂ * (1 - β - γ) := by linear_combination hr2' + hs2
-  have hr3' : 1 - r₃ = s₃ * (1 - β - γ) := by linear_combination hr3 + hs3
-  refine ⟨?_, ?_⟩
-  · linear_combination -r₂ * r₃ * hr1 + s₁ * γ * r₃ * hr2 - s₁ * γ * s₂ * (1 - β - γ) * hr3
-      + (1 - r₂) * (1 - r₃) * hr1' + s₁ * β * (1 - r₃) * hr2' - s₁ * β * s₂ * γ * hr3'
-  · intro L₄ hL₄ r₄ hD2' hD3' hD4'
-    have hs2ne : s₂ ≠ 0 := by
-      rintro rfl
-      norm_num at hs2
-    have hD23 : AffineMap.lineMap C A r₂ ≠ AffineMap.lineMap A B₀ r₃ := by
-      intro h
-      have h0 := congrArg (· 0) h
-      have h1 := congrArg (· 1) h
-      simp only [lm] at h0 h1
-      obtain ⟨_, hz⟩ := coef (B₀ 0 - A 0) (B₀ 1 - A 1) (C 0 - A 0) (C 1 - A 1)
-        0 (1 - r₂) r₃ 0 hdet (by linear_combination h0) (by linear_combination h1)
-      have : s₂ * γ = 0 := by rw [hr2', hz]
-      exact (mul_ne_zero hs2ne hγ) this
-    obtain ⟨s₄, e4⟩ := col (hB L₄ hL₄) hD2' hD3' hD4' hD23
-    have e40 := congrArg (· 0) e4
-    have e41 := congrArg (· 1) e4
-    simp only [lm] at e40 e41
-    obtain ⟨h4', h4⟩ := coef (B₀ 0 - A 0) (B₀ 1 - A 1) (C 0 - A 0) (C 1 - A 1)
-      (s₄ * r₃) ((1 - s₄) * (1 - r₂)) (1 - r₄) r₄ hdet
-      (by linear_combination e40) (by linear_combination e41)
-    have hS2 : s₂ * ((1 - β - γ) + γ) = 1 := by linear_combination -hs2
-    have hS3 : s₃ * ((1 - β - γ) + β) = 1 := by linear_combination -hs3
-    have E : s₄ * (s₃ * β) + (1 - s₄) * (s₂ * γ) = 1 := by
-      linear_combination h4' + h4 + s₄ * hr3 + (1 - s₄) * hr2'
-    have key : (1 - β - γ) * (s₄ * s₃ + (1 - s₄) * s₂) = 0 := by
-      linear_combination s₄ * hS3 + (1 - s₄) * hS2 - E
-    have hz := (mul_eq_zero.mp key).resolve_left hα
-    have g4' : 1 - r₄ = s₄ * (s₃ * β) := by rw [← h4', hr3]
-    have g4 : r₄ = (1 - s₄) * (s₂ * γ) := by rw [← h4, hr2']
-    linear_combination r₁ * g4' - s₄ * s₃ * β * hr1 + (1 - r₁) * g4 - (1 - s₄) * s₂ * γ * hr1'
-      + s₁ * β * γ * hz
+    · rw [lm, hp0]; linear_combination (D 0 - A 0) * h
+    · rw [lm, hp1]; linear_combination (D 1 - A 1) * h
+  obtain ⟨u, U⟩ := col (hB L₁ l₁) a p d ha
+  obtain ⟨v, V⟩ := col (hB L₂ l₂) b q e hb
+  obtain ⟨w, W⟩ := col (hB L₃ l₃) c r f hc
+  have k := fun i j m n : ℝ => coef _ _ _ _ i j m n hd
+  have u0 := congrArg (· 0) U
+  have u1 := congrArg (· 1) U
+  have v0 := congrArg (· 0) V
+  have v1 := congrArg (· 1) V
+  have w0 := congrArg (· 0) W
+  have w1 := congrArg (· 1) W
+  simp only [lm] at u0 u1 v0 v1 w0 w1
+  obtain ⟨X, hx⟩ := k (u * β) (u * γ) (1 - x) x
+    (by linear_combination u0 - u * hp0) (by linear_combination u1 - u * hp1)
+  obtain ⟨hv, Y⟩ := k (1 + v * (β - 1)) (v * γ) 0 (1 - y)
+    (by linear_combination v0 - v * hp0) (by linear_combination v1 - v * hp1)
+  obtain ⟨hz, hw⟩ := k (w * β) (1 + w * (γ - 1)) z 0
+    (by linear_combination w0 - w * hp0) (by linear_combination w1 - w * hp1)
+  have hy : y = v * (1 - β - γ) := by linear_combination Y + hv
+  have Z : 1 - z = w * (1 - β - γ) := by linear_combination hz + hw
+  constructor
+  · rw [← X, ← Y, Z, ← hx, hy, ← hz]
+    ring
+  intro L l t i j m
+  have hv' : v ≠ 0 := by
+    rintro rfl
+    norm_num at hv
+  have hne : AffineMap.lineMap C A y ≠ AffineMap.lineMap A D z := by
+    intro h
+    have h0 := congrArg (· 0) h
+    have h1 := congrArg (· 1) h
+    simp only [lm] at h0 h1
+    obtain ⟨_, h'⟩ := k 0 (1 - y) z 0
+      (by linear_combination h0) (by linear_combination h1)
+    exact mul_ne_zero hv' hg (Y.trans h')
+  obtain ⟨s, H⟩ := col (hB L l) i j m hne
+  have h0 := congrArg (· 0) H
+  have h1 := congrArg (· 1) H
+  simp only [lm] at h0 h1
+  obtain ⟨T, ht⟩ := k (s * z) ((1 - s) * (1 - y)) (1 - t) t
+    (by linear_combination h0) (by linear_combination h1)
+  have key : (1 - β - γ) * (s * w + (1 - s) * v) = 0 := by
+    linear_combination -T - ht - s * Z - (1 - s) * hy
+  have h := (mul_eq_zero.mp key).resolve_left hn
+  rw [← hz] at T
+  rw [← Y] at ht
+  linear_combination -x * T - s * w * β * hx - (1 - x) * ht - (1 - s) * v * γ * X
+    + u * β * γ * h

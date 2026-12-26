@@ -6,12 +6,10 @@ import OMAReductions.R_oeis_a379753_R1
 
 open OMA.S_oeis_a379753 in
 theorem OMA.solution : OMA.R_oeis_a379753_R1.H1 := by
-  intro k hk
-  obtain ⟨⟨hsq, hcard⟩, -⟩ := hk
+  intro k ⟨⟨hsq, hcard⟩, _⟩
   have hk0 : k ≠ 0 := by
-    rintro rfl
-    simp at hcard
-  refine ⟨Nat.one_le_iff_ne_zero.mpr hk0, hsq, fun hpp => ?_⟩
-  obtain ⟨p, e, hp, he, rfl⟩ := hpp
-  rw [Nat.primeFactors_prime_pow he.ne' hp.nat_prime] at hcard
-  simp at hcard
+    by_contra! h
+    simp [h] at hcard
+  refine ⟨Nat.one_le_iff_ne_zero.mpr hk0, hsq, ?_⟩
+  rintro ⟨p, e, hp, he, rfl⟩
+  simpa [Nat.primeFactors_prime_pow he.ne' hp.nat_prime] using hcard

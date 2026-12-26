@@ -1,0 +1,3 @@
+import OMAReductions.R_Erdos828_erdos_828_variants_lehmer_conjecture_R3
+
+theorem OMA.solution : OMA.R_Erdos828_erdos_828_variants_lehmer_conjecture_R3.H1 := OMA.R_Erdos828_erdos_828_variants_lehmer_conjecture_R3.semiprime_case

@@ -105,28 +105,14 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R3_H2_R1_H2_R2.H1 := by
   intro δ hδ
   refine ⟨δ / 2, by positivity, 0, ?_⟩
   intro V V0 V1 V2 V3 _ s0 s1 s2 s3 d01 d02 d03 d12 d13 d23 A hA hL
-  -- the four parts are disjoint subsets of `V`
-  have hm : V0.card + V1.card + V2.card + V3.card ≤ V.card := by
-    have u1 : (V0 ∪ V1).card = V0.card + V1.card := Finset.card_union_of_disjoint d01
-    have u2 : (V0 ∪ V1 ∪ V2).card = (V0 ∪ V1).card + V2.card :=
-      Finset.card_union_of_disjoint (Finset.disjoint_union_left.2 ⟨d02, d12⟩)
-    have u3 : (V0 ∪ V1 ∪ V2 ∪ V3).card = (V0 ∪ V1 ∪ V2).card + V3.card :=
-      Finset.card_union_of_disjoint
-        (Finset.disjoint_union_left.2 ⟨Finset.disjoint_union_left.2 ⟨d03, d13⟩, d23⟩)
-    have hsub : V0 ∪ V1 ∪ V2 ∪ V3 ⊆ V :=
-      Finset.union_subset (Finset.union_subset (Finset.union_subset s0 s1) s2) s3
-    have := Finset.card_le_card hsub
-    omega
-  set n : ℝ := (V.card : ℝ) with hn
-  have hn0 : 0 ≤ n := Nat.cast_nonneg _
-  have hmR : ((V0.card + V1.card + V2.card + V3.card : ℕ) : ℝ) ≤ n := by
-    rw [hn]; exact_mod_cast hm
-  have hinv : δ / 2 * n ^ 2 + δ / 2 * n * ((V0.card + V1.card + V2.card + V3.card : ℕ) : ℝ)
-      ≤ A.card := by
-    have : δ / 2 * n * ((V0.card + V1.card + V2.card + V3.card : ℕ) : ℝ) ≤ δ / 2 * n * n :=
-      mul_le_mul_of_nonneg_left hmR (by positivity)
-    nlinarith
-  obtain ⟨X0, X1, X2, X3, A'', h0, h1, h2, h3, hA'', hbase, hex, hdeg⟩ :=
-    peel (δ / 2 * n) (δ / 2 * n ^ 2) (by positivity) _ V0 V1 V2 V3 A rfl
-      (fun L hL1 => (hL L hL1).2) hinv
-  exact ⟨X0, X1, X2, X3, A'', h0, h1, h2, h3, hA'', hbase, hex, hdeg⟩
+  have hm := Finset.card_le_card
+    (Finset.union_subset (Finset.union_subset (Finset.union_subset s0 s1) s2) s3)
+  rw [Finset.card_union_of_disjoint
+        (Finset.disjoint_union_left.2 ⟨Finset.disjoint_union_left.2 ⟨d03, d13⟩, d23⟩),
+      Finset.card_union_of_disjoint (Finset.disjoint_union_left.2 ⟨d02, d12⟩),
+      Finset.card_union_of_disjoint d01] at hm
+  refine peel (δ / 2 * V.card) (δ / 2 * (V.card : ℝ) ^ 2) (by positivity)
+    _ V0 V1 V2 V3 A rfl (fun L h => (hL L h).2) ?_
+  have h := mul_le_mul_of_nonneg_left (Nat.cast_le (α := ℝ) |>.2 hm)
+    (show 0 ≤ δ / 2 * (V.card : ℝ) by positivity)
+  nlinarith

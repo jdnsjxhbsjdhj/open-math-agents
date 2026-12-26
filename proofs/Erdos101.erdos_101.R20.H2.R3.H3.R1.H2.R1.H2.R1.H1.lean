@@ -33,7 +33,7 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R20_H2_R3_H3_R1_H2_R1_H2_R1.H1 :
   classical
   intro ε hε M
   obtain ⟨N, hN⟩ := exists_nat_gt (((M : ℝ)^2 + 1) / (ε / 2))
-  refine ⟨N+1, ?_⟩
+  refine ⟨N + 1, ?_⟩
   intro T hT a t b ha hb C dense strips
   let c := ε / 2 * (T.card : ℝ)
   have hTN : (N : ℝ) ≤ T.card := by exact_mod_cast (by omega : N ≤ T.card)
@@ -62,7 +62,7 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R20_H2_R3_H3_R1_H2_R1_H2_R1.H1 :
       by_contra! small
       have hs : (S.card : ℝ) < M := by exact_mod_cast small
       nlinarith [mul_nonneg cpos (sub_nonneg.mpr hone),
-        mul_nonneg cpos (Nat.cast_nonneg S.card : (0:ℝ) ≤ S.card),
+        mul_nonneg cpos (Nat.cast_nonneg S.card : (0 : ℝ) ≤ S.card),
         mul_self_le_mul_self (Nat.cast_nonneg S.card) hs.le]
     · push Not at done
       obtain ⟨p, hp, low⟩ := done
@@ -70,13 +70,12 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R20_H2_R3_H3_R1_H2_R1_H2_R1.H1 :
       have keep : ∀ L ∈ E, Good (S.erase p) L := by
         intro L hL
         obtain ⟨hd, hn⟩ := Finset.mem_filter.mp hL
-        obtain ⟨hl,h₁,h₂,h₃,h₄⟩ := good L hd
-        refine ⟨erase_line hl hn, ?_, ?_, ?_, ?_⟩
-        all_goals first
-          | obtain ⟨x,hx,hxl,hh⟩ := h₁; exact ⟨x, Finset.mem_erase.mpr ⟨fun eq => hn (eq ▸ hxl), hx⟩, hxl, hh⟩
-          | obtain ⟨x,hx,hxl,hh⟩ := h₂; exact ⟨x, Finset.mem_erase.mpr ⟨fun eq => hn (eq ▸ hxl), hx⟩, hxl, hh⟩
-          | obtain ⟨x,hx,hxl,hh⟩ := h₃; exact ⟨x, Finset.mem_erase.mpr ⟨fun eq => hn (eq ▸ hxl), hx⟩, hxl, hh⟩
-          | obtain ⟨x,hx,hxl,hh⟩ := h₄; exact ⟨x, Finset.mem_erase.mpr ⟨fun eq => hn (eq ▸ hxl), hx⟩, hxl, hh⟩
+        obtain ⟨hl, h₁, h₂, h₃, h₄⟩ := good L hd
+        have kw {P : ℝ² → Prop} (h : ∃ x ∈ S, x ∈ L ∧ P x) :
+            ∃ x ∈ S.erase p, x ∈ L ∧ P x := by
+          obtain ⟨x, hx, hxl, hP⟩ := h
+          exact ⟨x, Finset.mem_erase.mpr ⟨fun eq => hn (eq ▸ hxl), hx⟩, hxl, hP⟩
+        exact ⟨erase_line hl hn, kw h₁, kw h₂, kw h₃, kw h₄⟩
       apply peel (S.erase p) ((Finset.erase_subset _ _).trans sub) E keep
       have part : ((D.filter fun L => p ∈ L).card : ℝ) + E.card = D.card := by
         exact_mod_cast Finset.card_filter_add_card_filter_not (s := D) (fun L => p ∈ L)

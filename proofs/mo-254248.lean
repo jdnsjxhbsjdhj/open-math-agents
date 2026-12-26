@@ -1,196 +1,161 @@
 import OMAStatements.S_mo_254248
-
 open AlgebraicGeometry CategoryTheory Opposite LaurentPolynomial OMA.S_mo_254248
 
-namespace OMA.P_mo_254248
-
-noncomputable section
-
+namespace OMA_H
 variable {R : Type} [CommRing R]
 
-def tUnit : Multiplicative ℤ →* (LaurentPolynomial R)ˣ where
-  toFun n := ⟨T n.toAdd, T (-n.toAdd),
-    by rw [← T_add, add_neg_cancel, T_zero],
-    by rw [← T_add, neg_add_cancel, T_zero]⟩
-  map_one' := Units.ext T_zero
-  map_mul' _ _ := Units.ext (T_add _ _)
-
-def cUnit : Rˣ →* (LaurentPolynomial R)ˣ :=
-  Units.map C.toMonoidHom
-
-def mon (a : Rˣ) (n : ℤ) : LaurentPolynomial R :=
-  C (a : R) * T n
-
-lemma mon_inj [Nontrivial R] {a b : Rˣ} {m n : ℤ} (h : mon a m = mon b n) :
-    a = b ∧ m = n := by
-  have hd := congrArg LaurentPolynomial.degree h
-  simp only [mon, degree_C_mul_T m (a : R) a.ne_zero,
-    degree_C_mul_T n (b : R) b.ne_zero, WithBot.coe_inj] at hd
-  subst n
-  refine ⟨Units.ext ?_, rfl⟩
-  simpa only [mon, ← single_eq_C_mul_T, AddMonoidAlgebra.coeff_single, Finsupp.single_eq_same]
-    using congrArg (fun f : LaurentPolynomial R => f.coeff m) h
-
-lemma one_mon (n : ℤ) : mon (1 : Rˣ) n = T n := by simp [mon]
-
-lemma unit_monomial [IsDomain R] (v : (LaurentPolynomial R)ˣ) :
-    ∃ (a : Rˣ) (m : ℤ), (v : LaurentPolynomial R) = mon a m := by
-  obtain ⟨n, p, hp⟩ := exists_T_pow (v : LaurentPolynomial R)
-  obtain ⟨l, q, hq⟩ := exists_T_pow (↑(v⁻¹) : LaurentPolynomial R)
-  have hprod : p * q = Polynomial.X ^ (n + l) := by
+lemma monomial [IsDomain R] (x : R[T;T⁻¹]) (hx : IsUnit x) :
+    ∃ (r : Rˣ) (n : ℤ), x = C (r : R) * T n := by
+  obtain ⟨y, hy⟩ := hx.exists_right_inv
+  obtain ⟨a,p,hp⟩ := exists_T_pow x
+  obtain ⟨b,q,hq⟩ := exists_T_pow y
+  have he : p * q = Polynomial.X ^ (a+b) := by
     apply Polynomial.toLaurent_injective
-    rw [map_mul, hp, hq, Polynomial.toLaurent_X_pow, Nat.cast_add, T_add, mul_mul_mul_comm,
-      Units.mul_inv, one_mul]
-  obtain ⟨k, _, hk⟩ := (dvd_prime_pow (Polynomial.prime_X (R := R)) (n + l)).mp
-    (show p ∣ Polynomial.X ^ (n + l) from ⟨q, hprod.symm⟩)
-  obtain ⟨u, hu⟩ := hk.symm
-  obtain ⟨r, hr, he⟩ := Polynomial.isUnit_iff.mp u.isUnit
-  obtain ⟨a, rfl⟩ := hr
-  refine ⟨a, (k : ℤ) - n, ?_⟩
-  have hmono : (v : LaurentPolynomial R) * T n = mon a k := by
-    rw [← hp, ← hu, ← he, map_mul, Polynomial.toLaurent_X_pow, Polynomial.toLaurent_C]
-    exact mul_comm _ _
-  calc
-    (v : LaurentPolynomial R) = (v : LaurentPolynomial R) * T n * T (-(n : ℤ)) := by
-      rw [mul_T_assoc, add_neg_cancel, T_zero, mul_one]
-    _ = mon a ((k : ℤ) - n) := by
-      rw [hmono]
-      simp only [mon, mul_T_assoc, sub_eq_add_neg]
+    rw [map_mul,hp,hq,Polynomial.toLaurent_X_pow,Nat.cast_add,T_add,
+      mul_mul_mul_comm, hy, one_mul]
+  obtain ⟨i,_,hi⟩ := (dvd_prime_pow (Polynomial.prime_X (R := R)) (a+b)).mp
+    (show p ∣ _ from ⟨q, he.symm⟩)
+  obtain ⟨u,hu⟩ := hi.symm
+  obtain ⟨r,hr0,hr⟩ := Polynomial.isUnit_iff.mp u.isUnit
+  refine ⟨hr0.unit, (i : ℤ) - a, ?_⟩
+  rw [← hu, ← hr, map_mul, Polynomial.toLaurent_C, Polynomial.toLaurent_X_pow] at hp
+  rw [IsUnit.unit_spec, T_sub, ← mul_assoc, mul_comm (C r), hp, mul_assoc, ← T_add,
+    add_neg_cancel, T_zero, mul_one]
 
-lemma map_C' (φ : LaurentPolynomial R ≃ₐ[R] LaurentPolynomial R) (r : R) :
-    φ (C r) = C r := by
-  simpa only [C_eq_algebraMap] using φ.commutes r
+lemma uniq [Nontrivial R] {a b : R} (ha : IsUnit a) {m n : ℤ}
+    (h : C a * T m = C b * T n) : a = b ∧ m = n := by
+  rw [← single_eq_C_mul_T, ← single_eq_C_mul_T] at h
+  rcases AddMonoidAlgebra.single_inj.mp h with ⟨h1,h2⟩ | ⟨h1,_⟩
+  · exact ⟨h2, h1⟩
+  · exact absurd h1 ha.ne_zero
 
-lemma map_T_all (φ : LaurentPolynomial R ≃ₐ[R] LaurentPolynomial R)
-    {a : Rˣ} {n : ℤ} (h : φ (T 1) = mon a n) (k : ℤ) :
-    φ (T k) = mon (a ^ k) (n * k) := by
-  let F : (LaurentPolynomial R)ˣ →* (LaurentPolynomial R)ˣ :=
-    Units.map φ.toRingEquiv.toRingHom.toMonoidHom
-  have H : F (tUnit (Multiplicative.ofAdd (1 : ℤ))) =
-      cUnit a * tUnit (Multiplicative.ofAdd n) :=
-    Units.ext h
-  have ht (m : ℤ) : tUnit (R := R) (Multiplicative.ofAdd (m * k)) =
-      tUnit (Multiplicative.ofAdd m) ^ k := by
-    rw [Int.ofAdd_mul, map_zpow]
-  have he : F (tUnit (Multiplicative.ofAdd k)) =
-      cUnit (a ^ k) * tUnit (Multiplicative.ofAdd (n * k)) := by
-    rw [ht n, map_zpow, ← mul_zpow, ← H, ← map_zpow, ← ht 1, one_mul]
-  exact congrArg Units.val he
+lemma algC (φ : R[T;T⁻¹] ≃ₐ[R] R[T;T⁻¹]) (a : R) : φ (C a) = C a := by
+  rw [C_eq_algebraMap, φ.commutes]
 
-lemma automorphism_monomial [IsDomain R]
-    (φ : LaurentPolynomial R ≃ₐ[R] LaurentPolynomial R) :
-    ∃ (a : Rˣ) (n : ℤ), (n = 1 ∨ n = -1) ∧ ∀ k, φ (T k) = mon (a ^ k) (n * k) := by
-  obtain ⟨a, n, ha⟩ := unit_monomial
-    (Units.map φ.toRingEquiv.toRingHom.toMonoidHom (tUnit (Multiplicative.ofAdd 1)))
-  obtain ⟨b, m, hb⟩ := unit_monomial
-    (Units.map φ.symm.toRingEquiv.toRingHom.toMonoidHom (tUnit (Multiplicative.ofAdd 1)))
-  change φ (T 1) = mon a n at ha
-  change φ.symm (T 1) = mon b m at hb
-  have h : mon (b * a ^ m) (n * m) = mon 1 1 := by
-    have H := φ.apply_symm_apply (T 1)
-    rw [hb] at H
-    change φ (C (b : R) * T m) = T 1 at H
-    rw [map_mul, map_C', map_T_all φ ha m] at H
-    rw [one_mon]
-    simpa only [mon, Units.val_mul, map_mul, mul_assoc] using H
-  exact ⟨a, n, Int.eq_one_or_neg_one_of_mul_eq_one (mon_inj h).2, map_T_all φ ha⟩
+lemma powForm (φ : R[T;T⁻¹] ≃ₐ[R] R[T;T⁻¹]) (u : Rˣ) (e : ℤ)
+    (h1 : φ (T 1) = C (u : R) * T e) :
+    ∀ n : ℤ, φ (T n) = C ((u ^ n : Rˣ) : R) * T (e * n) := by
+  have hn : φ (T (-1)) = C ((u⁻¹ : Rˣ) : R) * T (-e) := by
+    have a1 : φ (T (-1)) * φ (T 1) = 1 := by
+      rw [← map_mul, ← T_add]; norm_num [T_zero]
+    have a2 : (C ((u⁻¹ : Rˣ) : R) * T (-e)) * φ (T 1) = 1 := by
+      rw [h1, mul_mul_mul_comm, ← map_mul, ← T_add, Units.inv_mul, map_one, neg_add_cancel,
+        T_zero, mul_one]
+    have a3 : φ (T 1) * φ (T (-1)) = 1 := by rw [mul_comm, a1]
+    calc φ (T (-1)) = (C ((u⁻¹ : Rˣ) : R) * T (-e)) * (φ (T 1) * φ (T (-1))) := by
+          rw [← mul_assoc, a2, one_mul]
+      _ = _ := by rw [a3, mul_one]
+  intro n
+  induction n using Int.induction_on with
+  | zero => simp [T_zero]
+  | succ n ih =>
+    rw [T_add, map_mul, ih, h1, zpow_add_one, Units.val_mul, map_mul, mul_add, mul_one, T_add]
+    ring
+  | pred n ih =>
+    rw [sub_eq_add_neg, T_add, map_mul, ih, hn, zpow_add, zpow_neg_one, Units.val_mul, map_mul,
+      mul_add, mul_neg_one, T_add]
+    ring
 
-lemma nonempty_inf {Y : Scheme.{0}} [IsIntegral Y] {U V : Y.Opens}
-    (hu : Nonempty U) (hv : Nonempty V) : Nonempty (U ⊓ V : Y.Opens) := by
-  obtain ⟨x, hx⟩ := nonempty_preirreducible_inter U.isOpen V.isOpen
-    (Set.nonempty_coe_sort.mp hu) (Set.nonempty_coe_sort.mp hv)
-  exact ⟨⟨x, hx⟩⟩
+lemma form [IsDomain R] (φ : R[T;T⁻¹] ≃ₐ[R] R[T;T⁻¹]) :
+    ∃ (u : Rˣ) (e : ℤ), (e = 1 ∨ e = -1) ∧
+      ∀ n : ℤ, φ (T n) = C ((u ^ n : Rˣ) : R) * T (e * n) := by
+  have hT : IsUnit (T 1 : R[T;T⁻¹]) :=
+    isUnit_iff_exists_inv.mpr ⟨T (-1), by rw [← T_add]; norm_num [T_zero]⟩
+  obtain ⟨u, e, he⟩ := monomial _ (hT.map φ)
+  obtain ⟨v, f, hf⟩ := monomial _ (hT.map φ.symm)
+  have hφ := powForm φ u e he
+  have h := φ.apply_symm_apply (T 1)
+  rw [hf, map_mul, algC, hφ, ← mul_assoc, ← map_mul] at h
+  have := (uniq (by simp) (h.trans (by rw [map_one, one_mul]))).2
+  exact ⟨u, e, Int.isUnit_iff.mp (isUnit_iff_exists_inv.mpr ⟨f, this⟩), hφ⟩
 
-lemma restrict_mon {Y : Scheme.{0}} {V W : Y.Opens} (h : V ≤ W)
-    (a : (sections W)ˣ) (n : ℤ) :
-    restrictLaurent h (mon a n) = mon (Units.map (restrict h).toMonoidHom a) n := by
-  simp only [mon, ← single_eq_C_mul_T, restrictLaurent, AddMonoidAlgebra.mapRingHom_single]
-  rfl
+lemma restrictCT {Y : Scheme.{0}} {V W : Y.Opens} (h : V ≤ W) (a : sections W) (n : ℤ) :
+    restrictLaurent h (C a * T n) = C (restrict h a) * T n := by
+  rw [← single_eq_C_mul_T, ← single_eq_C_mul_T]
+  exact AddMonoidAlgebra.mapRingHom_single _ _ _
 
-lemma restrict_T {Y : Scheme.{0}} {V W : Y.Opens} (h : V ≤ W) (n : ℤ) :
-    restrictLaurent h (T n) = T n := by
-  simp only [restrictLaurent, T, AddMonoidAlgebra.mapRingHom_single, map_one]
+lemma restrictT {Y : Scheme.{0}} {V W : Y.Opens} (h : V ≤ W) (n : ℤ) :
+    restrictLaurent h (T n : LaurentPolynomial (sections W)) = T n := by
+  simpa using restrictCT h 1 n
 
-theorem compactify {Y : Scheme.{0}} [IsIntegral Y] {I : Type}
-    (A : AffineCharts Y I) (X : LaurentAtlas A) :
-    ∃ E : SplitRankTwo A, IsPuncturedProjectivization X E := by
-  classical
-  have hI : Nonempty I := by
-    let x : Y := Classical.choice inferInstance
-    have hx : x ∈ (⨆ i, A.U i : Y.Opens) := by rw [A.cover]; trivial
-    obtain ⟨i, _⟩ := TopologicalSpace.Opens.mem_iSup.mp hx
-    exact ⟨i⟩
-  let o : I := Classical.choice hI
-  have hnormal (i j : I) (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j)
-      (hW : Nonempty W) :
-      ∃ (a : (sections W)ˣ) (n : ℤ), (n = 1 ∨ n = -1) ∧
-        ∀ k, X.transition i j W hi hj (T k) = mon (a ^ k) (n * k) :=
-    automorphism_monomial (X.transition i j W hi hj)
-  choose a n hn hform using hnormal
-  have hgen (i j : I) (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j)
-      (hW : Nonempty W) :
-      X.transition i j W hi hj (T 1) = mon (a i j W hi hj hW) (n i j W hi hj hW) := by
-    simpa only [zpow_one, mul_one] using hform i j W hi hj hW 1
-  have hres (i j : I) {V W : Y.Opens} (h : V ≤ W) (hi : W ≤ A.U i)
-      (hj : W ≤ A.U j) (hV : Nonempty V) (hW : Nonempty W) :
-      n i j W hi hj hW = n i j V (h.trans hi) (h.trans hj) hV := by
-    have H := X.natural i j h hi hj (T 1)
-    rw [hgen i j W hi hj hW, restrict_mon, restrict_T, hgen i j V _ _ hV] at H
-    exact (mon_inj H).2
-  have hcomp (i j k : I) (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j)
-      (hk : W ≤ A.U k) (hW : Nonempty W) :
-      n i j W hi hj hW * n j k W hj hk hW = n i k W hi hk hW := by
-    have H := X.cocycle i j k W hi hj hk (T 1)
-    rw [hgen j k W hj hk hW, hgen i k W hi hk hW] at H
-    simp only [mon, map_mul, map_C', hform i j W hi hj hW] at H
-    have H' : mon (a j k W hj hk hW * a i j W hi hj hW ^ n j k W hj hk hW)
-        (n i j W hi hj hW * n j k W hj hk hW) =
-        mon (a i k W hi hk hW) (n i k W hi hk hW) := by
-      simpa only [mon, Units.val_mul, map_mul, mul_assoc] using H
-    exact (mon_inj H').2
-  let s (i : I) : ℤ :=
-    n i o (A.U i ⊓ A.U o) inf_le_left inf_le_right (nonempty_inf (A.nonempty i) (A.nonempty o))
-  have hs (i : I) : s i = 1 ∨ s i = -1 := hn i o _ _ _ _
-  have hsign (i j : I) (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j)
-      (hW : Nonempty W) : n i j W hi hj hW * s j = s i := by
-    let V : Y.Opens := W ⊓ A.U o
-    have hV : Nonempty V := nonempty_inf hW (A.nonempty o)
-    have hVW : V ≤ W := inf_le_left
-    have ho : V ≤ A.U o := inf_le_right
-    have his : V ≤ A.U i ⊓ A.U o := le_inf (hVW.trans hi) ho
-    have hjs : V ≤ A.U j ⊓ A.U o := le_inf (hVW.trans hj) ho
-    rw [hres i j hVW hi hj hV hW]
-    dsimp only [s]
-    rw [hres j o hjs inf_le_left inf_le_right hV (nonempty_inf (A.nonempty j) (A.nonempty o)),
-      hres i o his inf_le_left inf_le_right hV (nonempty_inf (A.nonempty i) (A.nonempty o))]
-    exact hcomp i j o V (hVW.trans hi) (hVW.trans hj) ho hV
-  let b (i j : I) (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j)
-      (hW : Nonempty W) := a i j W hi hj hW ^ s j
-  have hb (i j : I) (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j)
-      (hW : Nonempty W) :
-      X.transition i j W hi hj (T (s j)) = mon (b i j W hi hj hW) (s i) := by
-    rw [hform i j W hi hj hW, hsign i j W hi hj hW]
-  refine ⟨⟨b, ?_, ?_⟩, s, hs, ?_⟩
-  · intro i j k W hi hj hk hW
-    have H := X.cocycle i j k W hi hj hk (T (s k))
-    rw [hb j k W hj hk hW, hb i k W hi hk hW] at H
-    change X.transition i j W hi hj (C (b j k W hj hk hW : sections W) * T (s j)) = _ at H
-    rw [map_mul, map_C', hb i j W hi hj hW] at H
-    have H' : mon (b j k W hj hk hW * b i j W hi hj hW) (s i) =
-        mon (b i k W hi hk hW) (s i) := by
-      simpa only [mon, Units.val_mul, map_mul, mul_assoc] using H
-    exact (mul_comm _ _).trans (mon_inj H').1
-  · intro i j V W h hi hj hV hW
-    have H := X.natural i j h hi hj (T (s j))
-    rw [hb i j W hi hj hW, restrict_mon, restrict_T, hb i j V _ _ hV] at H
-    exact (mon_inj H).1
-  · intro i j W hi hj hW
-    exact hb i j W hi hj hW
+end OMA_H
 
-end
-
-end OMA.P_mo_254248
-
+open OMA_H in
 theorem OMA.solution : type_of% @OMA.S_mo_254248.main := by
-  intro Y hY hsep hcompact y hy I A X
-  exact OMA.P_mo_254248.compactify A X
+  intro Y _ _ _ y _ I A X
+  have dom : ∀ W : Y.Opens, Nonempty W → IsDomain (sections W) := fun W hW => by
+    haveI := hW; exact inferInstance
+  have ne2 : ∀ W V : Y.Opens, Nonempty W → Nonempty V → Nonempty (W ⊓ V : Y.Opens) := by
+    intro W V ⟨w⟩ ⟨v⟩
+    obtain ⟨x, hx⟩ := nonempty_preirreducible_inter W.isOpen V.isOpen ⟨w.1, w.2⟩ ⟨v.1, v.2⟩
+    exact ⟨⟨x, hx⟩⟩
+  have ne : ∀ i j, Nonempty (A.U i ⊓ A.U j : Y.Opens) := fun i j =>
+    ne2 _ _ (A.nonempty i) (A.nonempty j)
+  have ne3 : ∀ i j k, Nonempty (A.U i ⊓ A.U j ⊓ A.U k : Y.Opens) := fun i j k =>
+    ne2 _ _ (ne i j) (A.nonempty k)
+  have key : ∀ i j (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j) (hW : Nonempty W),
+      ∃ (u : (sections W)ˣ) (e : ℤ),
+      (e = 1 ∨ e = -1) ∧ ∀ n : ℤ, X.transition i j W hi hj (T n) =
+        C ((u ^ n : (sections W)ˣ) : sections W) * T (e * n) := by
+    intro i j W hi hj hW
+    haveI := dom W hW
+    exact form _
+  choose U E hE hUE using key
+  let e : I → I → ℤ := fun i j => E i j _ inf_le_left inf_le_right (ne i j)
+  have hEe : ∀ i j (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j) (hW : Nonempty W),
+      E i j W hi hj hW = e i j := by
+    intro i j W hi hj hW
+    haveI := dom W hW
+    have hle : W ≤ A.U i ⊓ A.U j := le_inf hi hj
+    have h1 := X.natural i j hle inf_le_left inf_le_right (T 1)
+    rw [restrictT, hUE i j W _ _ hW 1, hUE i j _ _ _ (ne i j) 1, restrictCT] at h1
+    have := (uniq ((Units.isUnit _).map (restrict hle)) h1).2
+    simpa [e] using this.symm
+  have he : ∀ i j, e i j = 1 ∨ e i j = -1 := fun i j => hE _ _ _ _ _ _
+  have hc : ∀ i j k, e i j * e j k = e i k := by
+    intro i j k
+    have hW := ne3 i j k
+    haveI := dom _ hW
+    have hi : A.U i ⊓ A.U j ⊓ A.U k ≤ A.U i := inf_le_left.trans inf_le_left
+    have hj : A.U i ⊓ A.U j ⊓ A.U k ≤ A.U j := inf_le_left.trans inf_le_right
+    have hk : A.U i ⊓ A.U j ⊓ A.U k ≤ A.U k := inf_le_right
+    have h := X.cocycle i j k _ hi hj hk (T 1)
+    rw [hUE j k _ hj hk hW 1, map_mul, algC, hUE i j _ hi hj hW, hUE i k _ hi hk hW 1,
+      ← mul_assoc, ← map_mul] at h
+    have := (uniq ((Units.isUnit _).mul (Units.isUnit _)) h).2
+    rw [hEe, hEe, hEe] at this
+    linarith
+  by_cases hI : Nonempty I
+  swap
+  · exact ⟨⟨fun i => (hI ⟨i⟩).elim, fun i => (hI ⟨i⟩).elim, fun i => (hI ⟨i⟩).elim⟩,
+      fun _ => 1, fun _ => Or.inl rfl, fun i => (hI ⟨i⟩).elim⟩
+  obtain ⟨i0⟩ := hI
+  have hs : ∀ i j, e i j = e i0 i * e i0 j := by
+    intro i j
+    have := hc i0 i j
+    rcases he i0 i with h | h <;> rw [h] at this ⊢ <;> linarith
+  have K : ∀ i j (W : Y.Opens) (hi : W ≤ A.U i) (hj : W ≤ A.U j) (hW : Nonempty W),
+      X.transition i j W hi hj (T (e i0 j)) =
+      C ((U i j W hi hj hW ^ e i0 j : (sections W)ˣ) : sections W) * T (e i0 i) := by
+    intro i j W hi hj hW
+    have h2 : E i j W hi hj hW * e i0 j = e i0 i := by
+      rw [hEe, hs i j]
+      rcases he i0 j with h | h <;> rw [h] <;> ring
+    rw [hUE i j W hi hj hW, h2]
+  refine ⟨⟨fun i j W hi hj hW => U i j W hi hj hW ^ e i0 j, ?_, ?_⟩,
+    fun i => e i0 i, fun i => he i0 i, fun i j W hi hj hW => K i j W hi hj hW⟩
+  · intro i j k W hi hj hk hW
+    haveI := dom W hW
+    have h := X.cocycle i j k W hi hj hk (T (e i0 k))
+    rw [K j k W hj hk hW, map_mul, algC, K i j W hi hj hW,
+      K i k W hi hk hW, ← mul_assoc, ← map_mul] at h
+    apply Units.ext
+    have := (uniq ((Units.isUnit _).mul (Units.isUnit _)) h).1
+    rw [Units.val_mul, mul_comm]
+    exact this
+  · intro i j V W h hi hj hV hW
+    haveI := dom V hV
+    have h1 := X.natural i j h hi hj (T (e i0 j))
+    rw [restrictT, K i j W hi hj hW, K i j V _ _ hV, restrictCT] at h1
+    apply Units.ext
+    exact (uniq ((Units.isUnit _).map (restrict h)) h1).1

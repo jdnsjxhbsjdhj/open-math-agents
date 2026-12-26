@@ -23,30 +23,23 @@ end OMA.WeedTwoLines
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R3_H2_R2_H2_R4_H2_R1.H1 := by
   intro T B hW
   classical
-  let P : ℝ² × ℝ² × ℝ² × ℝ² → Finset ℝ² := fun q => (T \ B).filter (fun p =>
-    q.1 ≠ q.2.1 ∧ q.2.2.1 ≠ q.2.2.2 ∧ line[ℝ, q.1, q.2.1] ≠ line[ℝ, q.2.2.1, q.2.2.2] ∧
-      p ∈ line[ℝ, q.1, q.2.1] ∧ p ∈ line[ℝ, q.2.2.1, q.2.2.2])
+  let P : ℝ² × ℝ² × ℝ² × ℝ² → Finset ℝ² := fun ⟨a, b, c, d⟩ =>
+    (T \ B).filter fun p => a ≠ b ∧ c ≠ d ∧ line[ℝ, a, b] ≠ line[ℝ, c, d] ∧
+      p ∈ line[ℝ, a, b] ∧ p ∈ line[ℝ, c, d]
   have hsub : T \ B ⊆ (B ×ˢ B ×ˢ B ×ˢ B).biUnion P := by
     intro p hp
-    obtain ⟨a, ha, b, hb, c, hc, d, hd, hab, hcd, hne, h1, h2⟩ := hW p hp
-    refine Finset.mem_biUnion.mpr ⟨(a, b, c, d), ?_, ?_⟩
-    · simp only [Finset.mem_product]
-      exact ⟨ha, hb, hc, hd⟩
-    · exact Finset.mem_filter.mpr ⟨hp, hab, hcd, hne, h1, h2⟩
+    obtain ⟨a, ha, b, hb, c, hc, d, hd, h⟩ := hW p hp
+    exact Finset.mem_biUnion.mpr ⟨(a, b, c, d), by simp [ha, hb, hc, hd],
+      Finset.mem_filter.mpr ⟨hp, h⟩⟩
   have hone : ∀ q, (P q).card ≤ 1 := by
-    intro q
+    rintro ⟨a, b, c, d⟩
     rw [Finset.card_le_one]
-    intro p hp p' hp'
-    simp only [P, Finset.mem_filter] at hp hp'
-    obtain ⟨-, hab, hcd, hne, h1, h2⟩ := hp
-    obtain ⟨-, -, -, -, h1', h2'⟩ := hp'
-    by_contra hpp
-    exact hne ((OMA.WeedTwoLines.pair_eq hab h1 h1' hpp).symm.trans
-      (OMA.WeedTwoLines.pair_eq hcd h2 h2' hpp))
-  calc (T \ B).card ≤ ((B ×ˢ B ×ˢ B ×ˢ B).biUnion P).card := Finset.card_le_card hsub
-    _ ≤ ∑ q ∈ B ×ˢ B ×ˢ B ×ˢ B, (P q).card := Finset.card_biUnion_le
-    _ ≤ ∑ _q ∈ B ×ˢ B ×ˢ B ×ˢ B, 1 := Finset.sum_le_sum (fun q _ => hone q)
-    _ = B.card ^ 4 := by
-      rw [Finset.sum_const, smul_eq_mul, mul_one, Finset.card_product, Finset.card_product,
-        Finset.card_product]
-      ring
+    intro p hp q hq
+    obtain ⟨-, hab, hcd, hne, h1, h2⟩ := Finset.mem_filter.mp hp
+    obtain ⟨-, -, -, -, h3, h4⟩ := Finset.mem_filter.mp hq
+    by_contra h
+    exact hne ((OMA.WeedTwoLines.pair_eq hab h1 h3 h).symm.trans
+      (OMA.WeedTwoLines.pair_eq hcd h2 h4 h))
+  refine (Finset.card_le_card hsub).trans (Finset.card_biUnion_le.trans
+    ((Finset.sum_le_sum fun q _ => hone q).trans ?_))
+  simp [Finset.card_product, pow_succ, mul_assoc]

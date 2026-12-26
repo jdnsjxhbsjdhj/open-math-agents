@@ -13,12 +13,9 @@ once. The 3991 row checks then certify the bounds on j and the relevant table
 memberships. All finite certificates are checked by the Lean kernel, using a
 proved bounded trial-division predicate. Computations are grouped to control
 parallel memory use. The recursive witness-table argument adapts the method in
-the accepted A229969.conjecture_2.R1.H1 proof by @prathameshnium; the primality
-and counting checker credits @ivillar below.
 -/
 
 
--- The bounded primality and counting lemmas adapt the accepted A105720Step proof by @ivillar.
 namespace OMA.A234694CheckedRange
 namespace NthCert
 /-- Trial division of `n` by the odd numbers `289 - 2 * j` for `j < k`, smallest divisor first. -/
@@ -96,6 +93,9 @@ lemma isP_iff (n : ℕ) (hn : n < 84681) : isP n = true ↔ n.Prime := by
         have h2 := hp.two_le
         have hmul := Nat.mul_le_mul_left n h2
         omega
+
+lemma pr (n : ℕ) (hn : n < 84681 := by decide) (h : isP n = true := by decide +kernel) : n.Prime :=
+  (isP_iff n hn).mp h
 
 /-- Number of primes in `[lo, lo + len)`, for the kernel. -/
 def cntP (lo : ℕ) : ℕ → ℕ
@@ -2565,1223 +2565,1223 @@ end NthCert
 
 theorem nth_1 : Nat.nth Nat.Prime (1 - 1) = 2 := by
   rw [show 1 - 1 = Nat.count Nat.Prime 2 from NthCert.count_1.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 2 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 2)
 
 theorem nth_3 : Nat.nth Nat.Prime (3 - 1) = 5 := by
   rw [show 3 - 1 = Nat.count Nat.Prime 5 from NthCert.count_3.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 5 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 5)
 
 theorem nth_4 : Nat.nth Nat.Prime (4 - 1) = 7 := by
   rw [show 4 - 1 = Nat.count Nat.Prime 7 from NthCert.count_4.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 7 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 7)
 
 theorem nth_5 : Nat.nth Nat.Prime (5 - 1) = 11 := by
   rw [show 5 - 1 = Nat.count Nat.Prime 11 from NthCert.count_5.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 11 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 11)
 
 theorem nth_6 : Nat.nth Nat.Prime (6 - 1) = 13 := by
   rw [show 6 - 1 = Nat.count Nat.Prime 13 from NthCert.count_6.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 13 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 13)
 
 theorem nth_7 : Nat.nth Nat.Prime (7 - 1) = 17 := by
   rw [show 7 - 1 = Nat.count Nat.Prime 17 from NthCert.count_7.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 17 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 17)
 
 theorem nth_8 : Nat.nth Nat.Prime (8 - 1) = 19 := by
   rw [show 8 - 1 = Nat.count Nat.Prime 19 from NthCert.count_8.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 19 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 19)
 
 theorem nth_9 : Nat.nth Nat.Prime (9 - 1) = 23 := by
   rw [show 9 - 1 = Nat.count Nat.Prime 23 from NthCert.count_9.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 23 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 23)
 
 theorem nth_10 : Nat.nth Nat.Prime (10 - 1) = 29 := by
   rw [show 10 - 1 = Nat.count Nat.Prime 29 from NthCert.count_10.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 29 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 29)
 
 theorem nth_11 : Nat.nth Nat.Prime (11 - 1) = 31 := by
   rw [show 11 - 1 = Nat.count Nat.Prime 31 from NthCert.count_11.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 31 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 31)
 
 theorem nth_12 : Nat.nth Nat.Prime (12 - 1) = 37 := by
   rw [show 12 - 1 = Nat.count Nat.Prime 37 from NthCert.count_12.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 37 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 37)
 
 theorem nth_13 : Nat.nth Nat.Prime (13 - 1) = 41 := by
   rw [show 13 - 1 = Nat.count Nat.Prime 41 from NthCert.count_13.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 41 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 41)
 
 theorem nth_14 : Nat.nth Nat.Prime (14 - 1) = 43 := by
   rw [show 14 - 1 = Nat.count Nat.Prime 43 from NthCert.count_14.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 43 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 43)
 
 theorem nth_15 : Nat.nth Nat.Prime (15 - 1) = 47 := by
   rw [show 15 - 1 = Nat.count Nat.Prime 47 from NthCert.count_15.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 47 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 47)
 
 theorem nth_16 : Nat.nth Nat.Prime (16 - 1) = 53 := by
   rw [show 16 - 1 = Nat.count Nat.Prime 53 from NthCert.count_16.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 53 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 53)
 
 theorem nth_17 : Nat.nth Nat.Prime (17 - 1) = 59 := by
   rw [show 17 - 1 = Nat.count Nat.Prime 59 from NthCert.count_17.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 59 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 59)
 
 theorem nth_18 : Nat.nth Nat.Prime (18 - 1) = 61 := by
   rw [show 18 - 1 = Nat.count Nat.Prime 61 from NthCert.count_18.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 61 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 61)
 
 theorem nth_19 : Nat.nth Nat.Prime (19 - 1) = 67 := by
   rw [show 19 - 1 = Nat.count Nat.Prime 67 from NthCert.count_19.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 67 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 67)
 
 theorem nth_20 : Nat.nth Nat.Prime (20 - 1) = 71 := by
   rw [show 20 - 1 = Nat.count Nat.Prime 71 from NthCert.count_20.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 71 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 71)
 
 theorem nth_21 : Nat.nth Nat.Prime (21 - 1) = 73 := by
   rw [show 21 - 1 = Nat.count Nat.Prime 73 from NthCert.count_21.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 73 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 73)
 
 theorem nth_22 : Nat.nth Nat.Prime (22 - 1) = 79 := by
   rw [show 22 - 1 = Nat.count Nat.Prime 79 from NthCert.count_22.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 79 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 79)
 
 theorem nth_23 : Nat.nth Nat.Prime (23 - 1) = 83 := by
   rw [show 23 - 1 = Nat.count Nat.Prime 83 from NthCert.count_23.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 83 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 83)
 
 theorem nth_24 : Nat.nth Nat.Prime (24 - 1) = 89 := by
   rw [show 24 - 1 = Nat.count Nat.Prime 89 from NthCert.count_24.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 89 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 89)
 
 theorem nth_25 : Nat.nth Nat.Prime (25 - 1) = 97 := by
   rw [show 25 - 1 = Nat.count Nat.Prime 97 from NthCert.count_25.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 97 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 97)
 
 theorem nth_26 : Nat.nth Nat.Prime (26 - 1) = 101 := by
   rw [show 26 - 1 = Nat.count Nat.Prime 101 from NthCert.count_26.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 101 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 101)
 
 theorem nth_27 : Nat.nth Nat.Prime (27 - 1) = 103 := by
   rw [show 27 - 1 = Nat.count Nat.Prime 103 from NthCert.count_27.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 103 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 103)
 
 theorem nth_28 : Nat.nth Nat.Prime (28 - 1) = 107 := by
   rw [show 28 - 1 = Nat.count Nat.Prime 107 from NthCert.count_28.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 107 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 107)
 
 theorem nth_29 : Nat.nth Nat.Prime (29 - 1) = 109 := by
   rw [show 29 - 1 = Nat.count Nat.Prime 109 from NthCert.count_29.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 109 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 109)
 
 theorem nth_30 : Nat.nth Nat.Prime (30 - 1) = 113 := by
   rw [show 30 - 1 = Nat.count Nat.Prime 113 from NthCert.count_30.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 113 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 113)
 
 theorem nth_31 : Nat.nth Nat.Prime (31 - 1) = 127 := by
   rw [show 31 - 1 = Nat.count Nat.Prime 127 from NthCert.count_31.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 127 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 127)
 
 theorem nth_32 : Nat.nth Nat.Prime (32 - 1) = 131 := by
   rw [show 32 - 1 = Nat.count Nat.Prime 131 from NthCert.count_32.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 131 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 131)
 
 theorem nth_33 : Nat.nth Nat.Prime (33 - 1) = 137 := by
   rw [show 33 - 1 = Nat.count Nat.Prime 137 from NthCert.count_33.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 137 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 137)
 
 theorem nth_34 : Nat.nth Nat.Prime (34 - 1) = 139 := by
   rw [show 34 - 1 = Nat.count Nat.Prime 139 from NthCert.count_34.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 139 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 139)
 
 theorem nth_35 : Nat.nth Nat.Prime (35 - 1) = 149 := by
   rw [show 35 - 1 = Nat.count Nat.Prime 149 from NthCert.count_35.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 149 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 149)
 
 theorem nth_36 : Nat.nth Nat.Prime (36 - 1) = 151 := by
   rw [show 36 - 1 = Nat.count Nat.Prime 151 from NthCert.count_36.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 151 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 151)
 
 theorem nth_37 : Nat.nth Nat.Prime (37 - 1) = 157 := by
   rw [show 37 - 1 = Nat.count Nat.Prime 157 from NthCert.count_37.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 157 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 157)
 
 theorem nth_38 : Nat.nth Nat.Prime (38 - 1) = 163 := by
   rw [show 38 - 1 = Nat.count Nat.Prime 163 from NthCert.count_38.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 163 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 163)
 
 theorem nth_39 : Nat.nth Nat.Prime (39 - 1) = 167 := by
   rw [show 39 - 1 = Nat.count Nat.Prime 167 from NthCert.count_39.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 167 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 167)
 
 theorem nth_40 : Nat.nth Nat.Prime (40 - 1) = 173 := by
   rw [show 40 - 1 = Nat.count Nat.Prime 173 from NthCert.count_40.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 173 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 173)
 
 theorem nth_41 : Nat.nth Nat.Prime (41 - 1) = 179 := by
   rw [show 41 - 1 = Nat.count Nat.Prime 179 from NthCert.count_41.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 179 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 179)
 
 theorem nth_42 : Nat.nth Nat.Prime (42 - 1) = 181 := by
   rw [show 42 - 1 = Nat.count Nat.Prime 181 from NthCert.count_42.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 181 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 181)
 
 theorem nth_43 : Nat.nth Nat.Prime (43 - 1) = 191 := by
   rw [show 43 - 1 = Nat.count Nat.Prime 191 from NthCert.count_43.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 191 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 191)
 
 theorem nth_44 : Nat.nth Nat.Prime (44 - 1) = 193 := by
   rw [show 44 - 1 = Nat.count Nat.Prime 193 from NthCert.count_44.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 193 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 193)
 
 theorem nth_45 : Nat.nth Nat.Prime (45 - 1) = 197 := by
   rw [show 45 - 1 = Nat.count Nat.Prime 197 from NthCert.count_45.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 197 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 197)
 
 theorem nth_46 : Nat.nth Nat.Prime (46 - 1) = 199 := by
   rw [show 46 - 1 = Nat.count Nat.Prime 199 from NthCert.count_46.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 199 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 199)
 
 theorem nth_47 : Nat.nth Nat.Prime (47 - 1) = 211 := by
   rw [show 47 - 1 = Nat.count Nat.Prime 211 from NthCert.count_47.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 211 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 211)
 
 theorem nth_48 : Nat.nth Nat.Prime (48 - 1) = 223 := by
   rw [show 48 - 1 = Nat.count Nat.Prime 223 from NthCert.count_48.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 223 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 223)
 
 theorem nth_49 : Nat.nth Nat.Prime (49 - 1) = 227 := by
   rw [show 49 - 1 = Nat.count Nat.Prime 227 from NthCert.count_49.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 227 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 227)
 
 theorem nth_50 : Nat.nth Nat.Prime (50 - 1) = 229 := by
   rw [show 50 - 1 = Nat.count Nat.Prime 229 from NthCert.count_50.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 229 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 229)
 
 theorem nth_51 : Nat.nth Nat.Prime (51 - 1) = 233 := by
   rw [show 51 - 1 = Nat.count Nat.Prime 233 from NthCert.count_51.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 233 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 233)
 
 theorem nth_52 : Nat.nth Nat.Prime (52 - 1) = 239 := by
   rw [show 52 - 1 = Nat.count Nat.Prime 239 from NthCert.count_52.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 239 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 239)
 
 theorem nth_53 : Nat.nth Nat.Prime (53 - 1) = 241 := by
   rw [show 53 - 1 = Nat.count Nat.Prime 241 from NthCert.count_53.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 241 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 241)
 
 theorem nth_54 : Nat.nth Nat.Prime (54 - 1) = 251 := by
   rw [show 54 - 1 = Nat.count Nat.Prime 251 from NthCert.count_54.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 251 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 251)
 
 theorem nth_55 : Nat.nth Nat.Prime (55 - 1) = 257 := by
   rw [show 55 - 1 = Nat.count Nat.Prime 257 from NthCert.count_55.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 257 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 257)
 
 theorem nth_56 : Nat.nth Nat.Prime (56 - 1) = 263 := by
   rw [show 56 - 1 = Nat.count Nat.Prime 263 from NthCert.count_56.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 263 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 263)
 
 theorem nth_57 : Nat.nth Nat.Prime (57 - 1) = 269 := by
   rw [show 57 - 1 = Nat.count Nat.Prime 269 from NthCert.count_57.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 269 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 269)
 
 theorem nth_58 : Nat.nth Nat.Prime (58 - 1) = 271 := by
   rw [show 58 - 1 = Nat.count Nat.Prime 271 from NthCert.count_58.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 271 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 271)
 
 theorem nth_59 : Nat.nth Nat.Prime (59 - 1) = 277 := by
   rw [show 59 - 1 = Nat.count Nat.Prime 277 from NthCert.count_59.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 277 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 277)
 
 theorem nth_60 : Nat.nth Nat.Prime (60 - 1) = 281 := by
   rw [show 60 - 1 = Nat.count Nat.Prime 281 from NthCert.count_60.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 281 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 281)
 
 theorem nth_61 : Nat.nth Nat.Prime (61 - 1) = 283 := by
   rw [show 61 - 1 = Nat.count Nat.Prime 283 from NthCert.count_61.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 283 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 283)
 
 theorem nth_62 : Nat.nth Nat.Prime (62 - 1) = 293 := by
   rw [show 62 - 1 = Nat.count Nat.Prime 293 from NthCert.count_62.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 293 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 293)
 
 theorem nth_63 : Nat.nth Nat.Prime (63 - 1) = 307 := by
   rw [show 63 - 1 = Nat.count Nat.Prime 307 from NthCert.count_63.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 307 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 307)
 
 theorem nth_64 : Nat.nth Nat.Prime (64 - 1) = 311 := by
   rw [show 64 - 1 = Nat.count Nat.Prime 311 from NthCert.count_64.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 311 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 311)
 
 theorem nth_65 : Nat.nth Nat.Prime (65 - 1) = 313 := by
   rw [show 65 - 1 = Nat.count Nat.Prime 313 from NthCert.count_65.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 313 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 313)
 
 theorem nth_66 : Nat.nth Nat.Prime (66 - 1) = 317 := by
   rw [show 66 - 1 = Nat.count Nat.Prime 317 from NthCert.count_66.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 317 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 317)
 
 theorem nth_67 : Nat.nth Nat.Prime (67 - 1) = 331 := by
   rw [show 67 - 1 = Nat.count Nat.Prime 331 from NthCert.count_67.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 331 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 331)
 
 theorem nth_68 : Nat.nth Nat.Prime (68 - 1) = 337 := by
   rw [show 68 - 1 = Nat.count Nat.Prime 337 from NthCert.count_68.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 337 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 337)
 
 theorem nth_69 : Nat.nth Nat.Prime (69 - 1) = 347 := by
   rw [show 69 - 1 = Nat.count Nat.Prime 347 from NthCert.count_69.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 347 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 347)
 
 theorem nth_70 : Nat.nth Nat.Prime (70 - 1) = 349 := by
   rw [show 70 - 1 = Nat.count Nat.Prime 349 from NthCert.count_70.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 349 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 349)
 
 theorem nth_71 : Nat.nth Nat.Prime (71 - 1) = 353 := by
   rw [show 71 - 1 = Nat.count Nat.Prime 353 from NthCert.count_71.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 353 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 353)
 
 theorem nth_72 : Nat.nth Nat.Prime (72 - 1) = 359 := by
   rw [show 72 - 1 = Nat.count Nat.Prime 359 from NthCert.count_72.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 359 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 359)
 
 theorem nth_73 : Nat.nth Nat.Prime (73 - 1) = 367 := by
   rw [show 73 - 1 = Nat.count Nat.Prime 367 from NthCert.count_73.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 367 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 367)
 
 theorem nth_74 : Nat.nth Nat.Prime (74 - 1) = 373 := by
   rw [show 74 - 1 = Nat.count Nat.Prime 373 from NthCert.count_74.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 373 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 373)
 
 theorem nth_75 : Nat.nth Nat.Prime (75 - 1) = 379 := by
   rw [show 75 - 1 = Nat.count Nat.Prime 379 from NthCert.count_75.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 379 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 379)
 
 theorem nth_76 : Nat.nth Nat.Prime (76 - 1) = 383 := by
   rw [show 76 - 1 = Nat.count Nat.Prime 383 from NthCert.count_76.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 383 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 383)
 
 theorem nth_77 : Nat.nth Nat.Prime (77 - 1) = 389 := by
   rw [show 77 - 1 = Nat.count Nat.Prime 389 from NthCert.count_77.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 389 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 389)
 
 theorem nth_78 : Nat.nth Nat.Prime (78 - 1) = 397 := by
   rw [show 78 - 1 = Nat.count Nat.Prime 397 from NthCert.count_78.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 397 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 397)
 
 theorem nth_79 : Nat.nth Nat.Prime (79 - 1) = 401 := by
   rw [show 79 - 1 = Nat.count Nat.Prime 401 from NthCert.count_79.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 401 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 401)
 
 theorem nth_80 : Nat.nth Nat.Prime (80 - 1) = 409 := by
   rw [show 80 - 1 = Nat.count Nat.Prime 409 from NthCert.count_80.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 409 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 409)
 
 theorem nth_81 : Nat.nth Nat.Prime (81 - 1) = 419 := by
   rw [show 81 - 1 = Nat.count Nat.Prime 419 from NthCert.count_81.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 419 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 419)
 
 theorem nth_82 : Nat.nth Nat.Prime (82 - 1) = 421 := by
   rw [show 82 - 1 = Nat.count Nat.Prime 421 from NthCert.count_82.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 421 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 421)
 
 theorem nth_83 : Nat.nth Nat.Prime (83 - 1) = 431 := by
   rw [show 83 - 1 = Nat.count Nat.Prime 431 from NthCert.count_83.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 431 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 431)
 
 theorem nth_84 : Nat.nth Nat.Prime (84 - 1) = 433 := by
   rw [show 84 - 1 = Nat.count Nat.Prime 433 from NthCert.count_84.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 433 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 433)
 
 theorem nth_85 : Nat.nth Nat.Prime (85 - 1) = 439 := by
   rw [show 85 - 1 = Nat.count Nat.Prime 439 from NthCert.count_85.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 439 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 439)
 
 theorem nth_86 : Nat.nth Nat.Prime (86 - 1) = 443 := by
   rw [show 86 - 1 = Nat.count Nat.Prime 443 from NthCert.count_86.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 443 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 443)
 
 theorem nth_87 : Nat.nth Nat.Prime (87 - 1) = 449 := by
   rw [show 87 - 1 = Nat.count Nat.Prime 449 from NthCert.count_87.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 449 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 449)
 
 theorem nth_88 : Nat.nth Nat.Prime (88 - 1) = 457 := by
   rw [show 88 - 1 = Nat.count Nat.Prime 457 from NthCert.count_88.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 457 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 457)
 
 theorem nth_89 : Nat.nth Nat.Prime (89 - 1) = 461 := by
   rw [show 89 - 1 = Nat.count Nat.Prime 461 from NthCert.count_89.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 461 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 461)
 
 theorem nth_90 : Nat.nth Nat.Prime (90 - 1) = 463 := by
   rw [show 90 - 1 = Nat.count Nat.Prime 463 from NthCert.count_90.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 463 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 463)
 
 theorem nth_91 : Nat.nth Nat.Prime (91 - 1) = 467 := by
   rw [show 91 - 1 = Nat.count Nat.Prime 467 from NthCert.count_91.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 467 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 467)
 
 theorem nth_92 : Nat.nth Nat.Prime (92 - 1) = 479 := by
   rw [show 92 - 1 = Nat.count Nat.Prime 479 from NthCert.count_92.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 479 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 479)
 
 theorem nth_93 : Nat.nth Nat.Prime (93 - 1) = 487 := by
   rw [show 93 - 1 = Nat.count Nat.Prime 487 from NthCert.count_93.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 487 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 487)
 
 theorem nth_94 : Nat.nth Nat.Prime (94 - 1) = 491 := by
   rw [show 94 - 1 = Nat.count Nat.Prime 491 from NthCert.count_94.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 491 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 491)
 
 theorem nth_95 : Nat.nth Nat.Prime (95 - 1) = 499 := by
   rw [show 95 - 1 = Nat.count Nat.Prime 499 from NthCert.count_95.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 499 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 499)
 
 theorem nth_96 : Nat.nth Nat.Prime (96 - 1) = 503 := by
   rw [show 96 - 1 = Nat.count Nat.Prime 503 from NthCert.count_96.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 503 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 503)
 
 theorem nth_97 : Nat.nth Nat.Prime (97 - 1) = 509 := by
   rw [show 97 - 1 = Nat.count Nat.Prime 509 from NthCert.count_97.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 509 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 509)
 
 theorem nth_98 : Nat.nth Nat.Prime (98 - 1) = 521 := by
   rw [show 98 - 1 = Nat.count Nat.Prime 521 from NthCert.count_98.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 521 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 521)
 
 theorem nth_99 : Nat.nth Nat.Prime (99 - 1) = 523 := by
   rw [show 99 - 1 = Nat.count Nat.Prime 523 from NthCert.count_99.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 523 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 523)
 
 theorem nth_100 : Nat.nth Nat.Prime (100 - 1) = 541 := by
   rw [show 100 - 1 = Nat.count Nat.Prime 541 from NthCert.count_100.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 541 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 541)
 
 theorem nth_101 : Nat.nth Nat.Prime (101 - 1) = 547 := by
   rw [show 101 - 1 = Nat.count Nat.Prime 547 from NthCert.count_101.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 547 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 547)
 
 theorem nth_102 : Nat.nth Nat.Prime (102 - 1) = 557 := by
   rw [show 102 - 1 = Nat.count Nat.Prime 557 from NthCert.count_102.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 557 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 557)
 
 theorem nth_103 : Nat.nth Nat.Prime (103 - 1) = 563 := by
   rw [show 103 - 1 = Nat.count Nat.Prime 563 from NthCert.count_103.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 563 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 563)
 
 theorem nth_104 : Nat.nth Nat.Prime (104 - 1) = 569 := by
   rw [show 104 - 1 = Nat.count Nat.Prime 569 from NthCert.count_104.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 569 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 569)
 
 theorem nth_105 : Nat.nth Nat.Prime (105 - 1) = 571 := by
   rw [show 105 - 1 = Nat.count Nat.Prime 571 from NthCert.count_105.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 571 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 571)
 
 theorem nth_106 : Nat.nth Nat.Prime (106 - 1) = 577 := by
   rw [show 106 - 1 = Nat.count Nat.Prime 577 from NthCert.count_106.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 577 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 577)
 
 theorem nth_107 : Nat.nth Nat.Prime (107 - 1) = 587 := by
   rw [show 107 - 1 = Nat.count Nat.Prime 587 from NthCert.count_107.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 587 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 587)
 
 theorem nth_108 : Nat.nth Nat.Prime (108 - 1) = 593 := by
   rw [show 108 - 1 = Nat.count Nat.Prime 593 from NthCert.count_108.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 593 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 593)
 
 theorem nth_109 : Nat.nth Nat.Prime (109 - 1) = 599 := by
   rw [show 109 - 1 = Nat.count Nat.Prime 599 from NthCert.count_109.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 599 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 599)
 
 theorem nth_110 : Nat.nth Nat.Prime (110 - 1) = 601 := by
   rw [show 110 - 1 = Nat.count Nat.Prime 601 from NthCert.count_110.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 601 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 601)
 
 theorem nth_111 : Nat.nth Nat.Prime (111 - 1) = 607 := by
   rw [show 111 - 1 = Nat.count Nat.Prime 607 from NthCert.count_111.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 607 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 607)
 
 theorem nth_112 : Nat.nth Nat.Prime (112 - 1) = 613 := by
   rw [show 112 - 1 = Nat.count Nat.Prime 613 from NthCert.count_112.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 613 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 613)
 
 theorem nth_113 : Nat.nth Nat.Prime (113 - 1) = 617 := by
   rw [show 113 - 1 = Nat.count Nat.Prime 617 from NthCert.count_113.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 617 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 617)
 
 theorem nth_114 : Nat.nth Nat.Prime (114 - 1) = 619 := by
   rw [show 114 - 1 = Nat.count Nat.Prime 619 from NthCert.count_114.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 619 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 619)
 
 theorem nth_115 : Nat.nth Nat.Prime (115 - 1) = 631 := by
   rw [show 115 - 1 = Nat.count Nat.Prime 631 from NthCert.count_115.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 631 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 631)
 
 theorem nth_116 : Nat.nth Nat.Prime (116 - 1) = 641 := by
   rw [show 116 - 1 = Nat.count Nat.Prime 641 from NthCert.count_116.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 641 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 641)
 
 theorem nth_117 : Nat.nth Nat.Prime (117 - 1) = 643 := by
   rw [show 117 - 1 = Nat.count Nat.Prime 643 from NthCert.count_117.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 643 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 643)
 
 theorem nth_118 : Nat.nth Nat.Prime (118 - 1) = 647 := by
   rw [show 118 - 1 = Nat.count Nat.Prime 647 from NthCert.count_118.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 647 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 647)
 
 theorem nth_119 : Nat.nth Nat.Prime (119 - 1) = 653 := by
   rw [show 119 - 1 = Nat.count Nat.Prime 653 from NthCert.count_119.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 653 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 653)
 
 theorem nth_120 : Nat.nth Nat.Prime (120 - 1) = 659 := by
   rw [show 120 - 1 = Nat.count Nat.Prime 659 from NthCert.count_120.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 659 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 659)
 
 theorem nth_121 : Nat.nth Nat.Prime (121 - 1) = 661 := by
   rw [show 121 - 1 = Nat.count Nat.Prime 661 from NthCert.count_121.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 661 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 661)
 
 theorem nth_122 : Nat.nth Nat.Prime (122 - 1) = 673 := by
   rw [show 122 - 1 = Nat.count Nat.Prime 673 from NthCert.count_122.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 673 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 673)
 
 theorem nth_123 : Nat.nth Nat.Prime (123 - 1) = 677 := by
   rw [show 123 - 1 = Nat.count Nat.Prime 677 from NthCert.count_123.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 677 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 677)
 
 theorem nth_124 : Nat.nth Nat.Prime (124 - 1) = 683 := by
   rw [show 124 - 1 = Nat.count Nat.Prime 683 from NthCert.count_124.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 683 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 683)
 
 theorem nth_126 : Nat.nth Nat.Prime (126 - 1) = 701 := by
   rw [show 126 - 1 = Nat.count Nat.Prime 701 from NthCert.count_126.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 701 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 701)
 
 theorem nth_127 : Nat.nth Nat.Prime (127 - 1) = 709 := by
   rw [show 127 - 1 = Nat.count Nat.Prime 709 from NthCert.count_127.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 709 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 709)
 
 theorem nth_128 : Nat.nth Nat.Prime (128 - 1) = 719 := by
   rw [show 128 - 1 = Nat.count Nat.Prime 719 from NthCert.count_128.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 719 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 719)
 
 theorem nth_129 : Nat.nth Nat.Prime (129 - 1) = 727 := by
   rw [show 129 - 1 = Nat.count Nat.Prime 727 from NthCert.count_129.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 727 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 727)
 
 theorem nth_131 : Nat.nth Nat.Prime (131 - 1) = 739 := by
   rw [show 131 - 1 = Nat.count Nat.Prime 739 from NthCert.count_131.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 739 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 739)
 
 theorem nth_132 : Nat.nth Nat.Prime (132 - 1) = 743 := by
   rw [show 132 - 1 = Nat.count Nat.Prime 743 from NthCert.count_132.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 743 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 743)
 
 theorem nth_133 : Nat.nth Nat.Prime (133 - 1) = 751 := by
   rw [show 133 - 1 = Nat.count Nat.Prime 751 from NthCert.count_133.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 751 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 751)
 
 theorem nth_134 : Nat.nth Nat.Prime (134 - 1) = 757 := by
   rw [show 134 - 1 = Nat.count Nat.Prime 757 from NthCert.count_134.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 757 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 757)
 
 theorem nth_135 : Nat.nth Nat.Prime (135 - 1) = 761 := by
   rw [show 135 - 1 = Nat.count Nat.Prime 761 from NthCert.count_135.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 761 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 761)
 
 theorem nth_136 : Nat.nth Nat.Prime (136 - 1) = 769 := by
   rw [show 136 - 1 = Nat.count Nat.Prime 769 from NthCert.count_136.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 769 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 769)
 
 theorem nth_141 : Nat.nth Nat.Prime (141 - 1) = 811 := by
   rw [show 141 - 1 = Nat.count Nat.Prime 811 from NthCert.count_141.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 811 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 811)
 
 theorem nth_143 : Nat.nth Nat.Prime (143 - 1) = 823 := by
   rw [show 143 - 1 = Nat.count Nat.Prime 823 from NthCert.count_143.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 823 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 823)
 
 theorem nth_144 : Nat.nth Nat.Prime (144 - 1) = 827 := by
   rw [show 144 - 1 = Nat.count Nat.Prime 827 from NthCert.count_144.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 827 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 827)
 
 theorem nth_145 : Nat.nth Nat.Prime (145 - 1) = 829 := by
   rw [show 145 - 1 = Nat.count Nat.Prime 829 from NthCert.count_145.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 829 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 829)
 
 theorem nth_147 : Nat.nth Nat.Prime (147 - 1) = 853 := by
   rw [show 147 - 1 = Nat.count Nat.Prime 853 from NthCert.count_147.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 853 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 853)
 
 theorem nth_148 : Nat.nth Nat.Prime (148 - 1) = 857 := by
   rw [show 148 - 1 = Nat.count Nat.Prime 857 from NthCert.count_148.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 857 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 857)
 
 theorem nth_149 : Nat.nth Nat.Prime (149 - 1) = 859 := by
   rw [show 149 - 1 = Nat.count Nat.Prime 859 from NthCert.count_149.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 859 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 859)
 
 theorem nth_150 : Nat.nth Nat.Prime (150 - 1) = 863 := by
   rw [show 150 - 1 = Nat.count Nat.Prime 863 from NthCert.count_150.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 863 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 863)
 
 theorem nth_151 : Nat.nth Nat.Prime (151 - 1) = 877 := by
   rw [show 151 - 1 = Nat.count Nat.Prime 877 from NthCert.count_151.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 877 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 877)
 
 theorem nth_152 : Nat.nth Nat.Prime (152 - 1) = 881 := by
   rw [show 152 - 1 = Nat.count Nat.Prime 881 from NthCert.count_152.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 881 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 881)
 
 theorem nth_153 : Nat.nth Nat.Prime (153 - 1) = 883 := by
   rw [show 153 - 1 = Nat.count Nat.Prime 883 from NthCert.count_153.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 883 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 883)
 
 theorem nth_155 : Nat.nth Nat.Prime (155 - 1) = 907 := by
   rw [show 155 - 1 = Nat.count Nat.Prime 907 from NthCert.count_155.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 907 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 907)
 
 theorem nth_156 : Nat.nth Nat.Prime (156 - 1) = 911 := by
   rw [show 156 - 1 = Nat.count Nat.Prime 911 from NthCert.count_156.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 911 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 911)
 
 theorem nth_158 : Nat.nth Nat.Prime (158 - 1) = 929 := by
   rw [show 158 - 1 = Nat.count Nat.Prime 929 from NthCert.count_158.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 929 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 929)
 
 theorem nth_159 : Nat.nth Nat.Prime (159 - 1) = 937 := by
   rw [show 159 - 1 = Nat.count Nat.Prime 937 from NthCert.count_159.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 937 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 937)
 
 theorem nth_160 : Nat.nth Nat.Prime (160 - 1) = 941 := by
   rw [show 160 - 1 = Nat.count Nat.Prime 941 from NthCert.count_160.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 941 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 941)
 
 theorem nth_161 : Nat.nth Nat.Prime (161 - 1) = 947 := by
   rw [show 161 - 1 = Nat.count Nat.Prime 947 from NthCert.count_161.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 947 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 947)
 
 theorem nth_162 : Nat.nth Nat.Prime (162 - 1) = 953 := by
   rw [show 162 - 1 = Nat.count Nat.Prime 953 from NthCert.count_162.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 953 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 953)
 
 theorem nth_163 : Nat.nth Nat.Prime (163 - 1) = 967 := by
   rw [show 163 - 1 = Nat.count Nat.Prime 967 from NthCert.count_163.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 967 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 967)
 
 theorem nth_166 : Nat.nth Nat.Prime (166 - 1) = 983 := by
   rw [show 166 - 1 = Nat.count Nat.Prime 983 from NthCert.count_166.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 983 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 983)
 
 theorem nth_167 : Nat.nth Nat.Prime (167 - 1) = 991 := by
   rw [show 167 - 1 = Nat.count Nat.Prime 991 from NthCert.count_167.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 991 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 991)
 
 theorem nth_170 : Nat.nth Nat.Prime (170 - 1) = 1013 := by
   rw [show 170 - 1 = Nat.count Nat.Prime 1013 from NthCert.count_170.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1013 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1013)
 
 theorem nth_171 : Nat.nth Nat.Prime (171 - 1) = 1019 := by
   rw [show 171 - 1 = Nat.count Nat.Prime 1019 from NthCert.count_171.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1019 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1019)
 
 theorem nth_176 : Nat.nth Nat.Prime (176 - 1) = 1049 := by
   rw [show 176 - 1 = Nat.count Nat.Prime 1049 from NthCert.count_176.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1049 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1049)
 
 theorem nth_180 : Nat.nth Nat.Prime (180 - 1) = 1069 := by
   rw [show 180 - 1 = Nat.count Nat.Prime 1069 from NthCert.count_180.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1069 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1069)
 
 theorem nth_188 : Nat.nth Nat.Prime (188 - 1) = 1123 := by
   rw [show 188 - 1 = Nat.count Nat.Prime 1123 from NthCert.count_188.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1123 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1123)
 
 theorem nth_189 : Nat.nth Nat.Prime (189 - 1) = 1129 := by
   rw [show 189 - 1 = Nat.count Nat.Prime 1129 from NthCert.count_189.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1129 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1129)
 
 theorem nth_190 : Nat.nth Nat.Prime (190 - 1) = 1151 := by
   rw [show 190 - 1 = Nat.count Nat.Prime 1151 from NthCert.count_190.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1151 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1151)
 
 theorem nth_191 : Nat.nth Nat.Prime (191 - 1) = 1153 := by
   rw [show 191 - 1 = Nat.count Nat.Prime 1153 from NthCert.count_191.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1153 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1153)
 
 theorem nth_192 : Nat.nth Nat.Prime (192 - 1) = 1163 := by
   rw [show 192 - 1 = Nat.count Nat.Prime 1163 from NthCert.count_192.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1163 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1163)
 
 theorem nth_193 : Nat.nth Nat.Prime (193 - 1) = 1171 := by
   rw [show 193 - 1 = Nat.count Nat.Prime 1171 from NthCert.count_193.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1171 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1171)
 
 theorem nth_198 : Nat.nth Nat.Prime (198 - 1) = 1213 := by
   rw [show 198 - 1 = Nat.count Nat.Prime 1213 from NthCert.count_198.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1213 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1213)
 
 theorem nth_200 : Nat.nth Nat.Prime (200 - 1) = 1223 := by
   rw [show 200 - 1 = Nat.count Nat.Prime 1223 from NthCert.count_200.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1223 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1223)
 
 theorem nth_203 : Nat.nth Nat.Prime (203 - 1) = 1237 := by
   rw [show 203 - 1 = Nat.count Nat.Prime 1237 from NthCert.count_203.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1237 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1237)
 
 theorem nth_204 : Nat.nth Nat.Prime (204 - 1) = 1249 := by
   rw [show 204 - 1 = Nat.count Nat.Prime 1249 from NthCert.count_204.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1249 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1249)
 
 theorem nth_212 : Nat.nth Nat.Prime (212 - 1) = 1301 := by
   rw [show 212 - 1 = Nat.count Nat.Prime 1301 from NthCert.count_212.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1301 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1301)
 
 theorem nth_227 : Nat.nth Nat.Prime (227 - 1) = 1433 := by
   rw [show 227 - 1 = Nat.count Nat.Prime 1433 from NthCert.count_227.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1433 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1433)
 
 theorem nth_228 : Nat.nth Nat.Prime (228 - 1) = 1439 := by
   rw [show 228 - 1 = Nat.count Nat.Prime 1439 from NthCert.count_228.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1439 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1439)
 
 theorem nth_241 : Nat.nth Nat.Prime (241 - 1) = 1523 := by
   rw [show 241 - 1 = Nat.count Nat.Prime 1523 from NthCert.count_241.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1523 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1523)
 
 theorem nth_260 : Nat.nth Nat.Prime (260 - 1) = 1657 := by
   rw [show 260 - 1 = Nat.count Nat.Prime 1657 from NthCert.count_260.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1657 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1657)
 
 theorem nth_270 : Nat.nth Nat.Prime (270 - 1) = 1733 := by
   rw [show 270 - 1 = Nat.count Nat.Prime 1733 from NthCert.count_270.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1733 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1733)
 
 theorem nth_282 : Nat.nth Nat.Prime (282 - 1) = 1831 := by
   rw [show 282 - 1 = Nat.count Nat.Prime 1831 from NthCert.count_282.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1831 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1831)
 
 theorem nth_285 : Nat.nth Nat.Prime (285 - 1) = 1867 := by
   rw [show 285 - 1 = Nat.count Nat.Prime 1867 from NthCert.count_285.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 1867 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 1867)
 
 theorem nth_312 : Nat.nth Nat.Prime (312 - 1) = 2069 := by
   rw [show 312 - 1 = Nat.count Nat.Prime 2069 from NthCert.count_312.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 2069 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 2069)
 
 theorem nth_350 : Nat.nth Nat.Prime (350 - 1) = 2357 := by
   rw [show 350 - 1 = Nat.count Nat.Prime 2357 from NthCert.count_350.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 2357 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 2357)
 
 theorem nth_384 : Nat.nth Nat.Prime (384 - 1) = 2657 := by
   rw [show 384 - 1 = Nat.count Nat.Prime 2657 from NthCert.count_384.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 2657 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 2657)
 
 theorem nth_410 : Nat.nth Nat.Prime (410 - 1) = 2819 := by
   rw [show 410 - 1 = Nat.count Nat.Prime 2819 from NthCert.count_410.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 2819 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 2819)
 
 theorem nth_420 : Nat.nth Nat.Prime (420 - 1) = 2903 := by
   rw [show 420 - 1 = Nat.count Nat.Prime 2903 from NthCert.count_420.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 2903 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 2903)
 
 theorem nth_434 : Nat.nth Nat.Prime (434 - 1) = 3023 := by
   rw [show 434 - 1 = Nat.count Nat.Prime 3023 from NthCert.count_434.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3023 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3023)
 
 theorem nth_450 : Nat.nth Nat.Prime (450 - 1) = 3181 := by
   rw [show 450 - 1 = Nat.count Nat.Prime 3181 from NthCert.count_450.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3181 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3181)
 
 theorem nth_458 : Nat.nth Nat.Prime (458 - 1) = 3251 := by
   rw [show 458 - 1 = Nat.count Nat.Prime 3251 from NthCert.count_458.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3251 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3251)
 
 theorem nth_462 : Nat.nth Nat.Prime (462 - 1) = 3271 := by
   rw [show 462 - 1 = Nat.count Nat.Prime 3271 from NthCert.count_462.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3271 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3271)
 
 theorem nth_492 : Nat.nth Nat.Prime (492 - 1) = 3527 := by
   rw [show 492 - 1 = Nat.count Nat.Prime 3527 from NthCert.count_492.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3527 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3527)
 
 theorem nth_504 : Nat.nth Nat.Prime (504 - 1) = 3607 := by
   rw [show 504 - 1 = Nat.count Nat.Prime 3607 from NthCert.count_504.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3607 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3607)
 
 theorem nth_510 : Nat.nth Nat.Prime (510 - 1) = 3643 := by
   rw [show 510 - 1 = Nat.count Nat.Prime 3643 from NthCert.count_510.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3643 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3643)
 
 theorem nth_522 : Nat.nth Nat.Prime (522 - 1) = 3739 := by
   rw [show 522 - 1 = Nat.count Nat.Prime 3739 from NthCert.count_522.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 3739 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 3739)
 
 theorem nth_564 : Nat.nth Nat.Prime (564 - 1) = 4093 := by
   rw [show 564 - 1 = Nat.count Nat.Prime 4093 from NthCert.count_564.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 4093 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 4093)
 
 theorem nth_572 : Nat.nth Nat.Prime (572 - 1) = 4157 := by
   rw [show 572 - 1 = Nat.count Nat.Prime 4157 from NthCert.count_572.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 4157 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 4157)
 
 theorem nth_588 : Nat.nth Nat.Prime (588 - 1) = 4283 := by
   rw [show 588 - 1 = Nat.count Nat.Prime 4283 from NthCert.count_588.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 4283 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 4283)
 
 theorem nth_594 : Nat.nth Nat.Prime (594 - 1) = 4349 := by
   rw [show 594 - 1 = Nat.count Nat.Prime 4349 from NthCert.count_594.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 4349 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 4349)
 
 theorem nth_600 : Nat.nth Nat.Prime (600 - 1) = 4409 := by
   rw [show 600 - 1 = Nat.count Nat.Prime 4409 from NthCert.count_600.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 4409 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 4409)
 
 theorem nth_618 : Nat.nth Nat.Prime (618 - 1) = 4561 := by
   rw [show 618 - 1 = Nat.count Nat.Prime 4561 from NthCert.count_618.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 4561 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 4561)
 
 theorem nth_720 : Nat.nth Nat.Prime (720 - 1) = 5443 := by
   rw [show 720 - 1 = Nat.count Nat.Prime 5443 from NthCert.count_720.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 5443 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 5443)
 
 theorem nth_740 : Nat.nth Nat.Prime (740 - 1) = 5639 := by
   rw [show 740 - 1 = Nat.count Nat.Prime 5639 from NthCert.count_740.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 5639 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 5639)
 
 theorem nth_744 : Nat.nth Nat.Prime (744 - 1) = 5653 := by
   rw [show 744 - 1 = Nat.count Nat.Prime 5653 from NthCert.count_744.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 5653 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 5653)
 
 theorem nth_762 : Nat.nth Nat.Prime (762 - 1) = 5807 := by
   rw [show 762 - 1 = Nat.count Nat.Prime 5807 from NthCert.count_762.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 5807 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 5807)
 
 theorem nth_774 : Nat.nth Nat.Prime (774 - 1) = 5879 := by
   rw [show 774 - 1 = Nat.count Nat.Prime 5879 from NthCert.count_774.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 5879 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 5879)
 
 theorem nth_828 : Nat.nth Nat.Prime (828 - 1) = 6359 := by
   rw [show 828 - 1 = Nat.count Nat.Prime 6359 from NthCert.count_828.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 6359 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 6359)
 
 theorem nth_858 : Nat.nth Nat.Prime (858 - 1) = 6659 := by
   rw [show 858 - 1 = Nat.count Nat.Prime 6659 from NthCert.count_858.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 6659 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 6659)
 
 theorem nth_884 : Nat.nth Nat.Prime (884 - 1) = 6869 := by
   rw [show 884 - 1 = Nat.count Nat.Prime 6869 from NthCert.count_884.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 6869 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 6869)
 
 theorem nth_972 : Nat.nth Nat.Prime (972 - 1) = 7669 := by
   rw [show 972 - 1 = Nat.count Nat.Prime 7669 from NthCert.count_972.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 7669 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 7669)
 
 theorem nth_978 : Nat.nth Nat.Prime (978 - 1) = 7703 := by
   rw [show 978 - 1 = Nat.count Nat.Prime 7703 from NthCert.count_978.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 7703 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 7703)
 
 theorem nth_984 : Nat.nth Nat.Prime (984 - 1) = 7757 := by
   rw [show 984 - 1 = Nat.count Nat.Prime 7757 from NthCert.count_984.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 7757 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 7757)
 
 theorem nth_1050 : Nat.nth Nat.Prime (1050 - 1) = 8387 := by
   rw [show 1050 - 1 = Nat.count Nat.Prime 8387 from NthCert.count_1050.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 8387 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 8387)
 
 theorem nth_1064 : Nat.nth Nat.Prime (1064 - 1) = 8537 := by
   rw [show 1064 - 1 = Nat.count Nat.Prime 8537 from NthCert.count_1064.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 8537 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 8537)
 
 theorem nth_1110 : Nat.nth Nat.Prime (1110 - 1) = 8929 := by
   rw [show 1110 - 1 = Nat.count Nat.Prime 8929 from NthCert.count_1110.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 8929 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 8929)
 
 theorem nth_1152 : Nat.nth Nat.Prime (1152 - 1) = 9311 := by
   rw [show 1152 - 1 = Nat.count Nat.Prime 9311 from NthCert.count_1152.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 9311 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 9311)
 
 theorem nth_1154 : Nat.nth Nat.Prime (1154 - 1) = 9323 := by
   rw [show 1154 - 1 = Nat.count Nat.Prime 9323 from NthCert.count_1154.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 9323 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 9323)
 
 theorem nth_1182 : Nat.nth Nat.Prime (1182 - 1) = 9547 := by
   rw [show 1182 - 1 = Nat.count Nat.Prime 9547 from NthCert.count_1182.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 9547 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 9547)
 
 theorem nth_1238 : Nat.nth Nat.Prime (1238 - 1) = 10091 := by
   rw [show 1238 - 1 = Nat.count Nat.Prime 10091 from NthCert.count_1238.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 10091 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 10091)
 
 theorem nth_1278 : Nat.nth Nat.Prime (1278 - 1) = 10453 := by
   rw [show 1278 - 1 = Nat.count Nat.Prime 10453 from NthCert.count_1278.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 10453 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 10453)
 
 theorem nth_1284 : Nat.nth Nat.Prime (1284 - 1) = 10499 := by
   rw [show 1284 - 1 = Nat.count Nat.Prime 10499 from NthCert.count_1284.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 10499 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 10499)
 
 theorem nth_1302 : Nat.nth Nat.Prime (1302 - 1) = 10667 := by
   rw [show 1302 - 1 = Nat.count Nat.Prime 10667 from NthCert.count_1302.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 10667 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 10667)
 
 theorem nth_1308 : Nat.nth Nat.Prime (1308 - 1) = 10729 := by
   rw [show 1308 - 1 = Nat.count Nat.Prime 10729 from NthCert.count_1308.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 10729 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 10729)
 
 theorem nth_1374 : Nat.nth Nat.Prime (1374 - 1) = 11383 := by
   rw [show 1374 - 1 = Nat.count Nat.Prime 11383 from NthCert.count_1374.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 11383 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 11383)
 
 theorem nth_1410 : Nat.nth Nat.Prime (1410 - 1) = 11777 := by
   rw [show 1410 - 1 = Nat.count Nat.Prime 11777 from NthCert.count_1410.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 11777 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 11777)
 
 theorem nth_1440 : Nat.nth Nat.Prime (1440 - 1) = 12011 := by
   rw [show 1440 - 1 = Nat.count Nat.Prime 12011 from NthCert.count_1440.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 12011 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 12011)
 
 theorem nth_1550 : Nat.nth Nat.Prime (1550 - 1) = 13007 := by
   rw [show 1550 - 1 = Nat.count Nat.Prime 13007 from NthCert.count_1550.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 13007 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 13007)
 
 theorem nth_1560 : Nat.nth Nat.Prime (1560 - 1) = 13109 := by
   rw [show 1560 - 1 = Nat.count Nat.Prime 13109 from NthCert.count_1560.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 13109 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 13109)
 
 theorem nth_1638 : Nat.nth Nat.Prime (1638 - 1) = 13873 := by
   rw [show 1638 - 1 = Nat.count Nat.Prime 13873 from NthCert.count_1638.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 13873 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 13873)
 
 theorem nth_1694 : Nat.nth Nat.Prime (1694 - 1) = 14447 := by
   rw [show 1694 - 1 = Nat.count Nat.Prime 14447 from NthCert.count_1694.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 14447 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 14447)
 
 theorem nth_1698 : Nat.nth Nat.Prime (1698 - 1) = 14489 := by
   rw [show 1698 - 1 = Nat.count Nat.Prime 14489 from NthCert.count_1698.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 14489 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 14489)
 
 theorem nth_1778 : Nat.nth Nat.Prime (1778 - 1) = 15233 := by
   rw [show 1778 - 1 = Nat.count Nat.Prime 15233 from NthCert.count_1778.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 15233 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 15233)
 
 theorem nth_1824 : Nat.nth Nat.Prime (1824 - 1) = 15643 := by
   rw [show 1824 - 1 = Nat.count Nat.Prime 15643 from NthCert.count_1824.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 15643 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 15643)
 
 theorem nth_1848 : Nat.nth Nat.Prime (1848 - 1) = 15859 := by
   rw [show 1848 - 1 = Nat.count Nat.Prime 15859 from NthCert.count_1848.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 15859 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 15859)
 
 theorem nth_1872 : Nat.nth Nat.Prime (1872 - 1) = 16087 := by
   rw [show 1872 - 1 = Nat.count Nat.Prime 16087 from NthCert.count_1872.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 16087 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 16087)
 
 theorem nth_1874 : Nat.nth Nat.Prime (1874 - 1) = 16097 := by
   rw [show 1874 - 1 = Nat.count Nat.Prime 16097 from NthCert.count_1874.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 16097 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 16097)
 
 theorem nth_1914 : Nat.nth Nat.Prime (1914 - 1) = 16529 := by
   rw [show 1914 - 1 = Nat.count Nat.Prime 16529 from NthCert.count_1914.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 16529 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 16529)
 
 theorem nth_1998 : Nat.nth Nat.Prime (1998 - 1) = 17383 := by
   rw [show 1998 - 1 = Nat.count Nat.Prime 17383 from NthCert.count_1998.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 17383 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 17383)
 
 theorem nth_2004 : Nat.nth Nat.Prime (2004 - 1) = 17419 := by
   rw [show 2004 - 1 = Nat.count Nat.Prime 17419 from NthCert.count_2004.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 17419 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 17419)
 
 theorem nth_2012 : Nat.nth Nat.Prime (2012 - 1) = 17489 := by
   rw [show 2012 - 1 = Nat.count Nat.Prime 17489 from NthCert.count_2012.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 17489 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 17489)
 
 theorem nth_2030 : Nat.nth Nat.Prime (2030 - 1) = 17669 := by
   rw [show 2030 - 1 = Nat.count Nat.Prime 17669 from NthCert.count_2030.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 17669 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 17669)
 
 theorem nth_2070 : Nat.nth Nat.Prime (2070 - 1) = 18059 := by
   rw [show 2070 - 1 = Nat.count Nat.Prime 18059 from NthCert.count_2070.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 18059 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 18059)
 
 theorem nth_2090 : Nat.nth Nat.Prime (2090 - 1) = 18233 := by
   rw [show 2090 - 1 = Nat.count Nat.Prime 18233 from NthCert.count_2090.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 18233 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 18233)
 
 theorem nth_2112 : Nat.nth Nat.Prime (2112 - 1) = 18439 := by
   rw [show 2112 - 1 = Nat.count Nat.Prime 18439 from NthCert.count_2112.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 18439 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 18439)
 
 theorem nth_2162 : Nat.nth Nat.Prime (2162 - 1) = 19031 := by
   rw [show 2162 - 1 = Nat.count Nat.Prime 19031 from NthCert.count_2162.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 19031 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 19031)
 
 theorem nth_2252 : Nat.nth Nat.Prime (2252 - 1) = 19919 := by
   rw [show 2252 - 1 = Nat.count Nat.Prime 19919 from NthCert.count_2252.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 19919 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 19919)
 
 theorem nth_2342 : Nat.nth Nat.Prime (2342 - 1) = 20789 := by
   rw [show 2342 - 1 = Nat.count Nat.Prime 20789 from NthCert.count_2342.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 20789 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 20789)
 
 theorem nth_2348 : Nat.nth Nat.Prime (2348 - 1) = 20879 := by
   rw [show 2348 - 1 = Nat.count Nat.Prime 20879 from NthCert.count_2348.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 20879 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 20879)
 
 theorem nth_2358 : Nat.nth Nat.Prime (2358 - 1) = 20963 := by
   rw [show 2358 - 1 = Nat.count Nat.Prime 20963 from NthCert.count_2358.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 20963 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 20963)
 
 theorem nth_2372 : Nat.nth Nat.Prime (2372 - 1) = 21101 := by
   rw [show 2372 - 1 = Nat.count Nat.Prime 21101 from NthCert.count_2372.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 21101 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 21101)
 
 theorem nth_2412 : Nat.nth Nat.Prime (2412 - 1) = 21499 := by
   rw [show 2412 - 1 = Nat.count Nat.Prime 21499 from NthCert.count_2412.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 21499 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 21499)
 
 theorem nth_2468 : Nat.nth Nat.Prime (2468 - 1) = 22031 := by
   rw [show 2468 - 1 = Nat.count Nat.Prime 22031 from NthCert.count_2468.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 22031 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 22031)
 
 theorem nth_2474 : Nat.nth Nat.Prime (2474 - 1) = 22073 := by
   rw [show 2474 - 1 = Nat.count Nat.Prime 22073 from NthCert.count_2474.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 22073 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 22073)
 
 theorem nth_2550 : Nat.nth Nat.Prime (2550 - 1) = 22817 := by
   rw [show 2550 - 1 = Nat.count Nat.Prime 22817 from NthCert.count_2550.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 22817 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 22817)
 
 theorem nth_2552 : Nat.nth Nat.Prime (2552 - 1) = 22859 := by
   rw [show 2552 - 1 = Nat.count Nat.Prime 22859 from NthCert.count_2552.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 22859 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 22859)
 
 theorem nth_2580 : Nat.nth Nat.Prime (2580 - 1) = 23099 := by
   rw [show 2580 - 1 = Nat.count Nat.Prime 23099 from NthCert.count_2580.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 23099 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 23099)
 
 theorem nth_2592 : Nat.nth Nat.Prime (2592 - 1) = 23227 := by
   rw [show 2592 - 1 = Nat.count Nat.Prime 23227 from NthCert.count_2592.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 23227 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 23227)
 
 theorem nth_2622 : Nat.nth Nat.Prime (2622 - 1) = 23567 := by
   rw [show 2622 - 1 = Nat.count Nat.Prime 23567 from NthCert.count_2622.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 23567 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 23567)
 
 theorem nth_2700 : Nat.nth Nat.Prime (2700 - 1) = 24281 := by
   rw [show 2700 - 1 = Nat.count Nat.Prime 24281 from NthCert.count_2700.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 24281 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 24281)
 
 theorem nth_2732 : Nat.nth Nat.Prime (2732 - 1) = 24677 := by
   rw [show 2732 - 1 = Nat.count Nat.Prime 24677 from NthCert.count_2732.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 24677 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 24677)
 
 theorem nth_2754 : Nat.nth Nat.Prime (2754 - 1) = 24919 := by
   rw [show 2754 - 1 = Nat.count Nat.Prime 24919 from NthCert.count_2754.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 24919 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 24919)
 
 theorem nth_2778 : Nat.nth Nat.Prime (2778 - 1) = 25169 := by
   rw [show 2778 - 1 = Nat.count Nat.Prime 25169 from NthCert.count_2778.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 25169 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 25169)
 
 theorem nth_2862 : Nat.nth Nat.Prime (2862 - 1) = 26017 := by
   rw [show 2862 - 1 = Nat.count Nat.Prime 26017 from NthCert.count_2862.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 26017 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 26017)
 
 theorem nth_2940 : Nat.nth Nat.Prime (2940 - 1) = 26801 := by
   rw [show 2940 - 1 = Nat.count Nat.Prime 26801 from NthCert.count_2940.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 26801 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 26801)
 
 theorem nth_2954 : Nat.nth Nat.Prime (2954 - 1) = 26927 := by
   rw [show 2954 - 1 = Nat.count Nat.Prime 26927 from NthCert.count_2954.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 26927 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 26927)
 
 theorem nth_2958 : Nat.nth Nat.Prime (2958 - 1) = 26959 := by
   rw [show 2958 - 1 = Nat.count Nat.Prime 26959 from NthCert.count_2958.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 26959 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 26959)
 
 theorem nth_2970 : Nat.nth Nat.Prime (2970 - 1) = 27077 := by
   rw [show 2970 - 1 = Nat.count Nat.Prime 27077 from NthCert.count_2970.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 27077 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 27077)
 
 theorem nth_3000 : Nat.nth Nat.Prime (3000 - 1) = 27449 := by
   rw [show 3000 - 1 = Nat.count Nat.Prime 27449 from NthCert.count_3000.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 27449 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 27449)
 
 theorem nth_3042 : Nat.nth Nat.Prime (3042 - 1) = 27851 := by
   rw [show 3042 - 1 = Nat.count Nat.Prime 27851 from NthCert.count_3042.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 27851 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 27851)
 
 theorem nth_3084 : Nat.nth Nat.Prime (3084 - 1) = 28309 := by
   rw [show 3084 - 1 = Nat.count Nat.Prime 28309 from NthCert.count_3084.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 28309 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 28309)
 
 theorem nth_3120 : Nat.nth Nat.Prime (3120 - 1) = 28649 := by
   rw [show 3120 - 1 = Nat.count Nat.Prime 28649 from NthCert.count_3120.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 28649 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 28649)
 
 theorem nth_3192 : Nat.nth Nat.Prime (3192 - 1) = 29387 := by
   rw [show 3192 - 1 = Nat.count Nat.Prime 29387 from NthCert.count_3192.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 29387 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 29387)
 
 theorem nth_3210 : Nat.nth Nat.Prime (3210 - 1) = 29573 := by
   rw [show 3210 - 1 = Nat.count Nat.Prime 29573 from NthCert.count_3210.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 29573 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 29573)
 
 theorem nth_3222 : Nat.nth Nat.Prime (3222 - 1) = 29717 := by
   rw [show 3222 - 1 = Nat.count Nat.Prime 29717 from NthCert.count_3222.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 29717 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 29717)
 
 theorem nth_3230 : Nat.nth Nat.Prime (3230 - 1) = 29819 := by
   rw [show 3230 - 1 = Nat.count Nat.Prime 29819 from NthCert.count_3230.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 29819 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 29819)
 
 theorem nth_3258 : Nat.nth Nat.Prime (3258 - 1) = 30119 := by
   rw [show 3258 - 1 = Nat.count Nat.Prime 30119 from NthCert.count_3258.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 30119 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 30119)
 
 theorem nth_3320 : Nat.nth Nat.Prime (3320 - 1) = 30803 := by
   rw [show 3320 - 1 = Nat.count Nat.Prime 30803 from NthCert.count_3320.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 30803 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 30803)
 
 theorem nth_3360 : Nat.nth Nat.Prime (3360 - 1) = 31183 := by
   rw [show 3360 - 1 = Nat.count Nat.Prime 31183 from NthCert.count_3360.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 31183 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 31183)
 
 theorem nth_3462 : Nat.nth Nat.Prime (3462 - 1) = 32297 := by
   rw [show 3462 - 1 = Nat.count Nat.Prime 32297 from NthCert.count_3462.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 32297 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 32297)
 
 theorem nth_3500 : Nat.nth Nat.Prime (3500 - 1) = 32609 := by
   rw [show 3500 - 1 = Nat.count Nat.Prime 32609 from NthCert.count_3500.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 32609 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 32609)
 
 theorem nth_3518 : Nat.nth Nat.Prime (3518 - 1) = 32801 := by
   rw [show 3518 - 1 = Nat.count Nat.Prime 32801 from NthCert.count_3518.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 32801 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 32801)
 
 theorem nth_3530 : Nat.nth Nat.Prime (3530 - 1) = 32939 := by
   rw [show 3530 - 1 = Nat.count Nat.Prime 32939 from NthCert.count_3530.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 32939 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 32939)
 
 theorem nth_3540 : Nat.nth Nat.Prime (3540 - 1) = 33023 := by
   rw [show 3540 - 1 = Nat.count Nat.Prime 33023 from NthCert.count_3540.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 33023 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 33023)
 
 theorem nth_3594 : Nat.nth Nat.Prime (3594 - 1) = 33577 := by
   rw [show 3594 - 1 = Nat.count Nat.Prime 33577 from NthCert.count_3594.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 33577 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 33577)
 
 theorem nth_3710 : Nat.nth Nat.Prime (3710 - 1) = 34739 := by
   rw [show 3710 - 1 = Nat.count Nat.Prime 34739 from NthCert.count_3710.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 34739 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 34739)
 
 theorem nth_3720 : Nat.nth Nat.Prime (3720 - 1) = 34847 := by
   rw [show 3720 - 1 = Nat.count Nat.Prime 34847 from NthCert.count_3720.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 34847 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 34847)
 
 theorem nth_3762 : Nat.nth Nat.Prime (3762 - 1) = 35317 := by
   rw [show 3762 - 1 = Nat.count Nat.Prime 35317 from NthCert.count_3762.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 35317 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 35317)
 
 theorem nth_3804 : Nat.nth Nat.Prime (3804 - 1) = 35803 := by
   rw [show 3804 - 1 = Nat.count Nat.Prime 35803 from NthCert.count_3804.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 35803 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 35803)
 
 theorem nth_3848 : Nat.nth Nat.Prime (3848 - 1) = 36263 := by
   rw [show 3848 - 1 = Nat.count Nat.Prime 36263 from NthCert.count_3848.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 36263 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 36263)
 
 theorem nth_3852 : Nat.nth Nat.Prime (3852 - 1) = 36299 := by
   rw [show 3852 - 1 = Nat.count Nat.Prime 36299 from NthCert.count_3852.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 36299 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 36299)
 
 theorem nth_3918 : Nat.nth Nat.Prime (3918 - 1) = 36931 := by
   rw [show 3918 - 1 = Nat.count Nat.Prime 36931 from NthCert.count_3918.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 36931 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 36931)
 
 theorem nth_3920 : Nat.nth Nat.Prime (3920 - 1) = 36947 := by
   rw [show 3920 - 1 = Nat.count Nat.Prime 36947 from NthCert.count_3920.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 36947 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 36947)
 
 theorem nth_3924 : Nat.nth Nat.Prime (3924 - 1) = 37003 := by
   rw [show 3924 - 1 = Nat.count Nat.Prime 37003 from NthCert.count_3924.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 37003 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 37003)
 
 theorem nth_4002 : Nat.nth Nat.Prime (4002 - 1) = 37847 := by
   rw [show 4002 - 1 = Nat.count Nat.Prime 37847 from NthCert.count_4002.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 37847 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 37847)
 
 theorem nth_4080 : Nat.nth Nat.Prime (4080 - 1) = 38713 := by
   rw [show 4080 - 1 = Nat.count Nat.Prime 38713 from NthCert.count_4080.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 38713 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 38713)
 
 theorem nth_4112 : Nat.nth Nat.Prime (4112 - 1) = 39047 := by
   rw [show 4112 - 1 = Nat.count Nat.Prime 39047 from NthCert.count_4112.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 39047 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 39047)
 
 theorem nth_4158 : Nat.nth Nat.Prime (4158 - 1) = 39511 := by
   rw [show 4158 - 1 = Nat.count Nat.Prime 39511 from NthCert.count_4158.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 39511 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 39511)
 
 theorem nth_4218 : Nat.nth Nat.Prime (4218 - 1) = 40153 := by
   rw [show 4218 - 1 = Nat.count Nat.Prime 40153 from NthCert.count_4218.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 40153 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 40153)
 
 theorem nth_4220 : Nat.nth Nat.Prime (4220 - 1) = 40169 := by
   rw [show 4220 - 1 = Nat.count Nat.Prime 40169 from NthCert.count_4220.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 40169 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 40169)
 
 theorem nth_4262 : Nat.nth Nat.Prime (4262 - 1) = 40697 := by
   rw [show 4262 - 1 = Nat.count Nat.Prime 40697 from NthCert.count_4262.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 40697 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 40697)
 
 theorem nth_4290 : Nat.nth Nat.Prime (4290 - 1) = 40973 := by
   rw [show 4290 - 1 = Nat.count Nat.Prime 40973 from NthCert.count_4290.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 40973 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 40973)
 
 theorem nth_4338 : Nat.nth Nat.Prime (4338 - 1) = 41479 := by
   rw [show 4338 - 1 = Nat.count Nat.Prime 41479 from NthCert.count_4338.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 41479 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 41479)
 
 theorem nth_4350 : Nat.nth Nat.Prime (4350 - 1) = 41603 := by
   rw [show 4350 - 1 = Nat.count Nat.Prime 41603 from NthCert.count_4350.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 41603 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 41603)
 
 theorem nth_4364 : Nat.nth Nat.Prime (4364 - 1) = 41729 := by
   rw [show 4364 - 1 = Nat.count Nat.Prime 41729 from NthCert.count_4364.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 41729 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 41729)
 
 theorem nth_4424 : Nat.nth Nat.Prime (4424 - 1) = 42323 := by
   rw [show 4424 - 1 = Nat.count Nat.Prime 42323 from NthCert.count_4424.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 42323 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 42323)
 
 theorem nth_4448 : Nat.nth Nat.Prime (4448 - 1) = 42509 := by
   rw [show 4448 - 1 = Nat.count Nat.Prime 42509 from NthCert.count_4448.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 42509 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 42509)
 
 theorem nth_4518 : Nat.nth Nat.Prime (4518 - 1) = 43291 := by
   rw [show 4518 - 1 = Nat.count Nat.Prime 43291 from NthCert.count_4518.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 43291 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 43291)
 
 theorem nth_4638 : Nat.nth Nat.Prime (4638 - 1) = 44623 := by
   rw [show 4638 - 1 = Nat.count Nat.Prime 44623 from NthCert.count_4638.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 44623 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 44623)
 
 theorem nth_4862 : Nat.nth Nat.Prime (4862 - 1) = 47129 := by
   rw [show 4862 - 1 = Nat.count Nat.Prime 47129 from NthCert.count_4862.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 47129 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 47129)
 
 theorem nth_5000 : Nat.nth Nat.Prime (5000 - 1) = 48611 := by
   rw [show 5000 - 1 = Nat.count Nat.Prime 48611 from NthCert.count_5000.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 48611 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 48611)
 
 theorem nth_5024 : Nat.nth Nat.Prime (5024 - 1) = 48857 := by
   rw [show 5024 - 1 = Nat.count Nat.Prime 48857 from NthCert.count_5024.symm]
-  exact Nat.nth_count ((NthCert.isP_iff 48857 (by decide)).mp (by decide +kernel))
+  exact Nat.nth_count (NthCert.pr 48857)
 
 end OMA.A234694CheckedRange
 
@@ -4154,449 +4154,449 @@ theorem outer_good (m : ℕ) (hm : m ∈ outerSupported) :
   simp only [outerSupported, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hm
   rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · rw [nth_18]
-    exact ⟨(NthCert.isP_iff (18 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (61 + 18) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (18 - 1),
+      NthCert.pr (61 + 18)⟩
   · rw [nth_24]
-    exact ⟨(NthCert.isP_iff (24 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (89 + 24) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (24 - 1),
+      NthCert.pr (89 + 24)⟩
   · rw [nth_32]
-    exact ⟨(NthCert.isP_iff (32 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (131 + 32) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (32 - 1),
+      NthCert.pr (131 + 32)⟩
   · rw [nth_42]
-    exact ⟨(NthCert.isP_iff (42 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (181 + 42) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (42 - 1),
+      NthCert.pr (181 + 42)⟩
   · rw [nth_48]
-    exact ⟨(NthCert.isP_iff (48 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (223 + 48) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (48 - 1),
+      NthCert.pr (223 + 48)⟩
   · rw [nth_72]
-    exact ⟨(NthCert.isP_iff (72 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (359 + 72) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (72 - 1),
+      NthCert.pr (359 + 72)⟩
   · rw [nth_98]
-    exact ⟨(NthCert.isP_iff (98 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (521 + 98) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (98 - 1),
+      NthCert.pr (521 + 98)⟩
   · rw [nth_102]
-    exact ⟨(NthCert.isP_iff (102 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (557 + 102) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (102 - 1),
+      NthCert.pr (557 + 102)⟩
   · rw [nth_104]
-    exact ⟨(NthCert.isP_iff (104 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (569 + 104) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (104 - 1),
+      NthCert.pr (569 + 104)⟩
   · rw [nth_108]
-    exact ⟨(NthCert.isP_iff (108 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (593 + 108) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (108 - 1),
+      NthCert.pr (593 + 108)⟩
   · rw [nth_114]
-    exact ⟨(NthCert.isP_iff (114 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (619 + 114) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (114 - 1),
+      NthCert.pr (619 + 114)⟩
   · rw [nth_150]
-    exact ⟨(NthCert.isP_iff (150 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (863 + 150) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (150 - 1),
+      NthCert.pr (863 + 150)⟩
   · rw [nth_152]
-    exact ⟨(NthCert.isP_iff (152 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (881 + 152) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (152 - 1),
+      NthCert.pr (881 + 152)⟩
   · rw [nth_158]
-    exact ⟨(NthCert.isP_iff (158 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (929 + 158) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (158 - 1),
+      NthCert.pr (929 + 158)⟩
   · rw [nth_180]
-    exact ⟨(NthCert.isP_iff (180 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (1069 + 180) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (180 - 1),
+      NthCert.pr (1069 + 180)⟩
   · rw [nth_200]
-    exact ⟨(NthCert.isP_iff (200 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (1223 + 200) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (200 - 1),
+      NthCert.pr (1223 + 200)⟩
   · rw [nth_228]
-    exact ⟨(NthCert.isP_iff (228 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (1439 + 228) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (228 - 1),
+      NthCert.pr (1439 + 228)⟩
   · rw [nth_270]
-    exact ⟨(NthCert.isP_iff (270 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (1733 + 270) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (270 - 1),
+      NthCert.pr (1733 + 270)⟩
   · rw [nth_282]
-    exact ⟨(NthCert.isP_iff (282 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (1831 + 282) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (282 - 1),
+      NthCert.pr (1831 + 282)⟩
   · rw [nth_312]
-    exact ⟨(NthCert.isP_iff (312 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (2069 + 312) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (312 - 1),
+      NthCert.pr (2069 + 312)⟩
   · rw [nth_350]
-    exact ⟨(NthCert.isP_iff (350 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (2357 + 350) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (350 - 1),
+      NthCert.pr (2357 + 350)⟩
   · rw [nth_384]
-    exact ⟨(NthCert.isP_iff (384 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (2657 + 384) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (384 - 1),
+      NthCert.pr (2657 + 384)⟩
   · rw [nth_410]
-    exact ⟨(NthCert.isP_iff (410 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (2819 + 410) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (410 - 1),
+      NthCert.pr (2819 + 410)⟩
   · rw [nth_420]
-    exact ⟨(NthCert.isP_iff (420 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (2903 + 420) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (420 - 1),
+      NthCert.pr (2903 + 420)⟩
   · rw [nth_434]
-    exact ⟨(NthCert.isP_iff (434 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3023 + 434) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (434 - 1),
+      NthCert.pr (3023 + 434)⟩
   · rw [nth_450]
-    exact ⟨(NthCert.isP_iff (450 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3181 + 450) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (450 - 1),
+      NthCert.pr (3181 + 450)⟩
   · rw [nth_458]
-    exact ⟨(NthCert.isP_iff (458 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3251 + 458) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (458 - 1),
+      NthCert.pr (3251 + 458)⟩
   · rw [nth_462]
-    exact ⟨(NthCert.isP_iff (462 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3271 + 462) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (462 - 1),
+      NthCert.pr (3271 + 462)⟩
   · rw [nth_492]
-    exact ⟨(NthCert.isP_iff (492 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3527 + 492) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (492 - 1),
+      NthCert.pr (3527 + 492)⟩
   · rw [nth_504]
-    exact ⟨(NthCert.isP_iff (504 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3607 + 504) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (504 - 1),
+      NthCert.pr (3607 + 504)⟩
   · rw [nth_510]
-    exact ⟨(NthCert.isP_iff (510 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3643 + 510) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (510 - 1),
+      NthCert.pr (3643 + 510)⟩
   · rw [nth_522]
-    exact ⟨(NthCert.isP_iff (522 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (3739 + 522) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (522 - 1),
+      NthCert.pr (3739 + 522)⟩
   · rw [nth_564]
-    exact ⟨(NthCert.isP_iff (564 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (4093 + 564) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (564 - 1),
+      NthCert.pr (4093 + 564)⟩
   · rw [nth_572]
-    exact ⟨(NthCert.isP_iff (572 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (4157 + 572) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (572 - 1),
+      NthCert.pr (4157 + 572)⟩
   · rw [nth_588]
-    exact ⟨(NthCert.isP_iff (588 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (4283 + 588) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (588 - 1),
+      NthCert.pr (4283 + 588)⟩
   · rw [nth_594]
-    exact ⟨(NthCert.isP_iff (594 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (4349 + 594) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (594 - 1),
+      NthCert.pr (4349 + 594)⟩
   · rw [nth_600]
-    exact ⟨(NthCert.isP_iff (600 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (4409 + 600) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (600 - 1),
+      NthCert.pr (4409 + 600)⟩
   · rw [nth_618]
-    exact ⟨(NthCert.isP_iff (618 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (4561 + 618) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (618 - 1),
+      NthCert.pr (4561 + 618)⟩
   · rw [nth_720]
-    exact ⟨(NthCert.isP_iff (720 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (5443 + 720) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (720 - 1),
+      NthCert.pr (5443 + 720)⟩
   · rw [nth_740]
-    exact ⟨(NthCert.isP_iff (740 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (5639 + 740) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (740 - 1),
+      NthCert.pr (5639 + 740)⟩
   · rw [nth_744]
-    exact ⟨(NthCert.isP_iff (744 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (5653 + 744) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (744 - 1),
+      NthCert.pr (5653 + 744)⟩
   · rw [nth_762]
-    exact ⟨(NthCert.isP_iff (762 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (5807 + 762) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (762 - 1),
+      NthCert.pr (5807 + 762)⟩
   · rw [nth_774]
-    exact ⟨(NthCert.isP_iff (774 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (5879 + 774) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (774 - 1),
+      NthCert.pr (5879 + 774)⟩
   · rw [nth_828]
-    exact ⟨(NthCert.isP_iff (828 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (6359 + 828) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (828 - 1),
+      NthCert.pr (6359 + 828)⟩
   · rw [nth_858]
-    exact ⟨(NthCert.isP_iff (858 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (6659 + 858) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (858 - 1),
+      NthCert.pr (6659 + 858)⟩
   · rw [nth_884]
-    exact ⟨(NthCert.isP_iff (884 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (6869 + 884) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (884 - 1),
+      NthCert.pr (6869 + 884)⟩
   · rw [nth_972]
-    exact ⟨(NthCert.isP_iff (972 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (7669 + 972) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (972 - 1),
+      NthCert.pr (7669 + 972)⟩
   · rw [nth_978]
-    exact ⟨(NthCert.isP_iff (978 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (7703 + 978) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (978 - 1),
+      NthCert.pr (7703 + 978)⟩
   · rw [nth_984]
-    exact ⟨(NthCert.isP_iff (984 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (7757 + 984) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (984 - 1),
+      NthCert.pr (7757 + 984)⟩
   · rw [nth_1050]
-    exact ⟨(NthCert.isP_iff (1050 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (8387 + 1050) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1050 - 1),
+      NthCert.pr (8387 + 1050)⟩
   · rw [nth_1064]
-    exact ⟨(NthCert.isP_iff (1064 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (8537 + 1064) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1064 - 1),
+      NthCert.pr (8537 + 1064)⟩
   · rw [nth_1110]
-    exact ⟨(NthCert.isP_iff (1110 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (8929 + 1110) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1110 - 1),
+      NthCert.pr (8929 + 1110)⟩
   · rw [nth_1152]
-    exact ⟨(NthCert.isP_iff (1152 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (9311 + 1152) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1152 - 1),
+      NthCert.pr (9311 + 1152)⟩
   · rw [nth_1154]
-    exact ⟨(NthCert.isP_iff (1154 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (9323 + 1154) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1154 - 1),
+      NthCert.pr (9323 + 1154)⟩
   · rw [nth_1182]
-    exact ⟨(NthCert.isP_iff (1182 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (9547 + 1182) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1182 - 1),
+      NthCert.pr (9547 + 1182)⟩
   · rw [nth_1238]
-    exact ⟨(NthCert.isP_iff (1238 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (10091 + 1238) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1238 - 1),
+      NthCert.pr (10091 + 1238)⟩
   · rw [nth_1278]
-    exact ⟨(NthCert.isP_iff (1278 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (10453 + 1278) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1278 - 1),
+      NthCert.pr (10453 + 1278)⟩
   · rw [nth_1284]
-    exact ⟨(NthCert.isP_iff (1284 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (10499 + 1284) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1284 - 1),
+      NthCert.pr (10499 + 1284)⟩
   · rw [nth_1302]
-    exact ⟨(NthCert.isP_iff (1302 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (10667 + 1302) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1302 - 1),
+      NthCert.pr (10667 + 1302)⟩
   · rw [nth_1308]
-    exact ⟨(NthCert.isP_iff (1308 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (10729 + 1308) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1308 - 1),
+      NthCert.pr (10729 + 1308)⟩
   · rw [nth_1374]
-    exact ⟨(NthCert.isP_iff (1374 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (11383 + 1374) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1374 - 1),
+      NthCert.pr (11383 + 1374)⟩
   · rw [nth_1410]
-    exact ⟨(NthCert.isP_iff (1410 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (11777 + 1410) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1410 - 1),
+      NthCert.pr (11777 + 1410)⟩
   · rw [nth_1440]
-    exact ⟨(NthCert.isP_iff (1440 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (12011 + 1440) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1440 - 1),
+      NthCert.pr (12011 + 1440)⟩
   · rw [nth_1550]
-    exact ⟨(NthCert.isP_iff (1550 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (13007 + 1550) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1550 - 1),
+      NthCert.pr (13007 + 1550)⟩
   · rw [nth_1560]
-    exact ⟨(NthCert.isP_iff (1560 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (13109 + 1560) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1560 - 1),
+      NthCert.pr (13109 + 1560)⟩
   · rw [nth_1638]
-    exact ⟨(NthCert.isP_iff (1638 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (13873 + 1638) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1638 - 1),
+      NthCert.pr (13873 + 1638)⟩
   · rw [nth_1694]
-    exact ⟨(NthCert.isP_iff (1694 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (14447 + 1694) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1694 - 1),
+      NthCert.pr (14447 + 1694)⟩
   · rw [nth_1698]
-    exact ⟨(NthCert.isP_iff (1698 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (14489 + 1698) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1698 - 1),
+      NthCert.pr (14489 + 1698)⟩
   · rw [nth_1778]
-    exact ⟨(NthCert.isP_iff (1778 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (15233 + 1778) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1778 - 1),
+      NthCert.pr (15233 + 1778)⟩
   · rw [nth_1824]
-    exact ⟨(NthCert.isP_iff (1824 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (15643 + 1824) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1824 - 1),
+      NthCert.pr (15643 + 1824)⟩
   · rw [nth_1848]
-    exact ⟨(NthCert.isP_iff (1848 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (15859 + 1848) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1848 - 1),
+      NthCert.pr (15859 + 1848)⟩
   · rw [nth_1872]
-    exact ⟨(NthCert.isP_iff (1872 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (16087 + 1872) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1872 - 1),
+      NthCert.pr (16087 + 1872)⟩
   · rw [nth_1874]
-    exact ⟨(NthCert.isP_iff (1874 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (16097 + 1874) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1874 - 1),
+      NthCert.pr (16097 + 1874)⟩
   · rw [nth_1914]
-    exact ⟨(NthCert.isP_iff (1914 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (16529 + 1914) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1914 - 1),
+      NthCert.pr (16529 + 1914)⟩
   · rw [nth_1998]
-    exact ⟨(NthCert.isP_iff (1998 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (17383 + 1998) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (1998 - 1),
+      NthCert.pr (17383 + 1998)⟩
   · rw [nth_2004]
-    exact ⟨(NthCert.isP_iff (2004 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (17419 + 2004) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2004 - 1),
+      NthCert.pr (17419 + 2004)⟩
   · rw [nth_2012]
-    exact ⟨(NthCert.isP_iff (2012 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (17489 + 2012) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2012 - 1),
+      NthCert.pr (17489 + 2012)⟩
   · rw [nth_2030]
-    exact ⟨(NthCert.isP_iff (2030 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (17669 + 2030) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2030 - 1),
+      NthCert.pr (17669 + 2030)⟩
   · rw [nth_2070]
-    exact ⟨(NthCert.isP_iff (2070 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (18059 + 2070) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2070 - 1),
+      NthCert.pr (18059 + 2070)⟩
   · rw [nth_2090]
-    exact ⟨(NthCert.isP_iff (2090 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (18233 + 2090) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2090 - 1),
+      NthCert.pr (18233 + 2090)⟩
   · rw [nth_2112]
-    exact ⟨(NthCert.isP_iff (2112 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (18439 + 2112) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2112 - 1),
+      NthCert.pr (18439 + 2112)⟩
   · rw [nth_2162]
-    exact ⟨(NthCert.isP_iff (2162 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (19031 + 2162) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2162 - 1),
+      NthCert.pr (19031 + 2162)⟩
   · rw [nth_2252]
-    exact ⟨(NthCert.isP_iff (2252 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (19919 + 2252) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2252 - 1),
+      NthCert.pr (19919 + 2252)⟩
   · rw [nth_2342]
-    exact ⟨(NthCert.isP_iff (2342 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (20789 + 2342) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2342 - 1),
+      NthCert.pr (20789 + 2342)⟩
   · rw [nth_2348]
-    exact ⟨(NthCert.isP_iff (2348 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (20879 + 2348) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2348 - 1),
+      NthCert.pr (20879 + 2348)⟩
   · rw [nth_2358]
-    exact ⟨(NthCert.isP_iff (2358 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (20963 + 2358) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2358 - 1),
+      NthCert.pr (20963 + 2358)⟩
   · rw [nth_2372]
-    exact ⟨(NthCert.isP_iff (2372 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (21101 + 2372) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2372 - 1),
+      NthCert.pr (21101 + 2372)⟩
   · rw [nth_2412]
-    exact ⟨(NthCert.isP_iff (2412 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (21499 + 2412) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2412 - 1),
+      NthCert.pr (21499 + 2412)⟩
   · rw [nth_2468]
-    exact ⟨(NthCert.isP_iff (2468 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (22031 + 2468) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2468 - 1),
+      NthCert.pr (22031 + 2468)⟩
   · rw [nth_2474]
-    exact ⟨(NthCert.isP_iff (2474 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (22073 + 2474) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2474 - 1),
+      NthCert.pr (22073 + 2474)⟩
   · rw [nth_2550]
-    exact ⟨(NthCert.isP_iff (2550 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (22817 + 2550) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2550 - 1),
+      NthCert.pr (22817 + 2550)⟩
   · rw [nth_2552]
-    exact ⟨(NthCert.isP_iff (2552 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (22859 + 2552) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2552 - 1),
+      NthCert.pr (22859 + 2552)⟩
   · rw [nth_2580]
-    exact ⟨(NthCert.isP_iff (2580 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (23099 + 2580) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2580 - 1),
+      NthCert.pr (23099 + 2580)⟩
   · rw [nth_2592]
-    exact ⟨(NthCert.isP_iff (2592 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (23227 + 2592) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2592 - 1),
+      NthCert.pr (23227 + 2592)⟩
   · rw [nth_2622]
-    exact ⟨(NthCert.isP_iff (2622 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (23567 + 2622) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2622 - 1),
+      NthCert.pr (23567 + 2622)⟩
   · rw [nth_2700]
-    exact ⟨(NthCert.isP_iff (2700 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (24281 + 2700) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2700 - 1),
+      NthCert.pr (24281 + 2700)⟩
   · rw [nth_2732]
-    exact ⟨(NthCert.isP_iff (2732 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (24677 + 2732) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2732 - 1),
+      NthCert.pr (24677 + 2732)⟩
   · rw [nth_2754]
-    exact ⟨(NthCert.isP_iff (2754 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (24919 + 2754) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2754 - 1),
+      NthCert.pr (24919 + 2754)⟩
   · rw [nth_2778]
-    exact ⟨(NthCert.isP_iff (2778 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (25169 + 2778) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2778 - 1),
+      NthCert.pr (25169 + 2778)⟩
   · rw [nth_2862]
-    exact ⟨(NthCert.isP_iff (2862 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (26017 + 2862) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2862 - 1),
+      NthCert.pr (26017 + 2862)⟩
   · rw [nth_2940]
-    exact ⟨(NthCert.isP_iff (2940 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (26801 + 2940) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2940 - 1),
+      NthCert.pr (26801 + 2940)⟩
   · rw [nth_2954]
-    exact ⟨(NthCert.isP_iff (2954 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (26927 + 2954) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2954 - 1),
+      NthCert.pr (26927 + 2954)⟩
   · rw [nth_2958]
-    exact ⟨(NthCert.isP_iff (2958 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (26959 + 2958) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2958 - 1),
+      NthCert.pr (26959 + 2958)⟩
   · rw [nth_2970]
-    exact ⟨(NthCert.isP_iff (2970 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (27077 + 2970) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (2970 - 1),
+      NthCert.pr (27077 + 2970)⟩
   · rw [nth_3000]
-    exact ⟨(NthCert.isP_iff (3000 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (27449 + 3000) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3000 - 1),
+      NthCert.pr (27449 + 3000)⟩
   · rw [nth_3042]
-    exact ⟨(NthCert.isP_iff (3042 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (27851 + 3042) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3042 - 1),
+      NthCert.pr (27851 + 3042)⟩
   · rw [nth_3084]
-    exact ⟨(NthCert.isP_iff (3084 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (28309 + 3084) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3084 - 1),
+      NthCert.pr (28309 + 3084)⟩
   · rw [nth_3120]
-    exact ⟨(NthCert.isP_iff (3120 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (28649 + 3120) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3120 - 1),
+      NthCert.pr (28649 + 3120)⟩
   · rw [nth_3192]
-    exact ⟨(NthCert.isP_iff (3192 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (29387 + 3192) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3192 - 1),
+      NthCert.pr (29387 + 3192)⟩
   · rw [nth_3210]
-    exact ⟨(NthCert.isP_iff (3210 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (29573 + 3210) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3210 - 1),
+      NthCert.pr (29573 + 3210)⟩
   · rw [nth_3222]
-    exact ⟨(NthCert.isP_iff (3222 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (29717 + 3222) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3222 - 1),
+      NthCert.pr (29717 + 3222)⟩
   · rw [nth_3230]
-    exact ⟨(NthCert.isP_iff (3230 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (29819 + 3230) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3230 - 1),
+      NthCert.pr (29819 + 3230)⟩
   · rw [nth_3258]
-    exact ⟨(NthCert.isP_iff (3258 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (30119 + 3258) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3258 - 1),
+      NthCert.pr (30119 + 3258)⟩
   · rw [nth_3320]
-    exact ⟨(NthCert.isP_iff (3320 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (30803 + 3320) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3320 - 1),
+      NthCert.pr (30803 + 3320)⟩
   · rw [nth_3360]
-    exact ⟨(NthCert.isP_iff (3360 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (31183 + 3360) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3360 - 1),
+      NthCert.pr (31183 + 3360)⟩
   · rw [nth_3462]
-    exact ⟨(NthCert.isP_iff (3462 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (32297 + 3462) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3462 - 1),
+      NthCert.pr (32297 + 3462)⟩
   · rw [nth_3500]
-    exact ⟨(NthCert.isP_iff (3500 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (32609 + 3500) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3500 - 1),
+      NthCert.pr (32609 + 3500)⟩
   · rw [nth_3518]
-    exact ⟨(NthCert.isP_iff (3518 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (32801 + 3518) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3518 - 1),
+      NthCert.pr (32801 + 3518)⟩
   · rw [nth_3530]
-    exact ⟨(NthCert.isP_iff (3530 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (32939 + 3530) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3530 - 1),
+      NthCert.pr (32939 + 3530)⟩
   · rw [nth_3540]
-    exact ⟨(NthCert.isP_iff (3540 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (33023 + 3540) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3540 - 1),
+      NthCert.pr (33023 + 3540)⟩
   · rw [nth_3594]
-    exact ⟨(NthCert.isP_iff (3594 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (33577 + 3594) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3594 - 1),
+      NthCert.pr (33577 + 3594)⟩
   · rw [nth_3710]
-    exact ⟨(NthCert.isP_iff (3710 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (34739 + 3710) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3710 - 1),
+      NthCert.pr (34739 + 3710)⟩
   · rw [nth_3720]
-    exact ⟨(NthCert.isP_iff (3720 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (34847 + 3720) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3720 - 1),
+      NthCert.pr (34847 + 3720)⟩
   · rw [nth_3762]
-    exact ⟨(NthCert.isP_iff (3762 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (35317 + 3762) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3762 - 1),
+      NthCert.pr (35317 + 3762)⟩
   · rw [nth_3804]
-    exact ⟨(NthCert.isP_iff (3804 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (35803 + 3804) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3804 - 1),
+      NthCert.pr (35803 + 3804)⟩
   · rw [nth_3848]
-    exact ⟨(NthCert.isP_iff (3848 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (36263 + 3848) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3848 - 1),
+      NthCert.pr (36263 + 3848)⟩
   · rw [nth_3852]
-    exact ⟨(NthCert.isP_iff (3852 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (36299 + 3852) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3852 - 1),
+      NthCert.pr (36299 + 3852)⟩
   · rw [nth_3918]
-    exact ⟨(NthCert.isP_iff (3918 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (36931 + 3918) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3918 - 1),
+      NthCert.pr (36931 + 3918)⟩
   · rw [nth_3920]
-    exact ⟨(NthCert.isP_iff (3920 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (36947 + 3920) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3920 - 1),
+      NthCert.pr (36947 + 3920)⟩
   · rw [nth_3924]
-    exact ⟨(NthCert.isP_iff (3924 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (37003 + 3924) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (3924 - 1),
+      NthCert.pr (37003 + 3924)⟩
   · rw [nth_4002]
-    exact ⟨(NthCert.isP_iff (4002 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (37847 + 4002) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4002 - 1),
+      NthCert.pr (37847 + 4002)⟩
   · rw [nth_4080]
-    exact ⟨(NthCert.isP_iff (4080 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (38713 + 4080) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4080 - 1),
+      NthCert.pr (38713 + 4080)⟩
   · rw [nth_4112]
-    exact ⟨(NthCert.isP_iff (4112 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (39047 + 4112) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4112 - 1),
+      NthCert.pr (39047 + 4112)⟩
   · rw [nth_4158]
-    exact ⟨(NthCert.isP_iff (4158 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (39511 + 4158) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4158 - 1),
+      NthCert.pr (39511 + 4158)⟩
   · rw [nth_4218]
-    exact ⟨(NthCert.isP_iff (4218 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (40153 + 4218) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4218 - 1),
+      NthCert.pr (40153 + 4218)⟩
   · rw [nth_4220]
-    exact ⟨(NthCert.isP_iff (4220 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (40169 + 4220) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4220 - 1),
+      NthCert.pr (40169 + 4220)⟩
   · rw [nth_4262]
-    exact ⟨(NthCert.isP_iff (4262 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (40697 + 4262) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4262 - 1),
+      NthCert.pr (40697 + 4262)⟩
   · rw [nth_4290]
-    exact ⟨(NthCert.isP_iff (4290 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (40973 + 4290) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4290 - 1),
+      NthCert.pr (40973 + 4290)⟩
   · rw [nth_4338]
-    exact ⟨(NthCert.isP_iff (4338 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (41479 + 4338) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4338 - 1),
+      NthCert.pr (41479 + 4338)⟩
   · rw [nth_4350]
-    exact ⟨(NthCert.isP_iff (4350 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (41603 + 4350) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4350 - 1),
+      NthCert.pr (41603 + 4350)⟩
   · rw [nth_4364]
-    exact ⟨(NthCert.isP_iff (4364 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (41729 + 4364) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4364 - 1),
+      NthCert.pr (41729 + 4364)⟩
   · rw [nth_4424]
-    exact ⟨(NthCert.isP_iff (4424 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (42323 + 4424) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4424 - 1),
+      NthCert.pr (42323 + 4424)⟩
   · rw [nth_4448]
-    exact ⟨(NthCert.isP_iff (4448 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (42509 + 4448) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4448 - 1),
+      NthCert.pr (42509 + 4448)⟩
   · rw [nth_4518]
-    exact ⟨(NthCert.isP_iff (4518 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (43291 + 4518) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4518 - 1),
+      NthCert.pr (43291 + 4518)⟩
   · rw [nth_4638]
-    exact ⟨(NthCert.isP_iff (4638 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (44623 + 4638) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4638 - 1),
+      NthCert.pr (44623 + 4638)⟩
   · rw [nth_4862]
-    exact ⟨(NthCert.isP_iff (4862 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (47129 + 4862) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (4862 - 1),
+      NthCert.pr (47129 + 4862)⟩
   · rw [nth_5000]
-    exact ⟨(NthCert.isP_iff (5000 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (48611 + 5000) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (5000 - 1),
+      NthCert.pr (48611 + 5000)⟩
   · rw [nth_5024]
-    exact ⟨(NthCert.isP_iff (5024 - 1) (by decide)).mp (by decide +kernel),
-      (NthCert.isP_iff (48857 + 5024) (by decide)).mp (by decide +kernel)⟩
+    exact ⟨NthCert.pr (5024 - 1),
+      NthCert.pr (48857 + 5024)⟩
 
 set_option maxRecDepth 50000 in
 set_option maxHeartbeats 20000000 in

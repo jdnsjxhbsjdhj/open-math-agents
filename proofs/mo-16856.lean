@@ -1,8 +1,8 @@
 import OMAStatements.S_mo_16856
 
-open OMA.S_mo_16856
-
 namespace OMA.Helpers
+
+open OMA.S_mo_16856
 
 noncomputable def reg16856_d : Data 4 := (fun t => (t.val : ℝ), fun t => (t.val : ℝ))
 
@@ -28,23 +28,21 @@ theorem reg16856_post (I K : Interval) (hK : K ≠ I) :
 
 theorem reg16856_supp (I : Interval) (hI : Fits reg16856_d I) (e : Data 4) (K : Interval)
     (h : PMF.pure (reg16856_d, I) (e, K) ≠ 0) : Fits e K := by
-  rw [PMF.pure_apply] at h
-  by_cases hh : (e, K) = (reg16856_d, I)
-  · simp only [Prod.mk.injEq] at hh
-    rw [hh.1, hh.2]; exact hI
-  · simp [hh] at h
+  simp [PMF.pure_apply] at h
+  rwa [h.1, h.2]
 
 end OMA.Helpers
 
+open OMA.S_mo_16856 OMA.Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_16856.main := by
-  have hI := OMA.Helpers.reg16856_fits 0 3 (by norm_num) (by norm_num)
-  have hJ := OMA.Helpers.reg16856_fits 1 4 (by norm_num) (by norm_num)
-  refine ⟨4, OMA.Helpers.reg16856_d, (0, 3), (1, 4), PMF.pure (OMA.Helpers.reg16856_d, (0, 3)),
-    PMF.pure (OMA.Helpers.reg16856_d, (1, 4)), ?_, by decide, hI, hJ,
-    OMA.Helpers.reg16856_supp _ hI, OMA.Helpers.reg16856_supp _ hJ, ?_, ?_,
-    fun K hK => OMA.Helpers.reg16856_post _ K hK, fun K hK => OMA.Helpers.reg16856_post _ K hK⟩
+  have hI := reg16856_fits 0 3 (by simp) (by simp)
+  have hJ := reg16856_fits 1 4 (by simp) (by simp)
+  refine ⟨4, reg16856_d, (0, 3), (1, 4), PMF.pure (reg16856_d, (0, 3)),
+    PMF.pure (reg16856_d, (1, 4)), ?_, by decide, hI, hJ,
+    reg16856_supp _ hI, reg16856_supp _ hJ, ?_, ?_,
+    fun K hK => reg16856_post _ K hK, fun K hK => reg16856_post _ K hK⟩
   · intro a b h
-    simpa [OMA.Helpers.reg16856_d, Fin.ext_iff] using h
+    simpa [reg16856_d, Fin.ext_iff] using h
   · intro e
-    rw [OMA.Helpers.reg16856_evidence, OMA.Helpers.reg16856_evidence]
-  · rw [OMA.Helpers.reg16856_evidence]; simp
+    rw [reg16856_evidence, reg16856_evidence]
+  · rw [reg16856_evidence]; simp

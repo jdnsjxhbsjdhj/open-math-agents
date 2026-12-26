@@ -1,465 +1,525 @@
 import OMAReductions.R_opg_hamiltonian_cycles_in_powers_of_infinite_graphs_R1
+import Mathlib
 
--- Step opg-hamiltonian-cycles-in-powers-of-infinite-graphs.R1.H1: hypothesis H1 of reduction opg-hamiltonian-cycles-in-powers-of-infinite-graphs.R1
 -- Credit: @rongou
--- H1 := ∀ (V : Type) [Fintype V] [LinearOrder V] (G : SimpleGraph V),     (∃ (n : ℕ) (hn : 3 ≤ n) (e : ZMod n ≃ V), ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) → HasHamiltonCircle G
 
-section HamiltonCircleFinite
+-- Credit: @bigdegenenergy
+
+/-!
+A spanning cycle `e : ZMod n ≃ V` of a finite graph gives a Hamilton circle.
+
+* `F : ℝ → Point G` walks along the cycle with unit speed: an integer `k` goes to the vertex
+  `e k`, and `k + t` with `0 < t < 1` goes to the inner point of the edge `e k`, `e (k + 1)` at
+  distance `t` from `e k`.
+* `F` is continuous for the end topology, and `F` has period `n`.
+* `F` gives a continuous bijection from `AddCircle n` onto `Set.range F`. `AddCircle n` is
+  compact and `Point G` is Hausdorff (a finite graph has no ray, thus no end), so the bijection
+  is a homeomorphism.
+* `AddCircle n` is homeomorphic to the unit circle of `ℂ`, and thus to the unit sphere of
+  `EuclideanSpace ℝ (Fin 2)`.
+-/
+
+namespace OMA.HamCircleAux
 
 open OMA.S_opg_hamiltonian_cycles_in_powers_of_infinite_graphs
 
-private lemma no_ray_of_fintype {V : Type} [Fintype V] {G : SimpleGraph V} (r : Ray G) : False :=
-  not_infinite_iff_finite.mpr inferInstance (Infinite.of_injective r.vertex r.vertex.injective)
+noncomputable section
 
-private lemma no_end_of_fintype {V : Type} [Fintype V] {G : SimpleGraph V} (ω : End G) : False :=
-  Quot.inductionOn ω no_ray_of_fintype
+variable {V : Type} [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
 
-private lemma t2Space_point_of_fintype {V : Type} [Fintype V] [LinearOrder V] (G : SimpleGraph V) :
-    @T2Space (Point G) (graphEndTopology G) := by
-  let : TopologicalSpace (Point G) := graphEndTopology G
-  have hopen_edge : ∀ (e : Edge G) (a b : ℝ), IsOpen (openEdgeInterval e a b) := fun e a b =>
-    TopologicalSpace.isOpen_generateFrom_of_mem (Or.inl ⟨e, a, b, rfl⟩)
-  have hopen_vtx : ∀ (v : V) (ε : Edge G → OpenUnitInterval), IsOpen (vertexNeighborhood v ε) :=
-    fun v ε => TopologicalSpace.isOpen_generateFrom_of_mem (Or.inr (Or.inl ⟨v, ε, rfl⟩))
+/-- A finite graph has no ray. -/
+theorem no_ray {W : Type} {H : SimpleGraph W} [Finite W] (r : Ray H) : False :=
+  not_injective_infinite_finite r.vertex r.vertex.injective
+
+theorem mem_vn_vertex (v w : V) (ε : Edge G → OpenUnitInterval) :
+    (Point.vertex w : Point G) ∈ vertexNeighborhood v ε ↔ w = v := Iff.rfl
+
+theorem mem_vn_interior (v : V) (ε : Edge G → OpenUnitInterval) (ed : Edge G)
+    (t : OpenUnitInterval) :
+    (Point.interior ed t : Point G) ∈ vertexNeighborhood v ε ↔
+      (ed.val.1 = v ∧ t.val < (ε ed).val) ∨ (ed.val.2 = v ∧ 1 - (ε ed).val < t.val) := Iff.rfl
+
+theorem mem_oe (p : Point G) (ed : Edge G) (a b : ℝ) :
+    p ∈ openEdgeInterval ed a b ↔
+      ∃ t : OpenUnitInterval, p = Point.interior ed t ∧ a < t.val ∧ t.val < b := Iff.rfl
+
+theorem isOpen_oe (ed : Edge G) (a b : ℝ) :
+    @IsOpen (Point G) (graphEndTopology G) (openEdgeInterval ed a b) :=
+  TopologicalSpace.isOpen_generateFrom_of_mem (Or.inl ⟨ed, a, b, rfl⟩)
+
+theorem isOpen_vn (v : V) (ε : Edge G → OpenUnitInterval) :
+    @IsOpen (Point G) (graphEndTopology G) (vertexNeighborhood v ε) :=
+  TopologicalSpace.isOpen_generateFrom_of_mem (Or.inr (Or.inl ⟨v, ε, rfl⟩))
+
+/-! ### The space of a finite graph is Hausdorff -/
+
+theorem sepVV (v w : V) (hvw : v ≠ w) :
+    ∃ u u' : Set (Point G), @IsOpen _ (graphEndTopology G) u ∧
+      @IsOpen _ (graphEndTopology G) u' ∧
+      Point.vertex v ∈ u ∧ Point.vertex w ∈ u' ∧ Disjoint u u' := by
+  have hh : (1 / 2 : ℝ) ∈ Set.Ioo (0 : ℝ) 1 := ⟨by norm_num, by norm_num⟩
+  refine ⟨vertexNeighborhood v (fun _ => ⟨1 / 2, hh⟩), vertexNeighborhood w (fun _ => ⟨1 / 2, hh⟩),
+    isOpen_vn _ _, isOpen_vn _ _, (mem_vn_vertex _ _ _).mpr rfl, (mem_vn_vertex _ _ _).mpr rfl, ?_⟩
+  rw [Set.disjoint_left]
+  intro p hp hq
+  cases p with
+  | vertex x =>
+    exact hvw (((mem_vn_vertex _ _ _).mp hp).symm.trans ((mem_vn_vertex _ _ _).mp hq))
+  | interior ed t =>
+    rcases (mem_vn_interior _ _ _ _).mp hp with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;>
+      rcases (mem_vn_interior _ _ _ _).mp hq with ⟨h3, h4⟩ | ⟨h3, h4⟩
+    · exact hvw (h1.symm.trans h3)
+    · have h2' : t.val < 1 / 2 := h2
+      have h4' : 1 - (1 / 2 : ℝ) < t.val := h4
+      linarith
+    · have h2' : 1 - (1 / 2 : ℝ) < t.val := h2
+      have h4' : t.val < 1 / 2 := h4
+      linarith
+    · exact hvw (h1.symm.trans h3)
+  | endPoint ω => exact hp
+
+theorem sepVI (v : V) (ed : Edge G) (t : OpenUnitInterval) :
+    ∃ u u' : Set (Point G), @IsOpen _ (graphEndTopology G) u ∧
+      @IsOpen _ (graphEndTopology G) u' ∧
+      Point.vertex v ∈ u ∧ Point.interior ed t ∈ u' ∧ Disjoint u u' := by
+  have ht0 : 0 < t.val := t.2.1
+  have ht1 : t.val < 1 := t.2.2
+  have hc : min (t.val / 2) ((1 - t.val) / 2) ∈ Set.Ioo (0 : ℝ) 1 :=
+    ⟨lt_min (by linarith) (by linarith), lt_of_le_of_lt (min_le_left _ _) (by linarith)⟩
+  have hc1 : min (t.val / 2) ((1 - t.val) / 2) ≤ t.val / 2 := min_le_left _ _
+  have hc2 : min (t.val / 2) ((1 - t.val) / 2) ≤ (1 - t.val) / 2 := min_le_right _ _
+  refine ⟨vertexNeighborhood v (fun _ => ⟨min (t.val / 2) ((1 - t.val) / 2), hc⟩),
+    openEdgeInterval ed (t.val / 2) ((1 + t.val) / 2), isOpen_vn _ _, isOpen_oe _ _ _,
+    (mem_vn_vertex _ _ _).mpr rfl, (mem_oe _ _ _ _).mpr ⟨t, rfl, by linarith, by linarith⟩, ?_⟩
+  rw [Set.disjoint_left]
+  intro p hp hq
+  obtain ⟨s, rfl, hs1, hs2⟩ := (mem_oe _ _ _ _).mp hq
+  rcases (mem_vn_interior _ _ _ _).mp hp with ⟨_, h⟩ | ⟨_, h⟩
+  · have h' : s.val < min (t.val / 2) ((1 - t.val) / 2) := h
+    linarith
+  · have h' : 1 - min (t.val / 2) ((1 - t.val) / 2) < s.val := h
+    linarith
+
+theorem sepII (ed : Edge G) (t t' : OpenUnitInterval) (h : t.val < t'.val) :
+    ∃ u u' : Set (Point G), @IsOpen _ (graphEndTopology G) u ∧
+      @IsOpen _ (graphEndTopology G) u' ∧
+      Point.interior ed t ∈ u ∧ Point.interior ed t' ∈ u' ∧ Disjoint u u' := by
+  have ht0 : 0 < t.val := t.2.1
+  have ht1 : t'.val < 1 := t'.2.2
+  refine ⟨openEdgeInterval ed (-1) ((t.val + t'.val) / 2),
+    openEdgeInterval ed ((t.val + t'.val) / 2) 2, isOpen_oe _ _ _, isOpen_oe _ _ _,
+    (mem_oe _ _ _ _).mpr ⟨t, rfl, by linarith, by linarith⟩,
+    (mem_oe _ _ _ _).mpr ⟨t', rfl, by linarith, by linarith⟩, ?_⟩
+  rw [Set.disjoint_left]
+  intro p hp hq
+  obtain ⟨s, rfl, _, hs⟩ := (mem_oe _ _ _ _).mp hp
+  obtain ⟨s', hs', hs'', _⟩ := (mem_oe _ _ _ _).mp hq
+  have hss : s = s' := (Point.interior.inj hs').2
+  rw [hss] at hs
+  linarith
+
+theorem sepII' (ed ed' : Edge G) (t t' : OpenUnitInterval) (h : ed ≠ ed') :
+    ∃ u u' : Set (Point G), @IsOpen _ (graphEndTopology G) u ∧
+      @IsOpen _ (graphEndTopology G) u' ∧
+      Point.interior ed t ∈ u ∧ Point.interior ed' t' ∈ u' ∧ Disjoint u u' := by
+  refine ⟨openEdgeInterval ed 0 1, openEdgeInterval ed' 0 1, isOpen_oe _ _ _, isOpen_oe _ _ _,
+    (mem_oe _ _ _ _).mpr ⟨t, rfl, t.2.1, t.2.2⟩, (mem_oe _ _ _ _).mpr ⟨t', rfl, t'.2.1, t'.2.2⟩, ?_⟩
+  rw [Set.disjoint_left]
+  intro p hp hq
+  obtain ⟨s, rfl, _, _⟩ := (mem_oe _ _ _ _).mp hp
+  obtain ⟨s', hs', _, _⟩ := (mem_oe _ _ _ _).mp hq
+  exact h (Point.interior.inj hs').1
+
+theorem t2 [Finite V] : @T2Space (Point G) (graphEndTopology G) := by
+  let _ : TopologicalSpace (Point G) := graphEndTopology G
   refine ⟨fun p q hpq => ?_⟩
   cases p with
-  | endPoint ω => exact (no_end_of_fintype ω).elim
   | vertex v =>
     cases q with
-    | endPoint ω => exact (no_end_of_fintype ω).elim
-    | vertex w =>
-      have hvw : v ≠ w := fun h => hpq (congrArg Point.vertex h)
-      let ε : Edge G → OpenUnitInterval := fun _ => ⟨1 / 2, by norm_num, by norm_num⟩
-      refine ⟨vertexNeighborhood v ε, vertexNeighborhood w ε, hopen_vtx v ε, hopen_vtx w ε,
-        rfl, rfl, Set.disjoint_left.mpr fun x hxv hxw => ?_⟩
-      cases x with
-      | endPoint ω => exact no_end_of_fintype ω
-      | vertex z => exact hvw (hxv.symm.trans hxw)
-      | interior e t =>
-        rcases hxv with ⟨hv1, ht1⟩ | ⟨hv2, ht2⟩ <;> rcases hxw with ⟨hw1, ht3⟩ | ⟨hw2, ht4⟩
-        · exact hvw (hv1.symm.trans hw1)
-        · dsimp [ε] at ht1 ht4; linarith
-        · dsimp [ε] at ht2 ht3; linarith
-        · exact hvw (hv2.symm.trans hw2)
-    | interior e t =>
-      set s : ℝ := min (t.1 / 2) ((1 - t.1) / 2)
-      have hs0 : 0 < s := lt_min (by linarith [t.2.1]) (by linarith [t.2.2])
-      have hs1 : s < 1 := lt_of_le_of_lt (min_le_left _ _) (by linarith [t.2.2])
-      have hst : s < t.1 := lt_of_le_of_lt (min_le_left _ _) (by linarith [t.2.1])
-      have hts : t.1 < 1 - s := by
-        have : s ≤ (1 - t.1) / 2 := min_le_right _ _
-        linarith [t.2.2]
-      let ε : Edge G → OpenUnitInterval := fun _ => ⟨s, hs0, hs1⟩
-      refine ⟨vertexNeighborhood v ε, openEdgeInterval e s (1 - s),
-        hopen_vtx v ε, hopen_edge e s (1 - s), rfl, ⟨t, rfl, hst, hts⟩,
-        Set.disjoint_left.mpr fun x hxv hxe => ?_⟩
-      rcases hxe with ⟨t', rfl, ht'1, ht'2⟩
-      rcases hxv with ⟨_, hlt⟩ | ⟨_, hgt⟩ <;> dsimp [ε] at * <;> linarith
-  | interior e₁ t₁ =>
+    | vertex w => exact sepVV v w (fun h => hpq (by rw [h]))
+    | interior ed t => exact sepVI v ed t
+    | endPoint ω =>
+      obtain ⟨r, _⟩ := Quot.exists_rep ω
+      exact (no_ray r).elim
+  | interior ed t =>
     cases q with
-    | endPoint ω => exact (no_end_of_fintype ω).elim
     | vertex w =>
-      set s : ℝ := min (t₁.1 / 2) ((1 - t₁.1) / 2)
-      have hs0 : 0 < s := lt_min (by linarith [t₁.2.1]) (by linarith [t₁.2.2])
-      have hs1 : s < 1 := lt_of_le_of_lt (min_le_left _ _) (by linarith [t₁.2.2])
-      have hst : s < t₁.1 := lt_of_le_of_lt (min_le_left _ _) (by linarith [t₁.2.1])
-      have hts : t₁.1 < 1 - s := by
-        have : s ≤ (1 - t₁.1) / 2 := min_le_right _ _
-        linarith [t₁.2.2]
-      let ε : Edge G → OpenUnitInterval := fun _ => ⟨s, hs0, hs1⟩
-      refine ⟨openEdgeInterval e₁ s (1 - s), vertexNeighborhood w ε,
-        hopen_edge e₁ s (1 - s), hopen_vtx w ε, ⟨t₁, rfl, hst, hts⟩, rfl,
-        Set.disjoint_left.mpr fun x hxe hxw => ?_⟩
-      rcases hxe with ⟨t', rfl, ht'1, ht'2⟩
-      rcases hxw with ⟨_, hlt⟩ | ⟨_, hgt⟩ <;> dsimp [ε] at * <;> linarith
-    | interior e₂ t₂ =>
-      by_cases he : e₁ = e₂
-      · subst he
-        have htne : t₁.1 ≠ t₂.1 := fun h => hpq (by congr 1; exact Subtype.ext h)
-        set m : ℝ := (t₁.1 + t₂.1) / 2
-        rcases lt_or_gt_of_ne htne with hlt | hgt
-        · refine ⟨openEdgeInterval e₁ 0 m, openEdgeInterval e₁ m 1,
-            hopen_edge e₁ 0 m, hopen_edge e₁ m 1,
-            ⟨t₁, rfl, t₁.2.1, by dsimp [m]; linarith⟩, ⟨t₂, rfl, by dsimp [m]; linarith, t₂.2.2⟩,
-            Set.disjoint_left.mpr fun x h1 h2 => ?_⟩
-          rcases h1 with ⟨t, rfl, _, htm⟩
-          rcases h2 with ⟨t', heq, hmt', _⟩
-          injection heq with _ htt'
-          subst htt'
-          linarith
-        · refine ⟨openEdgeInterval e₁ m 1, openEdgeInterval e₁ 0 m,
-            hopen_edge e₁ m 1, hopen_edge e₁ 0 m,
-            ⟨t₁, rfl, by dsimp [m]; linarith, t₁.2.2⟩, ⟨t₂, rfl, t₂.2.1, by dsimp [m]; linarith⟩,
-            Set.disjoint_left.mpr fun x h1 h2 => ?_⟩
-          rcases h1 with ⟨t, rfl, hmt, _⟩
-          rcases h2 with ⟨t', heq, _, htm'⟩
-          injection heq with _ htt'
-          subst htt'
-          linarith
-      · refine ⟨openEdgeInterval e₁ 0 1, openEdgeInterval e₂ 0 1,
-          hopen_edge e₁ 0 1, hopen_edge e₂ 0 1,
-          ⟨t₁, rfl, t₁.2.1, t₁.2.2⟩, ⟨t₂, rfl, t₂.2.1, t₂.2.2⟩,
-          Set.disjoint_left.mpr fun x h1 h2 => ?_⟩
-        rcases h1 with ⟨t, rfl, _, _⟩
-        rcases h2 with ⟨t', heq, _, _⟩
-        injection heq with hee _
-        exact he hee
+      obtain ⟨u, u', hu, hu', h1, h2, hd⟩ := sepVI w ed t
+      exact ⟨u', u, hu', hu, h2, h1, hd.symm⟩
+    | interior ed' t' =>
+      by_cases hed : ed = ed'
+      · subst hed
+        have htt : t.val ≠ t'.val := fun h => hpq (by rw [Subtype.ext h])
+        rcases lt_or_gt_of_ne htt with hlt | hgt
+        · exact sepII ed t t' hlt
+        · obtain ⟨u, u', hu, hu', h1, h2, hd⟩ := sepII ed t' t hgt
+          exact ⟨u', u, hu', hu, h2, h1, hd.symm⟩
+      · exact sepII' ed ed' t t' hed
+    | endPoint ω =>
+      obtain ⟨r, _⟩ := Quot.exists_rep ω
+      exact (no_ray r).elim
+  | endPoint ω =>
+    obtain ⟨r, _⟩ := Quot.exists_rep ω
+    exact (no_ray r).elim
 
-private def cycleEdge {V : Type} [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
-    (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) (k : ZMod n) : Edge G :=
-  if h : e k < e (k + 1) then
-    ⟨(e k, e (k + 1)), h, hadj k⟩
-  else
-    ⟨(e (k + 1), e k), lt_of_le_of_ne (le_of_not_gt h) (hadj k).ne.symm, (hadj k).symm⟩
+/-! ### The walk along the cycle -/
 
-private def cycleParam {V : Type} [LinearOrder V] {n : ℕ}
-    (e : ZMod n ≃ V) (k : ZMod n) (t : OpenUnitInterval) : OpenUnitInterval :=
-  if e k < e (k + 1) then
-    t
-  else
-    ⟨1 - t.1, by linarith [t.2.2], by linarith [t.2.1]⟩
+/-- A real number as a point of the open unit interval (the value `1 / 2` out of range). -/
+def mkT (t : ℝ) : OpenUnitInterval :=
+  if h : 0 < t ∧ t < 1 then ⟨t, h⟩ else ⟨1 / 2, ⟨by norm_num, by norm_num⟩⟩
 
-private lemma cycleEdge_injective {V : Type} [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
-    (hn : 3 ≤ n) (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) :
-    Function.Injective (cycleEdge e hadj) := by
-  intro k₁ k₂ h
-  have hval : (cycleEdge e hadj k₁).1 = (cycleEdge e hadj k₂).1 := congrArg Subtype.val h
-  have h2ne : (2 : ZMod n) ≠ 0 := by
+theorem mkT_val {t : ℝ} (h0 : 0 < t) (h1 : t < 1) : (mkT t).val = t := by
+  unfold mkT
+  rw [dif_pos ⟨h0, h1⟩]
+
+/-- The edge coordinate of the point at distance `t` from `e k` on the edge `e k`, `e (k + 1)`. -/
+def par (e : ZMod n ≃ V) (k : ZMod n) (t : ℝ) : ℝ :=
+  if e k < e (k + 1) then t else 1 - t
+
+theorem par_mem (e : ZMod n ≃ V) (k : ZMod n) {t : ℝ} (h0 : 0 < t) (h1 : t < 1) :
+    0 < par e k t ∧ par e k t < 1 := by
+  unfold par
+  split_ifs <;> constructor <;> linarith
+
+theorem par_inj (e : ZMod n ≃ V) (k : ZMod n) {t t' : ℝ} (h : par e k t = par e k t') :
+    t = t' := by
+  unfold par at h
+  split_ifs at h <;> linarith
+
+theorem par_continuous (e : ZMod n ≃ V) (k : ZMod n) (c : ℝ) :
+    Continuous (fun y : ℝ => par e k (y - c)) := by
+  unfold par
+  split_ifs
+  · exact continuous_id.sub continuous_const
+  · exact continuous_const.sub (continuous_id.sub continuous_const)
+
+theorem mkT_par (e : ZMod n ≃ V) (c : ZMod n) {k : ℤ} {y : ℝ} (h1 : (k : ℝ) < y)
+    (h2 : y < (k : ℝ) + 1) : (mkT (par e c (y - k))).val = par e c (y - k) := by
+  obtain ⟨a, b⟩ := par_mem e c (t := y - k) (by linarith) (by linarith)
+  exact mkT_val a b
+
+theorem piece_open (e : ZMod n ≃ V) (c : ZMod n) (k : ℤ) {S : Set ℝ} (hS : IsOpen S) :
+    IsOpen {y : ℝ | (k : ℝ) < y ∧ y < (k : ℝ) + 1 ∧ par e c (y - k) ∈ S} :=
+  IsOpen.and (isOpen_lt continuous_const continuous_id)
+    (IsOpen.and (isOpen_lt continuous_id continuous_const)
+      (hS.preimage (par_continuous e c k)))
+
+/-- The edge of the cycle between `e k` and `e (k + 1)`. -/
+def edge (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) (k : ZMod n) :
+    Edge G :=
+  if h : e k < e (k + 1) then ⟨(e k, e (k + 1)), h, hadj k⟩
+  else ⟨(e (k + 1), e k),
+    lt_of_le_of_ne (not_lt.mp h) (fun h' => (hadj k).ne h'.symm), (hadj k).symm⟩
+
+theorem edge_cases (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1)))
+    (k : ZMod n) :
+    (e k < e (k + 1) ∧ (edge e hadj k).val = (e k, e (k + 1)) ∧ ∀ t : ℝ, par e k t = t) ∨
+    (e (k + 1) < e k ∧ (edge e hadj k).val = (e (k + 1), e k) ∧
+      ∀ t : ℝ, par e k t = 1 - t) := by
+  by_cases h : e k < e (k + 1)
+  · left
+    refine ⟨h, ?_, fun t => ?_⟩
+    · unfold edge
+      rw [dif_pos h]
+    · unfold par
+      rw [if_pos h]
+  · right
+    have h' : e (k + 1) < e k :=
+      lt_of_le_of_ne (not_lt.mp h) (fun h' => (hadj k).ne h'.symm)
+    refine ⟨h', ?_, fun t => ?_⟩
+    · unfold edge
+      rw [dif_neg h]
+    · unfold par
+      rw [if_neg h]
+
+theorem edge_inj (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1)))
+    (hn : 3 ≤ n) {k k' : ZMod n} (h : edge e hadj k = edge e hadj k') : k = k' := by
+  have h2 : (2 : ZMod n) ≠ 0 := by
     intro h0
-    have : NeZero n := ⟨by omega⟩
-    have hv := congrArg ZMod.val h0
-    rw [ZMod.val_zero] at hv
-    have h2v : (2 : ZMod n).val = 2 := by
-      change ((2 : ℕ) : ZMod n).val = 2
-      exact ZMod.val_natCast_of_lt (by omega)
+    have h0' : ((2 : ℕ) : ZMod n) = 0 := by exact_mod_cast h0
+    have h3 : n ∣ 2 := (CharP.cast_eq_zero_iff (ZMod n) n 2).mp h0'
+    have h4 := Nat.le_of_dvd (by norm_num) h3
     omega
-  unfold cycleEdge at hval
-  split_ifs at hval with h1 h2 h2
-  · exact e.injective (Prod.ext_iff.mp hval).1
-  · have ha : e k₁ = e (k₂ + 1) := (Prod.ext_iff.mp hval).1
-    have hb : e (k₁ + 1) = e k₂ := (Prod.ext_iff.mp hval).2
-    have hka : k₁ = k₂ + 1 := e.injective ha
-    have hkb : k₁ + 1 = k₂ := e.injective hb
-    apply absurd _ h2ne
-    calc (2 : ZMod n) = (k₂ + 1 + 1) - k₂ := by ring
-      _ = (k₁ + 1) - k₂ := by rw [hka]
-      _ = 0 := by rw [hkb, sub_self]
-  · have ha : e (k₁ + 1) = e k₂ := (Prod.ext_iff.mp hval).1
-    have hb : e k₁ = e (k₂ + 1) := (Prod.ext_iff.mp hval).2
-    have hka : k₁ + 1 = k₂ := e.injective ha
-    have hkb : k₁ = k₂ + 1 := e.injective hb
-    apply absurd _ h2ne
-    calc (2 : ZMod n) = (k₂ + 1 + 1) - k₂ := by ring
-      _ = (k₁ + 1) - k₂ := by rw [hkb]
-      _ = 0 := by rw [hka, sub_self]
-  · exact e.injective (Prod.ext_iff.mp hval).2
+  have hv := congrArg Subtype.val h
+  rcases edge_cases e hadj k with ⟨_, hk, _⟩ | ⟨_, hk, _⟩ <;>
+    rcases edge_cases e hadj k' with ⟨_, hk', _⟩ | ⟨_, hk', _⟩
+  · rw [hk, hk'] at hv
+    exact e.injective (Prod.mk.inj hv).1
+  · rw [hk, hk'] at hv
+    have h1 : k = k' + 1 := e.injective (Prod.mk.inj hv).1
+    have h3 : k + 1 = k' := e.injective (Prod.mk.inj hv).2
+    have h4 : (2 : ZMod n) = 0 := by linear_combination (-1 : ZMod n) * h1 + h3
+    exact absurd h4 h2
+  · rw [hk, hk'] at hv
+    have h1 : k + 1 = k' := e.injective (Prod.mk.inj hv).1
+    have h3 : k = k' + 1 := e.injective (Prod.mk.inj hv).2
+    have h4 : (2 : ZMod n) = 0 := by linear_combination h1 - h3
+    exact absurd h4 h2
+  · rw [hk, hk'] at hv
+    exact e.injective (Prod.mk.inj hv).2
 
-private lemma cycleParam_injective {V : Type} [LinearOrder V] {n : ℕ}
-    (e : ZMod n ≃ V) (k : ZMod n) : Function.Injective (cycleParam e k) := by
-  intro t₁ t₂ h
-  unfold cycleParam at h
-  split_ifs at h
-  · exact h
-  · apply Subtype.ext
-    have := congrArg Subtype.val h
-    dsimp at this
+/-- The walk along the cycle. -/
+def F (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) (x : ℝ) : Point G :=
+  if Int.fract x = 0 then Point.vertex (e ((⌊x⌋ : ℤ) : ZMod n))
+  else Point.interior (edge e hadj ((⌊x⌋ : ℤ) : ZMod n))
+    (mkT (par e ((⌊x⌋ : ℤ) : ZMod n) (Int.fract x)))
+
+theorem F_vert (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) (k : ℤ) :
+    F e hadj (k : ℝ) = Point.vertex (e (k : ZMod n)) := by
+  unfold F
+  rw [if_pos (Int.fract_intCast k), Int.floor_intCast]
+
+theorem F_int (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) (k : ℤ)
+    (y : ℝ) (h1 : (k : ℝ) < y) (h2 : y < (k : ℝ) + 1) :
+    F e hadj y =
+      Point.interior (edge e hadj (k : ZMod n)) (mkT (par e (k : ZMod n) (y - k))) := by
+  have hf : ⌊y⌋ = k := Int.floor_eq_iff.mpr ⟨le_of_lt h1, h2⟩
+  have hfr : Int.fract y = y - k := by rw [← Int.self_sub_floor, hf]
+  have hne : Int.fract y ≠ 0 := by
+    rw [hfr]
+    intro h
     linarith
+  unfold F
+  rw [if_neg hne, hf, hfr]
 
-private noncomputable def phi {V : Type} [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
-    (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) (x : ℝ) : Point G :=
-  if ht : Int.fract x = 0 then
-    Point.vertex (e (⌊x⌋ : ZMod n))
-  else
-    Point.interior (cycleEdge e hadj (⌊x⌋ : ZMod n))
-      (cycleParam e (⌊x⌋ : ZMod n)
-        ⟨Int.fract x, lt_of_le_of_ne (Int.fract_nonneg x) (Ne.symm ht), Int.fract_lt_one x⟩)
+theorem x_cases (x : ℝ) :
+    (∃ k : ℤ, x = (k : ℝ)) ∨ (∃ k : ℤ, (k : ℝ) < x ∧ x < (k : ℝ) + 1) := by
+  have h1 := Int.self_sub_floor x
+  by_cases h : Int.fract x = 0
+  · left
+    exact ⟨⌊x⌋, by rw [h] at h1; linarith⟩
+  · right
+    have h0 : 0 < Int.fract x := lt_of_le_of_ne (Int.fract_nonneg x) (Ne.symm h)
+    exact ⟨⌊x⌋, by linarith, Int.lt_floor_add_one x⟩
 
-private lemma phi_periodic {V : Type} [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
-    (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1)))
-    (x : ℝ) (m : ℤ) : phi e hadj (x + m • (n : ℝ)) = phi e hadj x := by
-  have hcast : m • (n : ℝ) = ((m * (n : ℤ) : ℤ) : ℝ) := by
-    simp [zsmul_eq_mul]
-  have hfl : ⌊x + m • (n : ℝ)⌋ = ⌊x⌋ + m * (n : ℤ) := by
-    rw [hcast, Int.floor_add_intCast]
-  have hfr : Int.fract (x + m • (n : ℝ)) = Int.fract x := by
-    rw [hcast, Int.fract_add_intCast]
-  have hzmod : ((⌊x + m • (n : ℝ)⌋ : ℤ) : ZMod n) = ((⌊x⌋ : ℤ) : ZMod n) := by
-    rw [hfl]
-    push_cast
+theorem F_periodic (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) :
+    Function.Periodic (F e hadj) (n : ℝ) := by
+  intro x
+  have hk : ((⌊x + (n : ℝ)⌋ : ℤ) : ZMod n) = ((⌊x⌋ : ℤ) : ZMod n) := by
+    rw [Int.floor_add_natCast]
     simp
-  unfold phi
-  simp only [hfr, hzmod]
+  unfold F
+  rw [Int.fract_add_natCast, hk]
 
-private lemma phi_eq_imp_rel {V : Type} [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
-    (hn : 3 ≤ n) (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1)))
-    {x y : ℝ} (hxy : phi e hadj x = phi e hadj y) :
-    -x + y ∈ AddSubgroup.zmultiples (n : ℝ) := by
-  unfold phi at hxy
-  by_cases hx : Int.fract x = 0 <;> by_cases hy : Int.fract y = 0
-  · rw [dif_pos hx, dif_pos hy] at hxy
-    injection hxy with hv
-    have hk : ((⌊x⌋ : ℤ) : ZMod n) = ((⌊y⌋ : ℤ) : ZMod n) := e.injective hv
-    have hdiff0 : (((⌊y⌋ - ⌊x⌋ : ℤ) : ZMod n)) = 0 := by
-      push_cast; rw [hk, sub_self]
-    obtain ⟨m, hm⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd (⌊y⌋ - ⌊x⌋) n).mp hdiff0
+theorem F_inj (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) (hn : 3 ≤ n)
+    {x y : ℝ} (h : F e hadj x = F e hadj y) :
+    ((⌊x⌋ : ℤ) : ZMod n) = ((⌊y⌋ : ℤ) : ZMod n) ∧ Int.fract x = Int.fract y := by
+  unfold F at h
+  by_cases hx : Int.fract x = 0
+  · by_cases hy : Int.fract y = 0
+    · rw [if_pos hx, if_pos hy] at h
+      exact ⟨e.injective (Point.vertex.inj h), hx.trans hy.symm⟩
+    · rw [if_pos hx, if_neg hy] at h
+      cases h
+  · by_cases hy : Int.fract y = 0
+    · rw [if_neg hx, if_pos hy] at h
+      cases h
+    · rw [if_neg hx, if_neg hy] at h
+      obtain ⟨h1, h2⟩ := Point.interior.inj h
+      have hk := edge_inj e hadj hn h1
+      refine ⟨hk, ?_⟩
+      rw [hk] at h2
+      have hx0 : 0 < Int.fract x := lt_of_le_of_ne (Int.fract_nonneg x) (Ne.symm hx)
+      have hy0 : 0 < Int.fract y := lt_of_le_of_ne (Int.fract_nonneg y) (Ne.symm hy)
+      have hx1 := Int.fract_lt_one x
+      have hy1 := Int.fract_lt_one y
+      obtain ⟨a1, a2⟩ := par_mem e ((⌊y⌋ : ℤ) : ZMod n) hx0 hx1
+      obtain ⟨b1, b2⟩ := par_mem e ((⌊y⌋ : ℤ) : ZMod n) hy0 hy1
+      have h3 := congrArg Subtype.val h2
+      rw [mkT_val a1 a2, mkT_val b1 b2] at h3
+      exact par_inj e _ h3
+
+theorem F_continuous [Finite V] (e : ZMod n ≃ V)
+    (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) :
+    @Continuous ℝ (Point G) _ (graphEndTopology G) (F e hadj) := by
+  refine continuous_generateFrom_iff.mpr ?_
+  intro U hU
+  rw [isOpen_iff_forall_mem_open]
+  intro x hx
+  rcases hU with ⟨ed, a, b, rfl⟩ | ⟨v, ε, rfl⟩ | ⟨_, _, _, _, ⟨r, _⟩, _⟩
+  · -- an open piece of an edge
+    have hx' : F e hadj x ∈ openEdgeInterval ed a b := hx
+    obtain ⟨t, ht, hat, htb⟩ := (mem_oe _ _ _ _).mp hx'
+    rcases x_cases x with ⟨k, rfl⟩ | ⟨k, hk1, hk2⟩
+    · rw [F_vert] at ht
+      cases ht
+    · rw [F_int e hadj k x hk1 hk2] at ht
+      obtain ⟨h1, h2⟩ := Point.interior.inj ht
+      have hmx := mkT_par e (k : ZMod n) hk1 hk2
+      rw [h2] at hmx
+      refine ⟨{y : ℝ | (k : ℝ) < y ∧ y < (k : ℝ) + 1 ∧
+          par e (k : ZMod n) (y - k) ∈ Set.Ioo a b}, ?_,
+        piece_open e _ k isOpen_Ioo, ⟨hk1, hk2, ?_⟩⟩
+      · rintro y ⟨hy1, hy2, hy3⟩
+        show F e hadj y ∈ openEdgeInterval ed a b
+        refine (mem_oe _ _ _ _).mpr ⟨mkT (par e (k : ZMod n) (y - k)), ?_, ?_⟩
+        · rw [F_int e hadj k y hy1 hy2, h1]
+        · rw [mkT_par e _ hy1 hy2]
+          exact hy3
+      · rw [← hmx]
+        exact ⟨hat, htb⟩
+  · -- a neighbourhood of a vertex
+    have hx' : F e hadj x ∈ vertexNeighborhood v ε := hx
+    rcases x_cases x with ⟨k, rfl⟩ | ⟨k, hk1, hk2⟩
+    · rw [F_vert] at hx'
+      have hv : e (k : ZMod n) = v := (mem_vn_vertex _ _ _).mp hx'
+      obtain ⟨km, hkmd⟩ : ∃ km : ℤ, km = k - 1 := ⟨_, rfl⟩
+      have hc : (km : ℝ) = (k : ℝ) - 1 := by
+        rw [hkmd]
+        push_cast
+        ring
+      have hkm : (km : ZMod n) + 1 = (k : ZMod n) := by
+        rw [hkmd]
+        push_cast
+        ring
+      have hε1 := (ε (edge e hadj (km : ZMod n))).2
+      have hε2 := (ε (edge e hadj (k : ZMod n))).2
+      have hε1a : 0 < (ε (edge e hadj (km : ZMod n))).val := hε1.1
+      have hε1b : (ε (edge e hadj (km : ZMod n))).val < 1 := hε1.2
+      have hε2a : 0 < (ε (edge e hadj (k : ZMod n))).val := hε2.1
+      have hε2b : (ε (edge e hadj (k : ZMod n))).val < 1 := hε2.2
+      refine ⟨Set.Ioo ((k : ℝ) - (ε (edge e hadj (km : ZMod n))).val)
+          ((k : ℝ) + (ε (edge e hadj (k : ZMod n))).val), ?_, isOpen_Ioo,
+        ⟨by linarith, by linarith⟩⟩
+      rintro y ⟨hy1, hy2⟩
+      show F e hadj y ∈ vertexNeighborhood v ε
+      rcases lt_trichotomy y (k : ℝ) with hlt | heq | hgt
+      · have hy1' : (km : ℝ) < y := by linarith
+        have hy2' : y < (km : ℝ) + 1 := by linarith
+        rw [F_int e hadj km y hy1' hy2', mem_vn_interior]
+        have hmk := mkT_par e (km : ZMod n) hy1' hy2'
+        rcases edge_cases e hadj (km : ZMod n) with ⟨_, hval, hpar⟩ | ⟨_, hval, hpar⟩
+        · right
+          refine ⟨?_, ?_⟩
+          · rw [hval]
+            show e ((km : ZMod n) + 1) = v
+            rw [hkm]
+            exact hv
+          · rw [hmk, hpar]
+            linarith
+        · left
+          refine ⟨?_, ?_⟩
+          · rw [hval]
+            show e ((km : ZMod n) + 1) = v
+            rw [hkm]
+            exact hv
+          · rw [hmk, hpar]
+            linarith
+      · rw [heq, F_vert]
+        exact (mem_vn_vertex _ _ _).mpr hv
+      · have hy2' : y < (k : ℝ) + 1 := by linarith
+        rw [F_int e hadj k y hgt hy2', mem_vn_interior]
+        have hmk := mkT_par e (k : ZMod n) hgt hy2'
+        rcases edge_cases e hadj (k : ZMod n) with ⟨_, hval, hpar⟩ | ⟨_, hval, hpar⟩
+        · left
+          refine ⟨?_, ?_⟩
+          · rw [hval]
+            exact hv
+          · rw [hmk, hpar]
+            linarith
+        · right
+          refine ⟨?_, ?_⟩
+          · rw [hval]
+            exact hv
+          · rw [hmk, hpar]
+            linarith
+    · rw [F_int e hadj k x hk1 hk2] at hx'
+      have hmx := mkT_par e (k : ZMod n) hk1 hk2
+      rcases (mem_vn_interior _ _ _ _).mp hx' with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · rw [hmx] at h2
+        refine ⟨{y : ℝ | (k : ℝ) < y ∧ y < (k : ℝ) + 1 ∧
+            par e (k : ZMod n) (y - k) ∈ Set.Iio (ε (edge e hadj (k : ZMod n))).val}, ?_,
+          piece_open e _ k isOpen_Iio, ⟨hk1, hk2, h2⟩⟩
+        rintro y ⟨hy1, hy2, hy3⟩
+        show F e hadj y ∈ vertexNeighborhood v ε
+        rw [F_int e hadj k y hy1 hy2, mem_vn_interior]
+        left
+        refine ⟨h1, ?_⟩
+        rw [mkT_par e _ hy1 hy2]
+        exact hy3
+      · rw [hmx] at h2
+        refine ⟨{y : ℝ | (k : ℝ) < y ∧ y < (k : ℝ) + 1 ∧
+            par e (k : ZMod n) (y - k) ∈ Set.Ioi (1 - (ε (edge e hadj (k : ZMod n))).val)}, ?_,
+          piece_open e _ k isOpen_Ioi, ⟨hk1, hk2, h2⟩⟩
+        rintro y ⟨hy1, hy2, hy3⟩
+        show F e hadj y ∈ vertexNeighborhood v ε
+        rw [F_int e hadj k y hy1 hy2, mem_vn_interior]
+        right
+        refine ⟨h1, ?_⟩
+        rw [mkT_par e _ hy1 hy2]
+        exact hy3
+  · exact (no_ray r).elim
+
+/-! ### The circle -/
+
+theorem circleSphere :
+    Nonempty (Circle ≃ₜ Metric.sphere (0 : EuclideanSpace ℝ (Fin 2)) 1) :=
+  ⟨Homeomorph.subtype (p := fun x : ℂ => x ∈ Submonoid.unitSphere ℂ)
+    (q := fun y : EuclideanSpace ℝ (Fin 2) => y ∈ Metric.sphere (0 : EuclideanSpace ℝ (Fin 2)) 1)
+    Complex.orthonormalBasisOneI.repr.toHomeomorph
+    (fun x => by
+      show x ∈ Metric.sphere (0 : ℂ) 1 ↔
+        Complex.orthonormalBasisOneI.repr x ∈ Metric.sphere (0 : EuclideanSpace ℝ (Fin 2)) 1
+      rw [mem_sphere_zero_iff_norm, mem_sphere_zero_iff_norm]
+      rw [LinearIsometryEquiv.norm_map])⟩
+
+theorem main [Finite V] (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1)))
+    (hn : 3 ≤ n) : HasHamiltonCircle G := by
+  let _ : TopologicalSpace (Point G) := graphEndTopology G
+  have _ : T2Space (Point G) := t2
+  have hn0 : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr (by omega)
+  have _ : Fact ((0 : ℝ) < (n : ℝ)) := ⟨hn0⟩
+  have hcont : Continuous (F e hadj) := F_continuous e hadj
+  have hper : Function.Periodic (F e hadj) (n : ℝ) := F_periodic e hadj
+  have hLc : Continuous hper.lift := by
+    exact hcont.quotient_liftOn' _
+  have hmem : ∀ a : AddCircle (n : ℝ), hper.lift a ∈ Set.range (F e hadj) := by
+    intro a
+    refine QuotientAddGroup.induction_on a (fun x => ?_)
+    exact ⟨x, rfl⟩
+  have hφc : Continuous
+      (fun a : AddCircle (n : ℝ) => (⟨hper.lift a, hmem a⟩ : Set.range (F e hadj))) :=
+    hLc.subtype_mk hmem
+  have hφi : Function.Injective
+      (fun a : AddCircle (n : ℝ) => (⟨hper.lift a, hmem a⟩ : Set.range (F e hadj))) := by
+    intro a b
+    refine QuotientAddGroup.induction_on a (fun x => ?_)
+    refine QuotientAddGroup.induction_on b (fun y => ?_)
+    intro hab
+    have h' : F e hadj x = F e hadj y := congrArg Subtype.val hab
+    obtain ⟨hk, hf⟩ := F_inj e hadj hn h'
+    obtain ⟨m, hm⟩ := (ZMod.intCast_eq_intCast_iff_dvd_sub ⌊x⌋ ⌊y⌋ n).mp hk
+    rw [QuotientAddGroup.eq, AddSubgroup.mem_zmultiples_iff]
     refine ⟨m, ?_⟩
-    have hx' : x = (⌊x⌋ : ℝ) := by have := Int.floor_add_fract x; linarith
-    have hy' : y = (⌊y⌋ : ℝ) := by have := Int.floor_add_fract y; linarith
-    dsimp only
-    rw [zsmul_eq_mul, hx', hy']
-    have hm' : ((⌊y⌋ : ℝ) - (⌊x⌋ : ℝ)) = (n : ℝ) * (m : ℝ) := by
+    have hx := Int.floor_add_fract x
+    have hy := Int.floor_add_fract y
+    have hm' : ((⌊y⌋ : ℤ) : ℝ) - ((⌊x⌋ : ℤ) : ℝ) = (m : ℝ) * (n : ℝ) := by
+      rw [mul_comm]
       exact_mod_cast hm
-    linarith
-  · rw [dif_pos hx, dif_neg hy] at hxy; cases hxy
-  · rw [dif_neg hx, dif_pos hy] at hxy; cases hxy
-  · rw [dif_neg hx, dif_neg hy] at hxy
-    injection hxy with hedge hpar
-    have hk : ((⌊x⌋ : ℤ) : ZMod n) = ((⌊y⌋ : ℤ) : ZMod n) := cycleEdge_injective hn e hadj hedge
-    rw [hk] at hpar
-    have ht := cycleParam_injective e ((⌊y⌋ : ℤ) : ZMod n) hpar
-    have hfr : Int.fract x = Int.fract y := congrArg Subtype.val ht
-    have hdiff0 : (((⌊y⌋ - ⌊x⌋ : ℤ) : ZMod n)) = 0 := by
-      push_cast; rw [hk, sub_self]
-    obtain ⟨m, hm⟩ := (ZMod.intCast_zmod_eq_zero_iff_dvd (⌊y⌋ - ⌊x⌋) n).mp hdiff0
-    refine ⟨m, ?_⟩
-    have hx' : x = (⌊x⌋ : ℝ) + Int.fract x := (Int.floor_add_fract x).symm
-    have hy' : y = (⌊y⌋ : ℝ) + Int.fract y := (Int.floor_add_fract y).symm
-    have hm' : ((⌊y⌋ : ℝ) - (⌊x⌋ : ℝ)) = (n : ℝ) * (m : ℝ) := by
-      exact_mod_cast hm
-    dsimp only
     rw [zsmul_eq_mul]
     linarith
+  have hφs : Function.Surjective
+      (fun a : AddCircle (n : ℝ) => (⟨hper.lift a, hmem a⟩ : Set.range (F e hadj))) := by
+    rintro ⟨p, x, rfl⟩
+    exact ⟨(x : AddCircle (n : ℝ)), rfl⟩
+  have Φ : Nonempty (AddCircle (n : ℝ) ≃ₜ Set.range (F e hadj)) :=
+    ⟨Continuous.homeoOfEquivCompactToT2 (f := Equiv.ofBijective _ ⟨hφi, hφs⟩) hφc⟩
+  obtain ⟨Φ⟩ := Φ
+  obtain ⟨cs⟩ := circleSphere
+  show ∃ C : Set (Point G), (∀ v : V, Point.vertex v ∈ C) ∧
+    Nonempty ((Metric.sphere (0 : EuclideanSpace ℝ (Fin 2)) 1) ≃ₜ C)
+  refine ⟨Set.range (F e hadj), ?_,
+    ⟨cs.symm.trans ((AddCircle.homeomorphCircle hn0.ne').symm.trans Φ)⟩⟩
+  intro v
+  obtain ⟨k, hk⟩ := ZMod.intCast_surjective (e.symm v)
+  exact ⟨(k : ℝ), by rw [F_vert, hk, Equiv.apply_symm_apply]⟩
 
-private lemma phi_preimage_openEdgeInterval_isOpen {V : Type} [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
-    (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1)))
-    (e₀ : Edge G) (a b : ℝ) :
-    IsOpen (phi e hadj ⁻¹' openEdgeInterval e₀ a b) := by
-  rw [Metric.isOpen_iff]
-  intro x hx
-  rcases hx with ⟨t₀, hphix, ha, hb⟩
-  have hfr_ne : Int.fract x ≠ 0 := by
-    intro h0
-    unfold phi at hphix
-    rw [dif_pos h0] at hphix
-    cases hphix
-  have hphix' : Point.interior (cycleEdge e hadj (⌊x⌋ : ZMod n))
-      (cycleParam e (⌊x⌋ : ZMod n)
-        ⟨Int.fract x, lt_of_le_of_ne (Int.fract_nonneg x) (Ne.symm hfr_ne), Int.fract_lt_one x⟩) =
-      Point.interior e₀ t₀ := by
-    unfold phi at hphix
-    rwa [dif_neg hfr_ne] at hphix
-  injection hphix' with hedge hpar
-  set tx := Int.fract x
-  have htx0 : 0 < tx := lt_of_le_of_ne (Int.fract_nonneg x) (Ne.symm hfr_ne)
-  have htx1 : tx < 1 := Int.fract_lt_one x
-  set δ : ℝ := min (min tx (1 - tx)) (min (t₀.1 - a) (b - t₀.1))
-  have hδ : 0 < δ := lt_min (lt_min htx0 (by linarith)) (lt_min (by linarith) (by linarith))
-  refine ⟨δ, hδ, fun y hy => ?_⟩
-  rw [Metric.mem_ball, Real.dist_eq] at hy
-  have hy_abs : |y - x| < δ := hy
-  have hfl_y : ⌊y⌋ = ⌊x⌋ := by
-    rw [Int.floor_eq_iff]
-    have hx_eq : x = (⌊x⌋ : ℝ) + tx := (Int.floor_add_fract x).symm
-    have h1 : |y - x| < tx := lt_of_lt_of_le hy_abs ((min_le_left _ _).trans (min_le_left _ _))
-    have h2 : |y - x| < 1 - tx := lt_of_lt_of_le hy_abs ((min_le_left _ _).trans (min_le_right _ _))
-    rw [abs_lt] at h1 h2
-    constructor <;> linarith
-  have hfr_y : Int.fract y = tx + (y - x) := by
-    rw [Int.fract, hfl_y]
-    have hx_eq : x = (⌊x⌋ : ℝ) + tx := (Int.floor_add_fract x).symm
-    linarith
-  have hfr_y_pos : 0 < Int.fract y := by
-    have h1 : |y - x| < tx := lt_of_lt_of_le hy_abs ((min_le_left _ _).trans (min_le_left _ _))
-    rw [abs_lt] at h1
-    linarith
-  have hfr_y_ne : Int.fract y ≠ 0 := ne_of_gt hfr_y_pos
-  refine ⟨cycleParam e (⌊x⌋ : ZMod n) ⟨Int.fract y, hfr_y_pos, Int.fract_lt_one y⟩, ?_, ?_, ?_⟩
-  · unfold phi
-    rw [dif_neg hfr_y_ne, hfl_y, hedge]
-  · have h3 : |y - x| < t₀.1 - a := lt_of_lt_of_le hy_abs ((min_le_right _ _).trans (min_le_left _ _))
-    rw [abs_lt] at h3
-    have ht0_val := congrArg Subtype.val hpar
-    unfold cycleParam at ht0_val ⊢
-    split_ifs at ht0_val ⊢ <;> dsimp at ht0_val ⊢ <;> linarith
-  · have h4 : |y - x| < b - t₀.1 := lt_of_lt_of_le hy_abs ((min_le_right _ _).trans (min_le_right _ _))
-    rw [abs_lt] at h4
-    have ht0_val := congrArg Subtype.val hpar
-    unfold cycleParam at ht0_val ⊢
-    split_ifs at ht0_val ⊢ <;> dsimp at ht0_val ⊢ <;> linarith
+end
 
-private lemma phi_continuous {V : Type} [Fintype V] [LinearOrder V] {G : SimpleGraph V} {n : ℕ}
-    (e : ZMod n ≃ V) (hadj : ∀ i : ZMod n, G.Adj (e i) (e (i + 1))) :
-    @Continuous ℝ (Point G) _ (graphEndTopology G) (phi e hadj) := by
-  let : TopologicalSpace (Point G) := graphEndTopology G
-  rw [continuous_generateFrom_iff]
-  rintro U (⟨e₀, a, b, rfl⟩ | ⟨w, ε, rfl⟩ | ⟨removed, root, ε, _, ⟨r, _⟩, rfl⟩)
-  · exact phi_preimage_openEdgeInterval_isOpen e hadj e₀ a b
-  · rw [isOpen_iff_forall_mem_open]
-    intro x hx
-    by_cases hfr : Int.fract x = 0
-    · -- x = k is an integer and e k = w
-      have hkx : x = (⌊x⌋ : ℝ) := by have := Int.floor_add_fract x; linarith
-      have hw : e (⌊x⌋ : ZMod n) = w := by
-        change phi e hadj x ∈ vertexNeighborhood w ε at hx
-        unfold phi at hx
-        rw [dif_pos hfr] at hx
-        exact hx
-      let k : ℤ := ⌊x⌋
-      let eR : Edge G := cycleEdge e hadj (k : ZMod n)
-      let eL : Edge G := cycleEdge e hadj ((k - 1 : ℤ) : ZMod n)
-      set δ : ℝ := min (ε eR).1 (ε eL).1
-      have hδ0 : 0 < δ := lt_min (ε eR).2.1 (ε eL).2.1
-      have hδ1 : δ < 1 := lt_of_le_of_lt (min_le_left _ _) (ε eR).2.2
-      refine ⟨Set.Ioo ((k : ℝ) - δ) ((k : ℝ) + δ), fun y hy => ?_, isOpen_Ioo, ?_⟩
-      · rcases lt_trichotomy y (k : ℝ) with hlt | heq | hgt
-        · -- Left side: k - δ < y < k, so ⌊y⌋ = k - 1 and fract y = y - (k - 1) > 1 - δ
-          have hfly : ⌊y⌋ = k - 1 := by
-            rw [Int.floor_eq_iff]; push_cast; constructor <;> linarith [hy.1]
-          have hfry : Int.fract y = y - (k : ℝ) + 1 := by
-            rw [Int.fract, hfly]; push_cast; ring
-          have hfry_pos : 0 < Int.fract y := by linarith [hy.1]
-          have hfry_ne : Int.fract y ≠ 0 := ne_of_gt hfry_pos
-          have hstep : ((k - 1 : ℤ) : ZMod n) + 1 = (k : ZMod n) := by push_cast; ring
-          have hδL : δ ≤ (ε eL).1 := min_le_right _ _
-          change phi e hadj y ∈ vertexNeighborhood w ε
-          unfold phi
-          rw [dif_neg hfry_ne, hfly]
-          show ((eL.1.1 = w ∧ (cycleParam e ((k - 1 : ℤ) : ZMod n) ⟨Int.fract y, lt_of_le_of_ne (Int.fract_nonneg y) (Ne.symm hfry_ne), Int.fract_lt_one y⟩).1 < (ε eL).1) ∨
-                (eL.1.2 = w ∧ 1 - (ε eL).1 < (cycleParam e ((k - 1 : ℤ) : ZMod n) ⟨Int.fract y, lt_of_le_of_ne (Int.fract_nonneg y) (Ne.symm hfry_ne), Int.fract_lt_one y⟩).1))
-          dsimp only [eL, cycleEdge, cycleParam] at hδL ⊢
-          split_ifs at hδL ⊢ with hord
-          · right
-            refine ⟨by dsimp; rw [hstep, hw], ?_⟩
-            dsimp; linarith [hy.1]
-          · left
-            refine ⟨by dsimp; rw [hstep, hw], ?_⟩
-            dsimp; linarith [hy.1]
-        · -- Center: y = k
-          subst heq
-          change phi e hadj (k : ℝ) ∈ vertexNeighborhood w ε
-          unfold phi
-          rw [dif_pos (Int.fract_intCast k), Int.floor_intCast]
-          exact hw
-        · -- Right side: k < y < k + δ, so ⌊y⌋ = k and fract y = y - k < δ
-          have hfly : ⌊y⌋ = k := by
-            rw [Int.floor_eq_iff]; constructor <;> linarith [hy.2]
-          have hfry : Int.fract y = y - (k : ℝ) := by
-            rw [Int.fract, hfly]
-          have hfry_pos : 0 < Int.fract y := by linarith
-          have hfry_ne : Int.fract y ≠ 0 := ne_of_gt hfry_pos
-          have hδR : δ ≤ (ε eR).1 := min_le_left _ _
-          change phi e hadj y ∈ vertexNeighborhood w ε
-          unfold phi
-          rw [dif_neg hfry_ne, hfly]
-          show ((eR.1.1 = w ∧ (cycleParam e (k : ZMod n) ⟨Int.fract y, lt_of_le_of_ne (Int.fract_nonneg y) (Ne.symm hfry_ne), Int.fract_lt_one y⟩).1 < (ε eR).1) ∨
-                (eR.1.2 = w ∧ 1 - (ε eR).1 < (cycleParam e (k : ZMod n) ⟨Int.fract y, lt_of_le_of_ne (Int.fract_nonneg y) (Ne.symm hfry_ne), Int.fract_lt_one y⟩).1))
-          dsimp only [eR, cycleEdge, cycleParam] at hδR ⊢
-          split_ifs at hδR ⊢ with hord
-          · left
-            refine ⟨hw, ?_⟩
-            dsimp; linarith [hy.2]
-          · right
-            refine ⟨hw, ?_⟩
-            dsimp; linarith [hy.2]
-      · exact ⟨by linarith, by linarith⟩
-    · -- x is in the interior of an edge: reuse openEdgeInterval!
-      change phi e hadj x ∈ vertexNeighborhood w ε at hx
-      unfold phi at hx
-      rw [dif_neg hfr] at hx
-      set e₀ := cycleEdge e hadj (⌊x⌋ : ZMod n)
-      set t₀ := cycleParam e (⌊x⌋ : ZMod n)
-        ⟨Int.fract x, lt_of_le_of_ne (Int.fract_nonneg x) (Ne.symm hfr), Int.fract_lt_one x⟩
-      rcases hx with ⟨he1, ht1⟩ | ⟨he2, ht2⟩
-      · refine ⟨phi e hadj ⁻¹' openEdgeInterval e₀ 0 (ε e₀).1, fun y hy => ?_,
-          phi_preimage_openEdgeInterval_isOpen e hadj e₀ 0 (ε e₀).1, ?_⟩
-        · rcases hy with ⟨t, hpy, _, htb⟩
-          change phi e hadj y ∈ vertexNeighborhood w ε
-          rw [hpy]
-          exact Or.inl ⟨he1, htb⟩
-        · refine ⟨t₀, ?_, t₀.2.1, ht1⟩
-          unfold phi; rw [dif_neg hfr]
-      · refine ⟨phi e hadj ⁻¹' openEdgeInterval e₀ (1 - (ε e₀).1) 1, fun y hy => ?_,
-          phi_preimage_openEdgeInterval_isOpen e hadj e₀ (1 - (ε e₀).1) 1, ?_⟩
-        · rcases hy with ⟨t, hpy, hta, _⟩
-          change phi e hadj y ∈ vertexNeighborhood w ε
-          rw [hpy]
-          exact Or.inr ⟨he2, hta⟩
-        · refine ⟨t₀, ?_, ht2, t₀.2.2⟩
-          unfold phi; rw [dif_neg hfr]
-  · exact (no_ray_of_fintype r).elim
+end OMA.HamCircleAux
 
-private noncomputable def circleHomeoSphere :
-    Circle ≃ₜ Metric.sphere (0 : EuclideanSpace ℝ (Fin 2)) 1 := by
-  have hnorm : ∀ z : ℂ, ‖(WithLp.toLp 2 ![z.re, z.im] : EuclideanSpace ℝ (Fin 2))‖ = ‖z‖ := by
-    intro z
-    have h1 : ‖(WithLp.toLp 2 ![z.re, z.im] : EuclideanSpace ℝ (Fin 2))‖ ^ 2 = z.re ^ 2 + z.im ^ 2 := by
-      rw [EuclideanSpace.norm_sq_eq]
-      simp [Fin.sum_univ_two]
-    have h2 : ‖z‖ ^ 2 = z.re ^ 2 + z.im ^ 2 := by
-      rw [Complex.sq_norm, Complex.normSq_apply]
-      ring
-    nlinarith [norm_nonneg (WithLp.toLp 2 ![z.re, z.im] : EuclideanSpace ℝ (Fin 2)), norm_nonneg z]
-  let equiv : Circle ≃ Metric.sphere (0 : EuclideanSpace ℝ (Fin 2)) 1 :=
-    { toFun := fun z => ⟨WithLp.toLp 2 ![z.1.re, z.1.im], by
-        rw [Metric.mem_sphere, dist_zero_right, hnorm]
-        exact Circle.norm_coe z⟩
-      invFun := fun v => ⟨⟨v.1 0, v.1 1⟩, by
-        change (⟨v.1 0, v.1 1⟩ : ℂ) ∈ Metric.sphere 0 1
-        rw [mem_sphere_zero_iff_norm]
-        have hv : ‖v.1‖ = 1 := by have h := v.2; rw [Metric.mem_sphere, dist_zero_right] at h; exact h
-        have hEq : WithLp.toLp 2 ![v.1 0, v.1 1] = v.1 := by
-          ext i; fin_cases i <;> rfl
-        have h := hnorm ⟨v.1 0, v.1 1⟩
-        dsimp at h
-        rw [hEq, hv] at h
-        exact h.symm⟩
-      left_inv := fun z => Subtype.ext (Complex.ext rfl rfl)
-      right_inv := fun v => Subtype.ext (by ext i; fin_cases i <;> rfl) }
-  have hcont : Continuous equiv := by
-    refine Continuous.subtype_mk ?_ _
-    refine (PiLp.continuous_toLp 2 _).comp ?_
-    refine continuous_pi fun i => ?_
-    fin_cases i
-    · exact Complex.continuous_re.comp continuous_subtype_val
-    · exact Complex.continuous_im.comp continuous_subtype_val
-  exact hcont.homeoOfEquivCompactToT2
-
-end HamiltonCircleFinite
-
-theorem OMA.solution : OMA.R_opg_hamiltonian_cycles_in_powers_of_infinite_graphs_R1.H1 := by
-  open OMA.S_opg_hamiltonian_cycles_in_powers_of_infinite_graphs in
-  intro V _ _ G ⟨n, hn, e, hadj⟩
-  let : TopologicalSpace (Point G) := graphEndTopology G
-  have : T2Space (Point G) := t2Space_point_of_fintype G
-  have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
-  have hn_ne : (n : ℝ) ≠ 0 := ne_of_gt hn_pos
-  have : Fact ((0 : ℝ) < (n : ℝ)) := ⟨hn_pos⟩
-  let ψ : AddCircle (n : ℝ) → Point G :=
-    Quotient.lift (phi e hadj) (fun a b hab => by
-      have hmem : -a + b ∈ AddSubgroup.zmultiples (n : ℝ) :=
-        QuotientAddGroup.leftRel_apply.mp hab
-      rcases hmem with ⟨m, hm⟩
-      have hb : b = a + m • (n : ℝ) := by linarith
-      rw [hb, phi_periodic])
-  have hψ_cont : Continuous ψ :=
-    continuous_quot_lift _ (phi_continuous e hadj)
-  have hψ_inj : Function.Injective ψ := by
-    intro x y hxy
-    refine Quotient.inductionOn₂ x y (fun a b h => ?_) hxy
-    exact Quotient.sound (QuotientAddGroup.leftRel_apply.mpr (phi_eq_imp_rel hn e hadj h))
-  let C : Set (Point G) := Set.range ψ
-  refine ⟨C, fun v => ?_, ?_⟩
-  · refine ⟨((e.symm v).val : ℝ), ?_⟩
-    change phi e hadj ((e.symm v).val : ℝ) = Point.vertex v
-    have hcast : ((e.symm v).val : ℝ) = ((((e.symm v).val : ℕ) : ℤ) : ℝ) := by push_cast; rfl
-    unfold phi
-    rw [hcast, dif_pos (Int.fract_intCast _), Int.floor_intCast]
-    have : NeZero n := ⟨by omega⟩
-    simp
-  · let ψ_cod : AddCircle (n : ℝ) → C := fun x => ⟨ψ x, ⟨x, rfl⟩⟩
-    have hbij : Function.Bijective ψ_cod :=
-      ⟨fun x y h => hψ_inj (congrArg Subtype.val h), fun ⟨_, x, rfl⟩ => ⟨x, rfl⟩⟩
-    let e_cod : AddCircle (n : ℝ) ≃ C := Equiv.ofBijective ψ_cod hbij
-    have he_cont : Continuous e_cod := hψ_cont.subtype_mk _
-    have hhomeo : AddCircle (n : ℝ) ≃ₜ C := he_cont.homeoOfEquivCompactToT2
-    exact ⟨circleHomeoSphere.symm.trans ((AddCircle.homeomorphCircle hn_ne).symm.trans hhomeo)⟩
+theorem OMA.solution :
+    OMA.R_opg_hamiltonian_cycles_in_powers_of_infinite_graphs_R1.H1 := by
+  intro V _ _ G h
+  obtain ⟨n, hn, e, hadj⟩ := h
+  exact OMA.HamCircleAux.main e hadj hn

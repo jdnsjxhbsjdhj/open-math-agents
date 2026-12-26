@@ -18,7 +18,8 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R11.H1 := by
   have hWZ := mem_powerset.mp hWsub
   have hfull : family Z = Q := filter_true_of_mem (fun F hF => (hquad F hF).1)
   have hbest := hmax Z (mem_powerset.mpr Subset.rfl)
-  change ((family Z).card : ℝ) - charge * Z.card ≤ ((family W).card : ℝ) - charge * W.card at hbest
+  change ((family Z).card : ℝ) - charge * Z.card ≤
+    ((family W).card : ℝ) - charge * W.card at hbest
   rw [hfull] at hbest
   have hcharge : 0 ≤ charge := by dsimp [charge]; positivity
   have hZn : (0 : ℝ) < Z.card := by exact_mod_cast (show 0 < Z.card by omega)
@@ -32,19 +33,16 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R11.H1 := by
     have hdel := hmax (W.erase z) (mem_powerset.mpr ((erase_subset z W).trans hWZ))
     have heq : family (W.erase z) = (family W).filter (fun F => z ∉ F) := by
       ext F
-      simp only [family, mem_filter]
-      constructor
-      · rintro ⟨hF, hsub⟩
-        exact ⟨⟨hF, hsub.trans (erase_subset z W)⟩, fun hzF => (mem_erase.mp (hsub hzF)).1 rfl⟩
-      · rintro ⟨⟨hF, hsub⟩, hnot⟩
-        exact ⟨hF, fun x hx => mem_erase.mpr ⟨fun he => hnot (he ▸ hx), hsub hx⟩⟩
+      simp [family, subset_erase, and_assoc, and_left_comm, and_comm]
     change ((family (W.erase z)).card : ℝ) - charge * (W.erase z).card ≤
       ((family W).card : ℝ) - charge * W.card at hdel
     rw [heq] at hdel
     have hsum := (family W).card_filter_add_card_filter_not (fun F => z ∈ F)
-    have hcount : ((W.erase z).card : ℝ) + 1 = W.card := by exact_mod_cast card_erase_add_one hz
+    have hcount : ((W.erase z).card : ℝ) + 1 = W.card := by
+      exact_mod_cast card_erase_add_one hz
     have hsplit : (((family W).filter (fun F => z ∈ F)).card : ℝ) +
-        ((family W).filter (fun F => z ∉ F)).card = (family W).card := by exact_mod_cast hsum
+        ((family W).filter (fun F => z ∉ F)).card = (family W).card := by
+      exact_mod_cast hsum
     nlinarith [congrArg (fun x : ℝ => charge*x) hcount]
   obtain ⟨F₀, hF₀⟩ := card_pos.mp hQpos
   obtain ⟨hFQ, hFW⟩ := mem_filter.mp hF₀
@@ -75,4 +73,3 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R11.H1 := by
     exact ⟨(mem_filter.mp hF).2, (hquad F (mem_filter.mp hF).1).2⟩
   · intro v hv
     exact (mul_le_mul_of_nonneg_left hsize (by positivity : 0 ≤ δ / 2)).trans (hdegree v hv)
-

@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos936_erdos_936_variants_two_pow_sub_one_R2_H2_R1
+
+theorem OMA.solution : OMA.R_Erdos936_erdos_936_variants_two_pow_sub_one_R2_H2_R1.H3 := by
+  exact OMA.R_Erdos936_erdos_936_variants_two_pow_sub_one_R2_H2_R1.smooth_bound

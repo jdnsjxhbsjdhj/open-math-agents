@@ -1,33 +1,25 @@
 import OMAStatements.S_mo_158132
-
-open OMA.S_mo_158132
+import Mathlib
+-- Credit: @pankajarm
 
 theorem OMA.solution : type_of% @OMA.S_mo_158132.main := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro X _ _ Φ hΦ a b
-    let S : Set X := {x | ∃ t ∈ Set.Icc a b, Φ (t, x) = x}
-    have hclosed : IsClosed S := by
-      haveI : CompactSpace (Set.Icc a b) := isCompact_iff_compactSpace.mp isCompact_Icc
-      let K : Set (Set.Icc a b × X) := {p | Φ (p.1.1, p.2) = p.2}
-      have hK : IsClosed K :=
-        isClosed_eq
-          (hΦ.comp ((continuous_subtype_val.comp continuous_fst).prodMk continuous_snd))
-          continuous_snd
-      have hEq : Prod.snd '' K = S := by
-        ext x
-        simp only [Set.mem_image, Prod.exists, Subtype.exists, Set.mem_setOf_eq, K, S]
-        constructor
-        · rintro ⟨t, ht, y, hEq, rfl⟩
-          exact ⟨t, ht, hEq⟩
-        · rintro ⟨t, ht, hEq⟩
-          exact ⟨t, ht, x, hEq, rfl⟩
-      rw [← hEq]
-      exact isClosedMap_snd_of_compactSpace K hK
-    refine ⟨hclosed, fun hdense x => ?_⟩
-    have hcl : closure S = Set.univ := hdense.closure_eq
-    rw [hclosed.closure_eq] at hcl
-    change x ∈ S
-    rw [hcl]
-    trivial
-  · exact Rat.denseRange_cast
-  · exact (Set.countable_range _).measure_zero MeasureTheory.volume
+  refine ⟨?_, Rat.denseRange_cast, (Set.countable_range _).measure_zero _⟩
+  intro X _ _ Φ hΦ a b
+  intro S
+  have hK : IsClosed {p : Set.Icc a b × X | Φ ((p.1 : ℝ), p.2) = p.2} :=
+    isClosed_eq (hΦ.comp (by fun_prop)) continuous_snd
+  have hSeq : S = Prod.snd '' {p : Set.Icc a b × X | Φ ((p.1 : ℝ), p.2) = p.2} := by
+    ext x
+    constructor
+    · rintro ⟨t, ht, h⟩
+      exact ⟨(⟨t, ht⟩, x), h, rfl⟩
+    · rintro ⟨⟨t, y⟩, h, rfl⟩
+      exact ⟨t, t.2, h⟩
+  have hS : IsClosed S := by
+    rw [hSeq]
+    exact isClosedMap_snd_of_compactSpace _ hK
+  refine ⟨hS, fun hd x => ?_⟩
+  have : closure S = Set.univ := hd.closure_eq
+  rw [hS.closure_eq] at this
+  rw [this]
+  trivial

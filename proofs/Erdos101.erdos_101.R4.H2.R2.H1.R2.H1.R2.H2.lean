@@ -80,27 +80,19 @@ end Erdos101FiberCaptureIteration
 open Erdos101FiberCaptureIteration in
 /-- One-point capture yields full-fiber capture by four successive restrictions. -/
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R2_H1_R2_H1_R2.H2 := by
-  intro α G S hhered hfour oracle ε hε
-  let choices (i : Fin 4) (V : Finset ℝ²) (a : α) := fiberPoint (S V a) i
-  let selectors := List.ofFn choices
-  have hselect : ∀ f ∈ selectors, ∀ V A, G V A → ∀ a ∈ A, f V a ∈ S V a := by
-    intro f hf V A hG a ha
-    obtain ⟨i, rfl⟩ := (List.mem_ofFn' choices f).mp hf
-    exact fiberPoint_mem (hfour V A hG a ha) i
-  obtain ⟨d, c, hc, N, cover⟩ := capture_selectors hhered oracle selectors hselect ε hε
-  refine ⟨d, c, hc, N, ?_⟩
-  intro V A hN hG hdense
-  obtain ⟨F, hF, hdeg, hmass⟩ := cover V A hN hG hdense
-  have hcovered : A.filter (fun a => ∀ f ∈ selectors, eval (fun j => f V a j) F = 0) ⊆
-      A.filter (fun a => ∀ p ∈ S V a, eval (fun j => p j) F = 0) := by
-    intro a ha
-    obtain ⟨haA, hzeros⟩ := Finset.mem_filter.mp ha
-    refine Finset.mem_filter.mpr ⟨haA, ?_⟩
-    intro p hp
-    obtain ⟨i, hi⟩ := fiberPoint_covers (hfour V A hG a haA) hp
-    have hchoice : choices i ∈ selectors := (List.mem_ofFn' choices _).mpr ⟨i, rfl⟩
-    have hz := hzeros (choices i) hchoice
-    change eval (fun j => fiberPoint (S V a) i j) F = 0 at hz
-    rwa [hi] at hz
-  refine ⟨F, hF, hdeg, hmass.trans ?_⟩
-  exact_mod_cast Finset.card_le_card hcovered
+  intro α G S h q o ε e
+  let f (i : Fin 4) (V : Finset ℝ²) (a : α) := fiberPoint (S V a) i
+  obtain ⟨d,c,hc,N,u⟩ := capture_selectors h o (List.ofFn f) (by
+    intro g hg V A H a ha
+    obtain ⟨i,rfl⟩ := (List.mem_ofFn' f g).mp hg
+    exact fiberPoint_mem (q V A H a ha) i) ε e
+  refine ⟨d,c,hc,N,?_⟩
+  intro V A n H b
+  obtain ⟨F,hF,t,m⟩ := u V A n H b
+  refine ⟨F,hF,t,m.trans (Nat.cast_le.mpr (Finset.card_le_card ?_))⟩
+  intro a ha
+  obtain ⟨ha,z⟩ := Finset.mem_filter.mp ha
+  refine Finset.mem_filter.mpr ⟨ha,?_⟩
+  intro p hp
+  obtain ⟨i,rfl⟩ := fiberPoint_covers (q V A H a ha) hp
+  exact z (f i) ((List.mem_ofFn' f _).mpr ⟨i,rfl⟩)

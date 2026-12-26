@@ -1,35 +1,16 @@
 import OMAStatements.S_mo_246949
-import Mathlib
 
+open OMA.S_mo_246949 CharTwo in
 theorem OMA.solution : type_of% @OMA.S_mo_246949.main := by
   intro R I J _ _ A _ p q d i j a
-  have two : ∀ x : ZMod 2, x + x = 0 := by decide
-  refine ⟨fun ha M hM k l => ?_, fun hij M => ?_, fun hij => ?_⟩
-  · simp only [OMA.S_mo_246949.rowAdd]
+  refine ⟨fun ha M hM k l => ?_, fun hij M => ?_, fun hij => ⟨fun h => ?_, fun ha k l => ?_⟩⟩
+  · unfold rowAdd
     split_ifs with hk
     · subst hk
-      refine add_mem (hM k l) ?_
-      have := SetLike.GradedMul.mul_mem ha (hM j l)
-      rwa [show p k + p j + (p j + q l + d) = p k + q l + d + (p j + p j) by ring, two, add_zero]
-        at this
+      exact add_mem (hM k l) (by simpa [← add_assoc] using SetLike.mul_mem_graded ha (hM j l))
     · exact hM k l
   · ext k l
-    simp only [OMA.S_mo_246949.rowAdd, if_neg (Ne.symm hij)]
-    split_ifs with hk
-    · rw [neg_mul, add_neg_cancel_right]
-    · rfl
-  · constructor
-    · intro h
-      have := h i j
-      simpa [Matrix.one_apply, Matrix.single_apply, hij] using this
-    · intro ha k l
-      by_cases hkl : k = l
-      · subst hkl
-        have hne : ¬ (i = k ∧ j = k) := fun h => hij (h.1.trans h.2.symm)
-        simp only [Matrix.add_apply, Matrix.one_apply_eq, Matrix.single_apply, hne, if_false,
-          add_zero, two]
-        exact SetLike.GradedOne.one_mem
-      · simp only [Matrix.add_apply, Matrix.one_apply_ne hkl, Matrix.single_apply, zero_add]
-        split_ifs with h
-        · obtain ⟨rfl, rfl⟩ := h; simpa using ha
-        · exact zero_mem _
+    by_cases h : k = i <;> simp [rowAdd, h, hij.symm]
+  · simpa [Matrix.one_apply, Matrix.single_apply, hij] using h i j
+  · rw [Matrix.add_apply, Matrix.one_apply, Matrix.single_apply]
+    split_ifs <;> simp_all [SetLike.one_mem_graded A]

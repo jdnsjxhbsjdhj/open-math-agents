@@ -1,56 +1,56 @@
 import OMAReductions.R_mo_306718_R1
-import Mathlib.Algebra.Polynomial.FieldDivision
-import Mathlib.RingTheory.KrullDimension.PID
-import Mathlib.RingTheory.KrullDimension.Field
-import Mathlib.RingTheory.Localization.Ideal
+import Mathlib
 
-/- The reduction to this principal-open case is credited to @bigdegenenergy. -/
+-- Step mo-306718.R1.H1: hypothesis H1 of reduction mo-306718.R1
+-- Credit: @timlantin (AI-assisted: Claude Code)
+-- H1 := ∀ f : Polynomial ℂ, f ≠ 0 → IsCohenMacaulay (Localization.Away f)
+--
+-- Proof. Localization.Away f is a Dedekind domain (a localization of the PID ℂ[X]), so it has
+-- Krull dimension at most one and so does each of its localizations at a prime. For such a
+-- local domain S: depth 0 is witnessed by the empty sequence; if dim S ≥ 1 then S is not a
+-- field, and any nonzero element of the maximal ideal is a regular sequence of length one;
+-- dim S ≥ 2 never happens.
 
-open scoped ENat
-open OMA.S_mo_306718 (DepthAtLeast IsCohenMacaulay)
+namespace OMA.P_mo_306718_R1_H1
 
-private theorem localization_principal {R S : Type*} [CommRing R] [CommRing S]
-    [Algebra R S] [IsPrincipalIdealRing R] (M : Submonoid R) [IsLocalization M S] :
-    IsPrincipalIdealRing S := by
-  constructor
-  intro J
-  let I : Ideal R := J.comap (algebraMap R S)
-  let x := Submodule.IsPrincipal.generator I
-  have hI : Ideal.span ({x} : Set R) = I := Ideal.span_singleton_generator I
-  have hJ : I.map (algebraMap R S) = J := IsLocalization.map_under M S J
-  refine ⟨⟨algebraMap R S x, ?_⟩⟩
-  change J = Ideal.span ({algebraMap R S x} : Set S)
-  rw [← hJ, ← hI, Ideal.map_span, Set.image_singleton]
+open OMA.S_mo_306718
 
-private theorem local_depth_of_dim_le_one (R : Type*) [CommRing R] [IsLocalRing R]
-    [IsDomain R] (hd : ringKrullDim R ≤ 1) (n : ℕ)
-    (hn : ((n : ℕ∞) : WithBot ℕ∞) ≤ ringKrullDim R) : DepthAtLeast R n := by
-  have hn' : n ≤ 1 := by
-    have h : ((n : ℕ∞) : WithBot ℕ∞) ≤ ((1 : ℕ∞) : WithBot ℕ∞) := hn.trans hd
-    exact ENat.natCast_le_natCast.mp (WithBot.coe_le_coe.mp h)
-  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hn' with rfl | rfl
-  · exact ⟨[], rfl, by simp, RingTheory.Sequence.IsRegular.nil R R⟩
-  · have hf : ¬ IsField R := by
-      intro hfield
-      rw [ringKrullDim_eq_zero_of_isField hfield] at hn
-      have h : (1 : ℕ) ≤ 0 := ENat.natCast_le_natCast.mp (WithBot.coe_le_coe.mp hn)
-      exact (by decide : ¬ (1 : ℕ) ≤ 0) h
-    have hm : IsLocalRing.maximalIdeal R ≠ ⊥ :=
-      fun h => hf (IsLocalRing.isField_iff_maximalIdeal_eq.mpr h)
-    obtain ⟨x, hx, hx0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hm
-    have hmem : ∀ y ∈ [x], y ∈ IsLocalRing.maximalIdeal R := by simpa using hx
-    refine ⟨[x], rfl, hmem, ?_⟩
+theorem cm_of_dim_le_one (R : Type) [CommRing R] [IsDomain R]
+    (hR : ringKrullDim R ≤ 1) : IsCohenMacaulay R := by
+  intro P hP n hn
+  have hdom : IsDomain (Localization.AtPrime P) := IsLocalization.isDomain_of_atPrime _ P
+  have hdim : ringKrullDim (Localization.AtPrime P) ≤ 1 := by
+    rw [IsLocalization.AtPrime.ringKrullDim_eq_height P (Localization.AtPrime P)]
+    exact le_trans Ideal.height_le_ringKrullDim_of_isPrime hR
+  rcases n with _ | _ | n
+  · exact ⟨[], rfl, by simp, RingTheory.Sequence.IsRegular.nil _ _⟩
+  · have hnf : ¬ IsField (Localization.AtPrime P) := by
+      intro hf
+      rw [ringKrullDim_eq_zero_of_isField hf] at hn
+      exact absurd hn (by decide)
+    have hne : IsLocalRing.maximalIdeal (Localization.AtPrime P) ≠ ⊥ :=
+      fun h => hnf (IsLocalRing.isField_iff_maximalIdeal_eq.mpr h)
+    obtain ⟨x, hxm, hx0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hne
+    refine ⟨[x], rfl, by simpa using hxm, ?_⟩
     apply RingTheory.Sequence.IsRegular.of_isWeaklyRegular_of_mem_maximalIdeal
-    · exact hmem
-    · exact (RingTheory.Sequence.isWeaklyRegular_singleton_iff R x).mpr
-        (fun _ _ he => mul_left_cancel₀ hx0 he)
+    · simpa using hxm
+    · rw [RingTheory.Sequence.isWeaklyRegular_singleton_iff]
+      exact (IsRegular.of_ne_zero hx0).left.isSMulRegular
+  · exfalso
+    have h2 := le_trans hn hdim
+    have h3 : n + 1 + 1 ≤ 1 := by exact_mod_cast h2
+    omega
+
+end OMA.P_mo_306718_R1_H1
 
 theorem OMA.solution : OMA.R_mo_306718_R1.H1 := by
   intro f hf
-  let _ : IsDomain (Localization.Away f) := Localization.Away.isDomain hf
-  let _ : IsPrincipalIdealRing (Localization.Away f) := localization_principal (Submonoid.powers f)
-  intro P hP n hn
-  let _ : IsPrincipalIdealRing (Localization.AtPrime P) := localization_principal P.primeCompl
-  have hd : ringKrullDim (Localization.AtPrime P) ≤ 1 :=
-    (Ring.krullDimLE_iff (R := Localization.AtPrime P)).mp inferInstance
-  exact local_depth_of_dim_le_one _ hd n hn
+  have hle : Submonoid.powers f ≤ nonZeroDivisors (Polynomial ℂ) :=
+    powers_le_nonZeroDivisors_of_noZeroDivisors hf
+  have hdom : IsDomain (Localization.Away f) :=
+    IsLocalization.isDomain_of_le_nonZeroDivisors _ hle
+  have hded : IsDedekindDomain (Localization.Away f) :=
+    IsLocalization.isDedekindDomain (Polynomial ℂ) hle (Localization.Away f)
+  apply OMA.P_mo_306718_R1_H1.cm_of_dim_le_one
+  have : Ring.KrullDimLE 1 (Localization.Away f) := inferInstance
+  exact_mod_cast Ring.krullDimLE_iff.mp this

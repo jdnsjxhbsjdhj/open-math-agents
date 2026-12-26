@@ -1,0 +1,3 @@
+import OMAReductions.R_Erdos1162_erdos_1162_variants_roney_dougal_tracey_R2
+
+theorem OMA.solution : OMA.R_Erdos1162_erdos_1162_variants_roney_dougal_tracey_R2.H1 := OMA.R_Erdos1162_erdos_1162_variants_roney_dougal_tracey_R2.bounded_generation

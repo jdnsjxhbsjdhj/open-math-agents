@@ -1,121 +1,82 @@
 import FormalConjectures.OEIS.«396843»
 
-open PowerSeries
+open PowerSeries OeisA396843
 
-namespace G396843
 noncomputable section
 
-def u (f : ℤ⟦X⟧) : ℤ⟦X⟧ := X * f - 3 * X * f ^ 2
+def u (f : ℤ⟦X⟧) := X * f - 3 * X * f ^ 2
+def o (f : ℤ⟦X⟧) := f.subst (u f)
+lemma hs f : HasSubst (u f) := .of_constantCoeff_zero' (by simp [u])
 
-def o (f : ℤ⟦X⟧) : ℤ⟦X⟧ := f.subst (u f)
+lemma L (f g : ℤ⟦X⟧) (k m : ℕ) (hg0 : constantCoeff g = 0) (hg1 : coeff 1 g = 1)
+    (H : ∀ i < k + 2, coeff i f = coeff i g) (hm : m < k + 4) :
+    coeff m (o f) - coeff m (o g) = coeff m (X * (f - g)) := by
+  have hf0 : constantCoeff f = 0 := by simpa [hg0] using H 0 (by omega)
+  have hf1 : coeff 1 f = 1 := (H 1 (by omega)).trans hg1
+  have hd : X ^ (k + 2) ∣ f - g := X_pow_dvd_iff.2 fun i hi => by simp [H i hi]
+  have hu (h : ℤ⟦X⟧) : u h = X * (h - 3 * h ^ 2) := by unfold u; ring
+  have hz {h : ℤ⟦X⟧} (h0 : constantCoeff h = 0) {i} (hi : m < 2 * i) : coeff m (u h ^ i) = 0 := by
+    have h2 : X ^ 2 ∣ u h := by rw [sq, hu]; exact mul_dvd_mul_left X (X_dvd_iff.2 (by simp [h0]))
+    exact X_pow_dvd_iff.1 (by simpa [← pow_mul] using pow_dvd_pow_of_dvd h2 i) m hi
+  have h1 : X ^ (k + 4) ∣ u f - u g - X * (f - g) := by
+    rw [show u f - u g - X * (f - g) = (f - g) * (X * (f + g)) * (-3) by unfold u; ring,
+      pow_add X (k + 2) 2, sq]
+    exact (mul_dvd_mul hd (mul_dvd_mul_left X (X_dvd_iff.2 (by simp [hf0, hg0])))).mul_right _
+  have h2 : coeff m ((f - X).subst (u f) - (g - X).subst (u g)) = 0 := by
+    rw [map_sub, coeff_subst' (hs f), coeff_subst' (hs g), sub_eq_zero]
+    refine finsum_congr fun i => ?_
+    rcases i with _ | _ | i
+    · simp [hf0, hg0]
+    · simp [hf1, hg1]
+    · by_cases hi : m < 2 * (i + 2)
+      · simp [hz hf0 hi, hz hg0 hi]
+      · have hp : X ^ (k + 4) ∣ u f ^ (i + 2) - u g ^ (i + 2) := by
+          rw [hu, hu, mul_pow, mul_pow, ← mul_sub, mul_comm (X ^ (i + 2)), pow_add X (k + 2) 2]
+          exact mul_dvd_mul ((hd.trans ⟨1 - 3 * (f + g), by ring⟩).trans (sub_dvd_pow_sub_pow _ _ _))
+            (pow_dvd_pow X (by omega))
+        have := X_pow_dvd_iff.1 hp m hm
+        simp_all [H (i + 2) (by omega), sub_eq_zero]
+  have h := congrArg (coeff m) (show o f - o g - X * (f - g) =
+      ((f - X).subst (u f) - (g - X).subst (u g)) + (u f - u g - X * (f - g)) by
+    simp only [o, subst_sub (hs _), subst_X (hs _)]; ring)
+  simp [h2, X_pow_dvd_iff.1 h1 m hm] at h; linarith
 
-lemma hs (f : ℤ⟦X⟧) : HasSubst (u f) := .of_constantCoeff_zero' (by simp [u])
+def f : ℕ → ℤ
+  | 0 => 0
+  | 1 => 1
+  | n + 2 => -coeff (n + 3) (o (mk fun i => if _ : i < n + 2 then f i else 0))
 
-lemma K (h : ℤ⟦X⟧) {a b : ℤ⟦X⟧} {e : ℕ} (ha : HasSubst a) (hb : HasSubst b)
-    (H : X ^ e ∣ a - b) : X ^ e ∣ h.subst a - h.subst b := by
-  refine X_pow_dvd_iff.2 fun n hn => ?_
-  rw [map_sub, coeff_subst' ha, coeff_subst' hb, sub_eq_zero]
-  refine finsum_congr fun k => ?_
-  obtain ⟨q, hq⟩ := H.trans (sub_dvd_pow_sub_pow a b k)
-  rw [sub_eq_iff_eq_add.1 hq]
-  simp [coeff_X_pow_mul', hn.not_ge]
+lemma hX : o X = X ^ 2 - 3 * X ^ 3 := by rw [o, subst_X (hs _)]; unfold u; ring
 
-lemma L {f g : ℤ⟦X⟧} {k : ℕ} (hg : constantCoeff g = 0) (hg1 : coeff 1 g = 1)
-    (H : X ^ (k + 2) ∣ f - g) : X ^ (k + 4) ∣ o f - o g - X * (f - g) := by
-  obtain ⟨q, hq⟩ := H
-  obtain ⟨g, rfl⟩ := X_dvd_iff.2 hg
-  obtain ⟨r, hr⟩ : X ^ 2 ∣ X * g - X := X_pow_dvd_iff.2 fun n hn => by
-    interval_cases n <;> simp_all [coeff_succ_X_mul]
-  obtain rfl := eq_add_of_sub_eq hq
-  obtain ⟨E, hE⟩ := K r (hs (X ^ (k + 2) * q + X * g)) (hs (X * g)) (e := k + 3) ⟨q * (1 - 3 * (X ^ (k + 2) * q + 2 * X * g)),
-    by unfold u; ring⟩
-  have e1 := congrArg (fun p => p.subst (u (X ^ (k + 2) * q + X * g))) hr
-  have e2 := congrArg (fun p => p.subst (u (X * g))) hr
-  simp only [o, subst_mul (hs _), subst_sub (hs _), subst_pow (hs _), subst_X (hs _),
-    subst_add (hs _)] at e1 e2 ⊢
-  generalize subst (u (X ^ (k + 2) * q + X * g)) r = A at *
-  generalize subst (u (X * g)) r = B at *
-  refine ⟨X ^ k * (X ^ (k + 1) * q + g - 3 * X * (X ^ (k + 1) * q + g) ^ 2) ^ (k + 2) *
-      subst (u (X ^ (k + 2) * q + X * g)) q - 3 * q * (X ^ (k + 1) * q + 2 * g) +
-      q * (1 - 3 * (X ^ (k + 2) * q + 2 * X * g)) * X *
-        (X ^ (k + 1) * q + g - 3 * X * (X ^ (k + 1) * q + g) ^ 2 + g - 3 * X * g ^ 2) * A +
-      X ^ 3 * (g - 3 * X * g ^ 2) ^ 2 * E, ?_⟩
-  have hp : u (X ^ (k + 2) * q + X * g) ^ (k + 2) = X ^ (2 * (k + 2)) *
-      (X ^ (k + 1) * q + g - 3 * X * (X ^ (k + 1) * q + g) ^ 2) ^ (k + 2) := by
-    rw [pow_mul, ← mul_pow]; unfold u; ring
-  unfold u at *
-  linear_combination e1 - e2 + (X * (X * g) - 3 * X * (X * g) ^ 2) ^ 2 * hE +
-    subst (X * (X ^ (k + 2) * q + X * g) - 3 * X * (X ^ (k + 2) * q + X * g) ^ 2) q * hp
-
-
-def st : ℕ → ℤ⟦X⟧
-  | 0 => X
-  | n + 1 => st n - C (coeff (n + 3) (o (st n))) * X ^ (n + 2)
-
-lemma st0 (n : ℕ) : constantCoeff (st n) = 0 ∧ coeff 1 (st n) = 1 := by
-  induction n <;> simp_all [st, coeff_mul_X_pow']
-
-lemma stc (n : ℕ) : X ^ (n + 3) ∣ o (st n) - X ^ 2 := by
-  induction n with
-  | zero => exact ⟨-3, by rw [st, o, subst_X (hs _)]; unfold u; ring⟩
-  | succ n ih =>
-    obtain ⟨q, hq⟩ := ih
-    obtain ⟨W, hW⟩ := L (f := st (n + 1)) (st0 n).1 (st0 n).2 ⟨-C (coeff (n + 3) (o (st n))), by rw [st]; ring⟩
-    have : coeff (n + 3) (o (st n)) = constantCoeff q := by
-      simpa [coeff_X_pow, coeff_X_pow_mul'] using congrArg (coeff (n + 3)) hq
-    obtain ⟨V, hV⟩ := X_dvd_iff.2 (show constantCoeff (q - C (constantCoeff q)) = 0 by simp)
-    exact ⟨W + V, by rw [← this] at hV; rw [st] at *; linear_combination hW + hq + X ^ (n + 3) * hV⟩
-
-
-lemma stab {n m : ℕ} (h : n ≤ m) : X ^ (n + 2) ∣ st m - st n := by
-  induction m, h using Nat.le_induction with
-  | base => simp
-  | succ m _ ih => rw [st, sub_right_comm]; exact dvd_sub ih ((pow_dvd_pow X (by omega)).mul_left _)
-
-def se : ℤ⟦X⟧ := mk fun n => coeff n (st n)
-
-lemma sea (n : ℕ) : X ^ (n + 2) ∣ se - st n := X_pow_dvd_iff.2 fun k hk => by
-  rw [map_sub, se, coeff_mk]
-  rcases le_total k n with h | h <;> have := X_pow_dvd_iff.1 (stab h) k (by omega) <;>
-    simp at this <;> linarith
-
-lemma seo : o se = X ^ 2 := by
-  ext n
-  obtain ⟨W, hW⟩ := L (st0 n).1 (st0 n).2 (sea n)
-  obtain ⟨q, hq⟩ := stc n
-  obtain ⟨p, hp⟩ := sea n
-  have : o se - X ^ 2 = X ^ (n + 3) * (X * W + p + q) := by
-    linear_combination hW + hq + X * hp
-  simpa [sub_eq_zero, coeff_X_pow_mul'] using congrArg (coeff n) this
-
-lemma U {f g : ℤ⟦X⟧} (hf : constantCoeff f = 0) (hf1 : coeff 1 f = 1) (hg : constantCoeff g = 0)
-    (hg1 : coeff 1 g = 1) (k : ℕ) (h : X ^ (k + 3) ∣ o f - o g) : X ^ (k + 2) ∣ f - g := by
-  induction k with
-  | zero => exact X_pow_dvd_iff.2 fun n hn => by interval_cases n <;> simp [*]
-  | succ k ih =>
-    obtain ⟨W, hW⟩ := L hg hg1 (ih ((pow_dvd_pow X (by omega)).trans h))
-    have : X * X ^ (k + 3) ∣ X * (f - g) := by
-      rw [← pow_succ', show X * (f - g) = o f - o g - X ^ (k + 4) * W by linear_combination -hW]
-      exact dvd_sub h (dvd_mul_right _ _)
-    exact (mul_dvd_mul_iff_left X_ne_zero).1 this
-
-@[simp] lemma cn {n : ℕ} (m : ℕ) [m.AtLeastTwo] (h : n ≠ 0) : coeff n (no_index (OfNat.ofNat m : ℤ⟦X⟧)) = 0 := by
-  rw [← map_ofNat C m, coeff_C, if_neg h]
-
-lemma hS : OeisA396843.SourceEquation OeisA396843.series :=
-  Classical.epsilon_spec ⟨se, by simp [se, st], by simpa [se] using (st0 1).2, seo⟩
+lemma seo : o (mk f) = X ^ 2 := by
+  ext m
+  by_cases hm : m < 3
+  · have h := L (mk f) X 0 m (by simp) (by simp)
+      (fun i hi => by interval_cases i <;> simp [f]) (by omega)
+    rw [hX] at h
+    interval_cases m <;> simp [f, coeff_X_pow, coeff_succ_X_mul, coeff_mul_X_pow'] at h ⊢ <;> linarith
+  · obtain ⟨n, rfl⟩ : ∃ n, m = n + 3 := ⟨m - 3, by omega⟩
+    have h := L (mk f) (mk fun i => if _ : i < n + 2 then f i else 0) n (n + 3)
+      (by simp [f]) (by simp [f]) (fun i hi => by simp [hi]) (by omega)
+    rw [coeff_X_pow, if_neg (by omega)]
+    rw [coeff_succ_X_mul] at h; simp [f] at h; linarith
 
 end
-end G396843
 
-open PowerSeries G396843 in
 theorem OMA.solution : type_of% @OeisA396843.a_3 := by
-  have h := U hS.1 hS.2.1 (g := X + 3 * X ^ 2 + 15 * X ^ 3) (by simp) (by simp [coeff_mul_X_pow']) 2 ?_
-  · simpa [OeisA396843.a, coeff_X, coeff_mul_X_pow', sub_eq_zero, map_ofNat] using
-      X_pow_dvd_iff.1 h 3 (by norm_num)
-  rw [show o OeisA396843.series = X ^ 2 from hS.2.2, o, ← coe_substAlgHom (hs _)]
-  simp only [map_add, map_mul, map_pow, map_ofNat, coe_substAlgHom, subst_X (hs _)]
-  refine X_pow_dvd_iff.2 fun n hn => ?_
-  unfold u
-  ring_nf
-  interval_cases n <;> simp [coeff_X_pow, coeff_X_pow_mul', coeff_mul_X_pow', coeff_X, map_ofNat]
+  have hS : SourceEquation series := Classical.epsilon_spec ⟨mk f, by simp [f], by simp [f], seo⟩
+  have ho : o series = X ^ 2 := hS.2.2
+  have h2 := L series X 0 3 (by simp) (by simp)
+    (fun i hi => by interval_cases i <;> simp [hS.1, hS.2.1]) (by omega)
+  rw [ho, hX] at h2
+  simp [coeff_succ_X_mul, coeff_X_pow, coeff_mul_X_pow', coeff_X, map_ofNat] at h2
+  have h3 := L series (X + 3 * X ^ 2) 1 4 (by simp) (by simp [coeff_mul_X_pow'])
+    (fun i hi => by interval_cases i <;> simp [hS.1, hS.2.1, coeff_mul_X_pow', coeff_X, map_ofNat]; linarith)
+    (by omega)
+  have hg : coeff 4 (o (X + 3 * X ^ 2)) = -15 := by
+    rw [o, ← coe_substAlgHom (hs _)]
+    simp only [map_add, map_mul, map_pow, map_ofNat, coe_substAlgHom, subst_X (hs _)]
+    unfold u; ring_nf; simp [coeff_X_pow, coeff_X_pow_mul', map_ofNat]
+  have h30 : coeff 1 (3 : ℤ⟦X⟧) = 0 := by rw [← map_ofNat C 3, coeff_C]; simp
+  rw [ho, hg] at h3
+  simp [a, coeff_succ_X_mul, coeff_X_pow, coeff_mul_X_pow', coeff_X, h30] at h3 ⊢; linarith

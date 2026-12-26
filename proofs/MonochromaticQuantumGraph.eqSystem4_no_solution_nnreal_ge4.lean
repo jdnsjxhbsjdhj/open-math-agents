@@ -21,11 +21,10 @@ theorem OMA.solution : type_of% @MonochromaticQuantumGraph.eqSystem4_no_solution
   obtain ⟨c, d, hcd, hf⟩ := Fintype.exists_ne_map_eq_of_card_lt
     (fun c : Fin D => if W (mkEdge 0 1 c c) * W (mkEdge 2 3 c c) ≠ 0 then (0 : Fin 3) else
       if W (mkEdge 0 2 c c) * W (mkEdge 1 3 c c) ≠ 0 then 1 else 2) (by simp; omega)
-  have h1 := hW ![c, c, d, d]
-  have h2 := hW ![c, d, c, d]
-  have h3 := hW ![c, d, d, c]
-  have h4 := hW fun _ => c
-  have h5 := hW fun _ => d
-  simp [pmSumN, pmSumList, pmSumListAux, vertices, List.erase, allEqual, allEqualList,
-    hcd, hcd.symm] at h1 h2 h3 h4 h5
+  have := hW ![c, c, d, d]
+  have := hW ![c, d, c, d]
+  have := hW ![c, d, d, c]
+  have := hW fun _ => c
+  have := hW fun _ => d
+  simp_all [pmSumN, pmSumList, pmSumListAux, vertices, List.erase, allEqual, allEqualList]
   grind

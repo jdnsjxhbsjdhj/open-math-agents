@@ -57,19 +57,15 @@ theorem OMA.key (c M : ℕ) (S : Finset ℕ) (hc : 1 ≤ c) (hM : 1 ≤ M)
 open scoped Classical in
 theorem OMA.solution : OMA.R_Erdos9_erdos_9_R1.H1 := by
   rintro ⟨c, hc, h⟩
-  have hcR : (0 : ℝ) < c := by exact_mod_cast hc
-  have hfreq : ∃ᶠ b in atTop, (1 : ℝ) / (2 * c) ≤ Erdos9.Erdos9A.partialDensity Set.univ b := by
+  have hf : ∃ᶠ b in atTop, (1 : ℝ) / (2 * c) ≤
+      Erdos9.Erdos9A.partialDensity Set.univ b := by
     rw [frequently_atTop]
     intro a
-    obtain ⟨M, hNM, hM, hle⟩ := h a
-    refine ⟨2 * M, by show a ≤ 2 * M; omega, ?_⟩
-    refine OMA.key c M _ hc hM ?_ hle
+    obtain ⟨M, hM', hM, hle⟩ := h a
+    refine ⟨2 * M, by omega, OMA.key c M _ hc hM ?_ hle⟩
     intro m hm
     have hm' := Finset.mem_filter.mp hm
     exact ⟨Finset.mem_range.mp hm'.1, hm'.2⟩
-  have hbdd : IsBoundedUnder (· ≤ ·) atTop
-      (fun b : ℕ => Erdos9.Erdos9A.partialDensity Set.univ b) :=
-    isBoundedUnder_of ⟨1, fun b => Set.partialDensity_le_one _ _ b⟩
-  have hlim := le_limsup_of_frequently_le hfreq hbdd
-  have hpos : (0 : ℝ) < 1 / (2 * c) := by positivity
-  exact lt_of_lt_of_le hpos hlim
+  exact lt_of_lt_of_le (by positivity) <|
+    le_limsup_of_frequently_le hf
+      (isBoundedUnder_of ⟨1, fun b => Set.partialDensity_le_one _ _ b⟩)

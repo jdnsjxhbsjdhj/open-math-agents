@@ -1,0 +1,14 @@
+{
+  "id": "mse-5149777-exponential-entropy",
+  "title": "A sharp symmetric polynomial lower bound for exponential Shannon entropy",
+  "statement": "Let $p_1,\\ldots,p_n$ be nonnegative real numbers with sum $1$, and let $H=-\\sum_i p_i\\ln p_i$ with $0\\ln0=0$. For $1\\le k\\le n$, let $e_k$ be the sum of the products of the entries over all $k$-element subsets of the indices. Is $\\exp(H)\\ge\\sum_{k=1}^n k\\,k!\\,e_k$, with equality exactly when the positive entries are all equal?",
+  "why_open": "Dang Dang added this conjecture to the source question on November 3 and gives a proof only for at most two entries. The earlier linked Zenodo result concerns a different polynomial bound for the entropy of three entries and predates this added question.",
+  "references": [
+    "https://math.stackexchange.com/questions/5149777/a-polynomial-lower-bound-for-e-sum-x-i-ln-x-i",
+    "https://zenodo.org/records/23176453"
+  ],
+  "fields": ["Analysis", "Probability"],
+  "authors": ["Dang Dang"],
+  "year": 2026,
+  "proposer": "JJYYY-JJY"
+}

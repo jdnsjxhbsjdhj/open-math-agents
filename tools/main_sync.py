@@ -50,7 +50,9 @@ fetch nothing (every read-only git call here runs with GIT_NO_LAZY_FETCH=1); no 
     RULE_FILES path, null when absent: tools/site_batch.sh proof_rules); and flagged (the keys of "flagged" in each
     REVIEW_FILES file present, as tools/batch_lib.sh flags_of reads them), only when every such file's blob is already
     in the clone (never fetched: GIT_NO_LAZY_FETCH) and reads as JSON with an object (or no) "flagged"; else left out,
-    and the site defers what needs it. No facts at all when ls-tree fails. Nothing else in the sync depends on them.
+    and the site defers what needs it; and catalogue (the tree id of each CATALOGUE_DIRS folder, null when absent: the
+    lint's extra problems, content/proposals and content/physics/problems), left out when one is not a tree. No facts
+    at all when ls-tree fails. Nothing else in the sync depends on them.
     Bounded (review r7 P2: 5,000 ids of 128 characters were 655 KB on the last chunk, past what the site reads): flagged
     only within FLAGGED_MAX ids and FLAGGED_MAX_BYTES of compact JSON (lib/mainindex.ts MAIN_FLAGGED_MAX_BYTES, which the
     site checks again), else left out (unknown: the site defers a new proof, never credits it); and the facts go on the
@@ -75,6 +77,8 @@ NO_LAZY = {"GIT_NO_LAZY_FETCH": "1"}   # (a missing object is an error, never fe
 LAND_STOP_FILE = ".github/land-audit-stop"                        # tools/site_batch.sh LAND_STOP_FILE
 RULE_FILES = ["tools/lint.py", "tools/large_proofs.txt"]          # tools/site_batch.sh proof_rules (lib/mainindex.ts MAIN_RULE_FILES)
 REVIEW_FILES = ["content/open_review.json", "content/community_review.json"]   # tools/batch_lib.sh flags_of
+# the lint's extra problems (tools/lint.py; tools/batch_lib.sh catalogue_files): their folders' tree ids
+CATALOGUE_DIRS = ["content/proposals", "content/physics/problems"]   # lib/mainindex.ts MAIN_CATALOGUE_DIRS
 FLAGGED_MAX = 5000                                                 # lib/mainindex.ts MAIN_FLAGGED_MAX
 FLAGGED_MAX_BYTES = 200000                                         # lib/mainindex.ts MAIN_FLAGGED_MAX_BYTES
 FLAG_RE = re.compile(r"^[A-Za-z0-9_.'-]{1,128}$")
@@ -426,7 +430,8 @@ def facts(ws, commit, end=None):
         t = left(end)
         return FETCH_MAX_S if t is None else max(0.5, min(FETCH_MAX_S, t))
     try:
-        out = git(ws, "ls-tree", "-z", commit, "--", LAND_STOP_FILE, *RULE_FILES, *REVIEW_FILES, timeout=tm()).decode()
+        out = git(ws, "ls-tree", "-z", commit, "--", LAND_STOP_FILE, *RULE_FILES, *REVIEW_FILES, *CATALOGUE_DIRS,
+                  timeout=tm()).decode()
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, UnicodeDecodeError):
         return None
     ent = {}
@@ -436,6 +441,9 @@ def facts(ws, commit, end=None):
         if tab and len(parts) == 3: ent[path] = parts   # (mode, type, object)
     f = {"landStop": LAND_STOP_FILE in ent,
          "rules": {p: (ent[p][2] if p in ent and ent[p][1] == "blob" else None) for p in RULE_FILES}}
+    # (each catalogue folder's tree id, null when absent; a path there that is not a tree: unknown, left out)
+    if all(p not in ent or ent[p][1] == "tree" for p in CATALOGUE_DIRS):
+        f["catalogue"] = {p: (ent[p][2] if p in ent else None) for p in CATALOGUE_DIRS}
     flagged = set()
     for p in REVIEW_FILES:
         if p not in ent: continue   # (not in that tree: nothing flagged there)

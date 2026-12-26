@@ -21,13 +21,10 @@ theorem OMA.solution : OMA.R_Erdos749_erdos_749_R1_H2_R1.H1 := by
   · obtain ⟨A, C, N0, hA, hN⟩ := h2 k hk2
     refine ⟨A, C, N0, hA, fun N hN0 => ?_⟩
     have h := hN N hN0
-    generalize ((Finset.range N).filter (fun n => n ∈ A + A)).card = c at h ⊢
     have hkpos : (0 : ℝ) < k := by exact_mod_cast (by omega : 0 < k)
-    have h' : ((k : ℝ) - 1) * N ≤ k * c := by
-      have h3 := (Nat.cast_le (α := ℝ)).mpr h
-      push_cast [Nat.cast_sub (by omega : 1 ≤ k)] at h3
-      linarith
+    have h' : ((k : ℝ) - 1) * N ≤ k * ((Finset.range N).filter (fun n => n ∈ A + A)).card := by
+      exact_mod_cast h
     have e : (1 - 1 / (k : ℝ)) * N = ((k - 1) * N) / k := by
       field_simp
     rw [e, div_le_iff₀ hkpos]
-    linarith
+    nlinarith [h']

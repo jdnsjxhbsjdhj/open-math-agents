@@ -1,70 +1,59 @@
 import OMAStatements.S_mo_235569
-import Mathlib.Algebra.Ring.Equiv
-import Mathlib.Algebra.Group.Units.Defs
+import Mathlib
+-- Credit: @pankajarm
+
+def OMA.x235569_eq (A : Type) [Ring A] (u : Aˣ) : A ≃+ A where
+  toFun x := x * u
+  invFun x := x * (↑u⁻¹ : A)
+  left_inv x := by simp [mul_assoc]
+  right_inv x := by simp [mul_assoc]
+  map_add' x y := add_mul x y _
+
+theorem OMA.x235569_gen (A : Type) [Ring A] (α β : A → A) :
+    (∃ f : A ≃+ A,
+        (∀ a x : A, f (a * x) = a * f x) ∧
+        (∀ x b : A, f (x * α b) = f x * β b)) ↔
+      (∃ u : Aˣ, ∀ b : A, β b = (↑u⁻¹ : A) * α b * (u : A)) := by
+  constructor
+  · rintro ⟨f, hl, hr⟩
+    have hf : ∀ x, f x = x * f 1 := fun x => by rw [← hl, mul_one]
+    obtain ⟨v, hv⟩ := f.surjective 1
+    have hvw : v * f 1 = 1 := by rw [← hf, hv]
+    have hwv : f 1 * v = 1 := by
+      apply f.injective
+      rw [hf (f 1 * v), mul_assoc, hvw, mul_one, hf 1, one_mul]
+    let u : Aˣ := ⟨f 1, v, hwv, hvw⟩
+    refine ⟨u, fun b => ?_⟩
+    have h1 := hr 1 b
+    rw [one_mul, hf (α b)] at h1
+    show β b = v * α b * f 1
+    rw [mul_assoc, h1, ← mul_assoc, hvw, one_mul]
+  · rintro ⟨u, hu⟩
+    refine ⟨OMA.x235569_eq A u, fun a x => ?_, fun x b => ?_⟩
+    · show a * x * u = a * (x * u)
+      rw [mul_assoc]
+    · show x * α b * u = x * u * β b
+      rw [hu b]
+      simp only [← mul_assoc, Units.mul_inv_cancel_right]
 
 theorem OMA.solution : type_of% @OMA.S_mo_235569.main := by
   intro A _ α β
-  have hiso : ∀ (γ δ : A ≃+* A),
-      (∃ f : A ≃+ A,
-          (∀ a x : A, f (a * x) = a * f x) ∧
-          (∀ x b : A, f (x * γ b) = f x * δ b)) ↔
-        (∃ u : Aˣ, ∀ b : A, δ b = (↑u⁻¹ : A) * γ b * (u : A)) := by
-    intro γ δ
-    constructor
-    · rintro ⟨f, hleft, hright⟩
-      let uval : A := f 1
-      have hf_eq : ∀ a : A, f a = a * uval := fun a => by
-        have h := hleft a 1
-        simpa [uval] using h
-      let vval : A := f.symm 1
-      have hvu : vval * uval = 1 := by
-        rw [← hf_eq vval]
-        exact f.apply_symm_apply 1
-      have huv : uval * vval = 1 := by
-        apply f.injective
-        rw [hf_eq (uval * vval), mul_assoc, hvu, mul_one]
-      let u : Aˣ := ⟨uval, vval, huv, hvu⟩
-      refine ⟨u, fun b => ?_⟩
-      have h1 : uval * δ b = γ b * uval := by
-        have hr := hright 1 b
-        rw [one_mul, hf_eq (γ b)] at hr
-        exact hr.symm
-      calc δ b = (vval * uval) * δ b := by rw [hvu, one_mul]
-        _ = vval * (uval * δ b) := by rw [mul_assoc]
-        _ = vval * (γ b * uval) := by rw [h1]
-        _ = (↑u⁻¹ : A) * γ b * (u : A) := by rw [← mul_assoc]; rfl
-    · rintro ⟨u, hu⟩
-      let f : A ≃+ A :=
-        { toFun := fun x => x * (u : A)
-          invFun := fun x => x * (↑u⁻¹ : A)
-          left_inv := fun x => by simp [mul_assoc]
-          right_inv := fun x => by simp [mul_assoc]
-          map_add' := fun x y => add_mul x y (u : A) }
-      refine ⟨f, fun a x => by simp [f, mul_assoc], fun x b => ?_⟩
-      simp only [f, AddEquiv.coe_mk, Equiv.coe_fn_mk, hu b]
-      calc x * γ b * (u : A) = x * ((u : A) * (↑u⁻¹ : A)) * γ b * (u : A) := by simp
-        _ = x * (u : A) * ((↑u⁻¹ : A) * γ b * (u : A)) := by simp [mul_assoc]
-  refine ⟨hiso α β, ?_, ?_⟩
-  · simpa using hiso (RingEquiv.refl A) α
-  · dsimp only
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro x c y
-      rw [map_mul, mul_assoc]
-    · intro a x y
-      rw [mul_assoc]
-    · intro x y b
-      rw [map_mul, mul_assoc]
-    · intro M _ B hbal
-      refine ⟨{
-        toFun := fun z => B z 1
-        map_zero' := by simp
-        map_add' := fun z₁ z₂ => by simp
-      }, ?_, ?_⟩
-      · intro x y
-        change B (x * α y) 1 = B x y
-        have h := hbal x y 1
-        simpa using h
-      · intro g hg
-        ext z
-        have h := hg z 1
-        simpa using h
+  refine ⟨OMA.x235569_gen A α β, OMA.x235569_gen A (fun b => b) α, ?_⟩
+  intro Φ
+  refine ⟨fun x c y => ?_, fun a x y => ?_, fun x y b => ?_, ?_⟩
+  · show x * α c * α y = x * α (c * y)
+    rw [map_mul, mul_assoc]
+  · show a * x * α y = a * (x * α y)
+    rw [mul_assoc]
+  · show x * α (y * β b) = x * α y * α (β b)
+    rw [map_mul, mul_assoc]
+  · intro M _ B hB
+    refine ⟨B.flip 1, fun x y => ?_, fun g hg => ?_⟩
+    · show B (x * α y) 1 = B x y
+      rw [hB, mul_one]
+    · ext z
+      show g z = B z 1
+      have := hg z 1
+      have h1 : Φ z 1 = z := by show z * α 1 = z; rw [map_one, mul_one]
+      rw [h1] at this
+      exact this

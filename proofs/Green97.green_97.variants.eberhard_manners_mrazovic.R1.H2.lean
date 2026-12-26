@@ -15,24 +15,16 @@ theorem OMA.solution : OMA.R_Green97_green_97_variants_eberhard_manners_mrazovic
         Function.Bijective fun x ↦ x + σ x} :=
     { toFun := fun ⟨⟨π₁, π₂⟩, h⟩ =>
         (π₁, ⟨π₁.symm.trans π₂, by
-          have hcomp : (fun x : ZMod n => x + (π₁.symm.trans π₂) x) =
-              (fun i : Fin n => π₁ i + π₂ i) ∘ π₁.symm := by
-            ext x
-            simp [Equiv.trans_apply]
-          rw [hcomp]
-          exact h.comp π₁.symm.bijective⟩)
+          convert h.comp π₁.symm.bijective using 1
+          ext x
+          simp⟩)
       invFun := fun ⟨π₁, ⟨σ, h⟩⟩ =>
         ⟨(π₁, π₁.trans σ), by
-          have hcomp : (fun i : Fin n => π₁ i + (π₁.trans σ) i) =
-              (fun x : ZMod n => x + σ x) ∘ π₁ := by
-            ext i
-            simp [Equiv.trans_apply]
-          rw [hcomp]
-          exact h.comp π₁.bijective⟩
-      left_inv := fun ⟨⟨π₁, π₂⟩, _⟩ => by
-        ext i <;> simp
-      right_inv := fun ⟨π₁, ⟨σ, _⟩⟩ => by
-        ext x <;> simp }
+          convert h.comp π₁.bijective using 1
+          ext i
+          simp⟩
+      left_inv := fun ⟨⟨π₁, π₂⟩, _⟩ => by ext i <;> simp
+      right_inv := fun ⟨π₁, ⟨σ, _⟩⟩ => by ext x <;> simp }
   rw [Nat.card_congr e, Nat.card_prod]
   congr 1
   rw [Nat.card_eq_fintype_card,

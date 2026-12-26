@@ -344,119 +344,50 @@ private theorem eq_of_lookup {p : Equiv.Perm D} {s : Row}
       exact (hs _ (List.mem_cons_self ..)).trans he
     · exact ih (fun x hx => hs x (List.mem_cons_of_mem _ hx)) (by simpa [lookup, ha] using h)
 
-/-- The two vertex labels give a dart index. The partial successor table
-stores one seven-bit digit per index, with zero denoting an empty entry. -/
-private def dartIndex (d : D) : Fin 100 := finProdFinEquiv d.val
+-- Store only assigned darts. The finite-product equivalence gives
+-- distinct numeric keys for distinct directed edges.
+private abbrev Store := Std.TreeMap ℕ D
+private def key (x : D) : ℕ := (finProdFinEquiv x.val).val
 
-private theorem dartIndex_injective : Function.Injective dartIndex :=
-  fun _ _ h => Subtype.ext (finProdFinEquiv.injective h)
+private def readDart (s : Store) (d : D) := s[key d]?
+private def putDart (x : D × D) (s : Store) := s.insert (key x.1) x.2
+private def storeRow (row : Row) (s : Store) := row.foldr putDart s
 
-private def digit (s : ℕ) (i : Fin 100) : ℕ := (s >>> (7 * i.val)) % (2 ^ 7)
+private theorem readDart_put (s : Store) (x : D × D) (d : D) :
+    readDart (putDart x s) d = if d = x.1 then some x.2 else readDart s d := by
+  have inj : Function.Injective key := fun _ _ h =>
+    Subtype.ext (finProdFinEquiv.injective (Fin.ext h))
+  simp only [readDart, putDart, Std.TreeMap.getElem?_insert, compare_eq_iff_eq,
+    inj.eq_iff, eq_comm (a := x.1)]
 
-private def setDigit (s : ℕ) (i : Fin 100) (v : ℕ) : ℕ :=
-  let k := 7 * i.val
-  (s % (2 ^ k)) ||| (v <<< k) ||| ((s >>> (k + 7)) <<< (k + 7))
+private theorem readDart_zero (d : D) : readDart ∅ d = lookup [] d := rfl
 
-private theorem digit_set (s v : ℕ) (i j : Fin 100) (hv : v < 2 ^ 7) :
-    digit (setDigit s i v) j = if i = j then v else digit s j := by
-  apply Nat.eq_of_testBit_eq
-  intro b
-  by_cases hb : b < 7
-  · simp only [digit, Nat.testBit_mod_two_pow, hb, Nat.testBit_shiftRight]
-    by_cases hij : i = j
-    · subst j
-      simp [setDigit, Nat.testBit_or, Nat.testBit_mod_two_pow,
-        show ¬ (7 * i.val + b < 7 * i.val) by omega,
-        show 7 * i.val ≤ 7 * i.val + b by omega,
-        show ¬ (7 * i.val + 7 ≤ 7 * i.val + b) by omega]
-    · simp only [if_neg hij, Nat.testBit_mod_two_pow, hb, Nat.testBit_shiftRight]
-      have hne : i.val ≠ j.val := fun h => hij (Fin.ext h)
-      rcases lt_or_gt_of_ne hne with hlt | hgt
-      · have hzero : v.testBit (7 * j.val + b - 7 * i.val) = false :=
-          Nat.testBit_lt_two_pow (hv.trans_le (Nat.pow_le_pow_right (by decide) (by omega)))
-        simp [setDigit, Nat.testBit_or, Nat.testBit_mod_two_pow, hzero,
-          show ¬ (7 * j.val + b < 7 * i.val) by omega,
-          show 7 * i.val + 7 ≤ 7 * j.val + b by omega,
-          show 7 * i.val + 7 + (7 * j.val + b - (7 * i.val + 7)) = 7 * j.val + b by omega]
-      · simp [setDigit, Nat.testBit_or, Nat.testBit_mod_two_pow,
-          show 7 * j.val + b < 7 * i.val by omega,
-          show ¬ (7 * i.val ≤ 7 * j.val + b) by omega,
-          show ¬ (7 * i.val + 7 ≤ 7 * j.val + b) by omega]
-  · by_cases hij : i = j
-    · have hzero : v.testBit b = false := Nat.testBit_lt_two_pow
-        (hv.trans_le (Nat.pow_le_pow_right (by decide) (Nat.le_of_not_gt hb)))
-      rw [if_pos hij, hzero]
-      simp only [digit, Nat.testBit_mod_two_pow, hb, decide_false, Bool.false_and]
-    · simp only [if_neg hij, digit, Nat.testBit_mod_two_pow, hb, decide_false, Bool.false_and]
 
-private def decode (v : ℕ) : Option D :=
-  if h : 0 < v ∧ v ≤ 100 then
-    let i : Fin 100 := ⟨v - 1, by omega⟩
-    let pair := (finProdFinEquiv (m := 10) (n := 10)).symm i
-    mkDart pair.1 pair.2
-  else none
-
-private theorem decode_index (d : D) : decode ((dartIndex d).val + 1) = some d := by
-  have h : 0 < (dartIndex d).val + 1 ∧ (dartIndex d).val + 1 ≤ 100 :=
-    ⟨Nat.zero_lt_succ _, (dartIndex d).isLt⟩
-  rw [decode, dif_pos h]
-  have hi : (⟨(dartIndex d).val + 1 - 1, by omega⟩ : Fin 100) = dartIndex d := by
-    apply Fin.ext
-    change (dartIndex d).val + 1 - 1 = (dartIndex d).val
-    simp
-  change mkDart ((finProdFinEquiv (m := 10) (n := 10)).symm
-    ⟨(dartIndex d).val + 1 - 1, _⟩).1 ((finProdFinEquiv (m := 10) (n := 10)).symm
-    ⟨(dartIndex d).val + 1 - 1, _⟩).2 = some d
-  rw [hi]
-  simpa only [dartIndex, Equiv.symm_apply_apply] using mkDart_eq d
-
-private def readPacked (s : ℕ) (d : D) : Option D := decode (digit s (dartIndex d))
-
-private def putPacked (x : D × D) (s : ℕ) : ℕ :=
-  setDigit s (dartIndex x.1) ((dartIndex x.2).val + 1)
-
-private def packRow (row : Row) (s : ℕ) : ℕ := row.foldr putPacked s
-
-private theorem readPacked_put (s : ℕ) (x : D × D) (d : D) :
-    readPacked (putPacked x s) d = if d = x.1 then some x.2 else readPacked s d := by
-  have hval := (dartIndex x.2).isLt
-  rw [readPacked, putPacked, digit_set _ _ _ _ (by omega)]
-  by_cases he : d = x.1
-  · subst d
-    rw [if_pos rfl, if_pos rfl]
-    exact decode_index x.2
-  · have hne : dartIndex x.1 ≠ dartIndex d := fun h => he (dartIndex_injective h.symm)
-    rw [if_neg hne, if_neg he]
-    rfl
-
-private theorem readPacked_zero (d : D) : readPacked 0 d = lookup [] d := by
-  simp [readPacked, digit, decode, lookup]
-
-private theorem packRow_lookup {s : Row} {packed : ℕ}
-    (h : ∀ d, readPacked packed d = lookup s d) (row : Row) :
-    ∀ d, readPacked (packRow row packed) d = lookup (row ++ s) d := by
+private theorem storeRow_lookup {s : Row} {store : Store}
+    (h : ∀ d, readDart store d = lookup s d) (row : Row) :
+    ∀ d, readDart (storeRow row store) d = lookup (row ++ s) d := by
   induction row with
   | nil => exact h
   | cons p rest ih =>
     rcases p with ⟨a, b⟩
     intro d
-    change readPacked (putPacked (a, b) (packRow rest packed)) d =
+    change readDart (putDart (a, b) (storeRow rest store)) d =
       lookup ((a, b) :: (rest ++ s)) d
-    rw [readPacked_put, lookup, ih]
+    rw [readDart_put, lookup, ih]
 
-private def noShortReturn (s : ℕ) (start : D) : ℕ → D → Bool
+private def noShortReturn (s : Store) (start : D) : ℕ → D → Bool
   | 0, _ => true
   | k + 1, d =>
     if d == start then false
-    else match readPacked s (reverseDart d) with
+    else match readDart s (reverseDart d) with
       | none => true
       | some e => noShortReturn s start k e
 
 private theorem noShortReturn_of_rotation {r : Equiv.Perm D} (hr : IsRotation r) {s : Row}
-    {packed : ℕ} (hpack : ∀ d, readPacked packed d = lookup s d)
+    {store : Store} (hpack : ∀ d, readDart store d = lookup s d)
     (hs : ∀ x ∈ s, facePerm r x.1 = x.2) (d : D) (k j : ℕ)
     (hj : 0 < j) (hbound : j + k ≤ 7) :
-    noShortReturn packed d k ((r : D → D)^[j] d) = true := by
+    noShortReturn store d k ((r : D → D)^[j] d) = true := by
   induction k generalizing j with
   | zero => rfl
   | succ k ih =>
@@ -472,14 +403,14 @@ private theorem noShortReturn_of_rotation {r : Equiv.Perm D} (hr : IsRotation r)
 
 /-- Reject a proposed face if a dart is already assigned or if a corner
 would close a vertex rotation in fewer than seven steps. -/
-private def viable (s : ℕ) (row : Row) : Bool :=
-  row.all fun (d, e) => (readPacked s d).isNone && noShortReturn s (reverseDart d) 6 e
+private def viable (s : Store) (row : Row) : Bool :=
+  row.all fun (d, e) => (readDart s d).isNone && noShortReturn s (reverseDart d) 6 e
 
 private theorem viable_of_agreement {r : Equiv.Perm D} (hr : IsRotation r) {s row : Row}
-    {packed : ℕ} (hpack : ∀ d, readPacked packed d = lookup s d)
+    {store : Store} (hpack : ∀ d, readDart store d = lookup s d)
     (hs : ∀ x ∈ s, facePerm r x.1 = x.2)
     (hrow : ∀ x ∈ row, facePerm r x.1 = x.2)
-    (hclear : ∀ x ∈ row, lookup s x.1 = none) : viable packed row = true := by
+    (hclear : ∀ x ∈ row, lookup s x.1 = none) : viable store row = true := by
   apply List.all_eq_true.mpr
   intro x hx
   rcases x with ⟨d, e⟩
@@ -519,9 +450,9 @@ private structure Completion (r : Equiv.Perm D) (s : Row) : Prop where
   closed : ∀ d, lookup s d = none → lookup s (facePerm r d) = none
 
 private theorem actual_triangle {r : Equiv.Perm D} (hr : IsRotation r) {s : Row}
-    {packed : ℕ} (hpack : ∀ d, readPacked packed d = lookup s d)
+    {store : Store} (hpack : ∀ d, readDart store d = lookup s d)
     (hs : Completion r s) (d : D) (hd : lookup s d = none) :
-    ∃ row ∈ (trianglesAt d).filter (viable packed), Completion r (row ++ s) := by
+    ∃ row ∈ (trianglesAt d).filter (viable store), Completion r (row ++ s) := by
   let p := facePerm r
   let row := triangle d (p d) (p (p d))
   have htri : p (p (p d)) = d := hs.triangular d hd
@@ -560,16 +491,16 @@ private theorem actual_triangle {r : Equiv.Perm D} (hr : IsRotation r) {s : Row}
 
 /-- Each search node names one unassigned dart. For every viable triangle
 through that dart the certificate must provide a refutation of the child. -/
-private def refute : ℕ → ℕ → ℕ → Option ℕ
+private def refute : ℕ → Store → ℕ → Option ℕ
   | 0, _, _ => none
   | k + 1, s, script => do
     let a := Fin.ofNat 10 (script % 100 / 10)
     let b := Fin.ofNat 10 (script % 10)
     let d ← mkDart a b
-    if (readPacked s d).isSome then none
+    if (readDart s d).isSome then none
     else
       ((trianglesAt d).filter (viable s)).foldlM
-        (fun rest row => refute k (packRow row s) rest) (script / 100)
+        (fun rest row => refute k (storeRow row s) rest) (script / 100)
 
 private theorem foldlM_none_of_mem {α β : Type*} {f : α → β → Option α} {l : List β}
     {b : β} (hm : b ∈ l) (hn : ∀ a, f a b = none) (a : α) : l.foldlM f a = none := by
@@ -581,10 +512,10 @@ private theorem foldlM_none_of_mem {α β : Type*} {f : α → β → Option α}
     · cases h : f a c <;> simp [List.foldlM_cons, h, ih hm]
 
 private theorem refute_none_of_completion {r : Equiv.Perm D} (hr : IsRotation r)
-    (k : ℕ) (s : Row) (packed script : ℕ)
-    (hpack : ∀ d, readPacked packed d = lookup s d) (hs : Completion r s) :
-    refute k packed script = none := by
-  induction k generalizing s packed script with
+    (k : ℕ) (s : Row) (store : Store) (script : ℕ)
+    (hpack : ∀ d, readDart store d = lookup s d) (hs : Completion r s) :
+    refute k store script = none := by
+  induction k generalizing s store script with
   | zero => rfl
   | succ k ih =>
     simp only [refute]
@@ -596,8 +527,8 @@ private theorem refute_none_of_completion {r : Equiv.Perm D} (hr : IsRotation r)
       | none =>
         obtain ⟨row, hrow, hcompletion⟩ := actual_triangle hr hpack hs d hlookup
         simpa [hpack, hlookup] using foldlM_none_of_mem hrow
-          (fun rest => ih (row ++ s) (packRow row packed) rest
-            (packRow_lookup hpack row) hcompletion) (script / 100)
+          (fun rest => ih (row ++ s) (storeRow row store) rest
+            (storeRow_lookup hpack row) hcompletion) (script / 100)
 
 private def quadrangle (d e f g : D) : Row := [(d, e), (e, f), (f, g), (g, d)]
 
@@ -611,7 +542,7 @@ private def quadAt (b c z : Fin 10) : Option Row := do
 private def checkQuad (b c z : Fin 10) (script : ℕ) : Bool :=
   match quadAt b c z with
   | none => false
-  | some row => refute 23 (packRow row 0) script == some 0
+  | some row => refute 23 (storeRow row ∅) script == some 0
 
 private theorem quad_keys {p : Equiv.Perm D} {d x : D} (h₄ : (p : D → D)^[4] d = d)
     (hx : p.SameCycle d x) :
@@ -889,9 +820,9 @@ private theorem no_normalized_quad {r : Equiv.Perm D} (hr : IsRotation r) (d : D
   have hq : quadAt b c z = some (quadrangle d e f g) := by
     rw [quadAt, hd', he', hf', hg', pure]
     rfl
-  have hpack (x : D) : readPacked (packRow (quadrangle d e f g) 0) x =
+  have hpack (x : D) : readDart (storeRow (quadrangle d e f g) ∅) x =
       lookup (quadrangle d e f g) x := by
-    simpa only [List.append_nil] using packRow_lookup readPacked_zero (quadrangle d e f g) x
+    simpa only [List.append_nil] using storeRow_lookup readDart_zero (quadrangle d e f g) x
   have hn := refute_none_of_completion hr 23 (quadrangle d e f g) _ script hpack
     (quad_completion d h₄ htri)
   simp [checkQuad, hq, hn] at hscript

@@ -21,44 +21,14 @@ open OMA.S_mo_486551 (goodTuples)
 lemma count_signed (B : ℕ) :
     ((Finset.Icc (-(B : ℤ)) B).filter (fun z : ℤ => z.natAbs.Prime)).card =
       2 * Nat.primeCounting B := by
-  rw [Nat.primeCounting, Nat.primeCounting', Nat.count_eq_card_filter_range]
-  set S := (Finset.Icc (-(B : ℤ)) B).filter (fun z : ℤ => z.natAbs.Prime)
-  set Pr := (Finset.range (B + 1)).filter Nat.Prime
-  have hpos : (S.filter (fun z : ℤ => 0 < z)).card = Pr.card := by
-    apply Finset.card_nbij' (fun z : ℤ => z.natAbs) (fun p : ℕ => (p : ℤ))
-    · intro z hz
-      simp only [S, Pr, Finset.mem_coe, Finset.mem_filter, Finset.mem_Icc,
-        Finset.mem_range] at hz ⊢
-      exact ⟨by omega, hz.1.2⟩
-    · intro p hp
-      simp only [S, Pr, Finset.mem_coe, Finset.mem_filter, Finset.mem_Icc,
-        Finset.mem_range, Int.natAbs_natCast] at hp ⊢
-      have := hp.2.two_le
-      exact ⟨⟨⟨by omega, by omega⟩, hp.2⟩, by omega⟩
-    · intro z hz
-      simp only [S, Finset.mem_coe, Finset.mem_filter] at hz
-      show ((z.natAbs : ℕ) : ℤ) = z
-      omega
-    · intro p _
-      simp
-  have hneg : (S.filter (fun z : ℤ => ¬ 0 < z)).card = Pr.card := by
-    apply Finset.card_nbij' (fun z : ℤ => z.natAbs) (fun p : ℕ => -(p : ℤ))
-    · intro z hz
-      simp only [S, Pr, Finset.mem_coe, Finset.mem_filter, Finset.mem_Icc,
-        Finset.mem_range] at hz ⊢
-      exact ⟨by omega, hz.1.2⟩
-    · intro p hp
-      simp only [S, Pr, Finset.mem_coe, Finset.mem_filter, Finset.mem_Icc,
-        Finset.mem_range, Int.natAbs_neg, Int.natAbs_natCast] at hp ⊢
-      exact ⟨⟨⟨by omega, by omega⟩, hp.2⟩, by omega⟩
-    · intro z hz
-      simp only [S, Finset.mem_coe, Finset.mem_filter] at hz
-      show -((z.natAbs : ℕ) : ℤ) = z
-      omega
-    · intro p _
-      simp
-  rw [← Finset.card_filter_add_card_filter_not (s := S) (fun z : ℤ => 0 < z), hpos, hneg]
-  ring
+  rw [Nat.primeCounting, Nat.primeCounting', Nat.count_eq_card_filter_range, mul_comm,
+    ← Fintype.card_bool, ← Finset.card_univ, ← Finset.card_product]
+  refine Finset.card_nbij' (fun z => (z.natAbs, decide (0 < z))) (fun x => if x.2 then (x.1 : ℤ) else -x.1)
+    (fun z h => ?_) (fun ⟨p, s⟩ h => ?_) (fun z h => ?_) (fun ⟨p, s⟩ h => ?_) <;> simp at h ⊢
+  · exact ⟨⟨by omega, h.2⟩, by omega⟩
+  · have := h.2.two_le; cases s <;> simp [h.2] <;> omega
+  · rcases abs_cases z with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> split_ifs <;> linarith
+  · have := h.2.two_le; cases s <;> simp <;> omega
 
 theorem test_H1 : ∀ (K : Type) [Field K] [NumberField K], Nonempty (𝓞 K ≃+* ℤ) →
     ∀ (I : Ideal (𝓞 K)), I ≠ ⊥ →
@@ -68,24 +38,16 @@ theorem test_H1 : ∀ (K : Type) [Field K] [NumberField K], Nonempty (𝓞 K ≃
   obtain ⟨φ⟩ := hφ
   -- the rank
   have hd : d = 1 := by
-    let e : ℤ ≃ₗ[ℤ] 𝓞 K := φ.symm.toAddEquiv.toIntLinearEquiv
-    let b1 : Module.Basis (Fin 1) ℤ (𝓞 K) := (Module.Basis.singleton (Fin 1) ℤ).map e
-    have h1 := Ideal.finrank_eq_finrank b1 I hI
-    have h2 := Module.finrank_eq_card_basis b
-    have h3 := Module.finrank_eq_card_basis b1
-    simp only [Fintype.card_fin] at h2 h3
-    rw [h3] at h1
-    rw [← h2]
-    exact h1
+    let b1 := (Module.Basis.singleton (Fin 1) ℤ).map φ.symm.toAddEquiv.toIntLinearEquiv
+    have := Ideal.finrank_eq_finrank b1 I hI
+    rw [Module.finrank_eq_card_basis b1] at this
+    simpa using (Module.finrank_eq_card_basis b).symm.trans this
   refine ⟨hd, ?_⟩
   subst hd
   intro B
   -- the generator
   set g : 𝓞 K := ((b 0 : I) : 𝓞 K) with hgdef
-  have hg0 : g ≠ 0 := by
-    intro h
-    apply b.ne_zero 0
-    exact Subtype.ext h
+  have hg0 : g ≠ 0 := fun h => b.ne_zero 0 (Subtype.ext h)
   have hIg : I = Ideal.span {g} := by
     apply le_antisymm
     · intro y hy
@@ -97,9 +59,7 @@ theorem test_H1 : ∀ (K : Type) [Field K] [NumberField K], Nonempty (𝓞 K ≃
       rw [Submodule.coe_smul_of_tower, zsmul_eq_mul] at this
       exact this
     · exact (Ideal.span_singleton_le_iff_mem I).mpr (b 0).2
-  have hspan0 : Ideal.span {g} ≠ 0 := by
-    rw [Ne, Ideal.zero_eq_bot, Ideal.span_singleton_eq_bot]
-    exact hg0
+  have hspan0 : Ideal.span {g} ≠ 0 := by simpa
   -- the condition on a tuple
   have hcond : ∀ x : Fin 1 → ℤ,
       ((∀ i, -(B : ℤ) ≤ x i ∧ x i ≤ (B : ℤ)) ∧

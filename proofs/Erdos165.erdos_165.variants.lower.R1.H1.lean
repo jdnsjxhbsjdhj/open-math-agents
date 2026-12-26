@@ -22,35 +22,35 @@ theorem ramsey_three {V : Type} [DecidableEq V] (C : SimpleGraph V) [DecidableRe
   induction k with
   | zero =>
     intro s _
-    exact Or.inr ⟨∅, Finset.empty_subset _, isNClique_zero.mpr rfl⟩
+    exact Or.inr ⟨∅, empty_subset _, isNClique_zero.2 rfl⟩
   | succ k ih =>
     intro s hs
     obtain ⟨v, hv⟩ : s.Nonempty := by
-      rw [← Finset.card_pos]
+      rw [← card_pos]
       nlinarith
     set N := (s.erase v).filter (C.Adj v) with hN
     set M := (s.erase v).filter (fun w => ¬ C.Adj v w) with hM
     have hNM : N.card + M.card = s.card - 1 := by
-      rw [hN, hM, Finset.card_filter_add_card_filter_not, Finset.card_erase_of_mem hv]
-    have hNs : N ⊆ s := fun w hw => Finset.mem_of_mem_erase (Finset.mem_filter.mp hw).1
-    have hMs : M ⊆ s := fun w hw => Finset.mem_of_mem_erase (Finset.mem_filter.mp hw).1
+      rw [hN, hM, card_filter_add_card_filter_not, card_erase_of_mem hv]
+    have hNs : N ⊆ s := fun w hw => mem_of_mem_erase (mem_filter.1 hw).1
+    have hMs : M ⊆ s := fun w hw => mem_of_mem_erase (mem_filter.1 hw).1
     by_cases hbig : k + 1 ≤ N.card
     · by_cases hedge : ∃ a ∈ N, ∃ b ∈ N, C.Adj a b
       · obtain ⟨a, ha, b, hb, hab⟩ := hedge
         refine Or.inl ⟨{v, a, b}, ?_, ?_⟩
         · intro w hw
-          simp only [Finset.mem_insert, Finset.mem_singleton] at hw
+          simp only [mem_insert, mem_singleton] at hw
           rcases hw with rfl | rfl | rfl
           · exact hv
           · exact hNs ha
           · exact hNs hb
-        · exact is3Clique_triple_iff.mpr
-            ⟨(Finset.mem_filter.mp ha).2, (Finset.mem_filter.mp hb).2, hab⟩
+        · exact is3Clique_triple_iff.2
+            ⟨(mem_filter.1 ha).2, (mem_filter.1 hb).2, hab⟩
       · push Not at hedge
-        obtain ⟨t, htN, htc⟩ := Finset.exists_subset_card_eq hbig
+        obtain ⟨t, htN, htc⟩ := exists_subset_card_eq hbig
         refine Or.inr ⟨t, htN.trans hNs, ⟨?_, htc⟩⟩
         intro x hx y hy hxy
-        exact (compl_adj C x y).mpr ⟨hxy, hedge x (htN hx) y (htN hy)⟩
+        exact (compl_adj C x y).2 ⟨hxy, hedge x (htN hx) y (htN hy)⟩
     · have hMk : k * k ≤ M.card := by
         push Not at hbig
         have : (k + 1) * (k + 1) ≤ N.card + M.card + 1 := by omega
@@ -58,10 +58,10 @@ theorem ramsey_three {V : Type} [DecidableEq V] (C : SimpleGraph V) [DecidableRe
       rcases ih M hMk with ⟨t, htM, ht⟩ | ⟨t, htM, ht⟩
       · exact Or.inl ⟨t, htM.trans hMs, ht⟩
       · refine Or.inr ⟨insert v t, ?_, ht.insert ?_⟩
-        · exact Finset.insert_subset hv (htM.trans hMs)
+        · exact insert_subset hv (htM.trans hMs)
         · intro w hw
-          have hw' := Finset.mem_filter.mp (htM hw)
-          exact (compl_adj C v w).mpr ⟨(Finset.ne_of_mem_erase hw'.1).symm, hw'.2⟩
+          have hw' := mem_filter.1 (htM hw)
+          exact (compl_adj C v w).2 ⟨(ne_of_mem_erase hw'.1).symm, hw'.2⟩
 
 end OMAProof.RamseyThree
 
@@ -71,5 +71,5 @@ theorem OMA.solution : OMA.R_Erdos165_erdos_165_variants_lower_R1.H1 := by
   refine ⟨k * k, fun C => ?_⟩
   classical
   rcases ramsey_three C k Finset.univ (by simp) with ⟨t, -, ht⟩ | ⟨t, -, ht⟩
-  · exact Or.inl ((SimpleGraph.not_cliqueFree_iff_top_isContained 3).mp fun h => h t ht)
-  · exact Or.inr ((SimpleGraph.not_cliqueFree_iff_top_isContained k).mp fun h => h t ht)
+  · exact Or.inl ((SimpleGraph.not_cliqueFree_iff_top_isContained 3).1 fun h => h t ht)
+  · exact Or.inr ((SimpleGraph.not_cliqueFree_iff_top_isContained k).1 fun h => h t ht)

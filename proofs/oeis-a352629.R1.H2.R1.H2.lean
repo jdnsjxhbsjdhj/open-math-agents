@@ -47,32 +47,25 @@ end OMA.TwoSqPrime
 theorem OMA.solution : OMA.R_oeis_a352629_R1_H2_R1.H2 := by
   intro p hp h8
   have := Fact.mk hp
-  have hp2 : p ≠ 2 := by rintro rfl; omega
+  have hp2 : p ≠ 2 := by omega
   obtain ⟨t, ht⟩ := (ZMod.exists_sq_eq_neg_two_iff hp2).mpr h8
   obtain ⟨a, b, hab, hne, ha, hb⟩ := OMA.TwoSqPrime.thue hp.one_lt t
-  set s := Nat.sqrt p with hs
+  let s := Nat.sqrt p
   have hss : s * s < p := by
-    have h0 : s * s ≤ p := Nat.sqrt_le p
-    rcases h0.lt_or_eq with h | h
+    rcases (Nat.sqrt_le p).lt_or_eq with h | h
     · exact h
-    · exfalso
-      rcases hp.eq_one_or_self_of_dvd s ⟨s, h.symm⟩ with h1 | h1
-      · rw [h1] at h; exact hp.one_lt.ne' (by simpa using h.symm)
-      · rw [h1] at h
-        nlinarith [hp.one_lt]
-  have hssz : ((s : ℤ)) ^ 2 < p := by exact_mod_cast (by nlinarith : s ^ 2 < p)
-  have ha2 : a ^ 2 < p := by
-    have := abs_le.mp ha
-    nlinarith
-  have hb2 : b ^ 2 < p := by
-    have := abs_le.mp hb
-    nlinarith
+    · rcases hp.eq_one_or_self_of_dvd s ⟨s, h.symm⟩ with h1 | h1 <;> nlinarith [hp.one_lt]
+  have hssz : (s : ℤ) ^ 2 < p := by exact_mod_cast (by nlinarith : s ^ 2 < p)
+  have ha2 : a ^ 2 < p := by nlinarith [abs_le.mp ha]
+  have hb2 : b ^ 2 < p := by nlinarith [abs_le.mp hb]
   have hpos : 0 < a ^ 2 + 2 * b ^ 2 := by
     rcases hne with h | h
     · have := pow_pos (abs_pos.mpr h) 2
-      rw [sq_abs] at this; nlinarith [sq_nonneg b]
+      rw [sq_abs] at this
+      nlinarith [sq_nonneg b]
     · have := pow_pos (abs_pos.mpr h) 2
-      rw [sq_abs] at this; nlinarith [sq_nonneg a]
+      rw [sq_abs] at this
+      nlinarith [sq_nonneg a]
   have hdvd : (p : ℤ) ∣ a ^ 2 + 2 * b ^ 2 := by
     rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
     push_cast
@@ -81,9 +74,13 @@ theorem OMA.solution : OMA.R_oeis_a352629_R1_H2_R1.H2 := by
   obtain ⟨k, hk⟩ := hdvd
   have hp0 : (0 : ℤ) < p := by exact_mod_cast hp.pos
   have hk0 : 0 < k := by
-    by_contra h; push Not at h; nlinarith
+    by_contra h
+    push Not at h
+    nlinarith
   have hk3 : k < 3 := by
-    by_contra h; push Not at h; nlinarith
+    by_contra h
+    push Not at h
+    nlinarith
   interval_cases k
   · refine ⟨a.natAbs, b.natAbs, ?_⟩
     zify
@@ -97,4 +94,3 @@ theorem OMA.solution : OMA.R_oeis_a352629_R1_H2_R1.H2 := by
     zify
     rw [sq_abs, sq_abs]
     linarith
-

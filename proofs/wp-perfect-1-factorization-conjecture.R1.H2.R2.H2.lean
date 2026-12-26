@@ -1,0 +1,3 @@
+import OMAReductions.R_wp_perfect_1_factorization_conjecture_R1_H2_R2
+
+theorem OMA.solution : OMA.R_wp_perfect_1_factorization_conjecture_R1_H2_R2.H2 := OMA.R_wp_perfect_1_factorization_conjecture_R1_H2_R2.compression

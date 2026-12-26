@@ -16,7 +16,8 @@ theorem OMA.solution : OMA.R_arxiv_2501_09455_R1.H1 := by
   intro G _ _ _ _ _ hNoIso hSpec
   rcases hSpec with hComp | hPath
   · let := upgradeIsCompletelyMetrizable G
-    have hPre : Preperfect (Set.univ : Set G) := by
+    have hPerf : Perfect (Set.univ : Set G) := by
+      refine ⟨isClosed_univ, ?_⟩
       rw [preperfect_iff_nhds]
       intro x _ U hU
       obtain ⟨V, hVU, hVopen, hxV⟩ := mem_nhds_iff.mp hU
@@ -30,21 +31,14 @@ theorem OMA.solution : OMA.R_arxiv_2501_09455_R1.H1 := by
         · rintro rfl
           exact hxV
       exact hNoIso x (hVeq ▸ hVopen)
-    have hPerf : Perfect (Set.univ : Set G) := ⟨isClosed_univ, hPre⟩
-    obtain ⟨f, _, hf_cont, hf_inj⟩ := hPerf.exists_nat_bool_injection ⟨1, Set.mem_univ 1⟩
+    obtain ⟨f, _, hf_cont, hf_inj⟩ :=
+      hPerf.exists_nat_bool_injection ⟨1, Set.mem_univ 1⟩
     exact ⟨f, (hf_cont.isClosedEmbedding hf_inj).isEmbedding⟩
   · obtain ⟨x, hx, y, hy, hxy⟩ := hPath
-    have hne1 : x ≠ (1 : G) ∨ y ≠ (1 : G) := by
-      by_cases hx1 : x = 1
-      · right
-        intro hy1
-        exact hxy (hx1.trans hy1.symm)
-      · left
-        exact hx1
     obtain ⟨g, hg_mem, hg_ne⟩ : ∃ g : G, g ∈ pathComponent (1 : G) ∧ g ≠ 1 := by
-      rcases hne1 with hx1 | hy1
+      by_cases hx1 : x = 1
+      · exact ⟨y, hy, fun hy1 => hxy (hx1.trans hy1.symm)⟩
       · exact ⟨x, hx, hx1⟩
-      · exact ⟨y, hy, hy1⟩
     obtain ⟨γ⟩ := mem_pathComponent_iff.mp hg_mem
     let : MetricSpace G := metrizableSpaceMetric G
     let K : Set G := Set.range γ

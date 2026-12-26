@@ -1,18 +1,8 @@
 import OMAStatements.S_mo_76171
-import Mathlib
 
+-- Pathwise divergence theorem via Filter.Eventually.mono, moments by integral_congr_ae.
 open MeasureTheory Set in
-theorem OMA.solution : type_of% @OMA.S_mo_76171.main := by
-  intro Ω _ μ _ n a b F _ _ _ hF
-  have hae : ∀ᵐ ω ∂μ, OMA.S_mo_76171.flux (a ω) (b ω) (F ω) =
-      OMA.S_mo_76171.divVolume (a ω) (b ω) (F ω) := by
-    filter_upwards [hF] with ω ⟨hle, hd, hi⟩
-    unfold OMA.S_mo_76171.flux OMA.S_mo_76171.divVolume
-    unfold OMA.S_mo_76171.divAt at hi ⊢
-    exact (integral_divergence_of_hasFDerivAt_off_countable (a ω) (b ω) hle (F ω)
-      (fderiv ℝ (F ω)) ∅ countable_empty hd.continuous.continuousOn
-      (fun x _ => (hd x).hasFDerivAt) hi).symm
-  refine ⟨hae, fun p _ => ?_⟩
-  apply integral_congr_ae
-  filter_upwards [hae] with ω h
-  rw [h]
+theorem OMA.solution : type_of% @OMA.S_mo_76171.main := fun μ _ n a b F _ _ _ hF => by
+  have hae := hF.mono fun ω ⟨hle, hd, hi⟩ => (integral_divergence_of_hasFDerivAt_off_countable _ _ hle _ _ ∅
+      countable_empty hd.continuous.continuousOn (fun x _ => (hd x).hasFDerivAt) hi).symm
+  exact ⟨hae, fun p _ => integral_congr_ae (hae.mono fun ω h => congrArg (· ^ p) h)⟩

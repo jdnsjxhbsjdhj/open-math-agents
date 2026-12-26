@@ -7,18 +7,12 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a000188.main := by
   let P (x : ℕ) := x * x % n = 0
   have hs : ((range n).filter P).card = ((Icc 1 n).filter P).card := by
     refine card_equiv (Equiv.swap 0 n) fun x => ?_
-    simp only [mem_filter, mem_range, mem_Icc]
-    by_cases h : x = 0
-    · subst x
-      simp [P] <;> omega
-    by_cases h' : x = n
-    · subst x; simp
-    rw [Equiv.swap_apply_of_ne_of_ne h h']
-    omega
+    simp [Equiv.swap_apply_def, P]
+    split_ifs <;> simp_all <;> omega
   have hb {x k : ℕ} (h : n * k = x * x) : (1 ≤ x ∧ x ≤ n) ↔ (1 ≤ k ∧ k ≤ n) := by
-    have h0 : k = 0 ↔ x = 0 := by
-      simpa [Nat.mul_eq_zero, Nat.ne_of_gt hn] using Iff.of_eq (congrArg (· = 0) h)
-    have h1 : k ≤ n ↔ x ≤ n := (Nat.mul_le_mul_left_iff hn).symm.trans (by rw [h, Nat.mul_self_le_mul_self_iff])
+    have e : k ≤ n ↔ x ≤ n := (Nat.mul_le_mul_left_iff hn).symm.trans (by rw [h, Nat.mul_self_le_mul_self_iff])
+    have z := congrArg (· = 0) h
+    simp [show n ≠ 0 by omega] at z
     omega
   have hd {x : ℕ} (hx : P x) : n * (x * x / n) = x * x := Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero hx)
   change ((range n).filter P).card = _

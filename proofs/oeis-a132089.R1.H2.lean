@@ -45,14 +45,8 @@ end OMA.P_a132089
 open OMA.P_a132089 in
 theorem OMA.solution : OMA.R_oeis_a132089_R1.H2 := by
   intro n
-  have hs : ∑ j ∈ Finset.range (n + 1), L n j =
-      ((∑ j ∈ Finset.range (n + 1), (n.choose j + (n % 2).choose (j % 2) * (n / 2).choose (j / 2)) : ℕ) : ℚ) / 2 := by
-    unfold L; rw [Nat.cast_sum, Finset.sum_div]
-  rw [hs, Finset.sum_add_distrib, Nat.sum_range_choose, A005418, z2, z1]
-  obtain ⟨q, rfl | rfl⟩ := Nat.even_or_odd' n
-  · rw [Seven, show (2 * q + 1) / 2 = q by omega]
-    push_cast
-    ring
-  · rw [Sodd, show (2 * q + 1 + 1) / 2 = q + 1 by omega]
-    push_cast
-    ring
+  unfold L
+  rw [← Finset.sum_div, ← Nat.cast_sum, Finset.sum_add_distrib, Nat.sum_range_choose, A005418, z2, z1]
+  rcases Nat.even_or_odd' n with ⟨q, rfl | rfl⟩
+  · rw [Seven, show (2 * q + 1) / 2 = q by omega] <;> push_cast <;> ring
+  · rw [Sodd, show (2 * q + 1 + 1) / 2 = q + 1 by omega] <;> push_cast <;> ring

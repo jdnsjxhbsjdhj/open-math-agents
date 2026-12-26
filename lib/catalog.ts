@@ -3,6 +3,7 @@ import PLACEHOLDERS from "@/data/placeholders.json";
 import THIRD_PARTY from "@/content/prizes.json";
 import cardsText from "@/data/gen/cards.txt";
 import overridesRaw from "@/data/status_overrides.json";
+import { handoutStop, stopNote } from "@/lib/handoutstop";
 import variantStatesRaw from "@/data/gen/variant_states.json";
 import { outcomeOf } from "@/lib/outcome";
 import { catalogSearch, problemDetail, problemDetails, excerpts } from "@/lib/d1";
@@ -79,7 +80,12 @@ export type FullProblem = Problem & {
  * it), so earned credit never drops; never earlier than the deploy that adds the entry. */
 export type Override = { id: string; status: "solved" | "claimed" | "open"; title?: string; summary: string; date: string; sources: string[]; silent?: boolean; from?: string };
 const OVERRIDES = (overridesRaw as unknown as { reviewed: string; entries: Override[] }).entries;
-export const STATUS_REVIEWED = (overridesRaw as unknown as { reviewed: string }).reviewed;
+/** The date /status shows: the newest change the file lists, so the page never claims to be older than what it shows.
+ * The "reviewed" field of the file is the floor (the last sweep of the sources, which may find nothing to add). */
+export const STATUS_REVIEWED = OVERRIDES.reduce(
+  (latest, o) => (/^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date > latest ? o.date : latest),
+  (overridesRaw as unknown as { reviewed: string }).reviewed,
+);
 const OV = new Map(OVERRIDES.map((o) => [o.id, o]));
 
 type CardRow = [string, string, number, number, number, number, number, number, number, (string | null)?, (number | null)?, (string | null)?];
@@ -270,6 +276,7 @@ export const variantState = (id: string): string | null => VARIANT_STATES.get(id
 export async function getFull(id: string): Promise<FullProblem | undefined> {
   const p = BY_ID.get(id);
   if (!p) return undefined;
+  const stop = handoutStop(id);   // shown in the page's Note panel and in the brief (lib/pack.ts)
   const d = await problemDetail(p, MO_BUCKETS).catch(() => problemDetail(p, MO_BUCKETS)).catch((e) => {
     // D1 failed twice: the page still renders from the in-memory card (title, kind, source) instead of a 500.
     console.error("getFull", id, e);
@@ -278,6 +285,7 @@ export async function getFull(id: string): Promise<FullProblem | undefined> {
   return {
     statement: "", lean: "", module: "", file: "", line: 0, category: p.kind === "unformalized" ? "unformalized" : "", ref: null, erdosState: null,
     ...(d as Partial<FullProblem>), ...p,
+    ...(stop ? { note: stopNote(stop, p.note) } : {}),
   };
 }
 
@@ -326,6 +334,9 @@ export type Query = {
   hideSolved?: boolean;
   /** "only": problems with a proof accepted here (not counting a proof of a mis-stated version); "hide": the others. */
   solvedFilter?: "only" | "hide";
+  /** Only problems the desk can still hand out: those it has taken off its list for good, and those with an announced
+   * solution, are left out (what it refuses from the live lists, such as a proof waiting or a report, is its own call). */
+  offered?: boolean;
 };
 
 /** Clay Millennium Prize problems in the catalogue: $1,000,000 each from the Clay Mathematics Institute, under its rules. */
@@ -389,7 +400,9 @@ export function erdosSummary(list: Problem[]) {
 export function prizeBoard() {
   const list = PROBLEMS.filter((p) => (p.kind === "open" || p.kind === "unformalized") && prizeValue(p) > 0).sort((a, b) => prizeValue(b) - prizeValue(a) || b.fame - a.fame);
   const clay = new Set(list.filter((p) => CLAY[p.id]).map((p) => CLAY[p.id]));
-  return { list, clayCount: clay.size, ...erdosSummary(list) };
+  const erdos = erdosSummary(list);
+  // prizes: one a row of /prizes, where the forms of one prize share a row
+  return { list, prizes: clay.size + erdos.erdosCount + list.filter((p) => !CLAY[p.id] && !(p.erdos && p.prize)).length, clayCount: clay.size, ...erdos };
 }
 
 // Keep at most twelve views and 128k references (no cloned problems). Never expose
@@ -434,6 +447,8 @@ function ordered(sort: string, query: Query) {
   }
   return list;
 }
+/** The catalogue (or one source, one field) in an order kept in memory, for lib/find.ts. Never change the list it returns. */
+export const inOrder = (sort: "famous" | "easiest", query: Pick<Query, "source" | "field">): readonly Problem[] => ordered(sort, query);
 function comparator(sort: string): ((a: Problem, b: Problem) => number) | undefined {
   switch (sort) {
     case "famous": return (a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id);
@@ -442,6 +457,10 @@ function comparator(sort: string): ((a: Problem, b: Problem) => number) | undefi
     case "prize": return (a, b) => prizeValue(b) - prizeValue(a) || b.difficulty - a.difficulty;
   }
 }
+
+/** What the desk can still hand out of the catalogue's own lists: not taken off it for good (lib/handoutstop.ts), no
+ * announced solution. The desk's live reasons (a proof waiting, a report, a lease) stay with the desk. */
+const offeredHere = (p: Problem) => !handoutStop(p.id) && !p.claim;
 
 /** Search and filter. Text queries go to the D1 full-text index (titles weigh most); filters and sorts run in memory. */
 export async function search(query: Query) {
@@ -452,7 +471,7 @@ export async function search(query: Query) {
   const limit = Math.min(200, Math.max(1, query.limit ?? 30));
   if (!q) {
     const order = ordered(sort, query);
-    if (!query.solved || (!query.hideSolved && !query.solvedFilter)) {
+    if (!query.offered && (!query.solved || (!query.hideSolved && !query.solvedFilter))) {
       return { total: order.length, items: order.slice(offset, offset + limit) };
     }
     // Same conversion as Array.slice, including non-finite offsets and fractional limits.
@@ -460,8 +479,9 @@ export async function search(query: Query) {
     let total = 0;
     const items: Problem[] = [];
     for (const p of order) {
-      if (query.hideSolved && query.solved.has(p.id)) continue;
-      if (query.solvedFilter && isSolvedHere(query.solved, p) !== (query.solvedFilter === "only")) continue;
+      if (query.offered && !offeredHere(p)) continue;
+      if (query.hideSolved && query.solved?.has(p.id)) continue;
+      if (query.solvedFilter && query.solved && isSolvedHere(query.solved, p) !== (query.solvedFilter === "only")) continue;
       if (total >= start && total < end) items.push(p);
       total++;
     }
@@ -484,6 +504,7 @@ export async function search(query: Query) {
     list = hits;
     if ((query.sort ?? "relevance") === "relevance") list = [...hits].sort((a, b) => score.get(b.id)! - score.get(a.id)!);
   }
+  if (query.offered) list = list.filter(offeredHere);
   if (query.kind && query.kind !== "all") list = list.filter((p) => p.kind === query.kind);
   if (query.source && query.source !== "all") list = list.filter((p) => p.source === query.source);
   if (query.field && query.field !== "all") list = list.filter((p) => p.fields.includes(query.field!));
@@ -504,20 +525,25 @@ export async function search(query: Query) {
 }
 
 export { texPlain } from "@/lib/texplain";
-import { texPlain } from "@/lib/texplain";
+import { plainTitle, rowExcerpt, texPlain } from "@/lib/texplain";
 
 /** Compact card shape sent to the browser. The excerpt comes from D1 (see withExcerpts). */
 export function toCard(p: Problem, excerpt = "") {
+  // prize/prizeBy: what the problem page shows (prizeOf): the Clay problems carry their $1,000,000 here too, and a
+  // variant says the amount is for the main problem. Where the page shows none (a known result), the amount the lists
+  // have always shown stays (the raw field, no giver): no figure a list showed goes away here.
+  const prize = prizeOf(p);
   return {
     claimed: Boolean(p.claim),
     id: p.id,
-    title: texPlain(p.title),
+    title: p.title.includes("\\") ? plainTitle(p.title) : texPlain(p.title),
     source: p.source,
     kind: p.kind,
     fields: p.fields,
     difficulty: p.difficulty,
     level: p.level,
-    prize: p.prize,
+    prize: prize?.label ?? p.prize,
+    prizeBy: prize?.by ?? null,
     excerpt,
   };
 }
@@ -526,7 +552,7 @@ export type Card = ReturnType<typeof toCard>;
 /** Cards for the rows a page shows, with their excerpt (one or two D1 queries for the whole page). */
 export async function withExcerpts(ps: Problem[]): Promise<Card[]> {
   const ex = await excerpts(ps, MO_BUCKETS);
-  return ps.map((p) => toCard(p, texPlain(ex.get(p.id) ?? "").slice(0, 200)));
+  return ps.map((p) => toCard(p, rowExcerpt(ex.get(p.id) ?? "")));
 }
 
 /** The Lean skeleton an agent fills in. `type_of%` pins the exact upstream statement. */

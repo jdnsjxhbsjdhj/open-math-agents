@@ -1,6 +1,9 @@
 import OMAStatements.S_mo_301126
 
 /-!
+This proof builds on Connor Anderson’s accepted solution. The multiplicity
+calculation below partitions all nonexceptional coordinates with one indicator.
+
 Sihuang Hu posed the problem in https://mathoverflow.net/questions/301126.
 River Li's partial answer (https://mathoverflow.net/a/333885, CC BY-SA 4.0)
 reduced it to maximizing the cubic and bounded the number of distinct values
@@ -68,8 +71,6 @@ private lemma triple {a b c u : ℝ} (hab : a < b) (hbc : b ≤ c) (hcu : c < u)
       linear_combination ((x+y+z)^2+(x+y+z)*(a+b+c)+(a+b+c)^2-3*(x*y+x*z+y*z))*hS - 3*(a+b+c)*hQ + 3*hT
     linarith
 
-end OMA.S_mo_301126
-namespace OMA.S_mo_301126
 
 private lemma sum_replace {m : ℕ} (f : ℝ → ℝ) (x : Fin m → ℝ) (i : Fin m) (v : ℝ) :
     (∑ j, f (Function.update x i v j)) = (∑ j, f (x j))-f (x i)+f v := by
@@ -100,19 +101,10 @@ private lemma improved {m : ℕ} (x : Fin m → ℝ) (u : ℝ)
     ring
   refine ⟨w,?_,?_,?_,?_⟩
   · intro t
-    by_cases htk : t=k
-    · subst t
-      simpa [w] using (show c ∈ Set.Icc 0 u from
-        ⟨(hx i).1.trans (ha.trans (hab.trans hbc)).le,hcu.le⟩)
-    by_cases htj : t=j
-    · subst t
-      simpa [w,htk] using (show b ∈ Set.Icc 0 u from
-        ⟨(hx i).1.trans (ha.trans hab).le,(hbc.trans hcu).le⟩)
-    by_cases hti : t=i
-    · subst t
-      simpa [w,htk,htj] using (show a ∈ Set.Icc 0 u from
-        ⟨(hx i).1.trans ha.le,(hab.trans (hbc.trans hcu)).le⟩)
-    simpa [w,htk,htj,hti] using hx t
+    have := (hx i).1
+    obtain ⟨ht₀, htu⟩ := hx t
+    simp only [w, Function.update_apply]
+    split_ifs <;> constructor <;> linarith
   · have h := sums id
     simp only [id_eq] at h
     linarith
@@ -162,8 +154,6 @@ private lemma max_shape {m : ℕ} (hm : 0 < m) {u : ℝ} (input : Fin m → ℝ)
     by_contra! h
     exact ex ⟨t,(hmi t).lt_of_ne h.1.symm,(hbox t).2.lt_of_ne h.2⟩
 
-end OMA.S_mo_301126
-namespace OMA.S_mo_301126
 
 private lemma canonical {m r : ℕ} {s v u a₁ a₂ a₃ : ℝ} (hu : u = 1/4)
     (hs : 0 ≤ s) (hsv : s ≤ v) (hv : v ≤ u)
@@ -187,12 +177,8 @@ private lemma canonical {m r : ℕ} {s v u a₁ a₂ a₃ : ℝ} (hu : u = 1/4)
     field_simp; ring
   have el : (r*s+v-(v-s))/(r+1)=s := (div_eq_iff hp).mpr (by ring)
   have ev : (r*s+v+r*(v-s))/(r+1)=v := (div_eq_iff hp).mpr (by ring)
-  change (let w := a₁-z*(1/4); let q := a₂-z*(1/4)^2
-          let d := Real.sqrt (((r+1:ℝ)*q-w^2)/r)
-          let l := (w-d)/(r+1); let t := (w+r*d)/(r+1)
-          0 ≤ l ∧ l ≤ t ∧ t ≤ 1/4 ∧ r*l+t+z*(1/4)=a₁ ∧
-          r*l^2+t^2+z*(1/4)^2=a₂ ∧ a₃ ≤ r*l^3+t^3+z*(1/4)^3)
-  simp only [ea,eb,ed,Real.sqrt_sq (sub_nonneg.mpr hsv),el,ev]
+  dsimp [z] at ea eb
+  simp only [candidate, ea, eb, ed, Real.sqrt_sq (sub_nonneg.mpr hsv), el, ev]
   exact ⟨hs,hsv,hv,h1,h2,h3⟩
 
 private lemma count_shape {m : ℕ} {u s : ℝ} (x : Fin m → ℝ) (j : Fin m)
@@ -201,30 +187,25 @@ private lemma count_shape {m : ℕ} {u s : ℝ} (x : Fin m → ℝ) (j : Fin m)
       r.val*f s+f (x j)+(m-1-r.val : ℕ)*f u := by
   classical
   let A := Finset.univ.erase j
-  let B := A.filter (fun i => x i=s)
-  let D := A.filter (fun i => ¬x i=s)
-  have hcard : B.card+D.card = m-1 := by
-    calc
-      _ = A.card := Finset.card_filter_add_card_filter_not .. 
-      _ = _ := by simp [A]
+  let lower := fun i => x i = s
+  have hc := Finset.card_filter_add_card_filter_not (s := A) lower
+  have hsize : A.card = m - 1 := by simp [A]
   have hm := j.isLt
-  have hz : D.card = m-1-B.card := by omega
-  refine ⟨⟨B.card,by omega⟩,fun f => ?_⟩
-  have Bval (i) (hi : i ∈ B) : f (x i) = f s := congrArg f (Finset.mem_filter.mp hi).2
-  have Dval (i) (hi : i ∈ D) : f (x i) = f u := by
-    have e := Finset.mem_filter.mp hi
-    exact congrArg f ((h i (Finset.mem_erase.mp e.1).1).resolve_left e.2)
-  have eq1 : ∑ i ∈ B, f (x i) = B.card*f s := by
-    rw [Finset.sum_congr rfl Bval,Finset.sum_const,nsmul_eq_mul]
-  have eq2 : ∑ i ∈ D, f (x i) = D.card*f u := by
-    rw [Finset.sum_congr rfl Dval,Finset.sum_const,nsmul_eq_mul]
-  have e := Finset.sum_filter_add_sum_filter_not A (fun i => x i=s) (fun i => f (x i))
-  change (∑ i ∈ B, f (x i)) + (∑ i ∈ D, f (x i)) = ∑ i ∈ A, f (x i) at e
-  rw [eq1,eq2,hz] at e
-  have g := Finset.sum_erase_add Finset.univ (fun i => f (x i)) (Finset.mem_univ j)
-  change (∑ i ∈ A, f (x i))+f (x j) = _ at g
-  rw [← e] at g
-  linarith
+  let r := (A.filter lower).card
+  have hupper : (A.filter (fun i => ¬ lower i)).card = m - 1 - r := by
+    dsimp [r]
+    omega
+  refine ⟨⟨r, by dsimp [r]; omega⟩, fun f => ?_⟩
+  rw [← Finset.sum_erase_add Finset.univ (fun i => f (x i)) (Finset.mem_univ j)]
+  have values (i) (hi : i ∈ A) : f (x i) = if lower i then f s else f u := by
+    split_ifs with e
+    · exact congrArg f e
+    · exact congrArg f ((h i (Finset.mem_erase.mp hi).1).resolve_left e)
+  change (∑ i ∈ A, f (x i)) + f (x j) = _
+  rw [Finset.sum_congr rfl values, Finset.sum_ite]
+  simp only [Finset.sum_const, nsmul_eq_mul, hupper]
+  dsimp [r]
+  ring
 
 private lemma realize {m : ℕ} (r : Fin m) {l v u : ℝ}
     (hl : 0 ≤ l) (hlv : l ≤ v) (hvu : v ≤ u) :

@@ -3,21 +3,23 @@ import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R2_H2_R2_H4_R2
 namespace OMA.SWMaster
 open Finset
 
+private abbrev ud (n : ℕ) := filter (fun d => Nat.Coprime d (n / d)) n.divisors
+
 private theorem mem_udiv {n d : ℕ} :
-    d ∈ filter (fun d => Nat.Coprime d (n / d)) n.divisors ↔
+    d ∈ ud n ↔
       d ∣ n ∧ n ≠ 0 ∧ d.Coprime (n / d) := by
   simp [and_assoc]
 
 private theorem self_mem_udiv {n : ℕ} (hn : n ≠ 0) :
-    n ∈ filter (fun d => Nat.Coprime d (n / d)) n.divisors := by
+    n ∈ ud n := by
   rw [mem_udiv, Nat.div_self (Nat.pos_of_ne_zero hn)]
   exact ⟨dvd_rfl, hn, Nat.coprime_one_right n⟩
 
 private theorem proper_eq_erase (n : ℕ) :
     Erdos1052.properUnitaryDivisors n =
-      (filter (fun d => Nat.Coprime d (n / d)) n.divisors).erase n := by
+      (ud n).erase n := by
   ext d
-  simp only [Erdos1052.properUnitaryDivisors, mem_filter, mem_Ico, mem_erase,
+  simp only [Erdos1052.properUnitaryDivisors, ud, mem_filter, mem_Ico, mem_erase,
     Nat.mem_divisors]
   constructor
   · rintro ⟨⟨h1, h2⟩, hd, hc⟩
@@ -28,7 +30,7 @@ private theorem proper_eq_erase (n : ℕ) :
       lt_of_le_of_ne (Nat.le_of_dvd (Nat.pos_of_ne_zero hn) hd) hne⟩, hd, hc⟩
 
 private theorem factorization_of_mem_udiv {n d : ℕ}
-    (h : d ∈ filter (fun d => Nat.Coprime d (n / d)) n.divisors) (p : ℕ) :
+    (h : d ∈ ud n) (p : ℕ) :
     d.factorization p = if p ∈ d.primeFactors then n.factorization p else 0 := by
   obtain ⟨hd, hn, hc⟩ := mem_udiv.mp h
   have hd0 : d ≠ 0 := by rintro rfl; exact hn (zero_dvd_iff.mp hd)
@@ -53,8 +55,8 @@ private theorem ppart_ne_zero {n : ℕ} {S : Finset ℕ} (hS : S ⊆ n.primeFact
 private theorem factorization_ppart {n : ℕ} {S : Finset ℕ} (hS : S ⊆ n.primeFactors) (q : ℕ) :
     (∏ p ∈ S, p ^ n.factorization p).factorization q = if q ∈ S then n.factorization q else 0 := by
   rw [Nat.factorization_prod (fun p hp =>
-    pow_ne_zero _ (Nat.prime_of_mem_primeFactors (hS hp)).ne_zero), Finsupp.finsetSum_apply]
-  rw [sum_congr rfl (fun p hp => by
+    pow_ne_zero _ (Nat.prime_of_mem_primeFactors (hS hp)).ne_zero), Finsupp.finsetSum_apply,
+    sum_congr rfl (fun p hp => by
     rw [(Nat.prime_of_mem_primeFactors (hS hp)).factorization_pow, Finsupp.single_apply])]
   exact sum_ite_eq' S q _
 
@@ -69,7 +71,7 @@ private theorem primeFactors_ppart {n : ℕ} {S : Finset ℕ} (hS : S ⊆ n.prim
 
 private theorem ppart_mem_udiv {n : ℕ} (hn : n ≠ 0) {S : Finset ℕ} (hS : S ⊆ n.primeFactors) :
     (∏ p ∈ S, p ^ n.factorization p) ∈
-      filter (fun d => Nat.Coprime d (n / d)) n.divisors := by
+      ud n := by
   have h0 := ppart_ne_zero hS
   have hdvd : (∏ p ∈ S, p ^ n.factorization p) ∣ n :=
     (Nat.factorization_le_iff_dvd h0 hn).1 fun q => by rw [factorization_ppart hS]; split_ifs <;> simp
@@ -83,7 +85,7 @@ private theorem ppart_mem_udiv {n : ℕ} (hn : n ≠ 0) {S : Finset ℕ} (hS : S
   split_ifs at e1 e2 <;> omega
 
 private theorem eq_ppart_of_mem_udiv {n d : ℕ}
-    (h : d ∈ filter (fun d => Nat.Coprime d (n / d)) n.divisors) :
+    (h : d ∈ ud n) :
     d = ∏ p ∈ d.primeFactors, p ^ n.factorization p := by
   obtain ⟨hd, hn, -⟩ := mem_udiv.mp h
   have hd0 : d ≠ 0 := by rintro rfl; exact hn (zero_dvd_iff.mp hd)
@@ -95,9 +97,9 @@ theorem prod_eq_two_mul {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) :
     ∏ p ∈ n.primeFactors, (1 + p ^ n.factorization p) = 2 * n := by
   obtain ⟨hs, hpos⟩ := h
   have hn : n ≠ 0 := hpos.ne'
-  have hsum : ∑ d ∈ filter (fun d => Nat.Coprime d (n / d)) n.divisors, d = 2 * n := by
+  have hsum : ∑ d ∈ ud n, d = 2 * n := by
     rw [proper_eq_erase] at hs
-    have hadd := sum_erase_add (filter (fun d => Nat.Coprime d (n / d)) n.divisors)
+    have hadd := sum_erase_add (ud n)
       (fun d => d) (self_mem_udiv hn)
     omega
   rw [← hsum, prod_one_add]
@@ -114,14 +116,18 @@ theorem odd_prime_two_dvd {p e : ℕ} (hp : p.Prime) (hp2 : p ≠ 2) :
   obtain ⟨k, hk⟩ : Odd (p ^ e) := (hp.odd_of_ne_two hp2).pow
   exact ⟨k + 1, by omega⟩
 
+private theorem pow_ge_self_of_mem {n p : ℕ} (hn0 : n ≠ 0) (hp : p ∈ n.primeFactors) :
+    p ≤ p ^ n.factorization p :=
+  Nat.le_self_pow ((Nat.prime_of_mem_primeFactors hp).factorization_pos_of_dvd hn0
+    (Nat.dvd_of_mem_primeFactors hp)).ne' p
+
 theorem two_mem_pf {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) : 2 ∈ n.primeFactors := by
   have hn0 : n ≠ 0 := h.2.ne'
   have hprod := prod_eq_two_mul h
   by_contra h2
   have hne1 : n ≠ 1 := by
     rintro rfl
-    have h1 := h.1
-    simp [Erdos1052.properUnitaryDivisors] at h1
+    simpa [Erdos1052.properUnitaryDivisors] using h.1
   have hne : n.primeFactors.Nonempty := Nat.nonempty_primeFactors.2 (by omega)
   have h2pow : 2 ^ n.primeFactors.card ∣ ∏ p ∈ n.primeFactors, (1 + p ^ n.factorization p) := by
     rw [← prod_const]
@@ -136,17 +142,11 @@ theorem two_mem_pf {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) : 2 ∈ n.primeF
     obtain ⟨m, hm⟩ := h4
     exact hndvd2 ⟨m, by omega⟩
   obtain ⟨p, hp_eq⟩ := card_eq_one.mp hcard1
-  have hn_eq : n = p ^ n.factorization p := by
-    have := Nat.prod_primeFactors_pow_factorization hn0
-    rw [hp_eq, prod_singleton] at this
-    exact this
-  rw [hp_eq, prod_singleton] at hprod
+  have hn_eq := Nat.prod_primeFactors_pow_factorization hn0
+  rw [hp_eq, prod_singleton] at hprod hn_eq
   have hp_mem : p ∈ n.primeFactors := hp_eq ▸ mem_singleton_self p
-  have hp_gt : 1 < p ^ n.factorization p := by
-    have hpp := Nat.prime_of_mem_primeFactors hp_mem
-    have hpe : 0 < n.factorization p :=
-      hpp.factorization_pos_of_dvd hn0 (Nat.dvd_of_mem_primeFactors hp_mem)
-    exact one_lt_pow₀ hpp.one_lt hpe.ne'
+  have hp_gt : 1 < p ^ n.factorization p :=
+    (Nat.prime_of_mem_primeFactors hp_mem).one_lt.trans_le (pow_ge_self_of_mem hn0 hp_mem)
   have : 1 + p ^ n.factorization p = 2 * p ^ n.factorization p := hprod.trans (congrArg (2 * ·) hn_eq)
   omega
 
@@ -168,10 +168,7 @@ theorem two_pow_add_one_dvd {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) :
   have ha_pos : 0 < padicValNat 2 n := by
     rw [← padic_eq_fac2]
     exact Nat.prime_two.factorization_pos_of_dvd hn0 (Nat.dvd_of_mem_primeFactors h2)
-  have hodd : Odd (2 ^ padicValNat 2 n + 1) := by
-    obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le ha_pos
-    refine ⟨2 ^ k, ?_⟩
-    rw [hk, pow_add, pow_one]
+  have hodd : Odd (2 ^ padicValNat 2 n + 1) := (Nat.even_pow.2 ⟨even_two, ha_pos.ne'⟩).add_one
   have hcop : Nat.Coprime (2 ^ padicValNat 2 n + 1) (2 ^ (padicValNat 2 n + 1)) :=
     hodd.coprime_two_left.symm.pow_right _
   exact hcop.dvd_of_dvd_mul_left hdvd
@@ -193,10 +190,8 @@ theorem sum_val2_odd {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) :
     Nat.factorization_prod (fun _ _ => by positivity)] at hfac
   simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.coe_finsetSum, Finset.sum_apply,
     Nat.Prime.factorization_self Nat.prime_two] at hfac
-  have h2odd : ¬ 2 ∣ 1 + 2 ^ n.factorization 2 := by
-    obtain ⟨k, hk⟩ := Nat.exists_eq_add_of_le ha_pos
-    rw [hk, pow_add, pow_one]
-    intro ⟨m, hm⟩; omega
+  have h2odd : ¬ 2 ∣ 1 + 2 ^ n.factorization 2 :=
+    (Nat.even_pow.2 ⟨even_two, ha_pos.ne'⟩).one_add.not_two_dvd_nat
   rw [Nat.factorization_eq_zero_of_not_dvd h2odd, zero_add, padic_eq_fac2] at hfac
   omega
 
@@ -205,9 +200,9 @@ theorem card_odd_le {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) :
   have hsum := sum_val2_odd h
   have hle : (n.primeFactors.erase 2).card ≤
       ∑ p ∈ n.primeFactors.erase 2, (1 + p ^ n.factorization p).factorization 2 := by
-    calc (n.primeFactors.erase 2).card = ∑ _p ∈ n.primeFactors.erase 2, 1 := by simp
-      _ ≤ _ := sum_le_sum fun p hp => by
-        exact Nat.prime_two.factorization_pos_of_dvd (by positivity)
+    rw [card_eq_sum_ones]
+    exact sum_le_sum fun p hp =>
+        Nat.prime_two.factorization_pos_of_dvd (by positivity)
           (odd_prime_two_dvd (Nat.prime_of_mem_primeFactors (mem_of_mem_erase hp)) (mem_erase.mp hp).1)
   omega
 
@@ -227,15 +222,14 @@ theorem odd_prod_eq_rat {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) :
       have h' : ∏ p ∈ n.primeFactors, (p ^ n.factorization p + 1) = 2 * n := by
         simpa [add_comm] using hprod
       exact_mod_cast h'
-    have hden : ∏ p ∈ n.primeFactors, ((p ^ n.factorization p : ℕ) : ℚ) = (n : ℚ) := by
-      exact_mod_cast hn_eq
+    have hden : ∏ p ∈ n.primeFactors, ((p ^ n.factorization p : ℕ) : ℚ) = (n : ℚ) :=
+      mod_cast hn_eq
     rw [hnum, hden]
-    have hnQ : (n : ℚ) ≠ 0 := by exact_mod_cast hn0
+    have hnQ : (n : ℚ) ≠ 0 := mod_cast hn0
     field_simp
   rw [← mul_prod_erase _ _ h2, padic_eq_fac2] at hrat_all
-  have hpow_pos : (0 : ℚ) < (2 ^ padicValNat 2 n : ℚ) := by positivity
-  have hden_ne : ((2 ^ padicValNat 2 n : ℚ) + 1) ≠ 0 := by linarith
-  have hpow_ne : (2 ^ padicValNat 2 n : ℚ) ≠ 0 := hpow_pos.ne'
+  have hden_ne : ((2 ^ padicValNat 2 n : ℚ) + 1) ≠ 0 := by positivity
+  have hpow_ne : (2 ^ padicValNat 2 n : ℚ) ≠ 0 := by positivity
   have hcast : (((2 ^ padicValNat 2 n : ℕ) : ℚ) + 1) / ((2 ^ padicValNat 2 n : ℕ) : ℚ) =
       ((2 ^ padicValNat 2 n : ℚ) + 1) / (2 ^ padicValNat 2 n : ℚ) := by push_cast; rfl
   rw [hcast] at hrat_all
@@ -244,9 +238,9 @@ theorem odd_prod_eq_rat {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n) :
 
 private theorem factor_le {a b : ℕ} (ha : 0 < a) (hab : a ≤ b) :
     ((b : ℚ) + 1) / b ≤ ((a : ℚ) + 1) / a := by
-  have haQ : (0 : ℚ) < a := by exact_mod_cast ha
+  have haQ : (0 : ℚ) < a := mod_cast ha
   have hbQ : (0 : ℚ) < b := by exact_mod_cast lt_of_lt_of_le ha hab
-  have habQ : (a : ℚ) ≤ b := by exact_mod_cast hab
+  have habQ : (a : ℚ) ≤ b := mod_cast hab
   rw [div_le_div_iff₀ hbQ haQ]
   nlinarith
 
@@ -257,12 +251,10 @@ private theorem weight_prod_bound {S A : Finset ℕ} {f g : ℕ → ℚ} {c : �
     ∏ p ∈ S, f p ≤ (∏ p ∈ A, (g p / c)) * c ^ S.card := by
   classical
   let w : ℕ → ℚ := fun p => if p ∈ A then g p / c else 1
-  have hw1 : ∀ p, 1 ≤ w p := by
-    intro p
+  have hw1 : ∀ p, 1 ≤ w p := fun p => by
     dsimp only [w]
     split_ifs with hp
-    · exact (one_le_div hc).mpr (hg p hp)
-    · exact le_rfl
+    exacts [(one_le_div hc).mpr (hg p hp), le_rfl]
   have hstep : ∏ p ∈ S, f p ≤ ∏ p ∈ S, (w p * c) := by
     apply prod_le_prod hf0
     intro p hp
@@ -296,19 +288,11 @@ private theorem two_pow_ratio_ge {a b : ℕ} (hab : a ≤ b) :
     exact_mod_cast Nat.pow_le_pow_right (by decide : 0 < 2) hab
   nlinarith
 
-private theorem pow_ge_self_of_mem {n p : ℕ} (hn0 : n ≠ 0) (hp : p ∈ n.primeFactors) :
-    p ≤ p ^ n.factorization p := by
-  have hpp := Nat.prime_of_mem_primeFactors hp
-  have hpe : 1 ≤ n.factorization p :=
-    hpp.factorization_pos_of_dvd hn0 (Nat.dvd_of_mem_primeFactors hp)
-  exact le_trans (by simp) (Nat.pow_le_pow_right hpp.pos hpe)
-
 private theorem factor_nonneg (x : ℕ) : 0 ≤ ((x : ℚ) + 1) / x := by positivity
 
 /-- Theorem 1: Wall's lower bound `ω(n) ≥ 5` whenever `4 ≤ padicValNat 2 n`. -/
 theorem sw_ge5_of_ge4 {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
     (hge4 : 4 ≤ padicValNat 2 n) : 5 ≤ n.primeFactors.card := by
-  classical
   have hn0 : n ≠ 0 := h.2.ne'
   have h2 := two_mem_pf h
   let S := n.primeFactors.erase 2
@@ -337,14 +321,12 @@ theorem sw_ge5_of_ge4 {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
           have : p = 4 ∨ p = 6 := by omega
           rcases this with rfl | rfl <;> exact absurd hpp (by decide)
         dsimp only [f]; exact (factor_le (by decide : 0 < 7) (h7.trans hpe)).trans_eq (by norm_num))
-  have hpow : ((8 / 7 : ℚ)) ^ S.card ≤ (8 / 7 : ℚ) ^ 3 :=
-    pow_le_pow_right₀ (by norm_num) hSc
   have hA : (∏ p ∈ ({3, 5} : Finset ℕ), (g p / (8 / 7))) = (4 / 3 / (8 / 7)) * (6 / 5 / (8 / 7)) := by
     simp [g]; norm_num
   have hbound : ∏ p ∈ S, f p ≤ 64 / 35 := by
     calc ∏ p ∈ S, f p ≤ (∏ p ∈ ({3, 5} : Finset ℕ), (g p / (8 / 7))) * (8 / 7) ^ S.card := hub
       _ ≤ (∏ p ∈ ({3, 5} : Finset ℕ), (g p / (8 / 7))) * (8 / 7) ^ 3 :=
-        mul_le_mul_of_nonneg_left hpow (prod_nonneg fun p hp => by
+        mul_le_mul_of_nonneg_left (pow_le_pow_right₀ (by norm_num) hSc) (prod_nonneg fun p hp => by
           simp only [mem_insert, mem_singleton] at hp; rcases hp with rfl | rfl <;> norm_num [g])
       _ = 64 / 35 := by rw [hA]; norm_num
   have hrat := odd_prod_eq_rat h
@@ -358,7 +340,6 @@ theorem sw_ge5_of_ge4 {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
 /-- Theorem 2: Subbarao–Warren `v_2(n) ≥ 4` whenever `5 ≤ n.primeFactors.card`. -/
 theorem sw_ge4_of_card5 {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
     (hcard5 : 5 ≤ n.primeFactors.card) : 4 ≤ padicValNat 2 n := by
-  classical
   have hn0 : n ≠ 0 := h.2.ne'
   have h2 := two_mem_pf h
   let S := n.primeFactors.erase 2
@@ -369,10 +350,7 @@ theorem sw_ge4_of_card5 {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
   by_contra! hlt4
   have ha3 : padicValNat 2 n = 3 := by omega
   have hSc4 : S.card = 4 := by omega
-  have h9dvd : 9 ∣ n / 8 := by
-    have := two_pow_add_one_dvd h
-    rw [ha3] at this
-    simpa using this
+  have h9dvd : 9 ∣ n / 8 := by simpa [ha3] using two_pow_add_one_dvd h
   have h9n : 9 ∣ n := h9dvd.trans (Nat.div_dvd_of_dvd (by
     show 2 ^ 3 ∣ n; rw [← ha3, ← padic_eq_fac2]; exact Nat.ordProj_dvd n 2))
   have h3S : 3 ∈ S := mem_erase.mpr ⟨by decide,
@@ -383,7 +361,7 @@ theorem sw_ge4_of_card5 {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
     exact (by decide : 9 = 3 ^ 2).le.trans (Nat.pow_le_pow_right (by decide) h2le)
   let f : ℕ → ℚ := fun p => (((p ^ n.factorization p : ℕ) : ℚ) + 1) / (p ^ n.factorization p : ℕ)
   let g : ℕ → ℚ := fun p => ((p : ℚ) + 1) / p
-  have hf3 : f 3 ≤ 10 / 9 := by exact (by dsimp only [f]; exact (factor_le (by decide : 0 < 9) h3pow).trans_eq (by norm_num))
+  have hf3 : f 3 ≤ 10 / 9 := by dsimp only [f]; exact (factor_le (by decide : 0 < 9) h3pow).trans_eq (by norm_num)
   let T := S.erase 3
   have hTc : T.card = 3 := by
     have : T.card + 1 = S.card := card_erase_add_one h3S; omega
@@ -415,12 +393,10 @@ theorem sw_ge4_of_card5 {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
     linarith
   have hrat := odd_prod_eq_rat h
   rw [ha3] at hrat
-  have hSsplit : ∏ p ∈ S, f p = f 3 * ∏ p ∈ T, f p := (mul_prod_erase S f h3S).symm
   have hSbound : ∏ p ∈ S, f p ≤ 128 / 77 := by
-    rw [hSsplit]
-    have hT0 : 0 ≤ ∏ p ∈ T, f p := prod_nonneg fun _ _ => factor_nonneg _
+    rw [← mul_prod_erase S f h3S]
     calc f 3 * ∏ p ∈ T, f p ≤ (10 / 9) * (576 / 385) :=
-          mul_le_mul hf3 hTbound hT0 (by norm_num)
+          mul_le_mul hf3 hTbound (prod_nonneg fun _ _ => factor_nonneg _) (by norm_num)
       _ = 128 / 77 := by norm_num
   have h169 : ∏ p ∈ S, f p = 16 / 9 := by rw [hrat]; norm_num
   linarith

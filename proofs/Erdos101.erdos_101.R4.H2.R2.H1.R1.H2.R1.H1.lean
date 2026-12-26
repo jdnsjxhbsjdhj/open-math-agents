@@ -32,63 +32,58 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R2_H1_R1_H2_R1.H1 := by
   intro δ hδ
   classical
   let a := δ/3
-  refine ⟨a,by dsimp [a]; positivity,?_⟩
+  refine ⟨a, by unfold a; positivity, ?_⟩
   intro V S B dense lines m marked
   let N : ℝ := V.card
   let d (p : ℝ²) := (B.filter (fun L => m L=p)).card
   let T := V.filter (fun p => p∉S ∧ a*N≤(d p:ℝ))
-  have sub : T⊆V := Finset.filter_subset _ _
+  have sub : T⊆V := filter_subset _ _
   by_cases hi : a*N^2 ≤ (B.filter (fun L => m L∈S)).card
   · exact Or.inl hi
   right
-  refine ⟨T,sub,Finset.disjoint_left.mpr (fun p h => (Finset.mem_filter.mp h).2.1),?_,
-    fun p h => (Finset.mem_filter.mp h).2.2⟩
+  refine ⟨T, sub, disjoint_left.mpr (fun p h => (mem_filter.mp h).2.1), ?_,
+    fun p h => (mem_filter.mp h).2.2⟩
   change a*N≤(T.card:ℝ)
-  have hN0 : 0≤N := by dsimp [N]; positivity
+  by_contra! ht
   have hN : 0<N := by
     by_contra! hn
-    have hz : N=0 := by linarith
+    have hz : N=0 := le_antisymm hn (by unfold N; positivity)
     simp [hz] at hi
-  by_contra! ht
   have mass : (B.card:ℝ) = ∑ p∈V, (d p:ℝ) := by
-    exact_mod_cast (Finset.card_eq_sum_card_fiberwise (s:=B) (t:=V) (f:=m)
+    exact_mod_cast (card_eq_sum_card_fiberwise (s:=B) (t:=V) (f:=m)
       (fun L h => (marked L h).1))
   have small : (∑ p∈V, if p∈S then (d p:ℝ) else 0)=
       (B.filter (fun L => m L∈S)).card := by
-    rw [← Finset.sum_filter]
+    rw [← sum_filter]
     have eq : B.filter (fun L => m L ∈ V.filter (fun p => p∈S))=B.filter (fun L => m L∈S) := by
       ext L
-      simp only [Finset.mem_filter]
-      constructor
-      · rintro ⟨h,_,hS⟩; exact ⟨h,hS⟩
-      · rintro ⟨h,hS⟩; exact ⟨h,(marked L h).1,hS⟩
-    have h := Finset.sum_card_fiberwise_eq_card_filter B (V.filter (fun p => p∈S)) m
-    rw [eq] at h
-    exact_mod_cast h
+      simp only [mem_filter]
+      exact ⟨fun ⟨h,_,hs⟩ => ⟨h,hs⟩, fun ⟨h,hs⟩ => ⟨h,(marked L h).1,hs⟩⟩
+    rw [← eq]
+    exact_mod_cast sum_card_fiberwise_eq_card_filter B (V.filter (fun p => p∈S)) m
   have big : (∑ p∈V, if p∈T then N else 0)=(T.card:ℝ)*N := by
-    rw [← Finset.sum_filter]
-    have h : V.filter (fun p => p∈T)=T := by ext p; simp [and_iff_right_of_imp (fun h => sub h)]
-    rw [h]; simp
+    rw [← sum_filter]
+    have h : V.filter (fun p => p∈T)=T := by
+      ext p
+      simp [and_iff_right_of_imp (fun h => sub h)]
+    rw [h]
+    simp
   have each (p) (hp : p∈V) :
       (d p:ℝ) ≤ (if p∈S then (d p:ℝ) else 0)+a*N+(if p∈T then N else 0) := by
-    have ha : 0≤a*N := mul_nonneg (by dsimp [a]; positivity) hN0
-    by_cases ps : p∈S
-    · simp only [if_pos ps]; split <;> linarith
-    · simp only [if_neg ps, zero_add]
-      by_cases pt : p∈T
-      · rw [if_pos pt]
-        have lim : (d p:ℝ)≤N := by
-          dsimp [d,N]
-          exact_mod_cast marked_fiber_bound V B lines m marked p
-        linarith
-      · rw [if_neg pt,add_zero]
-        have hn : ¬a*N≤(d p:ℝ) := fun hx => pt (Finset.mem_filter.mpr ⟨hp,ps,hx⟩)
-        linarith
-  have count := Finset.sum_le_sum each
-  rw [Finset.sum_add_distrib, Finset.sum_add_distrib, small, big, ← mass] at count
-  simp only [Finset.sum_const, nsmul_eq_mul] at count
+    have ha : 0≤a*N := by unfold a; positivity
+    have lim : (d p:ℝ)≤N := by
+      unfold d N
+      exact_mod_cast marked_fiber_bound V B lines m marked p
+    split_ifs with ps pt pt
+    · linarith
+    · linarith
+    · linarith
+    · have hn : ¬a*N≤(d p:ℝ) := fun h => pt (mem_filter.mpr ⟨hp,ps,h⟩)
+      linarith
+  have count := sum_le_sum each
+  rw [sum_add_distrib, sum_add_distrib, small, big, ← mass, sum_const, nsmul_eq_mul] at count
   change (B.card:ℝ) ≤ ((B.filter (fun L => m L∈S)).card:ℝ)+N*(a*N)+(T.card:ℝ)*N at count
   change δ*N^2≤(B.card:ℝ) at dense
   have less := mul_lt_mul_of_pos_right ht hN
-  dsimp [a] at hi count less
+  unfold a at hi count less
   nlinarith

@@ -1,0 +1,4 @@
+import OMAReductions.R_LamLitt_lam_litt_variants_integrality_implies_algebraicity_R2
+
+theorem OMA.solution : OMA.R_LamLitt_lam_litt_variants_integrality_implies_algebraicity_R2.H1 := by
+  exact OMA.R_LamLitt_lam_litt_variants_integrality_implies_algebraicity_R2.euler_case

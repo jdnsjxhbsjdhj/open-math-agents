@@ -30,25 +30,25 @@ private theorem bernoulliDenDvdPrimorial (j : ℕ) :
       simp
 
 theorem OMA.solution : OMA.R_oeis_a174341_R1.H3 := by
-  intro n _ _ notSquarefree integral
+  intro n _ _ hns hden
   let m : ℕ := n + 1
   let B := bernoulli' n
-  let value := OMA.S_oeis_a174341.q n
-  change value.den = 1 at integral
-  have mNonzero : (m : ℚ) ≠ 0 := by positivity
-  have cleared : value * (m : ℚ) ^ 2 = (B.num : ℚ) * m + B.den := by
-    have hmCast : (m : ℚ) = (n : ℚ) + 1 := by simp [m]
-    unfold value OMA.S_oeis_a174341.q
-    rw [← hmCast]
+  change (OMA.S_oeis_a174341.q n).den = 1 at hden
+  have hm : (m : ℚ) ≠ 0 := by positivity
+  have hc : OMA.S_oeis_a174341.q n * (m : ℚ) ^ 2 =
+      (B.num : ℚ) * m + B.den := by
+    have hm' : (m : ℚ) = (n : ℚ) + 1 := by simp [m]
+    unfold OMA.S_oeis_a174341.q
+    rw [← hm']
     field_simp
     simp [B, mul_comm]
-  have clearedInt : value.num * (m : ℤ) ^ 2 = B.num * m + B.den := by
-    rw [← Rat.coe_int_num_of_den_eq_one integral] at cleared
-    exact_mod_cast cleared
-  have denominatorDivisible : (m : ℤ) ∣ (B.den : ℤ) := by
-    refine ⟨value.num * m - B.num, ?_⟩
-    linear_combination -clearedInt
-  have denominatorSquarefree : Squarefree B.den :=
+  have hi : (OMA.S_oeis_a174341.q n).num * (m : ℤ) ^ 2 =
+      B.num * m + B.den := by
+    rw [← Rat.coe_int_num_of_den_eq_one hden] at hc
+    exact_mod_cast hc
+  have hd : (m : ℤ) ∣ (B.den : ℤ) := by
+    refine ⟨(OMA.S_oeis_a174341.q n).num * m - B.num, ?_⟩
+    linear_combination -hi
+  have hs : Squarefree B.den :=
     (squarefree_primorial _).squarefree_of_dvd (bernoulliDenDvdPrimorial n)
-  exact notSquarefree (denominatorSquarefree.squarefree_of_dvd
-    (Int.natCast_dvd_natCast.mp denominatorDivisible))
+  exact hns (hs.squarefree_of_dvd (Int.natCast_dvd_natCast.mp hd))

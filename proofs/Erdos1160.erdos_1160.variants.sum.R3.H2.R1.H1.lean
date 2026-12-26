@@ -80,31 +80,25 @@ open Erdos1160FactorSets in
 theorem OMA.solution : OMA.R_Erdos1160_erdos_1160_variants_sum_R3_H2_R1.H1 := by
   intro N H I D S action hact hinj
   classical
-  -- a section whose conjugation action is exactly `action`
-  obtain ⟨s, hs, hc⟩ : ∃ s : ∀ i, H → D i, (∀ i h, (S i).rightHom (s i h) = h) ∧
-      (∀ i h, (S i).conjAct (s i h) = action h) := by
-    choose e n he hn using hact
-    refine ⟨fun i h => (S i).inl (n i h) * e i h, ?_, ?_⟩
-    · intro i h
-      show (S i).rightHom ((S i).inl (n i h) * e i h) = h
-      rw [map_mul (S i).rightHom, GroupExtension.rightHom_inl, one_mul, he]
-    · intro i h
-      show (S i).conjAct ((S i).inl (n i h) * e i h) = action h
-      rw [map_mul (S i).conjAct, conjAct_inl, hn]
-  -- its factor set, an element of the kernel
+  choose e n he hn using hact
+  let s : ∀ i, H → D i := fun i h => (S i).inl (n i h) * e i h
+  have hs : ∀ i h, (S i).rightHom (s i h) = h := by
+    intro i h
+    simp [s, he]
+  have hc : ∀ i h, (S i).conjAct (s i h) = action h := by
+    intro i h
+    simp [s, conjAct_inl, hn]
   have hfac : ∀ i a b, ∃ m : N, (S i).inl m = s i a * s i b * (s i (a * b))⁻¹ := by
     intro i a b
     have hm : s i a * s i b * (s i (a * b))⁻¹ ∈ (S i).rightHom.ker := by
-      rw [MonoidHom.mem_ker, map_mul (S i).rightHom, map_mul (S i).rightHom,
-        map_inv (S i).rightHom, hs, hs, hs, mul_inv_cancel]
+      rw [MonoidHom.mem_ker]
+      simp [hs]
     rw [← (S i).range_inl_eq_ker_rightHom] at hm
     exact MonoidHom.mem_range.mp hm
   choose f hf using hfac
-  -- the inner automorphism of a factor set does not depend on the extension
   have hconj : ∀ i a b, MulAut.conj (f i a b) = action a * action b * (action (a * b))⁻¹ := by
     intro i a b
-    rw [← conjAct_inl (S i), hf, map_mul (S i).conjAct, map_mul (S i).conjAct,
-      map_inv (S i).conjAct, hc, hc, hc]
+    rw [← conjAct_inl (S i), hf, map_mul, map_mul, map_inv, hc, hc, hc]
   rcases isEmpty_or_nonempty I with hI | ⟨⟨i₀⟩⟩
   · exact ⟨Function.Embedding.ofIsEmpty⟩
   · have hcen : ∀ i a b, f i a b * (f i₀ a b)⁻¹ ∈ Subgroup.center N := by
@@ -112,7 +106,7 @@ theorem OMA.solution : OMA.R_Erdos1160_erdos_1160_variants_sum_R3_H2_R1.H1 := by
       rw [Subgroup.mem_center_iff]
       intro g
       have h1 : MulAut.conj (f i a b * (f i₀ a b)⁻¹) = 1 := by
-        rw [map_mul MulAut.conj, map_inv MulAut.conj, hconj, hconj, mul_inv_cancel]
+        rw [map_mul, map_inv, hconj, hconj, mul_inv_cancel]
       have h2 := DFunLike.congr_fun h1 g
       rw [MulAut.conj_apply, MulAut.one_apply, mul_inv_eq_iff_eq_mul] at h2
       exact h2.symm
@@ -121,7 +115,7 @@ theorem OMA.solution : OMA.R_Erdos1160_erdos_1160_variants_sum_R3_H2_R1.H1 := by
     apply hinj
     have hfij : ∀ a b, f i a b = f j a b := by
       intro a b
-      have h3 : (f i a b * (f i₀ a b)⁻¹ : N) = f j a b * (f i₀ a b)⁻¹ :=
+      have h3 : f i a b * (f i₀ a b)⁻¹ = f j a b * (f i₀ a b)⁻¹ :=
         congrArg Subtype.val (congrFun hij (a, b))
       exact mul_right_cancel h3
     exact equiv_of_factor (S i) (S j) (s i) (s j) (hs i) (hs j)

@@ -27,13 +27,12 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R2_H2_R1_H2_R4_H2_R3.H2 :=
   set q := (n - i) / p
   have hmul : p * q = n - i := Nat.mul_div_cancel' hpdvd
   dsimp only
-  rw [(show ∑ j ∈ Icc 1 (Nat.log p (2 * q)), ((2 * q) / p ^ j - 2 * (q / p ^ j)) =
-      ((Icc 1 (Nat.log p (2 * q))).filter (fun j => p ^ j ≤ 2 * (q % p ^ j))).card by
-      rw [Finset.card_filter]
-      exact Finset.sum_congr rfl fun j _ => carry_indicator (pow_pos hp.pos j)), (show ∑ j ∈ Icc 1 (Nat.log p (2 * n)), ((2 * n) / p ^ j - 2 * (n / p ^ j)) =
-      ((Icc 1 (Nat.log p (2 * n))).filter (fun j => p ^ j ≤ 2 * (n % p ^ j))).card by
-      rw [Finset.card_filter]
-      exact Finset.sum_congr rfl fun j _ => carry_indicator (pow_pos hp.pos j))]
+  have hcount (x : ℕ) :
+      ∑ j ∈ Icc 1 (Nat.log p (2 * x)), ((2 * x) / p ^ j - 2 * (x / p ^ j)) =
+        ((Icc 1 (Nat.log p (2 * x))).filter (fun j => p ^ j ≤ 2 * (x % p ^ j))).card := by
+    rw [Finset.card_filter]
+    exact Finset.sum_congr rfl fun j _ => carry_indicator (pow_pos hp.pos j)
+  rw [hcount q, hcount n]
   apply Finset.card_le_card_of_injOn (fun j => j + 1)
   · intro j hj
     obtain ⟨_, hcarry_q⟩ := mem_filter.mp hj

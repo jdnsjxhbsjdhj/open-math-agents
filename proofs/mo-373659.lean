@@ -1,0 +1,240 @@
+import OMAStatements.S_mo_373659
+
+/-!
+# An integral coefficient test for generic rectangles
+Source: https://mathoverflow.net/questions/373659/any-abelian-group-embeds-into-a-chow-group
+Credit: @Cameron-Lyons
+
+Yes. One fixed surface over the rationals suffices after varying the
+ground field. In fact the copies below lie in the Albanese kernel.
+We spell out the identification of the explicit group in the statement
+with a subgroup of the integral Chow group. No division of cycles,
+even by 2, is involved.
+
+Take the smooth projective elliptic curves
+  E: y² = x³ − x,     F: y² = x³ + 1,
+with origin at infinity. They are not isogenous over ℂ. Indeed E has
+square period lattice up to scaling and F has Eisenstein period lattice.
+An isogeny would identify their rational endomorphism algebras, forcing
+a root of X² + X + 1 in ℚ(i), excluded by no_cube_root. Write
+T = E(ℂ) ≅ (ℝ/ℤ)². On F multiplication by a primitive cube root ρ acts
+in the period basis 1,ρ by (a,b) ↦ (−b,a−b). The fixed locus has three
+simple points, as det(1−ρ) = 3 and the differential of 1−ρ is invertible.
+
+For the index set I take the underlying set of G. Let k be the union
+of the function fields ℂ(F^J) for finite J ⊆ I under pullback along
+projections. Equivalently take algebraically independent x_j and
+adjoin square roots y_j of x_j³ + 1 to ℂ(x_j : j ∈ I). For any finite
+J the affine product of the curves is integral of dimension |J|, and
+the image of its coordinate algebra has full transcendence degree,
+so this gives exactly the indicated function field. In particular k
+is perfect. Put X = (E × F)_k, a smooth projective geometrically
+connected surface, and let η_j denote the j-th generic point.
+
+Use the map from the direct sum of copies of T, with the j-th summand
+sent to CH²(X) by
+  P ↦ ([P] − [0]) × ([η_j] − [0]).
+This is additive by the group law on Pic⁰(E) and exterior product.
+Each rectangle has degree zero and both projected cycles are zero.
+
+To test a finite relation descend it to some finite stage. Cycles and
+the finite rational functions witnessing a relation use only finitely
+many parameters. Spread the displayed point sections over F^J. If
+their sum vanishes on the generic fiber it vanishes over a nonempty
+open by localization, equivalently by taking closures of the finitely
+many witnessing divisors and removing their exceptional supports.
+Fix j. Choose complex points for the other coordinates such that
+the resulting copy of F meets this open, possible since the open has
+a complex point. Pull back on the smooth open and pass to the generic
+point of this curve. All the terms except j now give constant cycles.
+
+Here is the single-variable calculation. Use the two F coordinates
+s (surface) and t (parameter). On E × F_s × F_t intersect the spread
+of the cycle separately with the pullbacks of
+  Γ = {s = ρt},     A = {s = 0},     B = {t = 0}
+and push to E. For a divisor on E take its Picard coordinate by
+subtracting its degree times [0]. These three operations descend to
+Chow groups by Cartier intersection and proper pushforward.
+A diagonal term ([P]−[0]) × Δ gives (3P,P,P) by the fixed point
+calculation and the two degree-one projections. A constant zero-cycle
+times F_t gives (V,0,V), by restricting the three line bundles to a
+constant section. The subtracted zero section is included here.
+
+If a spread vanishes generically, localization (Fulton, Intersection
+Theory, §1.8) expresses its class as a sum of divisors on closed
+fibers. Every divisor on E × F is a sum of pullbacks modulo linear
+equivalence. Indeed after rigidifying on the two axes the remaining
+bundle induces a pointed map F → Pic⁰(E) = E, zero by nonisogeny,
+and see-saw makes it trivial. A divisor from E on the fiber t=t₀
+gives (U,U,0) since Γ,A,B restrict in degrees 1,1,0 on F_s. A divisor
+from F_s gives zero since these line bundles pull back from points
+on each E component. This includes self-intersections via restriction
+of the line bundle, so coincident components cause no exception.
+
+Consequently subtracting the last two entries from the first
+annihilates all possible vertical and constant contributions, leaving
+P itself. Thus the coefficients in every zero relation are zero.
+Conversely cancellation of coefficients suffices by additivity.
+This proves the claimed presentation. Componentwise the two kinds
+of discarded triples are the image of degeneracy. Their quotient
+is exhausted by the diagonal classes and these are independent,
+as checked in trace_eq and complete_test. Identifying a diagonal
+class with its rectangle therefore gives an isomorphism from
+Rectangles I onto this actual subgroup of CH²(X).
+
+Finally the direct sum T^(I) is divisible and contains every cyclic
+group. To see why finite supports suffice, maximize a graph of a
+partial embedding into this sum, using only coordinates belonging
+to its current domain. Extend the homomorphism to G by Baer's
+criterion. A nonzero element x in its kernel would supply a fresh
+coordinate x, and the cyclic group generated by x would meet the
+old domain trivially. Pair x with an element of the same order at
+this coordinate. This enlarges the partial embedding, a contradiction.
+
+The field, curves, lattice arithmetic, quotient calculation and
+unrestricted group embedding are verified below. The Chow-theoretic
+dictionary is the argument above. One may even reduce the ground
+field size to at most max(ℵ₀,|G|) by using only the field generated
+over ℚ by the coordinates of the coefficient points actually used,
+then adjoining the indicated generic points. Additivity holds over
+this smaller field and independence follows after extension to k.
+-/
+
+namespace OMA.S_mo_373659
+
+open Function Set
+open scoped Classical BigOperators
+
+noncomputable section
+
+/-! ## A perfect field with independent points on the second elliptic curve -/
+
+open WeierstrassCurve in
+lemma surface (I : Type*) : surfaceField I := by
+  let R := MvPolynomial I ℂ
+  let L := FractionRing R
+  let K := AlgebraicClosure L
+  let f := IsScalarTower.toAlgHom ℂ R K
+  choose y hy using fun i => IsAlgClosed.exists_pow_nat_eq (f (MvPolynomial.X i) ^ 3 + 1) two_pos
+  exact ⟨K, inferInstance, inferInstance, inferInstance, _, y,
+    (MvPolynomial.algebraicIndependent_X I ℂ).map' (f := f)
+      ((algebraMap L K).injective.comp (IsFractionRing.injective R L)), hy, inferInstance,
+    by norm_num [isElliptic_iff, gaussian, eisenstein, Δ, b₂, b₄, b₆, b₈]⟩
+
+/-! ## The fixed point count -/
+
+lemma degree_three : fixedDegree = 3 := by decide
+
+/-! ## An integral inverse to the diagonal map -/
+
+section
+
+variable {I : Type*}
+
+def testRow (I : Type*) : Triple I →+ Coeff I :=
+  AddMonoidHom.mk' (fun t => t.1 - t.2.1 - t.2.2) fun _ _ => by simp; abel
+
+lemma trace_eq (a b : Triple I) : (a : Rectangles I) = b ↔ testRow I a = testRow I b := by
+  rw [QuotientAddGroup.eq_iff_sub_mem, ← sub_eq_zero, ← map_sub]
+  generalize a - b = t
+  exact ⟨by rintro ⟨⟨u, v⟩, rfl⟩; exact sub_eq_zero.2 (add_sub_cancel_left u v),
+    fun h => ⟨t.2, Prod.ext (sub_eq_zero.1 ((sub_sub t.1 t.2.1 t.2.2).symm.trans h)).symm rfl⟩⟩
+
+lemma test_diagonal (a : Coeff I) : testRow I (diagonal I a) = a := by
+  change fixedDegree • a - a - a = a
+  rw [degree_three]
+  abel
+
+lemma complete_test (I : Type*) : Bijective (classes I) := by
+  refine ⟨fun a b h => ?_, fun z => ?_⟩
+  · simpa only [test_diagonal] using (trace_eq _ _).1 h
+  · obtain ⟨t, rfl⟩ := QuotientAddGroup.mk_surjective z
+    exact ⟨testRow I t, (trace_eq _ _).2 (test_diagonal _)⟩
+
+end
+
+/-! ## Realizing every cyclic order in the torus -/
+
+lemma torus_order (n : ℕ) : ∃ z : Torus, addOrderOf z = n := by
+  obtain ⟨v, hv⟩ : ∃ v : AddCircle (1 : ℝ), addOrderOf v = n := by
+    rcases n.eq_zero_or_pos with rfl | h
+    · exact ⟨√2, addOrderOf_eq_zero_iff.2 (AddCircle.not_isOfFinAddOrder_iff_forall_rat_ne_div.2
+        fun q h => irrational_sqrt_two.ne_rat q (h.trans (div_one _)).symm)⟩
+    · exact ⟨_, AddCircle.addOrderOf_period_div h⟩
+  exact ⟨(v, v), by simp [Prod.addOrderOf_mk, hv]⟩
+
+/-! ## Divisibility with finite supports -/
+
+instance (I : Type*) : DivisibleBy (Coeff I) ℤ :=
+  divisibleByOfSMulRightSurj _ _ fun {n} hn a => ⟨Finsupp.mapRange
+    (fun z : Torus => DivisibleBy.div z n - DivisibleBy.div 0 n) (sub_self _) a,
+    by ext <;> simp [smul_sub, DivisibleBy.div_cancel _ hn]⟩
+
+/-! ## A maximal partial embedding and the free coordinate -/
+
+section
+
+variable {G : Type*} [AddCommGroup G]
+
+abbrev Graph (G : Type*) [AddCommGroup G] := Submodule ℤ (G × Coeff G)
+
+/-- Graph of a partial embedding, using only coordinates in its domain. -/
+def good (B : Graph G) : Prop :=
+  ∀ z ∈ B, (z.1 = 0 ↔ z.2 = 0) ∧
+    ∀ i, z.2 i ≠ 0 → ∃ b, (i,b) ∈ B
+
+end
+
+/-! ## The extension has zero kernel -/
+
+lemma embed_coeff (G : Type*) [AddCommGroup G] : ∃ f : G →+ Coeff G, Injective f := by
+  obtain ⟨B, -, hB⟩ : ∃ B : Graph G, ⊥ ≤ B ∧ Maximal good B :=
+    zorn_le_nonempty₀ {B | good B} (fun c hc hchain y hy => ⟨sSup c, fun z hz => by
+      obtain ⟨B, hB, hzB⟩ := (Submodule.mem_sSup_of_directed ⟨y, hy⟩ hchain.directedOn).1 hz
+      exact ⟨(hc hB z hzB).1, fun i hi => ((hc hB z hzB).2 i hi).imp fun _ hb => le_sSup hB hb⟩,
+      fun _ => le_sSup⟩) ⊥ (by simp [good])
+  obtain ⟨f, hf⟩ : ∃ f : G →+ Coeff G, ∀ z ∈ B, f z.1 = z.2 :=
+    ((Module.Baer.of_divisible (Coeff G)).extension_property_addMonoidHom
+      ((AddMonoidHom.fst _ _).comp B.subtype.toAddMonoidHom)
+      ((injective_iff_map_eq_zero _).2 fun z hz => Subtype.ext (Prod.ext hz ((hB.1 _ z.2).1.1 hz)))
+      ((AddMonoidHom.snd _ _).comp B.subtype.toAddMonoidHom)).imp
+      fun _ hf z hz => DFunLike.congr_fun hf ⟨z, hz⟩
+  refine ⟨f, (injective_iff_map_eq_zero f).2 fun x hk => ?_⟩
+  by_contra hx
+  obtain ⟨t, ht⟩ := torus_order (addOrderOf x)
+  have hs : ∀ m : ℤ, m • t = 0 ↔ m • x = 0 := by simp [← addOrderOf_dvd_iff_zsmul_eq_zero, ht]
+  have hg : good (B ⊔ Submodule.span ℤ {(x, Finsupp.single x t)}) := by
+    intro w hw
+    obtain ⟨z, hz, y, hy, rfl⟩ := Submodule.mem_sup.mp hw
+    obtain ⟨m, rfl⟩ := Submodule.mem_span_singleton.mp hy
+    have hz0 : z.2 x = 0 := Classical.byContradiction fun h =>
+      let ⟨b, hb⟩ := (hB.1 z hz).2 x h; hx ((hB.1 _ hb).1.2 ((hf _ hb).symm.trans hk))
+    have hv := (hB.1 z hz).1
+    refine ⟨⟨fun h => ?_, fun h => ?_⟩, fun i hi => ?_⟩
+    · have ha : z.2 = 0 := by simpa [hf z hz, hk] using congrArg f h
+      simp [hv.2 ha] at h
+      simp [ha, (hs m).2 h]
+    · have hb : m • t = 0 := by simpa [hz0] using DFunLike.congr_fun h x
+      simp [hb] at h
+      simp [hv.2 h, (hs m).1 hb]
+    · by_cases he : i = x
+      · subst he
+        exact ⟨_, Submodule.mem_sup_right (Submodule.mem_span_singleton_self _)⟩
+      · exact ((hB.1 z hz).2 i (by simpa [Finsupp.single_eq_of_ne he] using hi)).imp
+          fun _ => Submodule.mem_sup_left
+  have hb := hB.2 hg le_sup_left (Submodule.mem_sup_right (Submodule.mem_span_singleton_self _))
+  exact hx ((hB.1 _ hb).1.2 ((hf _ hb).symm.trans hk))
+end
+
+end OMA.S_mo_373659
+
+open OMA.S_mo_373659 in
+theorem OMA.solution : type_of% @OMA.S_mo_373659.main := by
+  refine ⟨?_, fun v => ?_, degree_three, fun G _ => ⟨surface G, trace_eq, complete_test G,
+    (embed_coeff G).imp fun _ => (complete_test G).1.comp⟩⟩
+  · rintro ⟨a, b, ha, hb⟩
+    rcases mul_eq_zero.1 (by linarith : (2*a + 1) * b = 0) with h | h
+    · exact ((irrational_sqrt_ratCast_iff (q := 3)).1 (by norm_num)).1 ⟨2*b, by nlinarith⟩
+    · nlinarith [sq_nonneg (2*a + 1)]
+  · ext <;> simp [turn]
+    ring

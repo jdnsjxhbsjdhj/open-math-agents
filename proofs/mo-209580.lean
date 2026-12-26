@@ -1,33 +1,77 @@
 import OMAStatements.S_mo_209580
-
-namespace BinomialMatrixProof
+import Mathlib.LinearAlgebra.Vandermonde
+import Mathlib.Data.Nat.Choose.Vandermonde
+import Mathlib.Tactic.Ring
+import Mathlib.RingTheory.Polynomial.Pochhammer
 
 open OMA.S_mo_209580
 
-private theorem binomInt_natIndex (n k : ℕ) :
-    binomInt n (k : ℤ) = (Nat.choose n k : ℤ) := by
-  simp only [binomInt, if_pos (Int.natCast_nonneg k), Int.toNat_natCast]
+namespace OMA.P_mo_209580
+
+lemma binom_nat (n k : ℕ) : binomInt n (k : ℤ) = (n.choose k : ℤ) := by
+  simp [binomInt]
+
+lemma zero_c (t : ℕ) (a : Fin t → ℕ) : (binomMat a 0).det = 1 := by
+  classical
+  rw [Matrix.det_of_isLowerTriangular]
+  · apply Finset.prod_eq_one
+    intro i hi
+    simp [binomMat, binomInt]
+  · intro i j hij
+    change i.val < j.val at hij
+    change binomInt (a i + 0) ((a i : ℤ) - (i.val : ℤ) + (j.val : ℤ)) = 0
+    unfold binomInt
+    rw [if_pos (by omega)]
+    rw [Nat.choose_eq_zero_of_lt (by omega)]
+    simp
+
+lemma two (a b c : ℕ) (hb : 1 ≤ b) :
+    ((a + 1 : ℤ) * (c + 1 : ℤ)) * (binomMat ![a, b] c).det =
+      ((Nat.choose (a + c) a : ℤ) * (Nat.choose (b + c) b : ℤ)) *
+        ((a + 1 : ℤ) * (c + 1 : ℤ) - (c : ℤ) * (b : ℤ)) := by
+  have e00 : binomMat ![a,b] c 0 0 = (Nat.choose (a+c) a : ℤ) := by
+    simp [binomMat, binom_nat]
+  have e11 : binomMat ![a,b] c 1 1 = (Nat.choose (b+c) b : ℤ) := by
+    simp [binomMat, binom_nat]
+  have e01 : binomMat ![a,b] c 0 1 = (Nat.choose (a+c) (a+1) : ℤ) := by
+    simp [binomMat]
+    rw [← binom_nat]
+    congr 1
+  have e10 : binomMat ![a,b] c 1 0 = (Nat.choose (b+c) (b-1) : ℤ) := by
+    simp [binomMat]
+    rw [← binom_nat]
+    congr 1
+    omega
+  have h1n := Nat.choose_succ_right_eq (a+c) a
+  rw [show a+c-a=c by omega] at h1n
+  have h1 : (Nat.choose (a+c) (a+1) : ℤ) * (a+1 : ℤ) =
+      (Nat.choose (a+c) a : ℤ) * c := by exact_mod_cast h1n
+  have h2n := Nat.choose_succ_right_eq (b+c) (b-1)
+  rw [show b - 1 + 1 = b by omega, show b+c-(b-1)=c+1 by omega] at h2n
+  have h2 : (Nat.choose (b+c) b : ℤ) * b =
+      (Nat.choose (b+c) (b-1) : ℤ) * (c+1 : ℤ) := by exact_mod_cast h2n
+  rw [Matrix.det_fin_two, e00, e11, e01, e10]
+  calc
+    _ = (a+1 : ℤ) * (c+1 : ℤ) * ((Nat.choose (a+c) a : ℤ) * (Nat.choose (b+c) b : ℤ)) -
+      ((Nat.choose (a+c) (a+1) : ℤ) * (a+1 : ℤ)) *
+      ((Nat.choose (b+c) (b-1) : ℤ) * (c+1 : ℤ)) := by ring
+    _ = _ := by rw [h1, ← h2]; ring
+
+end OMA.P_mo_209580
+
+theorem OMA.solution : type_of% @OMA.S_mo_209580.main := by
+  refine ⟨OMA.P_mo_209580.zero_c, OMA.P_mo_209580.two, ?_⟩
+  intro a c ha
+  rw [OMA.P_mo_209580.two a a c ha]
+  ring
+
+namespace OMA.S_mo_209580.Shift
+
+open OMA.P_mo_209580 Polynomial
 
 private theorem binomMat_diag {t : ℕ} (a : Fin t → ℕ) (c : ℕ) (i : Fin t) :
     binomMat a c i i = (Nat.choose (a i + c) (a i) : ℤ) := by
-  simp only [binomMat, Matrix.of_apply, Int.sub_add_cancel, binomInt_natIndex]
-
-private theorem det_zero_parameter (t : ℕ) (a : Fin t → ℕ) :
-    (binomMat a 0).det = 1 := by
-  have htri : (binomMat a 0).IsLowerTriangular := by
-    intro i j hij
-    have hlt : i.val < j.val := Fin.lt_def.mp (OrderDual.toDual_lt_toDual.mp hij)
-    have hindex : (a i : ℤ) - (i.val : ℤ) + (j.val : ℤ) =
-        ((a i + (j.val - i.val) : ℕ) : ℤ) := by
-      rw [Int.natCast_add, Int.ofNat_sub (Nat.le_of_lt hlt)]
-      omega
-    have hchoose : Nat.choose (a i) (a i + (j.val - i.val)) = 0 :=
-      Nat.choose_eq_zero_of_lt (by omega)
-    simp only [binomMat, Matrix.of_apply, Nat.add_zero, hindex, binomInt_natIndex,
-      hchoose, Int.natCast_zero]
-  rw [Matrix.det_of_isLowerTriangular _ htri]
-  simp only [binomMat_diag, Nat.add_zero, Nat.choose_self, Int.natCast_one,
-    Finset.prod_const_one]
+  simp only [binomMat, Matrix.of_apply, Int.sub_add_cancel, binom_nat]
 
 private theorem choose_succ_mul_int (n k d : ℕ) (h : n - k = d) :
     (Nat.choose n (k + 1) : ℤ) * (k + 1 : ℤ) =
@@ -37,67 +81,24 @@ private theorem choose_succ_mul_int (n k d : ℕ) (h : n - k = d) :
   simpa only [Int.natCast_mul, Int.natCast_add, Int.natCast_one] using
     congrArg (fun x : ℕ => (x : ℤ)) hNat
 
-private theorem det_two_formula (a₁ a₂ c : ℕ) (ha₂ : 1 ≤ a₂) :
-    ((a₁ + 1 : ℤ) * (c + 1 : ℤ)) * (binomMat ![a₁, a₂] c).det =
-      ((Nat.choose (a₁ + c) a₁ : ℤ) * (Nat.choose (a₂ + c) a₂ : ℤ)) *
-        ((a₁ + 1 : ℤ) * (c + 1 : ℤ) - (c : ℤ) * (a₂ : ℤ)) := by
-  obtain ⟨k, rfl⟩ : ∃ k : ℕ, a₂ = k + 1 := ⟨a₂ - 1, by omega⟩
-  have h01 : binomMat ![a₁, k + 1] c 0 1 = (Nat.choose (a₁ + c) (a₁ + 1) : ℤ) := by
-    change binomInt (a₁ + c) ((a₁ : ℤ) - 0 + 1) = _
-    have hindex : (a₁ : ℤ) - 0 + 1 = ((a₁ + 1 : ℕ) : ℤ) := by omega
-    rw [hindex, binomInt_natIndex]
-  have h10 : binomMat ![a₁, k + 1] c 1 0 = (Nat.choose (k + 1 + c) k : ℤ) := by
-    change binomInt (k + 1 + c) (((k + 1 : ℕ) : ℤ) - 1 + 0) = _
-    have hindex : ((k + 1 : ℕ) : ℤ) - 1 + 0 = (k : ℤ) := by omega
-    rw [hindex, binomInt_natIndex]
-  have hfirst := choose_succ_mul_int (a₁ + c) a₁ c (Nat.add_sub_cancel_left a₁ c)
-  have hsecond := choose_succ_mul_int (k + 1 + c) k (c + 1) (by omega)
-  have hcross := congrArg₂ (fun x y : ℤ => x * y) hfirst hsecond.symm
-  simp only [Int.natCast_add, Int.natCast_one] at hcross
-  simp only [Matrix.det_fin_two, h01, h10, binomMat_diag, Matrix.cons_val_zero,
-    Matrix.cons_val_one, Int.natCast_add, Int.natCast_one]
-  linear_combination -hcross
-
-theorem main_proof :
-    (∀ (t : ℕ) (a : Fin t → ℕ), (binomMat a 0).det = 1) ∧
-    (∀ (a₁ a₂ c : ℕ), 1 ≤ a₂ →
-      ((a₁ + 1 : ℤ) * (c + 1 : ℤ)) * (binomMat ![a₁, a₂] c).det =
-        ((Nat.choose (a₁ + c) a₁ : ℤ) * (Nat.choose (a₂ + c) a₂ : ℤ)) *
-          ((a₁ + 1 : ℤ) * (c + 1 : ℤ) - (c : ℤ) * (a₂ : ℤ))) ∧
-    (∀ (a c : ℕ), 1 ≤ a →
-      ((a + 1 : ℤ) * (c + 1 : ℤ)) * (binomMat ![a, a] c).det =
-        ((Nat.choose (a + c) a : ℤ) ^ 2) * ((a + c + 1 : ℤ))) := by
-  refine ⟨det_zero_parameter, det_two_formula, ?_⟩
-  intro a c ha
-  rw [det_two_formula a a c ha]
-  ring
-
-end BinomialMatrixProof
-
-theorem OMA.solution : type_of% @OMA.S_mo_209580.main := BinomialMatrixProof.main_proof
-
-namespace OMA.S_mo_209580.Shift
-
-open BinomialMatrixProof Polynomial
-
 theorem det_slice (u v : ℕ) (hv : 0 < v) :
     D u v = (2 * (v : ℤ) + 1) * u - (v : ℤ)^2 + v + 1 := by
   obtain ⟨k, rfl⟩ : ∃ k, v = k + 1 := ⟨v - 1, by omega⟩
   let M := binomMat ![u, k+1, 1] 1
   have h01 : M 0 1 = 1 := by
     change binomInt (u+1) ((u : ℤ) - 0 + 1) = 1
-    rw [show (u : ℤ) - 0 + 1 = ((u + 1 : ℕ) : ℤ) by omega, binomInt_natIndex]
+    rw [show (u : ℤ) - 0 + 1 = ((u + 1 : ℕ) : ℤ) by omega, binom_nat]
     simp
   have h02 : M 0 2 = 0 := by
     change binomInt (u+1) ((u : ℤ) - 0 + 2) = 0
-    rw [show (u : ℤ) - 0 + 2 = ((u + 2 : ℕ) : ℤ) by omega, binomInt_natIndex,
+    rw [show (u : ℤ) - 0 + 2 = ((u + 2 : ℕ) : ℤ) by omega, binom_nat,
       Nat.choose_eq_zero_of_lt (by omega), Int.natCast_zero]
   have h10 : M 1 0 = (Nat.choose (k+1+1) k : ℤ) := by
     change binomInt (k+1+1) (((k+1 : ℕ) : ℤ) - 1 + 0) = _
-    rw [show ((k+1 : ℕ) : ℤ) - 1 + 0 = (k : ℤ) by omega, binomInt_natIndex]
+    rw [show ((k+1 : ℕ) : ℤ) - 1 + 0 = (k : ℤ) by omega, binom_nat]
   have h12 : M 1 2 = 1 := by
     change binomInt (k+1+1) (((k+1 : ℕ) : ℤ) - 1 + 2) = _
-    rw [show ((k+1 : ℕ) : ℤ) - 1 + 2 = ((k+1+1 : ℕ) : ℤ) by omega, binomInt_natIndex]
+    rw [show ((k+1 : ℕ) : ℤ) - 1 + 2 = ((k+1+1 : ℕ) : ℤ) by omega, binom_nat]
     simp
   have h20 : M 2 0 = 0 := rfl
   have h21 : M 2 1 = 1 := rfl
@@ -196,3 +197,246 @@ theorem no_shift_product {I J : Type*} [Fintype I] [Fintype J]
   exact (Finset.prod_ne_zero_iff.mpr fun j _ => curve_ne (hB j)) hz
 
 end OMA.S_mo_209580.Shift
+
+/-! Finite determinant expansion, with zero-based indices. -/
+namespace OMA.S_mo_209580.FiniteSum
+open Matrix Finset Polynomial
+open scoped BigOperators
+variable {t : ℕ}
+
+def B (n : ℕ) (k : ℤ) : ℚ := if 0 ≤ k then n.choose k.toNat else 0
+
+lemma complement (n : ℕ) (k : ℤ) : B n k = B n (n - k) := by
+  unfold B
+  split_ifs with h g g
+  · rw [← Nat.choose_symm (show k.toNat ≤ n by omega),
+      show n - k.toNat = ((n : ℤ) - k).toNat by omega]
+  · rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero]
+  · rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero]
+  · rfl
+
+lemma convolution (d b : ℕ) (k : ℤ) :
+    B (d+b) k = ∑ h : Fin (d+1), (d.choose h.val : ℚ) * B b (k-h.val) := by
+  rw [Fin.sum_univ_eq_sum_range (fun h => (d.choose h : ℚ) * B b (k-h))]
+  by_cases hk : 0 ≤ k
+  · let f := fun h : ℕ => (d.choose h : ℚ) * B b (k-h)
+    have aux (n : ℕ) (hn : n = d ∨ n = k.toNat) :
+        ∑ h ∈ range (n+1), f h = ∑ h ∈ range (max d k.toNat + 1), f h := by
+      apply sum_subset (range_mono (by omega))
+      intro h _ hh
+      simp only [mem_range] at hh
+      rcases hn with rfl | rfl
+      · simp [f, Nat.choose_eq_zero_of_lt (show n < h by omega)]
+      · simp [f, B]; omega
+    rw [aux d (.inl rfl), ← aux k.toNat (.inr rfl)]
+    unfold B
+    rw [if_pos hk, Nat.add_choose_eq, Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+      (fun i j => d.choose i * b.choose j), Nat.cast_sum]
+    apply sum_congr rfl
+    intro h hh
+    simp only [mem_range] at hh
+    simp [f, B]; omega
+  · rw [show B (d+b) k = 0 by simp [B,hk]]
+    symm
+    exact sum_eq_zero fun h _ => by simp [B]; omega
+
+def fac (n : ℕ) : ℚ := n.factorial
+lemma fnz (n : ℕ) : fac n ≠ 0 := by
+  unfold fac
+  exact Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)
+
+def scale (N u : ℕ) := fac u * fac (N-u)
+noncomputable def P (b t : ℕ) (j : Fin t) : ℚ[X] :=
+  C (fac b) * descPochhammer ℚ j.val *
+    (descPochhammer ℚ (t-1-j.val)).comp (C ((b+(t-1) : ℕ) : ℚ) - X)
+
+lemma degreeP (b : ℕ) (j : Fin t) : (P b t j).natDegree < t := by
+  unfold P
+  refine lt_of_le_of_lt (natDegree_mul_le.trans
+    (Nat.add_le_add natDegree_mul_le natDegree_comp_le)) ?_
+  simp only [natDegree_C, descPochhammer_natDegree, ← neg_sub X (C ((b+(t-1) : ℕ) : ℚ)), natDegree_neg, natDegree_X_sub_C, mul_one]
+  omega
+
+lemma normalize (b u : ℕ) (j : Fin t) (hu : u ≤ b+(t-1)) :
+    scale (b+(t-1)) u * B b ((u : ℤ)-j.val) = (P b t j).eval (u : ℚ) := by
+  simp only [P, eval_mul, eval_C, eval_comp, eval_sub, eval_X,
+    ← Nat.cast_sub hu, descPochhammer_eval_eq_descFactorial]
+  unfold scale B fac
+  split_ifs with h
+  · rw [show ((u : ℤ)-j.val).toNat = u-j.val by omega]
+    by_cases g : u-j.val ≤ b
+    · have e : b+(t-1)-u-(t-1-j.val) = b-(u-j.val) := by omega
+      have a := Nat.factorial_mul_descFactorial (show j.val ≤ u by omega)
+      have c := Nat.factorial_mul_descFactorial (show t-1-j.val ≤ b+(t-1)-u by omega)
+      rw [e] at c
+      have z := Nat.choose_mul_factorial_mul_factorial g
+      norm_cast
+      rw [← a, ← c, ← z]
+      ring
+    · rw [Nat.choose_eq_zero_of_lt (by omega), Nat.descFactorial_of_lt
+        (show b+(t-1)-u < t-1-j.val by omega)]
+      simp
+  · rw [Nat.descFactorial_of_lt (show u < j.val by omega)]
+    simp
+
+def coeffs (p : Fin t → ℚ[X]) : Matrix (Fin t) (Fin t) ℚ :=
+  of fun i j => (p j).coeff i.val
+
+lemma evaluation (p : Fin t → ℚ[X]) (hp : ∀ j, (p j).natDegree < t) (u : Fin t → ℕ) :
+    (of fun i j => (p j).eval (u i : ℚ)).det =
+    (vandermonde fun i => (u i : ℚ)).det * (coeffs p).det := by
+  rw [← det_mul]
+  congr 1
+  ext i j
+  rw [of_apply, eval_eq_sum_range' (hp j), ← Fin.sum_univ_eq_sum_range, Matrix.mul_apply]
+  apply sum_congr rfl
+  intro k _
+  simp [coeffs, vandermonde_apply, mul_comm]
+
+lemma grid (t : ℕ) :
+    (vandermonde fun i : Fin t => (i.val : ℚ)).det = ∏ i : Fin t, fac i.val := by
+  let p := fun j : Fin t => descPochhammer ℚ j.val
+  have h : (coeffs p).det = 1 := by
+    rw [det_of_isUpperTriangular]
+    · apply prod_eq_one
+      intro i _
+      have hm : (p i).coeff (p i).natDegree = 1 := monic_descPochhammer ℚ i.val
+      simpa [p, coeffs] using hm
+    · intro i j hij
+      change j.val < i.val at hij
+      exact coeff_eq_zero_of_natDegree_lt (by simpa [p, descPochhammer_natDegree] using hij :
+        (p j).natDegree < i.val)
+  have e := evaluation p (by intro j; simp [p]) Fin.val
+  rw [h, mul_one] at e
+  rw [← e, det_of_isLowerTriangular]
+  · apply prod_congr rfl
+    intro i _
+    simp [p, descPochhammer_eval_eq_descFactorial, Nat.descFactorial_self, fac]
+  · intro i j hij
+    change i.val < j.val at hij
+    simp [p, descPochhammer_eval_eq_descFactorial, Nat.descFactorial_of_lt hij]
+
+def core (b : ℕ) (u : Fin t → ℕ) : Matrix (Fin t) (Fin t) ℚ :=
+  of fun i j => B b ((u i : ℤ)-j.val)
+
+lemma factor (b : ℕ) (u : Fin t → ℕ) (hu : ∀ i, u i ≤ b+(t-1)) :
+    (∏ i, scale (b+(t-1)) (u i)) * (core b u).det =
+    (vandermonde fun i => (u i : ℚ)).det * (coeffs (P b t)).det := by
+  rw [← det_mul_column, ← evaluation _ (degreeP b)]
+  congr 1
+  ext i j
+  exact normalize b (u i) j (hu i)
+
+lemma constant (b t : ℕ) : (coeffs (P b t)).det = ∏ j : Fin t, fac (b+j.val) := by
+  have e := factor b (@Fin.val t) (by intro i; omega)
+  have h : (core b (@Fin.val t)).det = 1 := by
+    rw [det_of_isLowerTriangular]
+    · simp [core, B]
+    · intro i j hij
+      change i.val < j.val at hij
+      simp [core, B]; omega
+  rw [h, mul_one, grid] at e
+  apply mul_left_cancel₀ (show (∏ i : Fin t, fac i.val) ≠ 0 from
+    prod_ne_zero_iff.mpr fun i _ => fnz _)
+  rw [← e, ← Equiv.prod_comp (@Fin.revPerm t) (fun j => fac (b+j.val)), ← prod_mul_distrib]
+  apply prod_congr rfl
+  intro i _
+  unfold scale
+  rw [show b+(t-1)-i.val = b+(Fin.revPerm i).val by
+    change _ = b+(t-(i.val+1))
+    omega]
+
+def valid (b : ℕ) (u : Fin t → ℤ) := ∀ i, 0 ≤ u i ∧ u i ≤ (↑(b+(t-1) : ℕ) : ℤ)
+
+def kernel (b : ℕ) (u : Fin t → ℤ) : Matrix (Fin t) (Fin t) ℚ :=
+  of fun i j => B b (u i-j.val)
+
+lemma kernel_det (b : ℕ) (u : Fin t → ℤ) (h : valid b u) :
+    (kernel b u).det = (∏ j : Fin t, fac (b+j.val)) *
+      ((∏ i, (scale (b+(t-1)) (u i).toNat)⁻¹) *
+       ∏ i, ∏ j ∈ Ioi i, ((u j : ℚ) - u i)) := by
+  let v := fun i => (u i).toNat
+  have he : ∀ i, (v i : ℤ) = u i := fun i => Int.toNat_of_nonneg (h i).1
+  have hv : ∀ i, v i ≤ b+(t-1) := by
+    intro i
+    exact Int.toNat_le.mpr (h i).2
+  have hk : kernel b u = core b v := by ext; simp [kernel, core, he]
+  have e := factor b v hv
+  rw [constant, det_vandermonde] at e
+  have hc : ∀ i, (v i : ℚ) = (u i : ℚ) := by intro i; exact_mod_cast he i
+  simp_rw [hc] at e
+  rw [hk, prod_inv_distrib]
+  have hn : (∏ i, scale (b+(t-1)) (v i)) ≠ 0 :=
+    prod_ne_zero_iff.mpr fun _ _ => mul_ne_zero (fnz _) (fnz _)
+  apply mul_left_cancel₀ hn
+  rw [e]
+  change _ = (∏ i, scale (b+(t-1)) (v i)) * (_ * ((∏ i, scale (b+(t-1)) (v i))⁻¹ * _))
+  field_simp
+
+lemma outside (b : ℕ) (u : Fin t → ℤ) (h : ¬ valid b u) : (kernel b u).det = 0 := by
+  unfold valid at h
+  obtain ⟨i, hi⟩ := not_forall.mp h
+  apply det_eq_zero_of_row_eq_zero i
+  intro j
+  simp only [kernel, of_apply, B]
+  split
+  · rw [Nat.choose_eq_zero_of_lt (by omega), Nat.cast_zero]
+  · rfl
+
+abbrev Choices (a : Fin t → ℕ) (m : ℕ) := ∀ i, Fin (a i-m+1)
+def nodes {a : Fin t → ℕ} {m : ℕ} (c : ℕ) (h : Choices a m) (i : Fin t) : ℤ :=
+  (c : ℤ) + i.val - (h i).val
+
+lemma expansion (a : Fin t → ℕ) (c m : ℕ) (hm : ∀ i, m ≤ a i) :
+    ((binomMat a c).det : ℚ) = ∑ h : Choices a m,
+      (∏ i, ((a i-m).choose (h i).val : ℚ)) * (kernel (m+c) (nodes (a:=a) (m:=m) c h)).det := by
+  classical
+  let g := fun (i : Fin t) (r : Fin (a i-m+1)) (j : Fin t) =>
+    ((a i-m).choose r.val : ℚ) * B (m+c) ((c : ℤ)+i.val-r.val-j.val)
+  have eq : (binomMat a c).map (fun z => (z : ℚ)) = of (fun i => ∑ r, g i r) := by
+    ext i j
+    rw [map_apply, of_apply, Finset.sum_apply]
+    have h := hm i
+    rw [show ((binomMat a c i j : ℤ) : ℚ) = B (a i+c) ((a i : ℤ)-i.val+j.val) by
+      simp [binomMat, binomInt, B, apply_ite (Int.cast : ℤ → ℚ)]]
+    rw [complement, show ((a i+c : ℕ) : ℤ) - ((a i : ℤ)-i.val+j.val) =
+        (c : ℤ)+i.val-j.val by omega,
+        show a i+c = a i-m+(m+c) by omega, convolution]
+    apply sum_congr rfl
+    intro r _
+    unfold g
+    rw [show (c : ℤ)+i.val-j.val-r.val = (c : ℤ)+i.val-r.val-j.val by omega]
+  rw [Int.cast_det, eq]
+  let D := (detRowAlternating (n:=Fin t) (R:=ℚ)).toMultilinearMap
+  change D (fun i => ∑ r, g i r) = _
+  rw [D.map_sum g]
+  apply sum_congr rfl
+  intro h _
+  exact det_mul_column (fun i => ((a i-m).choose (h i).val : ℚ))
+    (kernel (m+c) (nodes (a:=a) (m:=m) c h))
+
+open scoped Classical in
+/-- The finite factorial and signed Vandermonde expansion from #184253.
+Any common lower bound m works. Taking the minimum minimizes the number of tuples. -/
+theorem finite_sum (a : Fin t → ℕ) (c m : ℕ) (hm : ∀ i, m ≤ a i) :
+    ((binomMat a c).det : ℚ) =
+    (∏ j : Fin t, fac (m+c+j.val)) *
+    ∑ h : Choices a m,
+      let u := nodes (a:=a) (m:=m) c h
+      if valid (m+c) u then
+        (∏ i, ((a i-m).choose (h i).val : ℚ) / scale (m+c+(t-1)) (u i).toNat) *
+          ∏ i, ∏ j ∈ Ioi i, ((u j : ℚ) - u i)
+      else 0 := by
+  classical
+  rw [expansion a c m hm, mul_sum]
+  apply sum_congr rfl
+  intro h _
+  dsimp only
+  split
+  next hv =>
+    rw [kernel_det _ _ hv]
+    simp only [div_eq_mul_inv, prod_mul_distrib]
+    ring
+  next hv => rw [outside _ _ hv, mul_zero, mul_zero]
+
+end OMA.S_mo_209580.FiniteSum

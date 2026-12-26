@@ -83,24 +83,21 @@ end OMA.R42H1Proof
 
 open OMA.R42H1Proof in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R42.H1 := by
-  intro S B hB
-  refine ⟨?_, fun L hL x y z hx hy hz => cz (hB L hL) hx hy hz, ?_⟩
-  · intro L₁ h1 L₂ h2 hne p q hp1 hp2 hq1 hq2
-    by_contra hpq
-    apply hne
-    obtain ⟨⟨a, _, b, _, _, rfl⟩, _⟩ := hB L₁ h1
-    obtain ⟨⟨c, _, d, _, _, rfl⟩, _⟩ := hB L₂ h2
-    exact (affineSpan_pair_eq_of_mem_of_mem_of_ne hp1 hq1 hpq).symm.trans
-      (affineSpan_pair_eq_of_mem_of_mem_of_ne hp2 hq2 hpq)
-  · intro L₁ h1 L₂ h2 L₃ h3 L₄ h4 _ _ _ A B₀ C D E F hA1 hA3 hB1 hB4 hC2 hC3 hD2 hD4 hE1 hE2
-      hF3 hF4
-    have k3 := cz (hB _ h3) hA3 hC3 hF3
-    have k4 := cz (hB _ h4) hB4 hD4 hF4
-    have k1 := cz (hB _ h1) hE1 hA1 hB1
-    have k2 := cz (hB _ h2) hE2 hC2 hD2
-    have T : ((B₀ 0 + C 0) - (A 0 + D 0)) * ((E 1 + F 1) - (A 1 + D 1)) -
-        ((B₀ 1 + C 1) - (A 1 + D 1)) * ((E 0 + F 0) - (A 0 + D 0)) = 0 := by
-      linear_combination k3 - k4 + k1 - k2
-    refine ⟨T, col3 _ _ _ ?_⟩
-    simp only [lm]
-    linear_combination (1 / 4 : ℝ) * T
+  intro S B h
+  refine ⟨?_, fun L l _ _ _ => cz (h L l), ?_⟩
+  · intro L l M m n p q a b c d
+    by_contra e
+    apply n
+    obtain ⟨⟨_, _, _, _, _, rfl⟩, _⟩ := h L l
+    obtain ⟨⟨_, _, _, _, _, rfl⟩, _⟩ := h M m
+    exact (affineSpan_pair_eq_of_mem_of_mem_of_ne a c e).symm.trans
+      (affineSpan_pair_eq_of_mem_of_mem_of_ne b d e)
+  · intro _ i _ j _ k _ l _ _ _ A P C D E F a b c d e f g r s t u v
+    have x := cz (h _ k) b f u
+    have y := cz (h _ l) d r v
+    have z := cz (h _ i) s a c
+    have w := cz (h _ j) t e g
+    refine ⟨?_, col3 _ _ _ ?_⟩
+    · linear_combination x - y + z - w
+    · simp only [lm]
+      linear_combination (1 / 4 : ℝ) * (x - y + z - w)

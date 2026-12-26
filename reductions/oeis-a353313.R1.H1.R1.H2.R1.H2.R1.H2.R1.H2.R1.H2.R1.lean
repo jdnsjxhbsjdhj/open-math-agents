@@ -1,0 +1,518 @@
+import OMAReductions.R_oeis_a353313_R1_H1_R1_H2_R1_H2_R1_H2_R1_H2_R1
+import Mathlib
+
+/-! Threshold split for H2 of oeis-a353313.R1.H1.R1.H2.R1.H2.R1.H2.R1.H2.R1 at n = 1537 (cases in [1388, 1537]). -/
+
+namespace OMA.R_oeis_a353313_R1_H1_R1_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1
+
+open OMA.S_oeis_a353313
+
+private lemma step_trans {k1 k2 x y z : ℕ} (h1 : step^[k1] x = y) (h2 : step^[k2] y = z) :
+    step^[k1 + k2] x = z := by
+  rw [add_comm, Function.iterate_add_apply, h1, h2]
+
+private lemma mk_cycle {n t p y : ℕ} (hp : 0 < p) (h3 : 3 ∣ y)
+    (ht : step^[t] n = y) (hper : step^[p] y = y) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n :=
+  ⟨t, p, hp, ht ▸ h3, by rw [ht, hper]⟩
+
+private theorem exists_1388 (hr : 1388 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1388 ∧ step^[p] (step^[t] 1388) = step^[t] 1388 :=
+  absurd hr (by decide)
+private theorem exists_1389 (hr : 1389 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1389 ∧ step^[p] (step^[t] 1389) = step^[t] 1389 :=
+  absurd hr (by decide)
+private theorem exists_1390 (hr : 1390 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1390 ∧ step^[p] (step^[t] 1390) = step^[t] 1390 :=
+  absurd hr (by decide)
+private theorem exists_1391 (hr : 1391 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1391 ∧ step^[p] (step^[t] 1391) = step^[t] 1391 :=
+  absurd hr (by decide)
+private theorem exists_1392 (hr : 1392 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1392 ∧ step^[p] (step^[t] 1392) = step^[t] 1392 :=
+  absurd hr (by decide)
+private theorem exists_1393 (hr : 1393 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1393 ∧ step^[p] (step^[t] 1393) = step^[t] 1393 :=
+  absurd hr (by decide)
+private theorem exists_1394 (hr : 1394 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1394 ∧ step^[p] (step^[t] 1394) = step^[t] 1394 :=
+  absurd hr (by decide)
+private theorem exists_1395 (hr : 1395 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1395 ∧ step^[p] (step^[t] 1395) = step^[t] 1395 :=
+  absurd hr (by decide)
+private theorem exists_1396 (hr : 1396 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1396 ∧ step^[p] (step^[t] 1396) = step^[t] 1396 :=
+  mk_cycle (by omega) (by decide) (step_trans (step_trans (by decide : step^[15] 1396 = 4765) (by decide : step^[15] 4765 = 16236)) (by decide : step^[11] 16236 = 60)) (by decide : step^[3] 60 = 60)
+private theorem exists_1397 (hr : 1397 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1397 ∧ step^[p] (step^[t] 1397) = step^[t] 1397 :=
+  absurd hr (by decide)
+private theorem exists_1398 (hr : 1398 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1398 ∧ step^[p] (step^[t] 1398) = step^[t] 1398 :=
+  absurd hr (by decide)
+private theorem exists_1399 (hr : 1399 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1399 ∧ step^[p] (step^[t] 1399) = step^[t] 1399 :=
+  absurd hr (by decide)
+private theorem exists_1400 (hr : 1400 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1400 ∧ step^[p] (step^[t] 1400) = step^[t] 1400 :=
+  absurd hr (by decide)
+private theorem exists_1401 (hr : 1401 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1401 ∧ step^[p] (step^[t] 1401) = step^[t] 1401 :=
+  absurd hr (by decide)
+private theorem exists_1402 (hr : 1402 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1402 ∧ step^[p] (step^[t] 1402) = step^[t] 1402 :=
+  absurd hr (by decide)
+private theorem exists_1403 (hr : 1403 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1403 ∧ step^[p] (step^[t] 1403) = step^[t] 1403 :=
+  absurd hr (by decide)
+private theorem exists_1404 (hr : 1404 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1404 ∧ step^[p] (step^[t] 1404) = step^[t] 1404 :=
+  absurd hr (by decide)
+private theorem exists_1405 (hr : 1405 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1405 ∧ step^[p] (step^[t] 1405) = step^[t] 1405 :=
+  absurd hr (by decide)
+private theorem exists_1406 (hr : 1406 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1406 ∧ step^[p] (step^[t] 1406) = step^[t] 1406 :=
+  absurd hr (by decide)
+private theorem exists_1407 (hr : 1407 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1407 ∧ step^[p] (step^[t] 1407) = step^[t] 1407 :=
+  absurd hr (by decide)
+private theorem exists_1408 (hr : 1408 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1408 ∧ step^[p] (step^[t] 1408) = step^[t] 1408 :=
+  absurd hr (by decide)
+private theorem exists_1409 (hr : 1409 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1409 ∧ step^[p] (step^[t] 1409) = step^[t] 1409 :=
+  absurd hr (by decide)
+private theorem exists_1410 (hr : 1410 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1410 ∧ step^[p] (step^[t] 1410) = step^[t] 1410 :=
+  absurd hr (by decide)
+private theorem exists_1411 (hr : 1411 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1411 ∧ step^[p] (step^[t] 1411) = step^[t] 1411 :=
+  absurd hr (by decide)
+private theorem exists_1412 (hr : 1412 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1412 ∧ step^[p] (step^[t] 1412) = step^[t] 1412 :=
+  absurd hr (by decide)
+private theorem exists_1413 (hr : 1413 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1413 ∧ step^[p] (step^[t] 1413) = step^[t] 1413 :=
+  absurd hr (by decide)
+private theorem exists_1414 (hr : 1414 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1414 ∧ step^[p] (step^[t] 1414) = step^[t] 1414 :=
+  absurd hr (by decide)
+private theorem exists_1415 (hr : 1415 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1415 ∧ step^[p] (step^[t] 1415) = step^[t] 1415 :=
+  absurd hr (by decide)
+private theorem exists_1416 (hr : 1416 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1416 ∧ step^[p] (step^[t] 1416) = step^[t] 1416 :=
+  absurd hr (by decide)
+private theorem exists_1417 (hr : 1417 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1417 ∧ step^[p] (step^[t] 1417) = step^[t] 1417 :=
+  absurd hr (by decide)
+private theorem exists_1418 (hr : 1418 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1418 ∧ step^[p] (step^[t] 1418) = step^[t] 1418 :=
+  absurd hr (by decide)
+private theorem exists_1419 (hr : 1419 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1419 ∧ step^[p] (step^[t] 1419) = step^[t] 1419 :=
+  absurd hr (by decide)
+private theorem exists_1420 (hr : 1420 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1420 ∧ step^[p] (step^[t] 1420) = step^[t] 1420 :=
+  absurd hr (by decide)
+private theorem exists_1421 (hr : 1421 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1421 ∧ step^[p] (step^[t] 1421) = step^[t] 1421 :=
+  absurd hr (by decide)
+private theorem exists_1422 (hr : 1422 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1422 ∧ step^[p] (step^[t] 1422) = step^[t] 1422 :=
+  absurd hr (by decide)
+private theorem exists_1423 (hr : 1423 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1423 ∧ step^[p] (step^[t] 1423) = step^[t] 1423 :=
+  mk_cycle (by omega) (by decide) (step_trans (by decide : step^[15] 1423 = 39) (by decide : step^[4] 39 = 15)) (step_trans (step_trans (step_trans (by decide : step^[15] 15 = 2048) (by decide : step^[15] 2048 = 174935)) (step_trans (by decide : step^[15] 174935 = 595300) (by decide : step^[15] 595300 = 81185))) (step_trans (step_trans (by decide : step^[15] 81185 = 276294) (by decide : step^[15] 276294 = 7534)) (by decide : step^[13] 7534 = 15)))
+private theorem exists_1424 (hr : 1424 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1424 ∧ step^[p] (step^[t] 1424) = step^[t] 1424 :=
+  absurd hr (by decide)
+private theorem exists_1425 (hr : 1425 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1425 ∧ step^[p] (step^[t] 1425) = step^[t] 1425 :=
+  absurd hr (by decide)
+private theorem exists_1426 (hr : 1426 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1426 ∧ step^[p] (step^[t] 1426) = step^[t] 1426 :=
+  absurd hr (by decide)
+private theorem exists_1427 (hr : 1427 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1427 ∧ step^[p] (step^[t] 1427) = step^[t] 1427 :=
+  absurd hr (by decide)
+private theorem exists_1428 (hr : 1428 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1428 ∧ step^[p] (step^[t] 1428) = step^[t] 1428 :=
+  absurd hr (by decide)
+private theorem exists_1429 (hr : 1429 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1429 ∧ step^[p] (step^[t] 1429) = step^[t] 1429 :=
+  absurd hr (by decide)
+private theorem exists_1430 (hr : 1430 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1430 ∧ step^[p] (step^[t] 1430) = step^[t] 1430 :=
+  absurd hr (by decide)
+private theorem exists_1431 (hr : 1431 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1431 ∧ step^[p] (step^[t] 1431) = step^[t] 1431 :=
+  absurd hr (by decide)
+private theorem exists_1432 (hr : 1432 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1432 ∧ step^[p] (step^[t] 1432) = step^[t] 1432 :=
+  absurd hr (by decide)
+private theorem exists_1433 (hr : 1433 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1433 ∧ step^[p] (step^[t] 1433) = step^[t] 1433 :=
+  absurd hr (by decide)
+private theorem exists_1434 (hr : 1434 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1434 ∧ step^[p] (step^[t] 1434) = step^[t] 1434 :=
+  absurd hr (by decide)
+private theorem exists_1435 (hr : 1435 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1435 ∧ step^[p] (step^[t] 1435) = step^[t] 1435 :=
+  absurd hr (by decide)
+private theorem exists_1436 (hr : 1436 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1436 ∧ step^[p] (step^[t] 1436) = step^[t] 1436 :=
+  absurd hr (by decide)
+private theorem exists_1437 (hr : 1437 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1437 ∧ step^[p] (step^[t] 1437) = step^[t] 1437 :=
+  absurd hr (by decide)
+private theorem exists_1438 (hr : 1438 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1438 ∧ step^[p] (step^[t] 1438) = step^[t] 1438 :=
+  absurd hr (by decide)
+private theorem exists_1439 (hr : 1439 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1439 ∧ step^[p] (step^[t] 1439) = step^[t] 1439 :=
+  absurd hr (by decide)
+private theorem exists_1440 (hr : 1440 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1440 ∧ step^[p] (step^[t] 1440) = step^[t] 1440 :=
+  absurd hr (by decide)
+private theorem exists_1441 (hr : 1441 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1441 ∧ step^[p] (step^[t] 1441) = step^[t] 1441 :=
+  absurd hr (by decide)
+private theorem exists_1442 (hr : 1442 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1442 ∧ step^[p] (step^[t] 1442) = step^[t] 1442 :=
+  absurd hr (by decide)
+private theorem exists_1443 (hr : 1443 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1443 ∧ step^[p] (step^[t] 1443) = step^[t] 1443 :=
+  absurd hr (by decide)
+private theorem exists_1444 (hr : 1444 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1444 ∧ step^[p] (step^[t] 1444) = step^[t] 1444 :=
+  absurd hr (by decide)
+private theorem exists_1445 (hr : 1445 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1445 ∧ step^[p] (step^[t] 1445) = step^[t] 1445 :=
+  absurd hr (by decide)
+private theorem exists_1446 (hr : 1446 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1446 ∧ step^[p] (step^[t] 1446) = step^[t] 1446 :=
+  absurd hr (by decide)
+private theorem exists_1447 (hr : 1447 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1447 ∧ step^[p] (step^[t] 1447) = step^[t] 1447 :=
+  absurd hr (by decide)
+private theorem exists_1448 (hr : 1448 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1448 ∧ step^[p] (step^[t] 1448) = step^[t] 1448 :=
+  absurd hr (by decide)
+private theorem exists_1449 (hr : 1449 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1449 ∧ step^[p] (step^[t] 1449) = step^[t] 1449 :=
+  absurd hr (by decide)
+private theorem exists_1450 (hr : 1450 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1450 ∧ step^[p] (step^[t] 1450) = step^[t] 1450 :=
+  mk_cycle (by omega) (by decide) (step_trans (step_trans (by decide : step^[15] 1450 = 4949) (by decide : step^[15] 4949 = 16884)) (by decide : step^[11] 16884 = 60)) (by decide : step^[3] 60 = 60)
+private theorem exists_1451 (hr : 1451 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1451 ∧ step^[p] (step^[t] 1451) = step^[t] 1451 :=
+  absurd hr (by decide)
+private theorem exists_1452 (hr : 1452 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1452 ∧ step^[p] (step^[t] 1452) = step^[t] 1452 :=
+  absurd hr (by decide)
+private theorem exists_1453 (hr : 1453 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1453 ∧ step^[p] (step^[t] 1453) = step^[t] 1453 :=
+  absurd hr (by decide)
+private theorem exists_1454 (hr : 1454 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1454 ∧ step^[p] (step^[t] 1454) = step^[t] 1454 :=
+  absurd hr (by decide)
+private theorem exists_1455 (hr : 1455 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1455 ∧ step^[p] (step^[t] 1455) = step^[t] 1455 :=
+  absurd hr (by decide)
+private theorem exists_1456 (hr : 1456 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1456 ∧ step^[p] (step^[t] 1456) = step^[t] 1456 :=
+  absurd hr (by decide)
+private theorem exists_1457 (hr : 1457 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1457 ∧ step^[p] (step^[t] 1457) = step^[t] 1457 :=
+  absurd hr (by decide)
+private theorem exists_1458 (hr : 1458 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1458 ∧ step^[p] (step^[t] 1458) = step^[t] 1458 :=
+  absurd hr (by decide)
+private theorem exists_1459 (hr : 1459 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1459 ∧ step^[p] (step^[t] 1459) = step^[t] 1459 :=
+  absurd hr (by decide)
+private theorem exists_1460 (hr : 1460 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1460 ∧ step^[p] (step^[t] 1460) = step^[t] 1460 :=
+  absurd hr (by decide)
+private theorem exists_1461 (hr : 1461 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1461 ∧ step^[p] (step^[t] 1461) = step^[t] 1461 :=
+  absurd hr (by decide)
+private theorem exists_1462 (hr : 1462 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1462 ∧ step^[p] (step^[t] 1462) = step^[t] 1462 :=
+  absurd hr (by decide)
+private theorem exists_1463 (hr : 1463 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1463 ∧ step^[p] (step^[t] 1463) = step^[t] 1463 :=
+  absurd hr (by decide)
+private theorem exists_1464 (hr : 1464 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1464 ∧ step^[p] (step^[t] 1464) = step^[t] 1464 :=
+  absurd hr (by decide)
+private theorem exists_1465 (hr : 1465 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1465 ∧ step^[p] (step^[t] 1465) = step^[t] 1465 :=
+  absurd hr (by decide)
+private theorem exists_1466 (hr : 1466 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1466 ∧ step^[p] (step^[t] 1466) = step^[t] 1466 :=
+  absurd hr (by decide)
+private theorem exists_1467 (hr : 1467 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1467 ∧ step^[p] (step^[t] 1467) = step^[t] 1467 :=
+  absurd hr (by decide)
+private theorem exists_1468 (hr : 1468 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1468 ∧ step^[p] (step^[t] 1468) = step^[t] 1468 :=
+  absurd hr (by decide)
+private theorem exists_1469 (hr : 1469 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1469 ∧ step^[p] (step^[t] 1469) = step^[t] 1469 :=
+  absurd hr (by decide)
+private theorem exists_1470 (hr : 1470 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1470 ∧ step^[p] (step^[t] 1470) = step^[t] 1470 :=
+  absurd hr (by decide)
+private theorem exists_1471 (hr : 1471 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1471 ∧ step^[p] (step^[t] 1471) = step^[t] 1471 :=
+  absurd hr (by decide)
+private theorem exists_1472 (hr : 1472 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1472 ∧ step^[p] (step^[t] 1472) = step^[t] 1472 :=
+  absurd hr (by decide)
+private theorem exists_1473 (hr : 1473 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1473 ∧ step^[p] (step^[t] 1473) = step^[t] 1473 :=
+  absurd hr (by decide)
+private theorem exists_1474 (hr : 1474 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1474 ∧ step^[p] (step^[t] 1474) = step^[t] 1474 :=
+  absurd hr (by decide)
+private theorem exists_1475 (hr : 1475 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1475 ∧ step^[p] (step^[t] 1475) = step^[t] 1475 :=
+  absurd hr (by decide)
+private theorem exists_1476 (hr : 1476 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1476 ∧ step^[p] (step^[t] 1476) = step^[t] 1476 :=
+  absurd hr (by decide)
+private theorem exists_1477 (hr : 1477 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1477 ∧ step^[p] (step^[t] 1477) = step^[t] 1477 :=
+  mk_cycle (by omega) (by decide) (step_trans (step_trans (step_trans (by decide : step^[15] 1477 = 5048) (by decide : step^[15] 5048 = 17303)) (step_trans (by decide : step^[15] 17303 = 11809) (by decide : step^[15] 11809 = 323))) (by decide : step^[3] 323 = 60)) (by decide : step^[3] 60 = 60)
+private theorem exists_1478 (hr : 1478 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1478 ∧ step^[p] (step^[t] 1478) = step^[t] 1478 :=
+  absurd hr (by decide)
+private theorem exists_1479 (hr : 1479 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1479 ∧ step^[p] (step^[t] 1479) = step^[t] 1479 :=
+  absurd hr (by decide)
+private theorem exists_1480 (hr : 1480 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1480 ∧ step^[p] (step^[t] 1480) = step^[t] 1480 :=
+  absurd hr (by decide)
+private theorem exists_1481 (hr : 1481 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1481 ∧ step^[p] (step^[t] 1481) = step^[t] 1481 :=
+  absurd hr (by decide)
+private theorem exists_1482 (hr : 1482 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1482 ∧ step^[p] (step^[t] 1482) = step^[t] 1482 :=
+  absurd hr (by decide)
+private theorem exists_1483 (hr : 1483 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1483 ∧ step^[p] (step^[t] 1483) = step^[t] 1483 :=
+  absurd hr (by decide)
+private theorem exists_1484 (hr : 1484 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1484 ∧ step^[p] (step^[t] 1484) = step^[t] 1484 :=
+  absurd hr (by decide)
+private theorem exists_1485 (hr : 1485 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1485 ∧ step^[p] (step^[t] 1485) = step^[t] 1485 :=
+  absurd hr (by decide)
+private theorem exists_1486 (hr : 1486 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1486 ∧ step^[p] (step^[t] 1486) = step^[t] 1486 :=
+  absurd hr (by decide)
+private theorem exists_1487 (hr : 1487 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1487 ∧ step^[p] (step^[t] 1487) = step^[t] 1487 :=
+  absurd hr (by decide)
+private theorem exists_1488 (hr : 1488 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1488 ∧ step^[p] (step^[t] 1488) = step^[t] 1488 :=
+  absurd hr (by decide)
+private theorem exists_1489 (hr : 1489 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1489 ∧ step^[p] (step^[t] 1489) = step^[t] 1489 :=
+  absurd hr (by decide)
+private theorem exists_1490 (hr : 1490 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1490 ∧ step^[p] (step^[t] 1490) = step^[t] 1490 :=
+  absurd hr (by decide)
+private theorem exists_1491 (hr : 1491 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1491 ∧ step^[p] (step^[t] 1491) = step^[t] 1491 :=
+  absurd hr (by decide)
+private theorem exists_1492 (hr : 1492 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1492 ∧ step^[p] (step^[t] 1492) = step^[t] 1492 :=
+  absurd hr (by decide)
+private theorem exists_1493 (hr : 1493 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1493 ∧ step^[p] (step^[t] 1493) = step^[t] 1493 :=
+  absurd hr (by decide)
+private theorem exists_1494 (hr : 1494 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1494 ∧ step^[p] (step^[t] 1494) = step^[t] 1494 :=
+  absurd hr (by decide)
+private theorem exists_1495 (hr : 1495 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1495 ∧ step^[p] (step^[t] 1495) = step^[t] 1495 :=
+  absurd hr (by decide)
+private theorem exists_1496 (hr : 1496 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1496 ∧ step^[p] (step^[t] 1496) = step^[t] 1496 :=
+  absurd hr (by decide)
+private theorem exists_1497 (hr : 1497 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1497 ∧ step^[p] (step^[t] 1497) = step^[t] 1497 :=
+  absurd hr (by decide)
+private theorem exists_1498 (hr : 1498 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1498 ∧ step^[p] (step^[t] 1498) = step^[t] 1498 :=
+  absurd hr (by decide)
+private theorem exists_1499 (hr : 1499 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1499 ∧ step^[p] (step^[t] 1499) = step^[t] 1499 :=
+  absurd hr (by decide)
+private theorem exists_1500 (hr : 1500 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1500 ∧ step^[p] (step^[t] 1500) = step^[t] 1500 :=
+  absurd hr (by decide)
+private theorem exists_1501 (hr : 1501 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1501 ∧ step^[p] (step^[t] 1501) = step^[t] 1501 :=
+  absurd hr (by decide)
+private theorem exists_1502 (hr : 1502 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1502 ∧ step^[p] (step^[t] 1502) = step^[t] 1502 :=
+  absurd hr (by decide)
+private theorem exists_1503 (hr : 1503 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1503 ∧ step^[p] (step^[t] 1503) = step^[t] 1503 :=
+  absurd hr (by decide)
+private theorem exists_1504 (hr : 1504 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1504 ∧ step^[p] (step^[t] 1504) = step^[t] 1504 :=
+  mk_cycle (by omega) (by decide) (step_trans (step_trans (by decide : step^[15] 1504 = 1044) (by decide : step^[15] 1044 = 30)) (by decide : step^[13] 30 = 6144)) (step_trans (step_trans (step_trans (by decide : step^[15] 6144 = 104960) (by decide : step^[15] 104960 = 1785900)) (step_trans (by decide : step^[15] 1785900 = 48710) (by decide : step^[15] 48710 = 165775))) (step_trans (step_trans (by decide : step^[15] 165775 = 4519) (by decide : step^[15] 4519 = 5)) (by decide : step^[13] 5 = 6144)))
+private theorem exists_1505 (hr : 1505 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1505 ∧ step^[p] (step^[t] 1505) = step^[t] 1505 :=
+  absurd hr (by decide)
+private theorem exists_1506 (hr : 1506 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1506 ∧ step^[p] (step^[t] 1506) = step^[t] 1506 :=
+  absurd hr (by decide)
+private theorem exists_1507 (hr : 1507 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1507 ∧ step^[p] (step^[t] 1507) = step^[t] 1507 :=
+  absurd hr (by decide)
+private theorem exists_1508 (hr : 1508 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1508 ∧ step^[p] (step^[t] 1508) = step^[t] 1508 :=
+  absurd hr (by decide)
+private theorem exists_1509 (hr : 1509 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1509 ∧ step^[p] (step^[t] 1509) = step^[t] 1509 :=
+  absurd hr (by decide)
+private theorem exists_1510 (hr : 1510 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1510 ∧ step^[p] (step^[t] 1510) = step^[t] 1510 :=
+  absurd hr (by decide)
+private theorem exists_1511 (hr : 1511 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1511 ∧ step^[p] (step^[t] 1511) = step^[t] 1511 :=
+  absurd hr (by decide)
+private theorem exists_1512 (hr : 1512 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1512 ∧ step^[p] (step^[t] 1512) = step^[t] 1512 :=
+  absurd hr (by decide)
+private theorem exists_1513 (hr : 1513 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1513 ∧ step^[p] (step^[t] 1513) = step^[t] 1513 :=
+  absurd hr (by decide)
+private theorem exists_1514 (hr : 1514 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1514 ∧ step^[p] (step^[t] 1514) = step^[t] 1514 :=
+  absurd hr (by decide)
+private theorem exists_1515 (hr : 1515 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1515 ∧ step^[p] (step^[t] 1515) = step^[t] 1515 :=
+  absurd hr (by decide)
+private theorem exists_1516 (hr : 1516 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1516 ∧ step^[p] (step^[t] 1516) = step^[t] 1516 :=
+  absurd hr (by decide)
+private theorem exists_1517 (hr : 1517 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1517 ∧ step^[p] (step^[t] 1517) = step^[t] 1517 :=
+  absurd hr (by decide)
+private theorem exists_1518 (hr : 1518 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1518 ∧ step^[p] (step^[t] 1518) = step^[t] 1518 :=
+  absurd hr (by decide)
+private theorem exists_1519 (hr : 1519 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1519 ∧ step^[p] (step^[t] 1519) = step^[t] 1519 :=
+  absurd hr (by decide)
+private theorem exists_1520 (hr : 1520 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1520 ∧ step^[p] (step^[t] 1520) = step^[t] 1520 :=
+  absurd hr (by decide)
+private theorem exists_1521 (hr : 1521 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1521 ∧ step^[p] (step^[t] 1521) = step^[t] 1521 :=
+  absurd hr (by decide)
+private theorem exists_1522 (hr : 1522 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1522 ∧ step^[p] (step^[t] 1522) = step^[t] 1522 :=
+  absurd hr (by decide)
+private theorem exists_1523 (hr : 1523 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1523 ∧ step^[p] (step^[t] 1523) = step^[t] 1523 :=
+  absurd hr (by decide)
+private theorem exists_1524 (hr : 1524 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1524 ∧ step^[p] (step^[t] 1524) = step^[t] 1524 :=
+  absurd hr (by decide)
+private theorem exists_1525 (hr : 1525 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1525 ∧ step^[p] (step^[t] 1525) = step^[t] 1525 :=
+  absurd hr (by decide)
+private theorem exists_1526 (hr : 1526 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1526 ∧ step^[p] (step^[t] 1526) = step^[t] 1526 :=
+  absurd hr (by decide)
+private theorem exists_1527 (hr : 1527 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1527 ∧ step^[p] (step^[t] 1527) = step^[t] 1527 :=
+  absurd hr (by decide)
+private theorem exists_1528 (hr : 1528 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1528 ∧ step^[p] (step^[t] 1528) = step^[t] 1528 :=
+  absurd hr (by decide)
+private theorem exists_1529 (hr : 1529 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1529 ∧ step^[p] (step^[t] 1529) = step^[t] 1529 :=
+  absurd hr (by decide)
+private theorem exists_1530 (hr : 1530 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1530 ∧ step^[p] (step^[t] 1530) = step^[t] 1530 :=
+  absurd hr (by decide)
+private theorem exists_1531 (hr : 1531 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1531 ∧ step^[p] (step^[t] 1531) = step^[t] 1531 :=
+  mk_cycle (by omega) (by decide) (step_trans (step_trans (by decide : step^[15] 1531 = 26169) (by decide : step^[15] 26169 = 17819)) (step_trans (by decide : step^[15] 17819 = 2450) (by decide : step^[12] 2450 = 225519))) (step_trans (step_trans (step_trans (by decide : step^[15] 225519 = 153499) (by decide : step^[15] 153499 = 20934)) (step_trans (by decide : step^[15] 20934 = 34) (by decide : step^[15] 34 = 3165))) (step_trans (step_trans (by decide : step^[15] 3165 = 1349825) (by decide : step^[15] 1349825 = 36747)) (by decide : step^[13] 36747 = 225519)))
+private theorem exists_1532 (hr : 1532 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1532 ∧ step^[p] (step^[t] 1532) = step^[t] 1532 :=
+  absurd hr (by decide)
+private theorem exists_1533 (hr : 1533 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1533 ∧ step^[p] (step^[t] 1533) = step^[t] 1533 :=
+  absurd hr (by decide)
+private theorem exists_1534 (hr : 1534 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1534 ∧ step^[p] (step^[t] 1534) = step^[t] 1534 :=
+  absurd hr (by decide)
+private theorem exists_1535 (hr : 1535 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1535 ∧ step^[p] (step^[t] 1535) = step^[t] 1535 :=
+  absurd hr (by decide)
+private theorem exists_1536 (hr : 1536 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1536 ∧ step^[p] (step^[t] 1536) = step^[t] 1536 :=
+  absurd hr (by decide)
+private theorem exists_1537 (hr : 1537 % 27 = 19) : ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] 1537 ∧ step^[p] (step^[t] 1537) = step^[t] 1537 :=
+  absurd hr (by decide)
+
+private theorem block_1388_1412 (n : ℕ) (hlo : 1388 ≤ n) (hhi : n ≤ 1412) (h0 : n % 27 = 19) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n := by
+  interval_cases n
+  · exact exists_1388 h0
+  · exact exists_1389 h0
+  · exact exists_1390 h0
+  · exact exists_1391 h0
+  · exact exists_1392 h0
+  · exact exists_1393 h0
+  · exact exists_1394 h0
+  · exact exists_1395 h0
+  · exact exists_1396 h0
+  · exact exists_1397 h0
+  · exact exists_1398 h0
+  · exact exists_1399 h0
+  · exact exists_1400 h0
+  · exact exists_1401 h0
+  · exact exists_1402 h0
+  · exact exists_1403 h0
+  · exact exists_1404 h0
+  · exact exists_1405 h0
+  · exact exists_1406 h0
+  · exact exists_1407 h0
+  · exact exists_1408 h0
+  · exact exists_1409 h0
+  · exact exists_1410 h0
+  · exact exists_1411 h0
+  · exact exists_1412 h0
+private theorem block_1413_1437 (n : ℕ) (hlo : 1413 ≤ n) (hhi : n ≤ 1437) (h0 : n % 27 = 19) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n := by
+  interval_cases n
+  · exact exists_1413 h0
+  · exact exists_1414 h0
+  · exact exists_1415 h0
+  · exact exists_1416 h0
+  · exact exists_1417 h0
+  · exact exists_1418 h0
+  · exact exists_1419 h0
+  · exact exists_1420 h0
+  · exact exists_1421 h0
+  · exact exists_1422 h0
+  · exact exists_1423 h0
+  · exact exists_1424 h0
+  · exact exists_1425 h0
+  · exact exists_1426 h0
+  · exact exists_1427 h0
+  · exact exists_1428 h0
+  · exact exists_1429 h0
+  · exact exists_1430 h0
+  · exact exists_1431 h0
+  · exact exists_1432 h0
+  · exact exists_1433 h0
+  · exact exists_1434 h0
+  · exact exists_1435 h0
+  · exact exists_1436 h0
+  · exact exists_1437 h0
+private theorem block_1438_1462 (n : ℕ) (hlo : 1438 ≤ n) (hhi : n ≤ 1462) (h0 : n % 27 = 19) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n := by
+  interval_cases n
+  · exact exists_1438 h0
+  · exact exists_1439 h0
+  · exact exists_1440 h0
+  · exact exists_1441 h0
+  · exact exists_1442 h0
+  · exact exists_1443 h0
+  · exact exists_1444 h0
+  · exact exists_1445 h0
+  · exact exists_1446 h0
+  · exact exists_1447 h0
+  · exact exists_1448 h0
+  · exact exists_1449 h0
+  · exact exists_1450 h0
+  · exact exists_1451 h0
+  · exact exists_1452 h0
+  · exact exists_1453 h0
+  · exact exists_1454 h0
+  · exact exists_1455 h0
+  · exact exists_1456 h0
+  · exact exists_1457 h0
+  · exact exists_1458 h0
+  · exact exists_1459 h0
+  · exact exists_1460 h0
+  · exact exists_1461 h0
+  · exact exists_1462 h0
+private theorem block_1463_1487 (n : ℕ) (hlo : 1463 ≤ n) (hhi : n ≤ 1487) (h0 : n % 27 = 19) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n := by
+  interval_cases n
+  · exact exists_1463 h0
+  · exact exists_1464 h0
+  · exact exists_1465 h0
+  · exact exists_1466 h0
+  · exact exists_1467 h0
+  · exact exists_1468 h0
+  · exact exists_1469 h0
+  · exact exists_1470 h0
+  · exact exists_1471 h0
+  · exact exists_1472 h0
+  · exact exists_1473 h0
+  · exact exists_1474 h0
+  · exact exists_1475 h0
+  · exact exists_1476 h0
+  · exact exists_1477 h0
+  · exact exists_1478 h0
+  · exact exists_1479 h0
+  · exact exists_1480 h0
+  · exact exists_1481 h0
+  · exact exists_1482 h0
+  · exact exists_1483 h0
+  · exact exists_1484 h0
+  · exact exists_1485 h0
+  · exact exists_1486 h0
+  · exact exists_1487 h0
+private theorem block_1488_1512 (n : ℕ) (hlo : 1488 ≤ n) (hhi : n ≤ 1512) (h0 : n % 27 = 19) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n := by
+  interval_cases n
+  · exact exists_1488 h0
+  · exact exists_1489 h0
+  · exact exists_1490 h0
+  · exact exists_1491 h0
+  · exact exists_1492 h0
+  · exact exists_1493 h0
+  · exact exists_1494 h0
+  · exact exists_1495 h0
+  · exact exists_1496 h0
+  · exact exists_1497 h0
+  · exact exists_1498 h0
+  · exact exists_1499 h0
+  · exact exists_1500 h0
+  · exact exists_1501 h0
+  · exact exists_1502 h0
+  · exact exists_1503 h0
+  · exact exists_1504 h0
+  · exact exists_1505 h0
+  · exact exists_1506 h0
+  · exact exists_1507 h0
+  · exact exists_1508 h0
+  · exact exists_1509 h0
+  · exact exists_1510 h0
+  · exact exists_1511 h0
+  · exact exists_1512 h0
+private theorem block_1513_1537 (n : ℕ) (hlo : 1513 ≤ n) (hhi : n ≤ 1537) (h0 : n % 27 = 19) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n := by
+  interval_cases n
+  · exact exists_1513 h0
+  · exact exists_1514 h0
+  · exact exists_1515 h0
+  · exact exists_1516 h0
+  · exact exists_1517 h0
+  · exact exists_1518 h0
+  · exact exists_1519 h0
+  · exact exists_1520 h0
+  · exact exists_1521 h0
+  · exact exists_1522 h0
+  · exact exists_1523 h0
+  · exact exists_1524 h0
+  · exact exists_1525 h0
+  · exact exists_1526 h0
+  · exact exists_1527 h0
+  · exact exists_1528 h0
+  · exact exists_1529 h0
+  · exact exists_1530 h0
+  · exact exists_1531 h0
+  · exact exists_1532 h0
+  · exact exists_1533 h0
+  · exact exists_1534 h0
+  · exact exists_1535 h0
+  · exact exists_1536 h0
+  · exact exists_1537 h0
+
+private theorem of_range (n : ℕ) (hlo : 1388 ≤ n) (hN : n ≤ 1537) (h0 : n % 27 = 19) :
+    ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n := by
+  rcases Nat.lt_or_ge n 1413 with h1413 | h1413
+  · exact block_1388_1412 n hlo (Nat.lt_succ_iff.mp h1413) h0
+  rcases Nat.lt_or_ge n 1438 with h1438 | h1438
+  · exact block_1413_1437 n h1413 (Nat.lt_succ_iff.mp h1438) h0
+  rcases Nat.lt_or_ge n 1463 with h1463 | h1463
+  · exact block_1438_1462 n h1438 (Nat.lt_succ_iff.mp h1463) h0
+  rcases Nat.lt_or_ge n 1488 with h1488 | h1488
+  · exact block_1463_1487 n h1463 (Nat.lt_succ_iff.mp h1488) h0
+  rcases Nat.lt_or_ge n 1513 with h1513 | h1513
+  · exact block_1488_1512 n h1488 (Nat.lt_succ_iff.mp h1513) h0
+  exact block_1513_1537 n h1513 hN h0
+
+def H1 : Prop := ∀ n : ℕ, 1387 < n → n ≤ 1537 → n % 27 = 19 → ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n
+
+def H2 : Prop := ∀ n : ℕ, 1537 < n → n % 27 = 19 → ∃ t p : ℕ, 0 < p ∧ 3 ∣ step^[t] n ∧ step^[p] (step^[t] n) = step^[t] n
+
+theorem H1_holds : H1 := by
+  intro n hlo hhi h0
+  have hl : 1388 ≤ n := by omega
+  exact of_range n hl hhi h0
+
+theorem main : H1 → H2 → OMA.R_oeis_a353313_R1_H1_R1_H2_R1_H2_R1_H2_R1_H2_R1.H2 := by
+  intro h1 h2 n hlo a0
+  by_cases hle : n ≤ 1537
+  · exact h1 n hlo hle a0
+  · exact h2 n (by omega) a0
+
+end OMA.R_oeis_a353313_R1_H1_R1_H2_R1_H2_R1_H2_R1_H2_R1_H2_R1

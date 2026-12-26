@@ -29,15 +29,11 @@ theorem OMA.solution : OMA.R_oeis_a179479_R1_H1_R1.H2 := by
   have hc (n : ℕ) : Nat.count Nat.Prime (n+1) =
       Nat.count Nat.Prime n + (if n.Prime then 1 else 0) := Nat.count_succ _ _
   have hc2 : Nat.count Nat.Prime (p+2) = Nat.count Nat.Prime p + 1 := by
-    rw [show p+2=(p+1)+1 by omega,hc (p+1),hc p]
-    simp [hp,h1]
+    rw [show p+2=(p+1)+1 by omega]
+    simp [hc, hp, h1]
   have hc6 : Nat.count Nat.Prime (p+6) = Nat.count Nat.Prime (p+2) + 1 := by
-    rw [show p+6=(p+5)+1 by omega,hc (p+5),
-      show p+5=(p+4)+1 by omega,hc (p+4),
-      show p+4=(p+3)+1 by omega,hc (p+3),
-      show p+3=(p+2)+1 by omega,hc (p+2)]
-    simp [hp2,h3',h4,h5]
+    rw [show p+6=(p+5)+1 by omega]
+    simp [hc, hp2, h3', h4, h5]
   constructor
-  · simp [prevP,hc2,Nat.nth_count hp]
-  · rw [nextP,←hc6,Nat.nth_count hp6]
-
+  · simp [prevP, hc2, Nat.nth_count hp]
+  · rw [nextP, ←hc6, Nat.nth_count hp6]

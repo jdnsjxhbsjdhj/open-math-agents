@@ -1,0 +1,17 @@
+{
+  "id": "kagey-060-sign-patterns-fibonacci",
+  "title": "Fibonacci bound for distinct subsequence sign words",
+  "statement": "For a list of $n\\ge2$ distinct real numbers, assign to each subsequence of length at least two the word of signs of the differences between its consecutive terms. Let $a(n)$ be the largest number of distinct words obtained over all such lists. Is $a(n)=F_{n+2}-2$, where $F_0=0$ and $F_1=1$?",
+  "why_open": "Peter Kagey asks for this maximum in Problem 60 and suggests Fibonacci numbers minus 2 after the initial values 1, 3, 6, 11. The count concerns comparisons inside each selected numerical subsequence.",
+  "references": [
+    "https://peterkagey.com/problems/060/"
+  ],
+  "fields": [
+    "Combinatorics"
+  ],
+  "authors": [
+    "Peter Kagey"
+  ],
+  "year": 2020,
+  "proposer": "JJYYY-JJY"
+}

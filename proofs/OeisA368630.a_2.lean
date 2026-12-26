@@ -1,170 +1,118 @@
 import FormalConjectures.OEIS.«368630»
 
-open PowerSeries Finset
+open PowerSeries Finset OeisA368630 Function
 
-namespace G368630
 noncomputable section
+variable {F G D A B C : ℚ⟦X⟧} {n : ℕ}
 
-lemma cs (F D : ℚ⟦X⟧) (n : ℕ) :
-    coeff n (F.subst (X * D)) = ∑ k ∈ range (n + 1), coeff k F * coeff (n - k) (D ^ k) := by
-  rw [coeff_subst' (.of_constantCoeff_zero' (by simp)), finsum_eq_sum_of_support_subset _
-    (s := range (n + 1)) fun k hk => by
-      by_contra h; exact hk (by simp_all [mul_pow, coeff_X_pow_mul'])]
-  exact sum_congr rfl fun k hk => by
-    simp [mul_pow, coeff_X_pow_mul', Nat.lt_succ_iff.1 (mem_range.1 hk)]
+lemma s : HasSubst (X * D) := .of_constantCoeff_zero' (by simp)
 
-def Hz (F : ℚ⟦X⟧) : Prop := ∀ n, ∃ z : ℤ, (n.factorial : ℚ) * coeff n F = z
+lemma cs : coeff n (F.subst (X * D)) = ∑ k ∈ range (n + 1), coeff k F * coeff (n - k) (D ^ k) := by
+  rw [coeff_subst' s, finsum_eq_sum_of_support_subset _ (s := range (n + 1)) fun k hk => by
+    by_contra h; exact hk (by simp_all [mul_pow, coeff_X_pow_mul'])]
+  exact sum_congr rfl fun k hk => by simp [mul_pow, coeff_X_pow_mul', mem_range_succ_iff.1 hk]
 
-lemma hm {F G : ℚ⟦X⟧} (hF : Hz F) (hG : Hz G) : Hz (F * G) := fun n => by
-  choose f hf using hF
-  choose g hg using hG
+def Hz (F : ℚ⟦X⟧) := ∀ n, ∃ z : ℤ, (n.factorial : ℚ) * coeff n F = z
+
+lemma hm (hF : Hz F) (hG : Hz G) : Hz (F * G) := fun n => by
+  choose f hf using hF; choose g hg using hG
   refine ⟨∑ p ∈ antidiagonal n, n.choose p.1 * f p.1 * g p.2, ?_⟩
-  rw [coeff_mul, mul_sum]
-  push_cast
+  rw [coeff_mul, mul_sum]; push_cast
   refine sum_congr rfl fun ⟨i, j⟩ hp => ?_
-  obtain rfl := HasAntidiagonal.mem_antidiagonal.1 hp
-  rw [← hf, ← hg]
-  dsimp only
-  rw [Nat.cast_add_choose]
-  field_simp
+  obtain rfl := mem_antidiagonal.1 hp
+  rw [← hf, ← hg, Nat.cast_add_choose]; field_simp
 
-lemma hp {F : ℚ⟦X⟧} (hF : Hz F) (k : ℕ) : Hz (F ^ k) := by
-  induction k with
-  | zero => exact fun n => ⟨if n = 0 then 1 else 0, by rw [pow_zero, coeff_one]; split_ifs <;> simp_all⟩
-  | succ k ih => exact pow_succ F k ▸ hm ih hF
+lemma hp (hF : Hz F) : ∀ k, Hz (F ^ k)
+  | 0 => fun n => ⟨if n = 0 then 1 else 0, by cases n <;> simp⟩
+  | k + 1 => pow_succ F k ▸ hm (hp hF k) hF
 
-lemma hsub {F D : ℚ⟦X⟧} (hF : Hz F) (hD : Hz D) : Hz (F.subst (X * D)) := fun n => by
-  choose f hf using hF
-  choose g hg using fun k => hp hD k
+lemma hsub (hF : Hz F) (hD : Hz D) : Hz (F.subst (X * D)) := fun n => by
+  choose f hf using hF; choose g hg using fun k => hp hD k
   refine ⟨∑ k ∈ range (n + 1), n.choose k * f k * g k (n - k), ?_⟩
-  rw [cs, mul_sum]
-  push_cast
+  rw [cs, mul_sum]; push_cast
   refine sum_congr rfl fun k hk => ?_
-  have := Nat.lt_succ_iff.1 (mem_range.1 hk)
-  rw [← hf, ← hg, Nat.cast_choose ℚ this]
-  field_simp
+  rw [← hf, ← hg, Nat.cast_choose ℚ (mem_range_succ_iff.1 hk)]; field_simp
 
 lemma he : Hz (exp ℚ) := fun n => ⟨1, by simp [coeff_exp, Nat.factorial_ne_zero]⟩
 
+lemma eqc {k : ℕ} (h : X ^ n ∣ F - G) (hk : k < n) : coeff k F = coeff k G :=
+  sub_eq_zero.1 (by simpa using X_pow_dvd_iff.1 h k hk)
 
-lemma hs (D : ℚ⟦X⟧) : HasSubst (X * D) := .of_constantCoeff_zero' (by simp)
+lemma S (hf : X ^ (n + 1) ∣ F - G) (hA : X ^ n ∣ A - B) :
+    X ^ (n + 1) ∣ F.subst (X * A) - G.subst (X * B) :=
+  X_pow_dvd_iff.2 fun m hm => by
+    rw [map_sub, cs, cs, sub_eq_zero]
+    refine sum_congr rfl fun k hk => ?_
+    have := mem_range_succ_iff.1 hk
+    congr 1
+    · exact eqc hf (by omega)
+    · rcases k with _ | k
+      · rfl
+      · exact eqc (hA.trans (sub_dvd_pow_sub_pow _ _ _)) (by omega)
 
-lemma K (h : ℚ⟦X⟧) {a b : ℚ⟦X⟧} {e : ℕ} (ha : HasSubst a) (hb : HasSubst b)
-    (H : X ^ e ∣ a - b) : X ^ e ∣ h.subst a - h.subst b := by
-  refine X_pow_dvd_iff.2 fun n hn => ?_
-  rw [map_sub, coeff_subst' ha, coeff_subst' hb, sub_eq_zero]
-  refine finsum_congr fun k => ?_
-  obtain ⟨q, hq⟩ := H.trans (sub_dvd_pow_sub_pow a b k)
-  rw [sub_eq_iff_eq_add.1 hq]
-  simp [coeff_X_pow_mul', hn.not_ge]
+def Φ (B : ℚ⟦X⟧) := subst (X * B ^ 2) (subst (X * B ^ 3) (exp ℚ) : ℚ⟦X⟧)
 
-lemma O {f D : ℚ⟦X⟧} {m : ℕ} (h : X ^ m ∣ f) : X ^ m ∣ f.subst (X * D) := by
-  obtain ⟨q, rfl⟩ := h
-  rw [subst_mul (hs D), subst_pow (hs D), subst_X (hs D), mul_pow, mul_assoc]
-  exact dvd_mul_right _ _
+lemma ct (h : X ^ n ∣ B - C) : X ^ (n + 1) ∣ Φ B - Φ C :=
+  S (S (by simp) (h.trans (sub_dvd_pow_sub_pow _ _ 3))) (h.trans (sub_dvd_pow_sub_pow _ _ 2))
 
-def Φ (B : ℚ⟦X⟧) : ℚ⟦X⟧ := subst (X * B ^ 2) (subst (X * B ^ 3) (exp ℚ) : ℚ⟦X⟧)
+lemma stab : ∀ n m, n ≤ m → X ^ n ∣ Φ^[m] 1 - Φ^[n] 1
+  | 0, _, _ => by simp
+  | n + 1, 0, h => by omega
+  | n + 1, m + 1, h => by simpa only [iterate_succ_apply'] using ct (stab n m (by omega))
 
-lemma ct {B C : ℚ⟦X⟧} {n : ℕ} (h : X ^ n ∣ B - C) : X ^ (n + 1) ∣ Φ B - Φ C := by
-  have e (k : ℕ) : X ^ (n + 1) ∣ X * B ^ k - X * C ^ k := by
-    rw [← mul_sub, pow_succ']; exact mul_dvd_mul_left X (h.trans (sub_dvd_pow_sub_pow _ _ _))
-  rw [Φ, Φ, ← sub_add_sub_cancel _ (subst (X * C ^ 2) (subst (X * B ^ 3) (exp ℚ) : ℚ⟦X⟧)),
-    ← subst_sub (hs _)]
-  exact dvd_add (K _ (hs _) (hs _) (e 2)) (O (K _ (hs _) (hs _) (e 3)))
+def L := mk fun n => coeff n (Φ^[n + 1] 1)
 
-def it : ℕ → ℚ⟦X⟧
-  | 0 => 1
-  | k + 1 => Φ (it k)
+lemma La (n : ℕ) : X ^ n ∣ L - Φ^[n] 1 := X_pow_dvd_iff.2 fun k hk => by
+  rw [map_sub, L, coeff_mk, sub_eq_zero]
+  exact (eqc (stab (k + 1) n hk) (by omega)).symm
 
-lemma itd (k : ℕ) : X ^ k ∣ it (k + 1) - it k := by
-  induction k with
-  | zero => simp
-  | succ k ih => exact ct ih
+lemma Lf : Φ L = L := ext fun n => by
+  simpa [L, iterate_succ_apply'] using eqc (ct (La n)) (by omega)
 
-lemma stab {n m : ℕ} (h : n ≤ m) : X ^ n ∣ it m - it n := by
-  induction m, h using Nat.le_induction with
-  | base => simp
-  | succ m _ ih =>
-    rw [← sub_add_sub_cancel _ (it m)]
-    exact dvd_add ((pow_dvd_pow X (by omega)).trans (itd m)) ih
+lemma lz : ∀ k, Hz (Φ^[k] 1)
+  | 0 => hp he 0
+  | k + 1 => iterate_succ_apply' Φ k 1 ▸ hsub (hsub he (hp (lz k) 3)) (hp (lz k) 2)
 
-def L : ℚ⟦X⟧ := mk fun n => coeff n (it (n + 1))
-
-lemma La (n : ℕ) : X ^ n ∣ L - it n := X_pow_dvd_iff.2 fun k hk => by
-  have := X_pow_dvd_iff.1 (stab (show k + 1 ≤ n by omega)) k (by omega)
-  simp only [map_sub, L, coeff_mk] at this ⊢
-  linarith
-
-lemma Lf : Φ L = L := by
-  ext n
-  have h1 := X_pow_dvd_iff.1 (ct (La (n + 1))) n (by omega)
-  have h2 : coeff n (L - Φ (it (n + 1))) = 0 := X_pow_dvd_iff.1 (La (n + 2)) n (by omega)
-  simp only [map_sub] at h1 h2
-  linarith
-
-lemma Lz : Hz L := fun n => by
-  have (k : ℕ) : Hz (it k) := by
-    induction k with
-    | zero => simpa [it] using hp he 0
-    | succ k ih => exact hsub (hsub he (hp ih 3)) (hp ih 2)
-  obtain ⟨z, h⟩ := this (n + 1) n
-  exact ⟨z, by simpa [L] using h⟩
-
-lemma L0 : constantCoeff L = 1 := by
-  rw [← coeff_zero_eq_constantCoeff_apply]
-  simp [L, it, Φ, cs, coeff_exp]
-
-
-lemma sp : ∃ c, OeisA368630.IsGeneratingSequence c := by
-  set F : ℚ⟦X⟧ := subst (X * L ^ 3) (exp ℚ) with hF
-  choose c hc using hsub he (hp Lz 3)
-  have hE : OeisA368630.egf c = F := by
-    ext n; simp [OeisA368630.egf, ← hc, Nat.factorial_ne_zero, F]
-  refine ⟨c, ?_⟩
-  rw [OeisA368630.IsGeneratingSequence, hE]
-  have hF0 : constantCoeff F = 1 := by rw [← coeff_zero_eq_constantCoeff_apply, hF, cs]; simp
-  have hL : subst (X * L ^ 2) F = L := Lf
-  have hiF : F⁻¹ * F = 1 := PowerSeries.inv_mul_cancel F (by simp [hF0])
-  have hi : subst (X * L ^ 2) F⁻¹ * L = 1 := by
-    have := congrArg (subst (X * L ^ 2)) hiF
-    rwa [subst_mul (hs _), hL, ← coe_substAlgHom (hs _), map_one, coe_substAlgHom] at this
-  have hGH : subst (X * L ^ 2) (X * F⁻¹ ^ 2) = X := by
-    rw [subst_mul (hs _), subst_X (hs _), subst_pow (hs _)]
-    linear_combination X * (subst (X * L ^ 2) F⁻¹ * L + 1) * hi
-  have hu : IsUnit (coeff 1 (X * L ^ 2)) := by simp [coeff_succ_X_mul, L0]
+lemma ax (hB0 : constantCoeff B = 1) (hB : F.subst (X * B ^ 2) = B)
+    (hF : F = (exp ℚ).subst (X * B ^ 3)) :
+    constantCoeff F = 1 ∧ F.subst (X * F⁻¹ ^ 2) = (exp ℚ).subst (X * F) := by
+  have hF0 : constantCoeff F = 1 := by rw [hF, ← coeff_zero_eq_constantCoeff_apply, cs]; simp
+  have hiF := PowerSeries.mul_inv_cancel F (by simp [hF0])
+  have hi : B * F⁻¹.subst (X * B ^ 2) = 1 := by
+    nth_rw 1 [← hB]; rw [← subst_mul s, hiF, ← coe_substAlgHom s, map_one]
+  have hGH : (X * F⁻¹ ^ 2).subst (X * B ^ 2) = X := by
+    rw [subst_mul s, subst_X s, subst_pow s, mul_assoc, ← mul_pow, hi, one_pow, mul_one]
+  have hu : IsUnit (coeff 1 (X * B ^ 2)) := by simp [hB0]
+  let J := (X * B ^ 2).substInvOfIsUnit hu
   have hJ := HasSubst.substInvOfIsUnit _ hu
-  have hHJ := subst_substInvOfIsUnit_right (X * L ^ 2) (by simp) hu
-  have hGJ := congrArg (subst ((X * L ^ 2).substInvOfIsUnit hu)) hGH
-  rw [subst_comp_subst_apply (hs _) hJ, hHJ, X_subst, subst_X hJ] at hGJ
-  have hLG : subst (X * F⁻¹ ^ 2) L = F := by
-    rw [← hL, subst_comp_subst_apply (hs _) (hs _), hGJ, hHJ, X_subst]
+  have hHJ := subst_substInvOfIsUnit_right _ (by simp) hu
+  have hGJ := congrArg (subst J) hGH
+  rw [subst_comp_subst_apply s hJ, hHJ, X_subst, subst_X hJ] at hGJ
   refine ⟨hF0, ?_⟩
-  show subst (X * F⁻¹ ^ 2) (subst (X * L ^ 3) (exp ℚ)) = _
-  rw [subst_comp_subst_apply (hs _) (hs _), subst_mul (hs _), subst_X (hs _), subst_pow (hs _),
-    hLG]
-  congr 1
-  linear_combination X * F * (F⁻¹ * F + 1) * hiF
+  nth_rw 2 [hF]
+  rw [subst_comp_subst_apply s s, subst_mul s, subst_X s, subst_pow s,
+    show B.subst (X * F⁻¹ ^ 2) = F by rw [← hB, subst_comp_subst_apply s s, hGJ, hHJ, X_subst]]
+  congr 1; linear_combination X * F * (F * F⁻¹ + 1) * hiF
+
+lemma sp : ∃ c, IsGeneratingSequence c := by
+  choose c hc using hsub he (hp (F := L) (fun n => by simpa [L] using lz (n + 1) n) 3)
+  refine ⟨c, ?_⟩
+  rw [IsGeneratingSequence, show egf c = subst (X * L ^ 3) (exp ℚ) by
+    ext n; simp [egf, ← hc, Nat.factorial_ne_zero]]
+  exact ax (by rw [← coeff_zero_eq_constantCoeff_apply]; simp [L, Φ, coeff_exp]) Lf rfl
 
 end
-end G368630
 
-open PowerSeries in
 theorem OMA.solution : type_of% @OeisA368630.a_2 := by
-  have hs : OeisA368630.IsGeneratingSequence OeisA368630.a :=
-    Classical.epsilon_spec G368630.sp
-  have h1 := congrArg (coeff 1) hs.2
-  rw [G368630.cs, G368630.cs] at h1
-  norm_num [Finset.sum_range_succ, coeff_zero_eq_constantCoeff,
-    constantCoeff_inv, hs.1] at h1
-  have hi : coeff 1 ((OeisA368630.egf OeisA368630.a)⁻¹) = -1 := by
-    have h := congrArg (coeff 1) (PowerSeries.mul_inv_cancel
-      (OeisA368630.egf OeisA368630.a) (by rw [hs.1]; norm_num))
-    rw [coeff_one_mul] at h
-    norm_num [constantCoeff_inv, hs.1, h1] at h
-    linarith
-  have h2 := congrArg (coeff 2) hs.2
-  rw [G368630.cs, G368630.cs] at h2
-  norm_num [Finset.sum_range_succ, coeff_zero_eq_constantCoeff,
-    coeff_one_pow, constantCoeff_inv, hs.1, h1, hi] at h2
-  norm_num [OeisA368630.egf] at h2
-  exact_mod_cast (show (OeisA368630.a 2 : ℚ) = 7 by linarith)
+  have h : IsGeneratingSequence a := Classical.epsilon_spec sp
+  rw [IsGeneratingSequence] at h
+  set A := egf a
+  have h1 := congrArg (coeff 1) h.2
+  simp [cs, sum_range_succ, h.1] at h1
+  have hi := congrArg (coeff 1) (PowerSeries.mul_inv_cancel A (by simp [h.1]))
+  rw [coeff_one_mul] at hi
+  simp [h.1, h1] at hi
+  have h2 := congrArg (coeff 2) h.2
+  norm_num [cs, sum_range_succ, coeff_one_pow, h.1, h1, show coeff 1 A⁻¹ = -1 by linarith] at h2
+  norm_num [A, egf] at h2
+  exact_mod_cast (by linarith : (a 2 : ℚ) = 7)

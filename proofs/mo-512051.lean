@@ -1,30 +1,22 @@
 import OMAStatements.S_mo_512051
+
+-- Problem: relation lattices among generators of (ℤ/n)ˣ determine multiples of φ(n)
+-- Source: https://mathoverflow.net/questions/512051
+-- Idea: let L be the lattice spanned by the rows of M. Since det M ≠ 0, the rows are a basis of L,
+-- so ℤᴺ ⧸ L has |det M| elements. The map e ↦ ∏ rᵢ ^ eᵢ kills L and is onto (ℤ/n)ˣ, so it
+-- induces a surjection ℤᴺ ⧸ L → (ℤ/n)ˣ, and φ(n) = #(ℤ/n)ˣ divides #(ℤᴺ ⧸ L) = |det M|.
 theorem OMA.solution : type_of% @OMA.S_mo_512051.main := by
-  intro n N _ r M hgen hrel hdet
-  classical
-  let ψ : (Fin N → ℤ) →+ Additive (ZMod n)ˣ :=
-    { toFun := fun e => Additive.ofMul (∏ i, r i ^ e i)
-      map_zero' := by simp
-      map_add' := fun a b => by simp [zpow_add, Finset.prod_mul_distrib] }
-  have hsurj : Function.Surjective ψ := by
-    intro y
-    obtain ⟨e, he⟩ := hgen (Additive.toMul y)
-    exact ⟨e, he⟩
-  have hL : ψ.ker.index = n.totient := by
-    rw [AddSubgroup.index_ker, AddMonoidHom.range_eq_top.mpr hsurj, AddSubgroup.card_top]
-    change Nat.card (ZMod n)ˣ = _
-    rw [Nat.card_eq_fintype_card, ZMod.card_units_eq_totient]
-  have hli := Matrix.linearIndependent_rows_of_det_ne_zero hdet
-  let Hsp : Submodule ℤ (Fin N → ℤ) := Submodule.span ℤ (Set.range fun i => M i)
-  have hidx := Submodule.natAbs_det_basis_change (Pi.basisFun ℤ (Fin N)) Hsp (Module.Basis.span hli)
-  rw [show ((↑) ∘ Module.Basis.span hli : Fin N → Fin N → ℤ) = fun i => M i from
-      funext (Module.Basis.coe_span_apply hli), Pi.basisFun_det] at hidx
-  change M.det.natAbs = _ at hidx
-  have hle' : Hsp ≤ ψ.ker.toIntSubmodule := by
-    refine Submodule.span_le.2 ?_
-    rintro _ ⟨j, rfl⟩
-    exact hrel j
-  have hdvd := AddSubgroup.index_dvd_of_le (show Hsp.toAddSubgroup ≤ ψ.ker from fun x hx => hle' hx)
-  rw [hL] at hdvd
-  rw [show Hsp.toAddSubgroup.index = M.det.natAbs from by rw [hidx]; rfl] at hdvd
-  exact Int.natCast_dvd.mpr hdvd
+  intro n N _ r M g h d
+  -- #(ℤᴺ ⧸ L) = |det M|
+  have e := Submodule.natAbs_det_basis_change (Pi.basisFun ℤ _) _
+    (.span (Matrix.linearIndependent_rows_of_det_ne_zero d))
+  simp only [Function.comp_def, Module.Basis.coe_span_apply, Pi.basisFun_det] at e
+  rw [Int.natCast_dvd, ← ZMod.card_units_eq_totient, ← Nat.card_eq_fintype_card]
+  -- the induced surjection ℤᴺ ⧸ L → (ℤ/n)ˣ
+  refine (AddSubgroup.card_dvd_of_surjective (Submodule.liftQ _
+    (Fintype.linearCombination ℤ fun i => Additive.ofMul (r i))
+    (Submodule.span_le.2 ?_)).toAddMonoidHom
+    fun y => (g y).imp' Submodule.Quotient.mk fun _ => id).trans e.symm.dvd
+  -- every row of M is a relation, so L is in the kernel
+  rintro _ ⟨j, rfl⟩
+  exact h j

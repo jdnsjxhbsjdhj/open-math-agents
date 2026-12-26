@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos165_erdos_165_variants_conjecture_R1_H3_R1
+
+theorem OMA.solution : OMA.R_Erdos165_erdos_165_variants_conjecture_R1_H3_R1.H1 := by
+  exact OMA.R_Erdos165_erdos_165_variants_conjecture_R1_H3_R1.extraction

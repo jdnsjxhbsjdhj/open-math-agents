@@ -38,17 +38,13 @@ theorem nonempty_of_ne_zero {α : Type} [Fintype α] [DecidableEq α] (G : Simpl
 theorem OMA.solution : OMA.R_VizingConjecture_vizing_conjecture_R1.H1 := by
   intro α β _ _ _ _ G H h
   rcases h with h | h
-  · rcases Nat.eq_zero_or_pos G.dominationNumber with h0 | hpos
-    · rw [h0, zero_mul]
-      exact Nat.zero_le _
-    · have h1 : G.dominationNumber = 1 := by omega
-      have hne : Nonempty α := nonempty_of_ne_zero G (by omega)
-      rw [h1, one_mul]
-      exact snd_bound G H
-  · rcases Nat.eq_zero_or_pos H.dominationNumber with h0 | hpos
-    · rw [h0, mul_zero]
-      exact Nat.zero_le _
-    · have h1 : H.dominationNumber = 1 := by omega
-      have hne : Nonempty β := nonempty_of_ne_zero H (by omega)
-      rw [h1, mul_one]
-      exact dominationNumber_le_dominationNumber_boxProd G H
+  · rcases Nat.eq_zero_or_pos G.dominationNumber with hz | hp
+    · simp [hz]
+    · have hg : G.dominationNumber = 1 := by omega
+      letI := nonempty_of_ne_zero G (by omega)
+      simpa [hg] using snd_bound G H
+  · rcases Nat.eq_zero_or_pos H.dominationNumber with hz | hp
+    · simp [hz]
+    · have hh : H.dominationNumber = 1 := by omega
+      letI := nonempty_of_ne_zero H (by omega)
+      simpa [hh] using dominationNumber_le_dominationNumber_boxProd G H

@@ -52,40 +52,33 @@ private lemma anchor_line_cap_two {T B : Finset ℝ²} (hBT : B ⊆ T)
   exact hnc (W : Set ℝ²) hWsub W.finite_toSet (by rw [Set.ncard_coe_finset]; exact hW5) hWcol
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R7_H2_R1_H2_R3.H1 := by
-  classical
   intro T B U cap sub hu A ha
   let pts (a b : ℝ²) := (T \ B).filter (fun p => p ∈ line[ℝ, a, b])
-  let allTriples := (B ×ˢ (B ×ˢ B)).filter (fun t => t.1 ≠ t.2.1 ∧ t.1 ≠ t.2.2)
-  let lines (t : ℝ² × ℝ² × ℝ²) := ((pts t.1 t.2.1) ×ˢ (pts t.1 t.2.2)).image
+  let D := (B ×ˢ (B ×ˢ B)).filter (fun t => t.1 ≠ t.2.1 ∧ t.1 ≠ t.2.2)
+  let F (t : ℝ² × ℝ² × ℝ²) := (pts t.1 t.2.1 ×ˢ pts t.1 t.2.2).image
     (fun pq => line[ℝ, pq.1, pq.2])
-  have bound (a b : ℝ²) (ha : a ∈ B) (hb : b ∈ B) (hne : a ≠ b) :
+  have bound {a b : ℝ²} (h : a ∈ B) (k : b ∈ B) (n : a ≠ b) :
       (pts a b).card ≤ 2 := anchor_line_cap_two sub cap
-        (mem_image.mpr ⟨(a,b), mem_offDiag.mpr ⟨ha,hb,hne⟩, rfl⟩)
-  apply le_trans (Finset.card_le_card (t := allTriples.biUnion lines) ?_)
+        (mem_image.mpr ⟨(a,b), mem_offDiag.mpr ⟨h,k,n⟩, rfl⟩)
+  apply le_trans (card_le_card (t := D.biUnion F) ?_)
   · apply le_trans card_biUnion_le
     calc
-      _ ≤ ∑ _t ∈ allTriples, 4 := by
+      _ ≤ ∑ _t ∈ D, 4 := by
         apply sum_le_sum
         intro t ht
-        obtain ⟨hm, hab, hac⟩ := mem_filter.mp ht
-        obtain ⟨ha, hb, hc⟩ := (by simpa only [mem_product] using hm :
-          t.1 ∈ B ∧ t.2.1 ∈ B ∧ t.2.2 ∈ B)
+        simp only [D, mem_filter, mem_product] at ht
+        obtain ⟨⟨h,k,l⟩,m,n⟩ := ht
         apply le_trans card_image_le
         rw [card_product]
-        exact Nat.mul_le_mul (bound _ _ ha hb hab) (bound _ _ ha hc hac)
-      _ ≤ 4 * B.card ^ 3 := by
-        have h := card_le_card (filter_subset (fun t : ℝ² × ℝ² × ℝ² =>
-          t.1 ≠ t.2.1 ∧ t.1 ≠ t.2.2) (B ×ˢ (B ×ˢ B)))
-        change allTriples.card ≤ _ at h
-        simp only [card_product] at h
-        simp only [sum_const, smul_eq_mul]
-        nlinarith
+        exact Nat.mul_le_mul (bound h k m) (bound h l n)
+      _ ≤ (B ×ˢ (B ×ˢ B)).card * 4 := by
+        rw [sum_const, smul_eq_mul]
+        exact Nat.mul_le_mul_right _ (card_le_card (filter_subset _ _))
+      _ = _ := by simp only [card_product]; ring
   · intro L hL
-    obtain ⟨hA, p, hp, q, hq, hpq, hpL, hqL, a, haB, b, hbB, c, hcB,
-      hab, hac, hpab, hqac⟩ := mem_filter.mp hL
-    refine mem_biUnion.mpr ⟨(a,b,c), mem_filter.mpr ⟨?_, hab, hac⟩, ?_⟩
-    · exact mem_product.mpr ⟨haB, mem_product.mpr ⟨hbB,hcB⟩⟩
-    · refine mem_image.mpr ⟨(p,q), mem_product.mpr
-        ⟨mem_filter.mpr ⟨hu hp,hpab⟩, mem_filter.mpr ⟨hu hq,hqac⟩⟩, ?_⟩
-      obtain ⟨⟨_, _, _, _, _, rfl⟩, _⟩ := ha L hA
+    obtain ⟨hA,p,hp,q,hq,hpq,hpL,hqL,a,h,b,k,c,l,m,n,u,v⟩ := mem_filter.mp hL
+    refine mem_biUnion.mpr ⟨(a,b,c), ?_, mem_image.mpr ⟨(p,q), ?_, ?_⟩⟩
+    · simp [D,h,k,l,m,n]
+    · exact mem_product.mpr ⟨mem_filter.mpr ⟨hu hp,u⟩, mem_filter.mpr ⟨hu hq,v⟩⟩
+    · obtain ⟨⟨_, _, _, _, _, rfl⟩, _⟩ := ha L hA
       exact affineSpan_pair_eq_of_mem_of_mem_of_ne hpL hqL hpq

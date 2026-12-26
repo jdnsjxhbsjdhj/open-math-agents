@@ -12,11 +12,13 @@ Base-`p` digit carry. Write `j = k + 1`. Then `n % p ^ (k + 1) = n % p ^ k + p ^
 -/
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R2_H2_R3_H3_R1_H2_R2.H1 := by
-  intro n p j _hp hj hdig
-  obtain ⟨k, rfl⟩ : ∃ k, j = k + 1 := ⟨j - 1, by omega⟩
-  have hd : p ≤ 2 * (n / p ^ k % p) := by simpa using hdig
-  rw [pow_succ, Nat.mod_mul]
-  calc p ^ k * p ≤ p ^ k * (2 * (n / p ^ k % p)) := Nat.mul_le_mul_left _ hd
-    _ = 2 * (p ^ k * (n / p ^ k % p)) := by ring
-    _ ≤ 2 * (n % p ^ k + p ^ k * (n / p ^ k % p)) :=
-        Nat.mul_le_mul_left _ (Nat.le_add_left _ _)
+  intro n p j _ _ hdig
+  cases j with
+  | zero => omega
+  | succ k =>
+    rw [pow_succ, Nat.mod_mul]
+    calc p ^ k * p ≤ p ^ k * (2 * (n / p ^ k % p)) :=
+          Nat.mul_le_mul_left _ (by simpa using hdig)
+      _ = 2 * (p ^ k * (n / p ^ k % p)) := by ring
+      _ ≤ 2 * (n % p ^ k + p ^ k * (n / p ^ k % p)) :=
+          Nat.mul_le_mul_left _ (Nat.le_add_left _ _)

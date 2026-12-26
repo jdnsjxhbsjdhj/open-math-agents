@@ -1,0 +1,13 @@
+{
+  "id": "planar-graph-maximum-track-number",
+  "title": "Maximum track number of planar graphs",
+  "statement": "A track layout of a finite simple graph $G$ partitions its vertices into linearly ordered independent sets called tracks. For any two distinct tracks $A,B$, there may be no edges $ab$ and $a'b'$ with $a,a'\\in A$, $b,b'\\in B$, $a\\prec a'$ in $A$, and $b'\\prec b$ in $B$. The track number of $G$ is the least number of tracks in a track layout. Determine the maximum track number over all finite simple planar graphs.",
+  "why_open": "Sergey Pupyrev catalogues the question in Open Problems in Linear Graph Layouts. His 2020 paper gives an upper bound of 225 and a planar 3-tree requiring at least eight tracks. The 2026 preprint by Bekos, Da Lozzo, Hliněný, and Kaufmann recovers the upper bound of 225 by a product construction. The exact maximum remains open.",
+  "references": [
+    "https://spupyrev.github.io/layoutproblems.html#track-number-of-planar-graphs",
+    "https://doi.org/10.7155/jgaa.00536",
+    "https://arxiv.org/abs/2608.27096"
+  ],
+  "fields": ["Graph Theory", "Combinatorics"],
+  "proposer": "rpinho"
+}

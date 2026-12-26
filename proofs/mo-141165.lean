@@ -1,556 +1,252 @@
 import OMAStatements.S_mo_141165
+import Mathlib
+
+open OMA.S_mo_141165
+open Finset
 
 namespace OMA.P_mo_141165
 
-open OMA.S_mo_141165
+@[simp] theorem choose_eq (n k : ℕ) : natChoose n k = n.choose k := by
+  induction n generalizing k <;> cases k <;> simp_all [natChoose, Nat.choose_succ_succ]
 
-private theorem natChoose_eq_zero_of_lt : ∀ n k : Nat, n < k → natChoose n k = 0
-  | _, 0, h => absurd h (Nat.not_lt_zero _)
-  | 0, _ + 1, _ => rfl
-  | n + 1, k + 1, h => by
-    have h1 : n < k := Nat.lt_of_succ_lt_succ h
-    have h2 : n < k + 1 := Nat.lt_trans h1 (Nat.lt_succ_self k)
-    simp [natChoose, natChoose_eq_zero_of_lt n k h1, natChoose_eq_zero_of_lt n (k + 1) h2]
+theorem face (n : ℕ) (P : SimplePolytopeH n) (k : ℕ) :
+    fVector n P k = ∑ i ∈ range (n+1), i.choose k * P.h i := by
+  suffices ∀ m (f : ℕ → ℕ), sumTo m f = ∑ i ∈ range (m+1), f i by
+    simp [fVector, this]
+  intro m f
+  induction m with
+  | zero => simp [sumTo]
+  | succ m ih => rw [sumTo, sum_range_succ, ih]
 
-private theorem natChoose_pos : ∀ n k : Nat, k ≤ n → 0 < natChoose n k
-  | n, 0, _ => by cases n <;> exact Nat.zero_lt_one
-  | 0, _ + 1, h => absurd h (Nat.not_succ_le_zero _)
-  | n + 1, k + 1, h => by
-    have hk : k ≤ n := Nat.le_of_succ_le_succ h
-    have hpos : 0 < natChoose n k := natChoose_pos n k hk
-    show 0 < natChoose n k + natChoose n (k + 1)
-    omega
+def c (i k : ℕ) : ℤ := i.choose k
 
-private theorem natChoose_le_succ (n k : Nat) : natChoose n k ≤ natChoose (n + 1) k := by
-  cases k with
-  | zero => simp [natChoose]
-  | succ k =>
-    show natChoose n (k + 1) ≤ natChoose n k + natChoose n (k + 1)
-    omega
+theorem cstep (i k : ℕ) :
+    (↑k + 1 : ℤ) * c i (k+1) = (↑i - ↑k) * c i k := by
+  by_cases h : k ≤ i
+  · have e := congrArg (fun z : ℕ => (z : ℤ)) (Nat.choose_succ_right_eq i k)
+    simpa [c, Nat.cast_sub h, mul_comm] using e
+  · have h₁ : i < k := by omega
+    have h₂ : i < k+1 := by omega
+    simp [c, Nat.choose_eq_zero_of_lt h₁, Nat.choose_eq_zero_of_lt h₂]
 
-private theorem natChoose_mono_left {n m : Nat} (k : Nat) (h : n ≤ m) :
-    natChoose n k ≤ natChoose m k := by
-  induction h with
-  | refl => exact Nat.le_refl _
-  | step _ ih => exact Nat.le_trans ih (natChoose_le_succ _ k)
+def gap (i j a b k : ℕ) : ℤ :=
+  (c i (k+1) + c j (k+1)) * (c a k + c b k) -
+    (c i k + c j k) * (c a (k+1) + c b (k+1))
 
-private theorem natChoose_one : ∀ n : Nat, natChoose n 1 = n
-  | 0 => rfl
-  | n + 1 => by
-    show natChoose n 0 + natChoose n 1 = n + 1
-    simp [natChoose, natChoose_one n]
-    omega
+theorem pair (i j a b k : ℕ) (hia : i ≤ a) (hab : a ≤ b) (hbj : b ≤ j)
+    (hs : i+j = a+b) (hkb : k ≤ b) :
+    0 ≤ gap i j a b k ∧ (i < a → i.choose k < j.choose k → 0 < gap i j a b k) := by
+  have ha : c i k ≤ c a k := by unfold c; exact_mod_cast Nat.choose_le_choose k hia
+  have hb : c b k ≤ c j k := by unfold c; exact_mod_cast Nat.choose_le_choose k hbj
+  have hc : c i k ≤ c j k := by unfold c; exact_mod_cast Nat.choose_le_choose k (hia.trans (hab.trans hbj))
+  have hd : (j : ℤ) = ↑a + ↑b - ↑i := by omega
+  have he : (↑k + 1 : ℤ) * gap i j a b k =
+      (↑a - ↑i) * (c j k - c i k) * (c a k + c b k) +
+      (↑b - ↑a) * (c a k * (c j k - c b k) + c b k * (c a k - c i k)) := by
+    rw [gap, mul_sub, ← mul_assoc, mul_left_comm ((↑k : ℤ) + 1) (c i k + c j k)]
+    simp only [mul_add, cstep]
+    rw [hd]
+    ring
+  have hx : 0 ≤ (↑a : ℤ) - ↑i := by omega
+  have hy : 0 ≤ (↑b : ℤ) - ↑a := by omega
+  have hf : 0 ≤ c a k * (c j k - c b k) + c b k * (c a k - c i k) := by
+    exact add_nonneg (mul_nonneg (by unfold c; positivity) (sub_nonneg.mpr hb))
+      (mul_nonneg (by unfold c; positivity) (sub_nonneg.mpr ha))
+  have hk : (0 : ℤ) < ↑k + 1 := by positivity
+  refine ⟨nonneg_of_mul_nonneg_left (?_) hk, fun hi hj => (mul_pos_iff_of_pos_left hk).mp ?_⟩
+  · rw [mul_comm, he]
+    exact add_nonneg (mul_nonneg (mul_nonneg hx (sub_nonneg.mpr hc)) (by unfold c; positivity))
+      (mul_nonneg hy hf)
+  · rw [he]
+    have hj' : c i k < c j k := by unfold c; exact_mod_cast hj
+    have hbpos : 0 < c b k := by unfold c; exact_mod_cast Nat.choose_pos hkb
+    have hp : 0 < c a k + c b k :=
+      add_pos_of_nonneg_of_pos (by unfold c; positivity) hbpos
+    exact add_pos_of_pos_of_nonneg
+      (mul_pos (mul_pos (by omega) (sub_pos.mpr hj')) hp) (mul_nonneg hy hf)
 
-private theorem natChoose_succ_mul : ∀ n k : Nat,
-    (k + 1) * natChoose n (k + 1) + k * natChoose n k = n * natChoose n k
-  | 0, 0 => rfl
-  | 0, _ + 1 => rfl
-  | n + 1, 0 => by
-    simp [natChoose, natChoose_one]
-    omega
-  | n + 1, k + 1 => by
-    have ih1 := natChoose_succ_mul n k
-    have ih2 := natChoose_succ_mul n (k + 1)
-    show (k + 1 + 1) * (natChoose n (k + 1) + natChoose n (k + 1 + 1)) +
-      (k + 1) * (natChoose n k + natChoose n (k + 1)) =
-      (n + 1) * (natChoose n k + natChoose n (k + 1))
-    rw [Nat.mul_add (k + 1 + 1), Nat.mul_add (k + 1), Nat.mul_add (n + 1)]
-    rw [Nat.add_mul (k + 1) 1 (natChoose n (k + 1)), Nat.one_mul]
-    rw [Nat.add_mul k 1 (natChoose n k), Nat.one_mul]
-    rw [Nat.add_mul n 1 (natChoose n k), Nat.one_mul]
-    rw [Nat.add_mul n 1 (natChoose n (k + 1)), Nat.one_mul]
-    omega
+def mid (n k : ℕ) : ℕ := (n/2).choose k + ((n+1)/2).choose k
 
-private theorem natChoose_absorption (n k : Nat) :
-    (k + 1) * natChoose n (k + 1) = (n - k) * natChoose n k := by
-  have h := natChoose_succ_mul n k
-  by_cases hkn : k ≤ n
-  · have hsub : (n - k) * natChoose n k + k * natChoose n k = n * natChoose n k := by
-      rw [← Nat.add_mul, Nat.sub_add_cancel hkn]
-    omega
-  · have hlt : n < k := Nat.lt_of_not_ge hkn
-    have hlt1 : n < k + 1 := Nat.lt_trans hlt (Nat.lt_succ_self k)
-    rw [natChoose_eq_zero_of_lt n k hlt, natChoose_eq_zero_of_lt n (k + 1) hlt1]
-    simp
+theorem pairedFace (n : ℕ) (P : SimplePolytopeH n) (k : ℕ) :
+    ∑ i ∈ range (n+1), (i.choose k + (n-i).choose k) * P.h i = 2 * fVector n P k := by
+  rw [face, two_mul]
+  simp only [add_mul, sum_add_distrib]
+  congr 1
+  rw [← sum_range_reflect (fun i => i.choose k * P.h i) (n+1)]
+  apply sum_congr rfl
+  intro i hi
+  simp only [Nat.add_sub_cancel]
+  rw [P.h_symm i (by have := mem_range.mp hi; omega)]
 
-private theorem natChoose_succ_left_mul (m k : Nat) (hkm : k ≤ m) :
-    (m + 1 - k) * natChoose (m + 1) k = (m + 1) * natChoose m k := by
-  have h1 := natChoose_absorption (m + 1) k
-  have h2 : (k + 1) * natChoose (m + 1) (k + 1) = (m + 1) * natChoose m k := by
-    have habs := natChoose_absorption m k
-    show (k + 1) * (natChoose m k + natChoose m (k + 1)) = (m + 1) * natChoose m k
-    rw [Nat.mul_add, habs, ← Nat.add_mul]
-    have : k + 1 + (m - k) = m + 1 := by omega
-    rw [this]
-  omega
-
-private theorem sumTo_congr (n : Nat) (f g : Nat → Nat) (h : ∀ i, i ≤ n → f i = g i) :
-    sumTo n f = sumTo n g := by
-  induction n with
-  | zero => exact h 0 (Nat.le_refl 0)
-  | succ n ih =>
-    simp only [sumTo]
-    rw [ih (fun i hi => h i (Nat.le_succ_of_le hi)), h (n + 1) (Nat.le_refl _)]
-
-private theorem sumTo_add (n : Nat) (f g : Nat → Nat) :
-    sumTo n (fun i => f i + g i) = sumTo n f + sumTo n g := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    simp only [sumTo, ih]
-    omega
-
-private theorem sumTo_mul_right (n c : Nat) (f : Nat → Nat) :
-    sumTo n (fun i => f i * c) = sumTo n f * c := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    simp only [sumTo, ih, Nat.add_mul]
-
-private theorem sumTo_shift (n : Nat) (f : Nat → Nat) :
-    sumTo (n + 1) f = f 0 + sumTo n (fun i => f (i + 1)) := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    show sumTo (n + 1) f + f (n + 2) = f 0 + (sumTo n (fun i => f (i + 1)) + f (n + 2))
-    rw [ih]
-    omega
-
-private theorem sumTo_rev (n : Nat) (f : Nat → Nat) :
-    sumTo n (fun i => f (n - i)) = sumTo n f := by
-  induction n generalizing f with
-  | zero => rfl
-  | succ n ih =>
-    show sumTo n (fun i => f (n + 1 - i)) + f (n + 1 - (n + 1)) = sumTo (n + 1) f
-    rw [Nat.sub_self]
-    have hcongr : sumTo n (fun i => f (n + 1 - i)) = sumTo n (fun i => f ((n - i) + 1)) := by
-      apply sumTo_congr
-      intro i hi
-      have : n + 1 - i = (n - i) + 1 := by omega
-      rw [this]
-    rw [hcongr, ih (fun i => f (i + 1)), sumTo_shift]
-    omega
-
-private theorem sumTo_lt_of_le_of_lt_zero (n : Nat) (f g : Nat → Nat)
-    (hle : ∀ i, i ≤ n → f i ≤ g i) (h0 : f 0 < g 0) :
-    sumTo n f < sumTo n g := by
-  induction n with
-  | zero => exact h0
-  | succ n ih =>
-    have hlt := ih (fun i hi => hle i (Nat.le_succ_of_le hi))
-    have hlast := hle (n + 1) (Nat.le_refl _)
-    show sumTo n f + f (n + 1) < sumTo n g + g (n + 1)
-    omega
-
-private theorem weighted_avg_le {x a b y Ax Aa Ab Ay : Nat}
-    (hxa : x ≤ a) (hab : a ≤ b) (hsum : x + y = a + b)
-    (hAxa : Ax ≤ Aa) (hAab : Aa ≤ Ab) (hAby : Ab ≤ Ay) :
-    (Ax + Ay) * (a * Aa + b * Ab) ≤ (x * Ax + y * Ay) * (Aa + Ab) := by
-  let d1 := a - x
-  let d2 := b - x
-  have ha : a = x + d1 := by omega
-  have hb : b = x + d2 := by omega
-  have hy : y = x + d1 + d2 := by omega
-  have h1 : Ax * Aa ≤ Ay * Ab :=
-    Nat.mul_le_mul (Nat.le_trans hAxa (Nat.le_trans hAab hAby)) hAab
-  have h2 : Ax * Ab ≤ Ay * Aa := by
-    calc Ax * Ab ≤ Aa * Ab := Nat.mul_le_mul hAxa (Nat.le_refl _)
-      _ ≤ Aa * Ay := Nat.mul_le_mul (Nat.le_refl _) hAby
-      _ = Ay * Aa := Nat.mul_comm _ _
-  have hm1 : d1 * (Ax * Aa) ≤ d1 * (Ay * Ab) := Nat.mul_le_mul_left d1 h1
-  have hm2 : d2 * (Ax * Ab) ≤ d2 * (Ay * Aa) := Nat.mul_le_mul_left d2 h2
-  rw [ha, hb, hy]
-  have eL : (Ax + Ay) * ((x + d1) * Aa + (x + d2) * Ab) =
-      x * (Ax * Aa + Ax * Ab + Ay * Aa + Ay * Ab) +
-      d1 * (Ax * Aa) + d1 * (Ay * Aa) + d2 * (Ax * Ab) + d2 * (Ay * Ab) := by
-    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-    omega
-  have eR : (x * Ax + (x + d1 + d2) * Ay) * (Aa + Ab) =
-      x * (Ax * Aa + Ax * Ab + Ay * Aa + Ay * Ab) +
-      d1 * (Ay * Ab) + d1 * (Ay * Aa) + d2 * (Ay * Aa) + d2 * (Ay * Ab) := by
-    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-    omega
-  rw [eL, eR]
-  omega
-
-private theorem nikulin_pointwise_le (k n i : Nat) (hin : i ≤ n) :
-    (natChoose i k + natChoose (n - i) k) * nikulinDen k n ≤
-      (natChoose i (k + 1) + natChoose (n - i) (k + 1)) *
-        (natChoose (n / 2) k + natChoose ((n + 1) / 2) k) := by
-  let a := n / 2
-  let b := (n + 1) / 2
-  have hab : a ≤ b := by omega
-  have hmul : (k + 1) * ((natChoose i k + natChoose (n - i) k) * nikulinDen k n) ≤
-      (k + 1) * ((natChoose i (k + 1) + natChoose (n - i) (k + 1)) *
-        (natChoose a k + natChoose b k)) := by
-    have hL : (k + 1) * nikulinDen k n + k * (natChoose a k + natChoose b k) =
-        a * natChoose a k + b * natChoose b k := by
-      show (k + 1) * (natChoose a (k + 1) + natChoose b (k + 1)) +
-        k * (natChoose a k + natChoose b k) = a * natChoose a k + b * natChoose b k
-      rw [Nat.mul_add, Nat.mul_add]
-      have ha := natChoose_succ_mul a k
-      have hb := natChoose_succ_mul b k
-      omega
-    have hR : (k + 1) * (natChoose i (k + 1) + natChoose (n - i) (k + 1)) +
-        k * (natChoose i k + natChoose (n - i) k) =
-        i * natChoose i k + (n - i) * natChoose (n - i) k := by
-      rw [Nat.mul_add, Nat.mul_add]
-      have hi := natChoose_succ_mul i k
-      have hj := natChoose_succ_mul (n - i) k
-      omega
-    have hcore : (natChoose i k + natChoose (n - i) k) * (a * natChoose a k + b * natChoose b k) ≤
-        (i * natChoose i k + (n - i) * natChoose (n - i) k) * (natChoose a k + natChoose b k) := by
-      by_cases hia : i ≤ a
-      · have hbi : b ≤ n - i := by omega
-        exact weighted_avg_le (y := n - i) hia hab (by omega)
-          (natChoose_mono_left k hia) (natChoose_mono_left k hab)
-          (natChoose_mono_left k hbi)
-      · have hja : n - i ≤ a := by omega
-        have hbi : b ≤ i := by omega
-        have hswap := weighted_avg_le (y := i) hja hab (by omega)
-          (natChoose_mono_left k hja) (natChoose_mono_left k hab)
-          (natChoose_mono_left k hbi)
-        have hcomm1 : natChoose (n - i) k + natChoose i k = natChoose i k + natChoose (n - i) k :=
-          Nat.add_comm _ _
-        have hcomm2 : (n - i) * natChoose (n - i) k + i * natChoose i k =
-            i * natChoose i k + (n - i) * natChoose (n - i) k := Nat.add_comm _ _
-        rw [hcomm1, hcomm2] at hswap
-        exact hswap
-    have eL : (natChoose i k + natChoose (n - i) k) * (a * natChoose a k + b * natChoose b k) =
-        (k + 1) * ((natChoose i k + natChoose (n - i) k) * nikulinDen k n) +
-        k * ((natChoose i k + natChoose (n - i) k) * (natChoose a k + natChoose b k)) := by
-      rw [← hL, Nat.mul_add]
-      simp only [Nat.mul_left_comm]
-    have eR : (i * natChoose i k + (n - i) * natChoose (n - i) k) *
-          (natChoose a k + natChoose b k) =
-        (k + 1) * ((natChoose i (k + 1) + natChoose (n - i) (k + 1)) *
-          (natChoose a k + natChoose b k)) +
-        k * ((natChoose i k + natChoose (n - i) k) * (natChoose a k + natChoose b k)) := by
-      rw [← hR, Nat.add_mul]
-      simp only [Nat.mul_assoc]
-    omega
-  exact Nat.le_of_mul_le_mul_left hmul (Nat.succ_pos k)
-
-private theorem nikulin_pointwise_lt_zero (k n : Nat) (hk : 1 ≤ k) (hn : 2 * k + 1 ≤ n) :
-    (natChoose 0 k + natChoose (n - 0) k) * nikulinDen k n <
-      (natChoose 0 (k + 1) + natChoose (n - 0) (k + 1)) *
-        (natChoose (n / 2) k + natChoose ((n + 1) / 2) k) := by
-  let a := n / 2
-  let b := (n + 1) / 2
-  have hab_sum : a + b = n := by omega
-  have ha_pos : 1 ≤ a := by omega
-  have h0k : natChoose 0 k = 0 := natChoose_eq_zero_of_lt 0 k (by omega)
-  have h0k1 : natChoose 0 (k + 1) = 0 := natChoose_eq_zero_of_lt 0 (k + 1) (by omega)
-  rw [h0k, h0k1, Nat.sub_zero, Nat.zero_add, Nat.zero_add]
-  have hmul : (k + 1) * (natChoose n k * nikulinDen k n) <
-      (k + 1) * (natChoose n (k + 1) * (natChoose a k + natChoose b k)) := by
-    have hL : (k + 1) * nikulinDen k n + k * (natChoose a k + natChoose b k) =
-        a * natChoose a k + b * natChoose b k := by
-      show (k + 1) * (natChoose a (k + 1) + natChoose b (k + 1)) +
-        k * (natChoose a k + natChoose b k) = a * natChoose a k + b * natChoose b k
-      rw [Nat.mul_add, Nat.mul_add]
-      have ha := natChoose_succ_mul a k
-      have hb := natChoose_succ_mul b k
-      omega
-    have hR := natChoose_succ_mul n k
-    have hpos_term : 0 < natChoose n k * (a * natChoose b k) :=
-      Nat.mul_pos (natChoose_pos n k (by omega))
-        (Nat.mul_pos ha_pos (natChoose_pos b k (by omega)))
-    have hstrict : natChoose n k * (a * natChoose a k + b * natChoose b k) <
-        n * natChoose n k * (natChoose a k + natChoose b k) := by
-      have hn_eq : n * natChoose n k = (a + b) * natChoose n k := by rw [hab_sum]
-      have eR : (a + b) * natChoose n k * (natChoose a k + natChoose b k) =
-          natChoose n k * (a * natChoose a k + b * natChoose b k) +
-          natChoose n k * (b * natChoose a k) +
-          natChoose n k * (a * natChoose b k) := by
-        simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_left_comm]
-        omega
-      rw [hn_eq, eR]
-      omega
-    have eL : natChoose n k * (a * natChoose a k + b * natChoose b k) =
-        (k + 1) * (natChoose n k * nikulinDen k n) +
-        k * (natChoose n k * (natChoose a k + natChoose b k)) := by
-      rw [← hL, Nat.mul_add]
-      simp only [Nat.mul_left_comm]
-    have eR : n * natChoose n k * (natChoose a k + natChoose b k) =
-        (k + 1) * (natChoose n (k + 1) * (natChoose a k + natChoose b k)) +
-        k * (natChoose n k * (natChoose a k + natChoose b k)) := by
-      rw [← hR, Nat.add_mul]
-      simp only [Nat.mul_assoc]
-    omega
-  exact Nat.lt_of_mul_lt_mul_left hmul
-
-private theorem two_mul_fVector (n : Nat) (P : SimplePolytopeH n) (k : Nat) :
-    2 * fVector n P k = sumTo n (fun i => (natChoose i k + natChoose (n - i) k) * P.h i) := by
-  have hrev : fVector n P k = sumTo n (fun i => natChoose (n - i) k * P.h i) := by
-    unfold fVector
-    rw [← sumTo_rev n (fun i => natChoose i k * P.h i)]
-    apply sumTo_congr
-    intro i hi
-    rw [← P.h_symm i hi]
-  have h2 : 2 * fVector n P k = fVector n P k + fVector n P k := by omega
-  have hfun : (fun i => (natChoose i k + natChoose (n - i) k) * P.h i) =
-      (fun i => natChoose i k * P.h i + natChoose (n - i) k * P.h i) :=
-    funext (fun i => Nat.add_mul _ _ _)
-  rw [h2, hfun, sumTo_add, ← hrev]
-  rfl
-
-private theorem nikulin_general (k n : Nat) (hk : 1 ≤ k) (hn : 2 * k + 1 ≤ n) :
-    0 < nikulinDen k n ∧
-    ∀ (P : SimplePolytopeH n),
-      (n - k) * fVector n P k * nikulinDen k n <
-        fVector n P (k + 1) * nikulinNum k n := by
-  have hden : 0 < nikulinDen k n := by
-    have hpos : 0 < natChoose ((n + 1) / 2) (k + 1) := natChoose_pos _ _ (by omega)
-    unfold nikulinDen
-    omega
-  refine ⟨hden, fun P => ?_⟩
-  let C := natChoose (n / 2) k + natChoose ((n + 1) / 2) k
-  have hsum_lt : 2 * fVector n P k * nikulinDen k n < 2 * fVector n P (k + 1) * C := by
-    rw [two_mul_fVector n P k, two_mul_fVector n P (k + 1), ← sumTo_mul_right, ← sumTo_mul_right]
-    apply sumTo_lt_of_le_of_lt_zero
+theorem strictMid (k n : ℕ) (hk : 1 ≤ k) (hn : 2*k+1 ≤ n) (P : SimplePolytopeH n) :
+    fVector n P k * mid n (k+1) < fVector n P (k+1) * mid n k := by
+  let a := n/2
+  let b := (n+1)/2
+  have hab : a ≤ b := by dsimp [a,b]; omega
+  have hs : a+b = n := by dsimp [a,b]; omega
+  have hkb : k ≤ b := by dsimp [b]; omega
+  let F (r i : ℕ) := (i.choose r + (n-i).choose r) * P.h i
+  have hsum : (∑ i ∈ range (n+1), F k i * mid n (k+1)) <
+      ∑ i ∈ range (n+1), F (k+1) i * mid n k := by
+    apply sum_lt_sum
     · intro i hi
-      have hpt := nikulin_pointwise_le k n i hi
-      calc (natChoose i k + natChoose (n - i) k) * P.h i * nikulinDen k n
-          = (natChoose i k + natChoose (n - i) k) * nikulinDen k n * P.h i := by
-            rw [Nat.mul_right_comm]
-        _ ≤ (natChoose i (k + 1) + natChoose (n - i) (k + 1)) * C * P.h i :=
-            Nat.mul_le_mul_right _ hpt
-        _ = (natChoose i (k + 1) + natChoose (n - i) (k + 1)) * P.h i * C := by
-            rw [Nat.mul_right_comm]
-    · simp only [P.h_zero, Nat.mul_one]
-      exact nikulin_pointwise_lt_zero k n hk hn
-  have hlt : fVector n P k * nikulinDen k n < fVector n P (k + 1) * C := by
-    have h1 : 2 * (fVector n P k * nikulinDen k n) = 2 * fVector n P k * nikulinDen k n :=
-      (Nat.mul_assoc _ _ _).symm
-    have h2 : 2 * (fVector n P (k + 1) * C) = 2 * fVector n P (k + 1) * C :=
-      (Nat.mul_assoc _ _ _).symm
-    omega
-  have hnk : 0 < n - k := by omega
-  have hmul := Nat.mul_lt_mul_of_pos_left hlt hnk
-  unfold nikulinNum
-  calc (n - k) * fVector n P k * nikulinDen k n
-      = (n - k) * (fVector n P k * nikulinDen k n) := Nat.mul_assoc _ _ _
-    _ < (n - k) * (fVector n P (k + 1) * C) := hmul
-    _ = fVector n P (k + 1) * ((n - k) * C) := by
-        rw [Nat.mul_left_comm]
+      have hi := mem_range.mp hi
+      have hg : 0 ≤ gap i (n-i) a b k := by
+        by_cases h : i ≤ a
+        · exact (pair i (n-i) a b k h hab (by omega) (by omega) hkb).1
+        · have h' := (pair (n-i) i a b k (by omega) hab (by
+            dsimp [a,b] at *; omega) (by omega) hkb).1
+          simpa only [gap, add_comm (c (n-i) _)] using h'
+      have hh := sub_nonneg.mp hg
+      unfold c at hh
+      have hc : (i.choose k + (n-i).choose k) * mid n (k+1) ≤
+          (i.choose (k+1) + (n-i).choose (k+1)) * mid n k := by
+        unfold mid
+        exact_mod_cast hh
+      simpa only [F, mul_right_comm] using Nat.mul_le_mul_right (P.h i) hc
+    · refine ⟨0, by simp, ?_⟩
+      have hzero : (0 : ℕ).choose k = 0 := Nat.choose_eq_zero_of_lt (by omega)
+      have hpos : 0 < n.choose k := Nat.choose_pos (by omega)
+      have hg := (pair 0 n a b k (by omega) hab (by omega) (by omega) hkb).2
+        (by dsimp [a]; omega) (by rwa [hzero])
+      have hh := sub_pos.mp hg
+      unfold c at hh
+      have hc : ((0 : ℕ).choose k + n.choose k) * mid n (k+1) <
+          ((0 : ℕ).choose (k+1) + n.choose (k+1)) * mid n k := by
+        unfold mid
+        exact_mod_cast hh
+      simpa [F, P.h_zero] using hc
+  simp only [← sum_mul] at hsum
+  change (∑ i ∈ range (n+1), (i.choose k + (n-i).choose k) * P.h i) * mid n (k+1) <
+    (∑ i ∈ range (n+1), (i.choose (k+1) + (n-i).choose (k+1)) * P.h i) * mid n k at hsum
+  rw [pairedFace, pairedFace, mul_assoc, mul_assoc] at hsum
+  exact lt_of_mul_lt_mul_left' hsum
 
-private theorem nikulin_closed_odd (k m : Nat) (hkm : k ≤ m) :
-    nikulinNum k (2 * m + 1) * (m + 1 - k) =
-      (k + 1) * (2 * m + 2 - k) * nikulinDen k (2 * m + 1) := by
-  have hd1 : (2 * m + 1) / 2 = m := by omega
-  have hd2 : (2 * m + 1 + 1) / 2 = m + 1 := by omega
-  unfold nikulinNum nikulinDen
-  rw [hd1, hd2]
-  have hA : (natChoose m k + natChoose (m + 1) k) * (m + 1 - k) =
-      (2 * m + 2 - k) * natChoose m k := by
-    rw [Nat.add_mul, Nat.mul_comm (natChoose (m + 1) k), natChoose_succ_left_mul m k hkm,
-        Nat.mul_comm (natChoose m k), ← Nat.add_mul]
-    have : m + 1 - k + (m + 1) = 2 * m + 2 - k := by omega
-    rw [this]
-  have hB : (k + 1) * (natChoose m (k + 1) + natChoose (m + 1) (k + 1)) =
-      (2 * m + 1 - k) * natChoose m k := by
-    rw [Nat.mul_add, natChoose_absorption m k]
-    have hsucc : (k + 1) * natChoose (m + 1) (k + 1) = (m + 1) * natChoose m k := by
-      show (k + 1) * (natChoose m k + natChoose m (k + 1)) = (m + 1) * natChoose m k
-      rw [Nat.mul_add, natChoose_absorption m k, ← Nat.add_mul]
-      have : k + 1 + (m - k) = m + 1 := by omega
-      rw [this]
-    rw [hsucc, ← Nat.add_mul]
-    have : m - k + (m + 1) = 2 * m + 1 - k := by omega
-    rw [this]
-  calc (2 * m + 1 - k) * (natChoose m k + natChoose (m + 1) k) * (m + 1 - k)
-      = (2 * m + 1 - k) * ((natChoose m k + natChoose (m + 1) k) * (m + 1 - k)) :=
-        Nat.mul_assoc _ _ _
-    _ = (2 * m + 1 - k) * ((2 * m + 2 - k) * natChoose m k) := by rw [hA]
-    _ = (2 * m + 2 - k) * ((2 * m + 1 - k) * natChoose m k) := by rw [Nat.mul_left_comm]
-    _ = (2 * m + 2 - k) * ((k + 1) * (natChoose m (k + 1) + natChoose (m + 1) (k + 1))) := by
-        rw [← hB]
-    _ = (k + 1) * (2 * m + 2 - k) * (natChoose m (k + 1) + natChoose (m + 1) (k + 1)) := by
-        rw [Nat.mul_left_comm, ← Nat.mul_assoc]
+theorem positiveDen (k n : ℕ) (hn : 2*k+1 ≤ n) : 0 < nikulinDen k n := by
+  simp only [nikulinDen, choose_eq]
+  have := Nat.choose_pos (n := (n+1)/2) (k := k+1) (by omega)
+  omega
 
-private theorem nikulin_closed_even (k m : Nat) :
-    nikulinNum k (2 * m + 2) * (m + 1 - k) =
-      (k + 1) * (2 * m + 2 - k) * nikulinDen k (2 * m + 2) := by
-  have hd1 : (2 * m + 2) / 2 = m + 1 := by omega
-  have hd2 : (2 * m + 2 + 1) / 2 = m + 1 := by omega
-  unfold nikulinNum nikulinDen
-  rw [hd1, hd2]
-  have habs := natChoose_absorption (m + 1) k
-  calc (2 * m + 2 - k) * (natChoose (m + 1) k + natChoose (m + 1) k) * (m + 1 - k)
-      = (2 * m + 2 - k) * (2 * natChoose (m + 1) k) * (m + 1 - k) := by
-        rw [← Nat.two_mul (natChoose (m + 1) k)]
-    _ = (2 * m + 2 - k) * (2 * ((m + 1 - k) * natChoose (m + 1) k)) := by
-        rw [Nat.mul_assoc, Nat.mul_assoc, Nat.mul_comm (natChoose (m + 1) k)]
-    _ = (2 * m + 2 - k) * (2 * ((k + 1) * natChoose (m + 1) (k + 1))) := by rw [← habs]
-    _ = (k + 1) * (2 * m + 2 - k) * (2 * natChoose (m + 1) (k + 1)) := by
-        rw [Nat.mul_left_comm 2 (k + 1), Nat.mul_left_comm (2 * m + 2 - k) (k + 1), ← Nat.mul_assoc]
-    _ = (k + 1) * (2 * m + 2 - k) * (natChoose (m + 1) (k + 1) + natChoose (m + 1) (k + 1)) := by
-        rw [Nat.two_mul (natChoose (m + 1) (k + 1))]
+theorem strictBound (k n : ℕ) (hk : 1 ≤ k) (hn : 2*k+1 ≤ n) (P : SimplePolytopeH n) :
+    (n-k) * fVector n P k * nikulinDen k n < fVector n P (k+1) * nikulinNum k n := by
+  have h := mul_lt_mul_of_pos_left (strictMid k n hk hn P) (show 0 < n-k by omega)
+  simpa only [nikulinNum, nikulinDen, choose_eq, mid, mul_left_comm, mul_assoc] using h
 
-private theorem nikulin_mono (k n : Nat) (hk : 1 ≤ k) (hn : 2 * k + 1 ≤ n) :
-    nikulinNum k (n + 1) * nikulinDen k n ≤
-      nikulinNum k n * nikulinDen k (n + 1) := by
-  by_cases hodd : n % 2 = 1
-  · let m := n / 2
-    have hnm : n = 2 * m + 1 := by omega
-    have hkm : k ≤ m := by omega
-    have hm1 : 0 < m + 1 - k := by omega
-    rw [hnm]
-    have h1 := nikulin_closed_odd k m hkm
-    have h2 := nikulin_closed_even k m
-    have heq : nikulinNum k (2 * m + 2) * nikulinDen k (2 * m + 1) * (m + 1 - k) =
-        nikulinNum k (2 * m + 1) * nikulinDen k (2 * m + 2) * (m + 1 - k) := by
-      calc nikulinNum k (2 * m + 2) * nikulinDen k (2 * m + 1) * (m + 1 - k)
-          = (nikulinNum k (2 * m + 2) * (m + 1 - k)) * nikulinDen k (2 * m + 1) := by
-            rw [Nat.mul_right_comm]
-        _ = (k + 1) * (2 * m + 2 - k) * nikulinDen k (2 * m + 2) * nikulinDen k (2 * m + 1) := by
-            rw [h2]
-        _ = (k + 1) * (2 * m + 2 - k) * nikulinDen k (2 * m + 1) * nikulinDen k (2 * m + 2) := by
-            rw [Nat.mul_right_comm]
-        _ = (nikulinNum k (2 * m + 1) * (m + 1 - k)) * nikulinDen k (2 * m + 2) := by
-            rw [← h1]
-        _ = nikulinNum k (2 * m + 1) * nikulinDen k (2 * m + 2) * (m + 1 - k) := by
-            rw [Nat.mul_right_comm]
-    have hle : nikulinNum k (2 * m + 2) * nikulinDen k (2 * m + 1) * (m + 1 - k) ≤
-        nikulinNum k (2 * m + 1) * nikulinDen k (2 * m + 2) * (m + 1 - k) := Nat.le_of_eq heq
-    exact Nat.le_of_mul_le_mul_right hle hm1
-  · let m := n / 2 - 1
-    have hnm : n = 2 * m + 2 := by omega
-    have hkm : k ≤ m := by omega
-    have hkm1 : k ≤ m + 1 := by omega
-    have hpos : 0 < (m + 1 - k) * (m + 2 - k) := Nat.mul_pos (by omega) (by omega)
-    rw [hnm]
-    have h1 := nikulin_closed_even k m
-    have h2 := nikulin_closed_odd k (m + 1) hkm1
-    have hstep : (2 * (m + 1) + 2 - k) * (m + 1 - k) ≤ (2 * m + 2 - k) * (m + 2 - k) := by
-      have ha : 2 * (m + 1) + 2 - k = (2 * m + 2 - k) + 2 := by omega
-      have hb : m + 2 - k = (m + 1 - k) + 1 := by omega
-      rw [ha, hb, Nat.add_mul, Nat.mul_add]
-      omega
-    have hmul : nikulinNum k (2 * m + 2 + 1) * nikulinDen k (2 * m + 2) *
-          ((m + 1 - k) * (m + 2 - k)) ≤
-        nikulinNum k (2 * m + 2) * nikulinDen k (2 * m + 2 + 1) *
-          ((m + 1 - k) * (m + 2 - k)) := by
-      have eL : nikulinNum k (2 * m + 2 + 1) * nikulinDen k (2 * m + 2) *
-            ((m + 1 - k) * (m + 2 - k)) =
-          ((k + 1) * (nikulinDen k (2 * m + 2) * nikulinDen k (2 * m + 2 + 1))) *
-            ((2 * (m + 1) + 2 - k) * (m + 1 - k)) := by
-        have h2' : nikulinNum k (2 * m + 2 + 1) * (m + 2 - k) =
-            (k + 1) * (2 * (m + 1) + 2 - k) * nikulinDen k (2 * m + 2 + 1) := by
-          have e1 : 2 * (m + 1) + 1 = 2 * m + 2 + 1 := by omega
-          have e2 : m + 1 + 1 - k = m + 2 - k := by omega
-          simpa only [e1, e2] using h2
-        calc nikulinNum k (2 * m + 2 + 1) * nikulinDen k (2 * m + 2) *
-              ((m + 1 - k) * (m + 2 - k))
-            = (nikulinNum k (2 * m + 2 + 1) * (m + 2 - k)) *
-              (nikulinDen k (2 * m + 2) * (m + 1 - k)) := by
-              simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-          _ = (k + 1) * (2 * (m + 1) + 2 - k) * nikulinDen k (2 * m + 2 + 1) *
-              (nikulinDen k (2 * m + 2) * (m + 1 - k)) := by rw [h2']
-          _ = ((k + 1) * (nikulinDen k (2 * m + 2) * nikulinDen k (2 * m + 2 + 1))) *
-              ((2 * (m + 1) + 2 - k) * (m + 1 - k)) := by
-              simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-      have eR : nikulinNum k (2 * m + 2) * nikulinDen k (2 * m + 2 + 1) *
-            ((m + 1 - k) * (m + 2 - k)) =
-          ((k + 1) * (nikulinDen k (2 * m + 2) * nikulinDen k (2 * m + 2 + 1))) *
-            ((2 * m + 2 - k) * (m + 2 - k)) := by
-        calc nikulinNum k (2 * m + 2) * nikulinDen k (2 * m + 2 + 1) *
-              ((m + 1 - k) * (m + 2 - k))
-            = (nikulinNum k (2 * m + 2) * (m + 1 - k)) *
-              (nikulinDen k (2 * m + 2 + 1) * (m + 2 - k)) := by
-              simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-          _ = (k + 1) * (2 * m + 2 - k) * nikulinDen k (2 * m + 2) *
-              (nikulinDen k (2 * m + 2 + 1) * (m + 2 - k)) := by rw [h1]
-          _ = ((k + 1) * (nikulinDen k (2 * m + 2) * nikulinDen k (2 * m + 2 + 1))) *
-              ((2 * m + 2 - k) * (m + 2 - k)) := by
-              simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-      rw [eL, eR]
-      exact Nat.mul_le_mul_left _ hstep
-    exact Nat.le_of_mul_le_mul_right hmul hpos
+def q (k n : ℕ) : ℕ := (n+1)/2-k
 
-private theorem nikulin_closed_barrier (k n B : Nat) (hk : 1 ≤ k) (hn : 2 * k + 1 ≤ n)
-    (hB : (k + 1) * (2 * ((n - 1) / 2) + 2 - k) ≤ B * (((n - 1) / 2) + 1 - k))
-    (P : SimplePolytopeH n) :
-    (n - k) * fVector n P k < B * fVector n P (k + 1) := by
-  let m := (n - 1) / 2
-  have hkm : k ≤ m := by omega
-  have hm_pos : 0 < m + 1 - k := by omega
-  have ⟨_, hgen⟩ := nikulin_general k n hk hn
-  have hlt := hgen P
-  have hclosed : nikulinNum k n * (m + 1 - k) =
-      (k + 1) * (2 * m + 2 - k) * nikulinDen k n := by
-    by_cases hodd : n % 2 = 1
-    · have : n = 2 * m + 1 := by omega
-      rw [this]
-      exact nikulin_closed_odd k m hkm
-    · have : n = 2 * m + 2 := by omega
-      rw [this]
-      exact nikulin_closed_even k m
-  have hmul : (n - k) * fVector n P k * nikulinDen k n * (m + 1 - k) <
-      fVector n P (k + 1) * (nikulinNum k n * (m + 1 - k)) := by
-    have := Nat.mul_lt_mul_of_pos_right hlt hm_pos
-    simpa only [Nat.mul_assoc] using this
-  rw [hclosed] at hmul
-  have hmul2 : ((n - k) * fVector n P k * (m + 1 - k)) * nikulinDen k n <
-      ((k + 1) * (2 * m + 2 - k) * fVector n P (k + 1)) * nikulinDen k n := by
-    calc ((n - k) * fVector n P k * (m + 1 - k)) * nikulinDen k n
-        = (n - k) * fVector n P k * nikulinDen k n * (m + 1 - k) := by
-          rw [Nat.mul_right_comm]
-      _ < fVector n P (k + 1) * ((k + 1) * (2 * m + 2 - k) * nikulinDen k n) := hmul
-      _ = ((k + 1) * (2 * m + 2 - k) * fVector n P (k + 1)) * nikulinDen k n := by
-          rw [← Nat.mul_assoc, Nat.mul_comm (fVector n P (k + 1))]
-  have hlt_m : (n - k) * fVector n P k * (m + 1 - k) <
-      (k + 1) * (2 * m + 2 - k) * fVector n P (k + 1) :=
-    Nat.lt_of_mul_lt_mul_right hmul2
-  have hle_B : (k + 1) * (2 * m + 2 - k) * fVector n P (k + 1) ≤
-      B * fVector n P (k + 1) * (m + 1 - k) := by
-    calc (k + 1) * (2 * m + 2 - k) * fVector n P (k + 1)
-        ≤ B * (m + 1 - k) * fVector n P (k + 1) := Nat.mul_le_mul_right _ hB
-      _ = B * fVector n P (k + 1) * (m + 1 - k) := by
-          rw [Nat.mul_right_comm]
-  exact Nat.lt_of_mul_lt_mul_right (Nat.lt_of_lt_of_le hlt_m hle_B)
+theorem closed (k n : ℕ) (hn : 2*k+1 ≤ n) :
+    nikulinNum k n * q k n = (k+1) * (2*((n+1)/2)-k) * nikulinDen k n := by
+  let a := n/2
+  let b := (n+1)/2
+  have hnk : k ≤ n := by omega
+  have hbk : k ≤ b := by dsimp [b]; omega
+  have hbbk : k ≤ 2*b := by omega
+  have he : (↑k + 1 : ℤ) * (c a (k+1) + c b (k+1)) =
+      (↑a - ↑k) * c a k + (↑b - ↑k) * c b k := by rw [mul_add, cstep, cstep]
+  simp only [nikulinNum, nikulinDen, q, choose_eq]
+  change (n-k)*(a.choose k+b.choose k)*(b-k) =
+    (k+1)*(2*b-k)*(a.choose (k+1)+b.choose (k+1))
+  apply Int.ofNat_inj.mp
+  push_cast [Nat.cast_sub hnk, Nat.cast_sub hbk, Nat.cast_sub hbbk]
+  change ((n:ℤ)-k)*(c a k+c b k)*((b:ℤ)-k) =
+    (↑k+1)*(2*↑b-↑k)*(c a (k+1)+c b (k+1))
+  rw [mul_right_comm ((↑k : ℤ) + 1), he]
+  by_cases hab : a = b
+  · have hn' : (n : ℤ) = 2*↑b := by dsimp [a,b] at *; omega
+    rw [hn', hab]
+    ring
+  · have ha : a+1 = b := by dsimp [a,b] at *; omega
+    have ha' : (a : ℤ) = ↑b-1 := by omega
+    have hn' : (n : ℤ) = 2*↑b-1 := by dsimp [a,b] at *; omega
+    have h := Nat.choose_mul_succ_eq a k
+    rw [ha] at h
+    have h' : c a k * (b:ℤ) = c b k * ((b:ℤ)-k) := by
+      unfold c
+      exact_mod_cast (show (↑(a.choose k * b) : ℤ) = ↑(b.choose k * (b-k)) from congrArg Int.ofNat h)
+    rw [hn', ha']
+    linear_combination h'
 
-private def dodecahedronH : SimplePolytopeH 3 where
-  h
-    | 0 => 1
-    | 1 => 9
-    | 2 => 9
-    | 3 => 1
-    | _ => 0
-  h_zero := rfl
-  h_symm := fun i hi => by
-    match i with
-    | 0 | 1 | 2 | 3 => rfl
-    | i + 4 => omega
+def factor (k t : ℕ) : ℕ := 2*(k+1)*t + (k+1)*k
 
-private def cell120H : SimplePolytopeH 4 where
-  h
-    | 0 => 1
-    | 1 => 116
-    | 2 => 366
-    | 3 => 116
-    | 4 => 1
-    | _ => 0
-  h_zero := rfl
-  h_symm := fun i hi => by
-    match i with
-    | 0 | 1 | 2 | 3 | 4 => rfl
-    | i + 5 => omega
+theorem scaled (k n : ℕ) (hn : 2*k+1 ≤ n) :
+    nikulinNum k n * q k n = factor k (q k n) * nikulinDen k n := by
+  rw [closed k n hn]
+  have he : 2*((n+1)/2)-k = 2*q k n + k := by unfold q; omega
+  rw [he]
+  unfold factor
+  ring
 
-theorem solution_main : type_of% @OMA.S_mo_141165.main := by
-  refine ⟨fun k n hk hn => nikulin_general k n hk hn,
-    fun k m _ hkm => ⟨nikulin_closed_odd k m hkm, nikulin_closed_even k m⟩,
-    fun k n hk hn => nikulin_mono k n hk hn, ?_, ?_, ?_, ?_, ?_⟩
-  · intro n hn P
-    exact nikulin_closed_barrier 1 n 5 (by omega) (by omega) (by omega) P
-  · intro n hn P
-    exact nikulin_closed_barrier 3 n 24 (by omega) (by omega) (by omega) P
-  · intro n hn P
-    exact nikulin_closed_barrier 5 n 27 (by omega) (by omega) (by omega) P
-  · exact ⟨dodecahedronH, rfl, rfl, rfl, rfl⟩
-  · exact ⟨cell120H, rfl, rfl, rfl, rfl, rfl⟩
+theorem monotoneStep (k n : ℕ) (hn : 2*k+1 ≤ n) :
+    nikulinNum k (n+1) * nikulinDen k n ≤ nikulinNum k n * nikulinDen k (n+1) := by
+  let t := q k n
+  let u := q k (n+1)
+  have ht : 0 < t := by dsimp [t,q]; omega
+  have htu : t ≤ u := by dsimp [t,u,q]; omega
+  have hu : 0 < u := ht.trans_le htu
+  have hm : factor k u * t ≤ factor k t * u := by
+    unfold factor
+    calc
+      _ = 2*(k+1)*(t*u) + (k+1)*k*t := by ring
+      _ ≤ 2*(k+1)*(t*u) + (k+1)*k*u := Nat.add_le_add_left (Nat.mul_le_mul_left _ htu) _
+      _ = _ := by ring
+  refine Nat.le_of_mul_le_mul_right ?_ (Nat.mul_pos ht hu)
+  calc
+    _ = nikulinNum k (n+1) * u * (nikulinDen k n * t) := by ring
+    _ = factor k u * t * (nikulinDen k n * nikulinDen k (n+1)) := by
+      rw [show nikulinNum k (n+1) * u = _ from scaled k (n+1) (by omega)]
+      ring
+    _ ≤ factor k t * u * (nikulinDen k n * nikulinDen k (n+1)) := Nat.mul_le_mul_right _ hm
+    _ = nikulinNum k n * t * (nikulinDen k (n+1) * u) := by
+      rw [show nikulinNum k n * t = _ from scaled k n hn]
+      ring
+    _ = _ := by ring
+
+theorem cap (k n L : ℕ) (hk : 1 ≤ k) (hn : 2*k+1 ≤ n)
+    (h : factor k (q k n) ≤ L * q k n) (P : SimplePolytopeH n) :
+    (n-k)*fVector n P k < L*fVector n P (k+1) := by
+  have hden := positiveDen k n hn
+  have hq : 0 < q k n := by unfold q; omega
+  have hnum : nikulinNum k n ≤ L*nikulinDen k n := by
+    apply Nat.le_of_mul_le_mul_right _ hq
+    rw [scaled k n hn, mul_right_comm]
+    exact Nat.mul_le_mul_right _ h
+  apply lt_of_mul_lt_mul_right'
+  calc
+    _ < fVector n P (k+1)*nikulinNum k n := strictBound k n hk hn P
+    _ ≤ fVector n P (k+1)*(L*nikulinDen k n) := Nat.mul_le_mul_left _ hnum
+    _ = _ := by ring
 
 end OMA.P_mo_141165
 
-theorem OMA.solution : type_of% @OMA.S_mo_141165.main := OMA.P_mo_141165.solution_main
+open OMA.P_mo_141165
+
+theorem OMA.solution : type_of% @OMA.S_mo_141165.main := by
+  refine ⟨fun k n hk hn => ⟨positiveDen k n hn, strictBound k n hk hn⟩,
+    ?_, fun k n _ hn => monotoneStep k n hn, ?_, ?_, ?_, ?_, ?_⟩
+  · intro k m _ hkm
+    have h₁ : (2*m+1+1)/2 = m+1 := by omega
+    have h₂ : (2*m+2+1)/2 = m+1 := by omega
+    constructor
+    · simpa [q, h₁, mul_add] using closed k (2*m+1) (by omega)
+    · simpa [q, h₂, mul_add] using closed k (2*m+2) (by omega)
+  · intro n hn P
+    apply cap 1 n 5 (by decide) (by omega) _ P
+    simp [factor, q]
+    omega
+  · intro n hn P
+    apply cap 3 n 24 (by decide) (by omega) _ P
+    simp [factor, q]
+    omega
+  · intro n hn P
+    apply cap 5 n 27 (by decide) (by omega) _ P
+    simp [factor, q]
+    omega
+  · refine ⟨⟨fun i => if i = 0 ∨ i = 3 then 1 else 9, by decide, ?_⟩, ?_⟩
+    · intro i hi
+      interval_cases i <;> decide
+    · decide
+  · refine ⟨⟨fun i => if i = 0 ∨ i = 4 then 1 else if i = 2 then 366 else 116,
+      by decide, ?_⟩, ?_⟩
+    · intro i hi
+      interval_cases i <;> decide
+    · decide

@@ -1,0 +1,121 @@
+name: Mirror base bundle
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Publish to R2 now, or save a base artifact for later publication
+        type: choice
+        options: [r2, artifact]
+        default: r2
+        required: false
+  schedule:
+    - cron: '23 3 * * 0'
+permissions:
+  contents: read
+concurrency:
+  group: mirror-base
+  cancel-in-progress: false
+jobs:
+  base:
+    if: ${{ github.repository == 'lefttosolve2/open-math-agents' && (github.event_name == 'workflow_dispatch' || vars.OMA_MIRROR_URL != '' || vars.OMA_PUBLISHER_MIRROR_URL != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      WS: /mnt/oma/ws
+      GIT_TERMINAL_PROMPT: '0'
+      OMA_MIRROR_SHORT_FETCH_RETRY: ${{ vars.OMA_MIRROR_SHORT_FETCH_RETRY || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Initialize the job-local repository
+        run: |
+          sudo mkdir -p /mnt/oma
+          sudo chown "$(id -u):$(id -g)" /mnt/oma
+          git init -q --initial-branch=main "$WS"
+      - name: Build and publish a new base
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.store != 'artifact' }}
+        # The single full fetch uses the producer's bounded retry loop and private authentication.
+        # Publish to the existing oma-mirror bucket (OMA_MIRROR_R2_BUCKET secret).
+        # Consumers use OMA_MIRROR_URL=https://mirror.lefttosolve.com.
+        # Actions supplies the token fallback; hz1 reads /etc/lts/github-read.token.
+        env:
+          OMA_MIRROR_BASE_REPO: /mnt/oma/ws
+          OMA_MIRROR_STATE: /mnt/oma/mirror-base-state
+          OMA_MIRROR_GITHUB_TOKEN: ${{ github.token }}
+          OMA_MIRROR_R2_ACCOUNT_ID: ${{ secrets.OMA_MIRROR_R2_ACCOUNT_ID }}
+          OMA_MIRROR_R2_BUCKET: ${{ secrets.OMA_MIRROR_R2_BUCKET }}
+          OMA_MIRROR_R2_ACCESS_KEY_ID: ${{ secrets.OMA_MIRROR_R2_ACCESS_KEY_ID }}
+          OMA_MIRROR_R2_SECRET_ACCESS_KEY: ${{ secrets.OMA_MIRROR_R2_SECRET_ACCESS_KEY }}
+        run: bash tools/mirror_snapshot.sh --base
+      - name: Select artifact workspace with 24 GiB disk headroom
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.store == 'artifact' }}
+        id: artifact_disk
+        run: |
+          df -h / /mnt
+          python3 -I tools/mirror_artifact.py workspace /mnt/oma/mirror-artifact-job "$RUNNER_TEMP/oma-mirror-artifact" >> "$GITHUB_OUTPUT"
+      - name: Build a base artifact without R2 credentials
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.store == 'artifact' }}
+        id: artifact_build
+        timeout-minutes: 165
+        env:
+          OMA_MIRROR_STATE: ${{ steps.artifact_disk.outputs.root }}/state
+          OMA_MIRROR_GITHUB_TOKEN: ${{ github.token }}
+          OMA_MIRROR_STORE: dir
+          OMA_MIRROR_BASE_PHASE: build
+          OMA_MIRROR_EPHEMERAL_BASE: '1'
+          OMA_MIRROR_SHORT_FETCH_RETRY: '1'
+          # 1: attempts end on a 180 s no-progress kill (not a fixed cap), 60-480 s backoff; repo variable '0' restores the 3-try policy.
+          OMA_MIRROR_BASE_FETCH_RETRY: ${{ vars.OMA_MIRROR_BASE_FETCH_RETRY || '1' }}
+          # Overall fetch budget; 5400 s leaves ~75 min of this step for bundle create and verify.
+          OMA_MIRROR_BASE_FETCH_BUDGET: ${{ vars.OMA_MIRROR_BASE_FETCH_BUDGET || '5400' }}
+          OMA_MIRROR_OUT: ${{ steps.artifact_disk.outputs.root }}/artifact
+        run: |
+          # Peak RSS (GNU time: the largest single waited descendant, not a sum) and elapsed time; exit code unchanged.
+          [[ -x /usr/bin/time ]] || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq time; } || true
+          T=(); [[ -x /usr/bin/time ]] && T=(/usr/bin/time -v -o "$RUNNER_TEMP/base-build.time")
+          rc=0; "${T[@]}" bash tools/mirror_snapshot.sh --base || rc=$?
+          grep -E 'Maximum resident set size|Elapsed \(wall clock\)|Exit status' "$RUNNER_TEMP/base-build.time" 2>/dev/null | sed 's/^/base build: /' || true
+          (( rc == 0 )) || exit "$rc"
+          if [[ -f "$OMA_MIRROR_STATE/unchecked/base.bundle" && -f "$OMA_MIRROR_STATE/unchecked/unchecked.json" ]]; then
+            echo 'unchecked=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save the unchecked base checkpoint
+        if: ${{ always() && steps.artifact_build.outputs.unchecked == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mirror-base-unchecked
+          path: ${{ steps.artifact_disk.outputs.root }}/state/unchecked/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - name: Check the base artifact without R2 credentials
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.store == 'artifact' }}
+        id: artifact_check
+        timeout-minutes: 165
+        env:
+          OMA_MIRROR_STATE: ${{ steps.artifact_disk.outputs.root }}/state
+          OMA_MIRROR_STORE: dir
+          OMA_MIRROR_BASE_PHASE: check
+          OMA_MIRROR_OUT: ${{ steps.artifact_disk.outputs.root }}/artifact
+        run: |
+          # Peak RSS (GNU time: the largest single waited descendant, not a sum) and elapsed time; exit code unchanged.
+          [[ -x /usr/bin/time ]] || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq time; } || true
+          T=(); [[ -x /usr/bin/time ]] && T=(/usr/bin/time -v -o "$RUNNER_TEMP/base-check.time")
+          rc=0; "${T[@]}" bash tools/mirror_snapshot.sh --base || rc=$?
+          grep -E 'Maximum resident set size|Elapsed \(wall clock\)|Exit status' "$RUNNER_TEMP/base-check.time" 2>/dev/null | sed 's/^/base check: /' || true
+          exit "$rc"
+      - name: Save the verified base and manifest
+        if: ${{ success() && steps.artifact_check.outcome == 'success' }}
+        timeout-minutes: 10
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mirror-base
+          path: ${{ steps.artifact_disk.outputs.root }}/artifact/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error

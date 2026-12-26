@@ -21,11 +21,11 @@ theorem OMA.solution : OMA.R_oeis_a267861_R1_H2_R1.H2 := by
             have hz : z ≠ 0 := by
               rintro rfl
               norm_num at hn
-            exact ⟨0, z, z, z, 0, 0, Nat.zero_le _, Nat.pos_of_ne_zero hz, by ring⟩
-          exact ⟨0, y, 0, y, 0, z, Nat.zero_le _, Nat.pos_of_ne_zero hy, by ring⟩
-        exact ⟨0, x, x, 0, y, z, Nat.zero_le _, Nat.pos_of_ne_zero hx, by ring⟩
-      exact ⟨w, w, 0, x, y, z, le_rfl, Nat.pos_of_ne_zero hw, by ring⟩
-    exact ⟨0, v, w, x, y, z, Nat.zero_le _, Nat.pos_of_ne_zero hv, rfl⟩
+            exact ⟨0, z, z, z, 0, 0, by omega, by omega, by ring⟩
+          exact ⟨0, y, 0, y, 0, z, by omega, by omega, by ring⟩
+        exact ⟨0, x, x, 0, y, z, by omega, by omega, by ring⟩
+      exact ⟨w, w, 0, x, y, z, le_rfl, by omega, by ring⟩
+    exact ⟨0, v, w, x, y, z, by omega, by omega, rfl⟩
   rcases le_total u v with h | h
-  · exact ⟨u, v, w, x, y, z, h, (Nat.pos_of_ne_zero hu).trans_le h, rfl⟩
-  · exact ⟨v, u, w, x, y, z, h, Nat.pos_of_ne_zero hu, by ring⟩
+  · exact ⟨u, v, w, x, y, z, h, (by omega), rfl⟩
+  · exact ⟨v, u, w, x, y, z, h, by omega, by ring⟩

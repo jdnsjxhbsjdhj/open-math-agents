@@ -1,6 +1,8 @@
 import FormalConjectures.ErdosProblems.«999»
 
-open MeasureTheory Finset
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/7397b37a2e178db40989110770351797ef49f436/proofs/Erdos999.erdos_999.variants.easy_direction.lean
+-- Retain the interval and covering argument of the merged proof.
+open MeasureTheory Finset ENNReal
 
 theorem OMA.solution : type_of% @Erdos999.erdos_999.variants.easy_direction := by
   intro f _ hae hsum
@@ -9,21 +11,24 @@ theorem OMA.solution : type_of% @Erdos999.erdos_999.variants.easy_direction := b
       ENNReal.ofReal (2 * ((q.totient : ℝ) * f q / q)) := by
     rcases Nat.eq_zero_or_pos q with rfl | hq
     · simp
-    · have hφ : (1 : ℝ) ≤ q.totient := by exact_mod_cast Nat.totient_pos.2 hq
+    · have hφ : (1 : ℝ) ≤ q.totient := mod_cast Nat.totient_pos.2 hq
       rcases le_or_gt (1 / 4) (f q / q) with hr | hr
       · exact (measure_mono Set.inter_subset_left).trans <|
-          Real.volume_Ioo.trans_le <| ENNReal.ofReal_le_ofReal (by rw [mul_div_assoc]; nlinarith)
+          Real.volume_Ioo.trans_le <| ofReal_le_ofReal (by rw [mul_div_assoc]; nlinarith)
       · refine (measure_mono (t := ⋃ j ∈ (range q).filter q.Coprime,
             Metric.ball ((j : ℝ) / q) (f q / q)) ?_).trans <|
           (measure_biUnion_finset_le _ _).trans_eq ?_
         · rintro x ⟨⟨hx1, hx2⟩, _, p, hg, hd⟩
-          have hqR : (0 : ℝ) < q := by positivity
-          have hab := abs_lt.1 hd
-          lift p to ℕ using by exact_mod_cast ((div_pos_iff_of_pos_right hqR).1 (by linarith : (0 : ℝ) < p / q)).le
-          exact Set.mem_biUnion (mem_filter.2 ⟨mem_range.2 (by exact_mod_cast (div_lt_one hqR).1 (by push_cast at hab; linarith : (p : ℝ) / q < 1)),
+          have hq' : (0 : ℝ) < q := by positivity
+          have hp : (0 : ℝ) < p ∧ (p : ℝ) < q := by
+            rw [← div_pos_iff_of_pos_right hq', ← div_lt_one hq']
+            constructor <;> linarith [abs_lt.1 hd]
+          norm_cast at hp
+          lift p to ℕ using hp.1.le
+          exact Set.mem_biUnion (x := p) (mem_filter.2 ⟨mem_range.2 (by omega),
             by simpa [Nat.coprime_iff_gcd_eq_one, Nat.gcd_comm] using hg⟩) (by simpa [Real.dist_eq] using hd)
-        · simp only [Real.volume_ball, sum_const, nsmul_eq_mul, ← Nat.totient_eq_card_coprime,
-            ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
+        · simp only [Real.volume_ball, sum_const, ← Nat.totient_eq_card_coprime, ← ofReal_nsmul]
+          rw [nsmul_eq_mul]
           congr 1; ring
   have hB : ∀ᵐ x, x ∉ B :=
     (hae.and (ae_finite_setOfPred_mem (ne_top_of_le_ne_top (hsum.mul_left 2).tsum_ofReal_ne_top

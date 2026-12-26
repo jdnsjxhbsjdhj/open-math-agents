@@ -1,106 +1,68 @@
 import OMAStatements.S_mo_229263
+import Mathlib
 
-namespace OMA.P_mo_229263
+-- Proof of mo-229263 by @YevhenDiachenko0. Statement by @samuelkahessay (statements/mo-229263.lean, PR #300388).
+-- closure(graph N) <= graph N-dagger (N symmetric, adjoint closed). Conversely for y in dom N-dagger:
+-- y - R* y = Q* (N-dagger y), R* y in dom N, and w |-> (Q* w, w - S* w) maps dom N into graph N (so H into its
+-- closure); adding gives (y, _) in the closure, and the closure is a graph inside graph N-dagger.
 
-private lemma eq_of_inner_eq_on_dense {H : Type*} [NormedAddCommGroup H]
-    [InnerProductSpace ℂ H] {D : Submodule ℂ H} (hD : Dense (D : Set H))
-    {a b : H} (h : ∀ u : D, inner ℂ a (u : H) = inner ℂ b (u : H)) : a = b := by
-  have hsub : ∀ u : H, u ∈ (D : Set H) → inner ℂ (a - b) u = 0 := by
+theorem OMA.solution : type_of% @OMA.S_mo_229263.main := by
+  intro H _ _ _ N hT hsym hex
+  obtain ⟨Q, R, S, hQ, hS, hQa, hRa⟩ := hex
+  have hle : N ≤ N.adjoint := hsym.le_adjoint hT
+  have hA : N.graph.topologicalClosure ≤ N.adjoint.graph :=
+    Submodule.topologicalClosure_minimal _ (LinearPMap.le_graph_of_le hle)
+      (LinearPMap.adjoint_isClosed hT)
+  refine le_antisymm hA ?_
+  have hadj : ∀ (y : N.adjoint.domain) (x : N.domain),
+      inner ℂ (N.adjoint y) (x : H) = inner ℂ (y : H) (N x) :=
+    LinearPMap.adjoint_isFormalAdjoint hT
+  -- N (Q† v) = v - S† v on the domain (from Q N = 1 - S and symmetry)
+  have hQN : ∀ (v : N.domain) (hv : ContinuousLinearMap.adjoint Q v ∈ N.domain),
+      N ⟨_, hv⟩ = (v : H) - ContinuousLinearMap.adjoint S v := by
+    intro v hv
+    refine hT.eq_of_inner_left (𝕜 := ℂ) ?_
     intro u hu
-    rw [inner_sub_left, h ⟨u, hu⟩, sub_self]
-  have hcont : Continuous (fun u : H => inner ℂ (a - b) u) :=
-    continuous_const.inner continuous_id
-  have hall : ∀ u : H, inner ℂ (a - b) u = 0 := by
-    intro u
-    have hmem : u ∈ closure (D : Set H) := hD u
-    have hclosed : IsClosed {u : H | inner ℂ (a - b) u = 0} :=
-      isClosed_eq hcont continuous_const
-    exact closure_minimal hsub hclosed hmem
-  exact sub_eq_zero.mp (inner_self_eq_zero.mp (hall (a - b)))
-
-theorem proof : type_of% @OMA.S_mo_229263.main := by
-  intro H _ _ _ N hDense hSymm ⟨Q, R, S, hNQ, hQN, hQadj, hRadj⟩
-  apply le_antisymm
-  · -- N.graph.topologicalClosure ≤ N.adjoint.graph
-    have hle_op : N ≤ N.adjoint := hSymm.le_adjoint hDense
-    have hle : N.graph ≤ N.adjoint.graph := by
-      rintro ⟨u, v⟩ huv
-      rcases (LinearPMap.mem_graph_iff (f := N)).mp huv with ⟨hu, h1, h2⟩
-      dsimp at h1 h2; subst h1; subst h2
-      rw [LinearPMap.mem_graph_iff]
-      exact ⟨⟨hu, hle_op.1 hu.2⟩, rfl, (hle_op.2 rfl).symm⟩
-    have hclosed : IsClosed (N.adjoint.graph : Set (H × H)) :=
-      N.adjoint_isClosed hDense
-    exact Submodule.topologicalClosure_minimal N.graph hle hclosed
-  · -- N.adjoint.graph ≤ N.graph.topologicalClosure
-    rintro ⟨x, y⟩ hxy
-    rcases (LinearPMap.mem_graph_iff (f := N.adjoint)).mp hxy with ⟨hx, hx1, hx2⟩
-    dsimp at hx1 hx2
-    subst hx1; subst hx2
-    -- Extract adjoint relation: ∀ u : N.domain, inner ℂ (N.adjoint hx) u = inner ℂ hx (N u)
-    have hadj : ∀ u : N.domain, inner ℂ (N.adjoint hx) (u : H) = inner ℂ (hx : H) (N u) :=
-      fun u => (N.adjoint_isFormalAdjoint hDense) hx u
-    -- Symmetry relation: ∀ u v : N.domain, inner ℂ (N u) v = inner ℂ u (N v)
-    have hsym : ∀ u v : N.domain, inner ℂ (N u) (v : H) = inner ℂ (u : H) (N v) :=
-      fun u v => hSymm u v
-    -- 1. Q† (N.adjoint hx) + R† hx = hx
-    have hx_eq : ContinuousLinearMap.adjoint Q (N.adjoint hx) + ContinuousLinearMap.adjoint R (hx : H) = (hx : H) := by
-      apply eq_of_inner_eq_on_dense hDense
-      intro u
-      rw [inner_add_left, ContinuousLinearMap.adjoint_inner_left,
-        ContinuousLinearMap.adjoint_inner_left]
-      rcases (LinearPMap.mem_graph_iff (f := N)).mp (hNQ u) with ⟨w, hw1, hw2⟩
-      dsimp at hw1 hw2
-      rw [← hw1, hadj w, hw2, inner_sub_right, sub_add_cancel]
-    -- 2. For all v : N.domain, N ⟨Q† v, hQadj v⟩ = v - S† v
-    have hNQadj : ∀ v : N.domain, N ⟨ContinuousLinearMap.adjoint Q v, hQadj v⟩ =
-        (v : H) - ContinuousLinearMap.adjoint S v := by
-      intro v
-      apply eq_of_inner_eq_on_dense hDense
-      intro u
-      rw [hsym ⟨ContinuousLinearMap.adjoint Q v, hQadj v⟩ u,
-        ContinuousLinearMap.adjoint_inner_left, hQN u, inner_sub_right,
-        inner_sub_left, ContinuousLinearMap.adjoint_inner_left]
-    -- 3. N.adjoint hx - S† (N.adjoint hx) + N ⟨R† hx, hRadj hx⟩ = N.adjoint hx
-    have hy_eq : N.adjoint hx - ContinuousLinearMap.adjoint S (N.adjoint hx) +
-        N ⟨ContinuousLinearMap.adjoint R (hx : H), hRadj (hx : H)⟩ = N.adjoint hx := by
-      apply eq_of_inner_eq_on_dense hDense
-      intro u
-      rw [inner_add_left, inner_sub_left, ContinuousLinearMap.adjoint_inner_left,
-        ← inner_sub_right, ← hQN u, ← ContinuousLinearMap.adjoint_inner_left,
-        hsym ⟨ContinuousLinearMap.adjoint R (hx : H), hRadj (hx : H)⟩ u, ← inner_add_left,
-        hx_eq, hadj u]
-    -- 4. Continuous map Φ : H → H × H sending N.domain into N.graph and N.adjoint hx to (hx, N.adjoint hx)
-    let Φ : H → H × H := fun v =>
-      (ContinuousLinearMap.adjoint Q v + ContinuousLinearMap.adjoint R (hx : H),
-       v - ContinuousLinearMap.adjoint S v + N ⟨ContinuousLinearMap.adjoint R (hx : H), hRadj (hx : H)⟩)
-    have hΦ_cont : Continuous Φ :=
-      ((ContinuousLinearMap.adjoint Q).continuous.add continuous_const).prodMk
-        ((continuous_id.sub (ContinuousLinearMap.adjoint S).continuous).add continuous_const)
-    have hΦ_y : Φ (N.adjoint hx) = ((hx : H), N.adjoint hx) := Prod.ext hx_eq hy_eq
-    have hΦ_mem : ∀ v ∈ (N.domain : Set H), Φ v ∈ (N.graph : Set (H × H)) := by
-      intro v hv
-      have hdom : ContinuousLinearMap.adjoint Q v + ContinuousLinearMap.adjoint R (hx : H) ∈ N.domain :=
-        N.domain.add_mem (hQadj ⟨v, hv⟩) (hRadj (hx : H))
-      rw [SetLike.mem_coe, LinearPMap.mem_graph_iff]
-      refine ⟨⟨ContinuousLinearMap.adjoint Q v + ContinuousLinearMap.adjoint R (hx : H), hdom⟩, rfl, ?_⟩
-      have hadd : N ⟨ContinuousLinearMap.adjoint Q v + ContinuousLinearMap.adjoint R (hx : H), hdom⟩ =
-          N ⟨ContinuousLinearMap.adjoint Q v, hQadj ⟨v, hv⟩⟩ +
-            N ⟨ContinuousLinearMap.adjoint R (hx : H), hRadj (hx : H)⟩ :=
-        N.map_add ⟨ContinuousLinearMap.adjoint Q v, hQadj ⟨v, hv⟩⟩
-          ⟨ContinuousLinearMap.adjoint R (hx : H), hRadj (hx : H)⟩
-      rw [hadd, hNQadj ⟨v, hv⟩]
-    have hclos : Φ (N.adjoint hx) ∈ closure (N.graph : Set (H × H)) := by
-      have h1 : Φ (N.adjoint hx) ∈ Φ '' closure (N.domain : Set H) := ⟨N.adjoint hx, hDense (N.adjoint hx), rfl⟩
-      have h2 : Φ '' closure (N.domain : Set H) ⊆ closure (Φ '' (N.domain : Set H)) :=
-        image_closure_subset_closure_image hΦ_cont
-      have h3 : closure (Φ '' (N.domain : Set H)) ⊆ closure (N.graph : Set (H × H)) :=
-        closure_mono (by rintro _ ⟨v, hv, rfl⟩; exact hΦ_mem v hv)
-      exact h3 (h2 h1)
-    rw [hΦ_y] at hclos
-    exact hclos
-
-end OMA.P_mo_229263
-
-theorem OMA.solution : type_of% @OMA.S_mo_229263.main :=
-  OMA.P_mo_229263.proof
+    have h1 := hsym ⟨_, hv⟩ ⟨u, hu⟩
+    rw [h1]
+    simp only
+    rw [ContinuousLinearMap.adjoint_inner_left, hS ⟨u, hu⟩, inner_sub_right, inner_sub_left,
+      ContinuousLinearMap.adjoint_inner_left]
+  -- φ w = (Q† w, w - S† w) maps the domain into the graph, hence everything into its closure
+  let φ : H →L[ℂ] H × H :=
+    (ContinuousLinearMap.adjoint Q).prod (ContinuousLinearMap.id ℂ H - ContinuousLinearMap.adjoint S)
+  have hφ : ∀ v ∈ (N.domain : Set H), φ v ∈ (N.graph : Set (H × H)) := by
+    intro v hv
+    rw [SetLike.mem_coe, LinearPMap.mem_graph_iff]
+    refine ⟨⟨_, hQa ⟨v, hv⟩⟩, rfl, ?_⟩
+    rw [hQN ⟨v, hv⟩ (hQa ⟨v, hv⟩)]
+    rfl
+  have hcl : ∀ w : H, φ w ∈ N.graph.topologicalClosure := by
+    intro w
+    rw [← SetLike.mem_coe, Submodule.topologicalClosure_coe]
+    have hw : w ∈ closure (N.domain : Set H) := by rw [hT.closure_eq]; trivial
+    exact closure_mono (Set.image_subset_iff.mpr hφ)
+      (image_closure_subset_closure_image φ.continuous ⟨w, hw, rfl⟩)
+  intro p hp
+  rw [LinearPMap.mem_graph_iff] at hp
+  obtain ⟨y, hy1, hy2⟩ := hp
+  -- y - R† y = Q† (N† y)
+  have h1 : (y : H) - ContinuousLinearMap.adjoint R y = ContinuousLinearMap.adjoint Q (N.adjoint y) := by
+    refine hT.eq_of_inner_left (𝕜 := ℂ) ?_
+    intro u hu
+    obtain ⟨w, hw1, hw2⟩ := (LinearPMap.mem_graph_iff N).mp (hQ ⟨u, hu⟩)
+    simp only at hw1 hw2
+    rw [ContinuousLinearMap.adjoint_inner_left, ← hw1, hadj y w, hw2, inner_sub_right, inner_sub_left,
+      ContinuousLinearMap.adjoint_inner_left]
+  have hr : ((ContinuousLinearMap.adjoint R y, N ⟨_, hRa y⟩) : H × H) ∈ N.graph.topologicalClosure :=
+    Submodule.le_topologicalClosure _ (N.mem_graph ⟨_, hRa y⟩)
+  have hw := N.graph.topologicalClosure.add_mem hr (hcl (N.adjoint y))
+  have hfst : ContinuousLinearMap.adjoint R y + ContinuousLinearMap.adjoint Q (N.adjoint y) = (y : H) := by
+    rw [← h1, add_sub_cancel]
+  have hwA := hA hw
+  have hpA : ((y : H), N.adjoint y) ∈ N.adjoint.graph := N.adjoint.mem_graph y
+  have e2 := LinearPMap.mem_graph_snd_inj' _ hpA hwA (by simp [φ, hfst])
+  have hp' : p = ((y : H), N.adjoint y) := Prod.ext hy1.symm hy2.symm
+  rw [hp']
+  convert hw using 1
+  exact Prod.ext (by simp [φ, hfst]) e2

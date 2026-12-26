@@ -18,12 +18,11 @@ theorem OMA.solution : OMA.R_InscribedSquare_exists_inscribed_rectangle_of_smoot
     have := congrArg Complex.re h
     simp [w] at this
   have hp : 1 + star w / w = 2 / w := by
-    apply (eq_div_iff hw).2
-    simp [add_mul, div_mul_cancel₀ _ hw, w]
+    field_simp [hw]
+    simp [w]
     ring
   have hm : 1 - star w / w = (r : ℂ) * Complex.I * (1 + star w / w) := by
-    rw [hp, one_sub_div hw, mul_div_assoc']
-    congr 1
+    field_simp [hw]
     simp [w]
     ring
   have hp0 : 1 + star w / w ≠ 0 := by rw [hp]; exact div_ne_zero two_ne_zero hw
@@ -32,4 +31,3 @@ theorem OMA.solution : OMA.R_InscribedSquare_exists_inscribed_rectangle_of_smoot
   · rw [hm]
     exact mul_ne_zero (mul_ne_zero (Complex.ofReal_ne_zero.mpr hr.ne') Complex.I_ne_zero) hp0
   · rw [hm, norm_mul, norm_mul, Complex.norm_I, mul_one, Complex.norm_of_nonneg hr.le]
-

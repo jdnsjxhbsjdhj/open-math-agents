@@ -5,7 +5,6 @@ open Finset
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R1_H2_R1_H2_R6.H2 := by
   intro k n p hp hkn hkp hle
-  have : Fact p.Prime := ⟨hp⟩
   by_cases hex : ∃ i ∈ Finset.range (k + 1), p ∣ n - i
   · obtain ⟨i, hi, hidvd⟩ := hex
     have hik : i ≤ k := Nat.lt_succ_iff.mp (Finset.mem_range.mp hi)
@@ -24,17 +23,13 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R1_H2_R1_H2_R6.H2 := by
         have hle' := Nat.le_of_dvd (by omega : 0 < j - i) hd
         omega
     rw [Finset.sum_eq_single i hzero (fun h => (h hi).elim)]
-    have hstep1 := hle i hik hidvd
-    apply hstep1.trans
+    apply (hle i hik hidvd).trans
     let q := (n - i) / p
-    have hni_pos : 0 < n - i := by omega
-    have hq_pos : 1 ≤ q := Nat.div_pos (Nat.le_of_dvd hni_pos hidvd) hp.pos
+    have hq_pos : 0 < q := Nat.div_pos (Nat.le_of_dvd (by omega) hidvd) hp.pos
     have hnq : p * q + i = n := by
       have hmul : p * q = n - i := Nat.mul_div_cancel' hidvd
       omega
-    have hq_simp : (p * q + i - i) / p = q := by
-      rw [Nat.add_sub_cancel, Nat.mul_div_cancel_left q hp.pos]
-    rw [← hnq, hq_simp]
+    rw [← hnq, Nat.add_sub_cancel, Nat.mul_div_cancel_left _ hp.pos]
     apply Finset.card_le_card_of_injOn (fun r => r + 1)
     · intro r hr
       obtain ⟨hr_range, hdig⟩ := Finset.mem_filter.mp hr
@@ -51,7 +46,8 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R1_H2_R1_H2_R6.H2 := by
       have hdiv_pow : (p * q + i) / p ^ (r + 1) = q / p ^ r := by
         rw [pow_succ', ← Nat.div_div_eq_div_mul, hdiv_p]
       refine Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (Nat.lt_succ_of_le hlog1), ?_⟩
-      dsimp only; rw [hdiv_pow]
+      dsimp only
+      rw [hdiv_pow]
       exact hdig
     · intro a _ b _ hab
       exact Nat.succ.inj hab

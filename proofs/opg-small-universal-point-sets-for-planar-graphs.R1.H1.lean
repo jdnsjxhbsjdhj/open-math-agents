@@ -11,5 +11,4 @@ theorem OMA.solution : OMA.R_opg_small_universal_point_sets_for_planar_graphs_R1
   rintro ⟨C, N, h⟩
   refine ⟨C, ?_⟩
   filter_upwards [eventually_ge_atTop N] with n hn
-  obtain ⟨P, hP, hU⟩ := h n hn
-  exact ⟨P, by exact_mod_cast hP, hU⟩
+  exact_mod_cast h n hn

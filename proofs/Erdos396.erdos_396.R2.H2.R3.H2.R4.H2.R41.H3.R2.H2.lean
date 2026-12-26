@@ -16,7 +16,4 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R3_H2_R4_H2_R41_H3_R2.H2 :
   have hn_eq : n = p * q + i := by omega
   have hdiv_p : n / p = q := by
     rw [hn_eq, Nat.mul_add_div hp.pos, Nat.div_eq_of_lt hip, add_zero]
-  have hdiv_pow : n / p ^ (s + 1) = q / p ^ s := by
-    rw [pow_succ', ← Nat.div_div_eq_div_mul, hdiv_p]
-  rw [hdiv_pow]
-
+  rw [pow_succ', ← Nat.div_div_eq_div_mul, hdiv_p]

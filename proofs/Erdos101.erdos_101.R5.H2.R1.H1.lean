@@ -35,14 +35,11 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R5_H2_R1.H1 := by
   intro η _
   refine ⟨0, fun V W _ hWV hV q1 q2 q3 _ _ _ hnc hside hdeg hW => ?_⟩
   let T := frame hnc
-  have hcardV : (V.image T).card = V.card := card_image_of_injective _ T.injective
-  have hcardW : (W.image T).card = W.card := card_image_of_injective _ T.injective
-  have hdecomp (p : ℝ²) : p = q1 + (T p) 0 • (q2 - q1) + (T p) 1 • (q3 - q1) := by
-    have h : T.symm (T p) = p := T.symm_apply_apply p
-    have hs (y : ℝ²) : T.symm y = y 0 • (q2 - q1) + y 1 • (q3 - q1) + q1 := rfl
-    rw [hs] at h; conv_lhs => rw [← h]
-    abel
-  refine ⟨V.image T, W.image T, hcardV, image_subset_image hWV, ?_, by rwa [hcardV, hcardW], ?_, ?_⟩
+  have hcardV := card_image_of_injective V T.injective
+  have hdecomp (p : ℝ²) : (T p) 0 • (q2 - q1) + (T p) 1 • (q3 - q1) + q1 = p :=
+    T.symm_apply_apply p
+  refine ⟨V.image T, W.image T, hcardV, image_subset_image hWV, ?_,
+    by rwa [hcardV, card_image_of_injective _ T.injective], ?_, ?_⟩
   · intro A hA hfin h5 hcol
     have hBV : T.symm '' A ⊆ V := by
       rintro _ ⟨x, hx, rfl⟩
@@ -57,18 +54,18 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R5_H2_R1.H1 := by
     · rw [Set.pair_comm, mem_affineSpan_pair_iff_exists_lineMap_eq]
       refine ⟨(T x) 1, ?_⟩
       rw [AffineMap.lineMap_apply_module']
-      conv_rhs => rw [hdecomp x, h0]
+      conv_rhs => rw [← hdecomp x, h0]
       module
     · rw [mem_affineSpan_pair_iff_exists_lineMap_eq]
       refine ⟨(T x) 0, ?_⟩
       rw [AffineMap.lineMap_apply_module']
-      conv_rhs => rw [hdecomp x, h1]
+      conv_rhs => rw [← hdecomp x, h1]
       module
     · rw [Set.pair_comm, mem_affineSpan_pair_iff_exists_lineMap_eq]
       refine ⟨(T x) 0, ?_⟩
       have h1 : (T x) 1 = 1 - (T x) 0 := by linarith
       rw [AffineMap.lineMap_apply_module']
-      conv_rhs => rw [hdecomp x, h1]
+      conv_rhs => rw [← hdecomp x, h1]
       module
   · intro p hp
     obtain ⟨x, hx, rfl⟩ := mem_image.mp hp
@@ -84,17 +81,8 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R5_H2_R1.H1 := by
     obtain ⟨L, hL, rfl⟩ := mem_image.mp hL'
     obtain ⟨hxL, ⟨a, ha, b, hb, hab, rfl⟩, hcnt⟩ := hAL L hL
     refine ⟨AffineSubspace.mem_map.mpr ⟨x, hxL, rfl⟩,
-      ⟨T a, mem_coe.mpr (mem_image_of_mem _ (mem_coe.mp ha)),
-       T b, mem_coe.mpr (mem_image_of_mem _ (mem_coe.mp hb)),
+      ⟨T a, mem_image_of_mem T ha, T b, mem_image_of_mem T hb,
        T.injective.ne hab, by rw [AffineSubspace.map_span, Set.image_pair]; rfl⟩, ?_⟩
-    have hset : (↑((line[ℝ, a, b]).map T.toAffineMap) : Set ℝ²) ∩ ((V.image T : Finset ℝ²) : Set ℝ²) =
-        T '' ((line[ℝ, a, b] : Set ℝ²) ∩ V) := by
-      ext y
-      simp only [Set.mem_inter_iff, coe_image, Set.mem_image, SetLike.mem_coe,
-        AffineSubspace.mem_map, AffineEquiv.coe_toAffineMap]
-      constructor
-      · rintro ⟨⟨z, hz, rfl⟩, v, hv, hvz⟩
-        exact ⟨z, ⟨hz, T.injective hvz ▸ hv⟩, rfl⟩
-      · rintro ⟨z, ⟨hz, hzV⟩, rfl⟩
-        exact ⟨⟨z, hz, rfl⟩, z, hzV, rfl⟩
-    rwa [hset, T.injective.injOn.ncard_image]
+    rw [coe_image]
+    change (T '' (line[ℝ, a, b] : Set ℝ²) ∩ T '' (V : Set ℝ²)).ncard = 4
+    rwa [← Set.image_inter T.injective, T.injective.injOn.ncard_image]

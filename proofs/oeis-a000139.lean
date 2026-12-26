@@ -13,34 +13,29 @@ The parity characterization is recorded at https://oeis.org/A324964.
 
 namespace OMA.S_oeis_a000139
 
-/-- An integer identity for the factorial quotient. -/
-private lemma quotient_identity (n : ℕ) :
-    a n + 8 * (3 * n + 1).choose n =
-      9 * (3 * n).choose n + (3 * n + 1).choose (n + 1) := by
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/9d7899da09e5482a3db161e9052164d51df76739/proofs/oeis-a000139.lean
+/-- Divide the cleared identity once, keeping the quotient in natural numbers. -/
+private lemma factorial_parity (n : ℕ) : Odd (a n) ↔ Odd ((3*n).choose (n+1)) := by
   have h1 := Nat.choose_mul_factorial_mul_factorial (show n ≤ 3 * n by omega)
   have h2 := Nat.choose_mul_factorial_mul_factorial (show n ≤ 3 * n + 1 by omega)
   have h3 := Nat.choose_mul_factorial_mul_factorial (show n + 1 ≤ 3 * n + 1 by omega)
   rw [show 3 * n - n = 2 * n by omega] at h1
   rw [show 3 * n + 1 - n = 2 * n + 1 by omega] at h2
   rw [show 3 * n + 1 - (n + 1) = 2 * n by omega] at h3
-  unfold a
-  generalize hD : (2 * n + 1).factorial * (n + 1).factorial = D
+  let D := (2 * n + 1).factorial * (n + 1).factorial
   have key : 2 * (3 * n).factorial + D * (8 * (3 * n + 1).choose n) =
       D * (9 * (3 * n).choose n + (3 * n + 1).choose (n + 1)) := by
-    subst hD
+    unfold D
     simp only [Nat.factorial_succ] at h2 h3 ⊢
     zify at h1 h2 h3 ⊢
     linear_combination 8 * ((n : ℤ) + 1) * h2 - 9 * (2 * (n : ℤ) + 1) * ((n : ℤ) + 1) * h1 -
       (2 * (n : ℤ) + 1) * h3
-  have hd : D ∣ 2 * (3 * n).factorial :=
-    (Nat.dvd_add_left (dvd_mul_right _ _)).mp (key ▸ dvd_mul_right _ _)
-  apply Nat.eq_of_mul_eq_mul_left (show 0 < D by rw [← hD]; positivity)
-  rw [mul_add, Nat.mul_div_cancel' hd, key]
-
-private lemma factorial_parity (n : ℕ) : Odd (a n) ↔ Odd ((3 * n).choose (n + 1)) := by
-  have h := quotient_identity n
-  rw [Nat.choose_succ_succ] at h
+  have hd : 0 < D := by unfold D; positivity
+  have h := congrArg (· / D) key
+  rw [Nat.add_mul_div_left _ _ hd, Nat.mul_div_cancel_left _ hd, Nat.choose_succ_succ] at h
   simp only [Nat.succ_eq_add_one] at h
+  unfold a
+  unfold D at h
   rw [Nat.odd_iff, Nat.odd_iff]
   omega
 

@@ -1,6 +1,5 @@
 import OMAStatements.S_oeis_a067873
 
-open OMA.S_oeis_a067873 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a067873.main) := by
   intro h
   have := h 170 ⟨by decide, 3211, 171, 3, 13, by decide⟩ (by decide)

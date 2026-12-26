@@ -19,7 +19,7 @@ theorem OMA.solution : OMA.R_arxiv_1912_07129_R1.H1 := by
     rw [dist_eq_norm] at h₁ h₂
     have he : p x - F x = (1 / 2 : ℝ) • ((q x - F x) - (q (-x) - F (-x))) := by
       rw [hodd]
-      dsimp [p]
+      simp [p]
       module
     rw [he, norm_smul_of_nonneg (by norm_num : 0 ≤ (1 / 2 : ℝ))]
     have ht := norm_sub_le (q x - F x) (q (-x) - F (-x))
@@ -28,18 +28,14 @@ theorem OMA.solution : OMA.R_arxiv_1912_07129_R1.H1 := by
     ⟨fun a => F a.2 + (a.1 : ℝ) • (p a.2 - F a.2),
       (hF.comp continuous_snd).add ((continuous_subtype_val.comp continuous_fst).smul
         ((hp.continuous.comp continuous_snd).sub (hF.comp continuous_snd)))⟩
-  have hP₁ (x : V n) : P (1, x) = p x := by
-    change F x + ((1 : unitInterval) : ℝ) • (p x - F x) = p x
-    simp
   refine ⟨P, ?_, ?_, ?_, ?_⟩
   · intro x
-    change F x + ((0 : unitInterval) : ℝ) • (p x - F x) = F x
-    simp
+    simp [P]
   · intro s x
     change F (-x) + (s : ℝ) • (p (-x) - F (-x)) = -(F x + (s : ℝ) • (p x - F x))
-    have hsub : -p x - -F x = -(p x - F x) := by abel
-    rw [hodd, hpodd, hsub, smul_neg, neg_add]
-  · simpa only [hP₁] using hp
+    rw [hodd, hpodd]
+    module
+  · simpa [P] using hp
   · intro s
     obtain ⟨U, hU, hBU, hFU⟩ := hnear
     refine ⟨⟨U, hU, hBU, ?_⟩, ?_⟩

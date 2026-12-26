@@ -18,25 +18,16 @@ lemma den_formula (i : ℕ) : a131136 (i + 1) = 2 ^ (1 + (Nat.digits 2 i).sum) :
   have hs := Nat.digit_sum_le 2 i
   set s := (Nat.digits 2 i).sum
   have he : e + s = i := by norm_num at hL; omega
-  have hN : ¬ 2 ∣ m * (2 ^ (i + 1) - 1) := by
-    intro h
-    rcases (Nat.Prime.dvd_mul Nat.prime_two).mp h with h1 | h1
-    · exact hm h1
-    · have := Nat.one_le_two_pow (n := i)
-      rw [pow_succ] at h1
-      omega
-  have hcop : Nat.Coprime (m * (2 ^ (i + 1) - 1)) (2 ^ (1 + s)) :=
-    Nat.Coprime.pow_right _
-      (Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd Nat.prime_two).mpr hN))
-  let q : ℚ := ⟨(m * (2 ^ (i + 1) - 1) : ℕ), 2 ^ (1 + s), by positivity,
-    by simpa only [Int.natAbs_natCast] using hcop⟩
+  -- Subtracting from an integer preserves the reduced denominator.
+  rw [mul_sub, mul_one, Rat.natCast_sub_den]
+  have cop : Nat.Coprime m (2 ^ (1 + s)) :=
+    ((Nat.prime_two.coprime_iff_not_dvd.mpr hm).symm).pow_right _
+  let q : ℚ := ⟨m, 2 ^ (1+s), by positivity, by simpa using cop⟩
   change _ = q.den
   congr 1
-  rw [show q = _ from Rat.mk_eq_divInt, Rat.divInt_eq_div, hfac]
-  push_cast [Nat.cast_sub Nat.one_le_two_pow]
-  have hpow : (2 : ℚ) ^ (i + 1) = 2 ^ e * 2 ^ (1 + s) := by
-    rw [← pow_add]; congr 1; omega
-  rw [inv_pow, hpow]
+  rw [show q = _ from Rat.mk_eq_divInt, Rat.divInt_eq_div, hfac, inv_pow]
+  push_cast
+  rw [show i+1 = e+(1+s) by omega, pow_add]
   field_simp
 
 end OMA.S_oeis_a080978

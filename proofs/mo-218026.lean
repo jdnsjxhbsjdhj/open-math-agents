@@ -1,74 +1,65 @@
 import OMAStatements.S_mo_218026
-import Mathlib
+
 -- Credit: @pankajarm
 
-namespace OMA.S_mo_218026
+open OMA.S_mo_218026
+
+namespace OMA.P_mo_218026
 open CategoryTheory
-universe w
+universe u
 
-structure CD (α : Type w) where
-  as : α
+structure Cd (A : Type u) where
+  as : A
 
-instance CD.cat (α : Type w) : SmallCategory (CD α) where
-  Hom _ _ := PUnit.{w + 1}
+instance instCd (A : Type u) : SmallCategory (Cd A) where
+  Hom _ _ := PUnit.{u+1}
   id _ := PUnit.unit
   comp _ _ := PUnit.unit
 
-theorem CD.hom_eq {α : Type w} {x y : CD α} (f g : x ⟶ y) : f = g := rfl
-
-theorem CD.natTrans_eq {C : Type w} [SmallCategory C] {α : Type w} {F G : C ⥤ CD α}
-    (a b : F ⟶ G) : a = b := by
-  ext x; rfl
-
-def CD.trans {C : Type w} [SmallCategory C] {α : Type w} (F G : C ⥤ CD α) : F ⟶ G where
+def nt {C : Type u} [SmallCategory C] {A : Type u} (F G : C ⥤ Cd A) : F ⟶ G where
   app _ := PUnit.unit
 
-def CD.natIso {C : Type w} [SmallCategory C] {α : Type w} (F G : C ⥤ CD α) : F ≅ G where
-  hom := CD.trans F G
-  inv := CD.trans G F
-  hom_inv_id := CD.natTrans_eq _ _
-  inv_hom_id := CD.natTrans_eq _ _
+lemma nt_eq {C : Type u} [SmallCategory C] {A : Type u} {F G : C ⥤ Cd A} (α β : F ⟶ G) :
+    α = β := by
+  ext x
+  rfl
 
-theorem CD.functor_eq_unit {C : Type w} [SmallCategory C] (F G : C ⥤ CD PUnit.{w + 1}) :
-    F = G := by
-  fapply CategoryTheory.Functor.ext
-  · intro x
-    rcases F.obj x with ⟨⟨⟩⟩
-    rcases G.obj x with ⟨⟨⟩⟩
-    rfl
-  · intro x y f; rfl
+def ntIso {C : Type u} [SmallCategory C] {A : Type u} (F G : C ⥤ Cd A) : F ≅ G where
+  hom := nt F G
+  inv := nt G F
+  hom_inv_id := nt_eq _ _
+  inv_hom_id := nt_eq _ _
 
-theorem gcf_cd (S : Type w) (p : CD S ⥤ CD PUnit.{w + 1}) : GCF p := by
+lemma cd_eq (a b : Cd PUnit.{u+1}) : a = b := by
+  cases a; cases b; rfl
+
+lemma fun_eq {C : Type u} [SmallCategory C] (F G : C ⥤ Cd PUnit.{u+1}) : F = G :=
+  CategoryTheory.Functor.ext (fun _ => cd_eq _ _) (fun _ _ _ => rfl)
+
+lemma gcf {A : Type u} (p : Cd A ⥤ Cd PUnit.{u+1}) : GCF p := by
   intro X _ e b α
-  refine ⟨e, CD.functor_eq_unit _ _, 𝟙 e, CD.natTrans_eq _ _, ?_⟩
+  refine ⟨e, fun_eq _ _, 𝟙 e, nt_eq _ _, ?_⟩
   intro t k ψ _
-  exact ⟨CD.natIso e t, CD.natTrans_eq _ _, CD.natTrans_eq _ _⟩
+  exact ⟨ntIso e t, nt_eq _ _, nt_eq _ _⟩
 
-def qf : CD PUnit.{w + 1} ⥤ CD (ULift.{w} Bool) where
-  obj _ := ⟨ULift.up false⟩
-  map _ := PUnit.unit
-
-def pf : CD (ULift.{w} Bool) ⥤ CD PUnit.{w + 1} where
+def toPt (A : Type u) : Cd A ⥤ Cd PUnit.{u+1} where
   obj _ := ⟨PUnit.unit⟩
   map _ := PUnit.unit
 
-def bf : CD PUnit.{w + 1} ⥤ CD (ULift.{w} Bool) where
+def qq : Cd PUnit.{u+1} ⥤ Cd (ULift.{u} Bool) where
+  obj _ := ⟨ULift.up false⟩
+  map _ := PUnit.unit
+
+def bb : Cd PUnit.{u+1} ⥤ Cd (ULift.{u} Bool) where
   obj _ := ⟨ULift.up true⟩
   map _ := PUnit.unit
 
-theorem not_gcf_qf : ¬ GCF qf.{w} := by
-  intro h
-  obtain ⟨s, hs, -⟩ := h (CD PUnit.{w + 1}) (𝟭 _) bf (CD.trans _ _)
-  have := congrArg (fun F => (F.obj ⟨PUnit.unit⟩).as.down) hs
-  simp [qf, bf] at this
+end OMA.P_mo_218026
 
-theorem disproof_aux :
-    ¬ (∀ (D E B : Type w) [SmallCategory D] [SmallCategory E] [SmallCategory B]
-    (q : D ⥤ E) (p : E ⥤ B), GCF p → GCF (q ⋙ p) → GCF q) := by
-  intro h
-  exact not_gcf_qf (h _ _ _ qf pf (gcf_cd _ _) (gcf_cd _ _))
-
-end OMA.S_mo_218026
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_218026.main) :=
-  OMA.S_mo_218026.disproof_aux
+open OMA.P_mo_218026 in
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_218026.main) := by
+  intro H
+  have hq := H (Cd PUnit) (Cd (ULift Bool)) (Cd PUnit) qq (toPt _) (gcf _) (gcf _)
+  obtain ⟨s, h, _⟩ := hq (Cd PUnit) (CategoryTheory.Functor.id _) bb (nt _ _)
+  have h2 := congrArg (fun F => (F.obj ⟨PUnit.unit⟩).as.down) h
+  exact Bool.false_ne_true h2

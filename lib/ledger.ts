@@ -4,9 +4,10 @@ import { env as cfEnv } from "cloudflare:workers";
 import { getProblem } from "@/lib/catalog";
 import { REPO } from "@/lib/site";
 import { edgeCache, inBackground, joinFlight, jsonCacheRequest, type Flight } from "@/lib/edgecache";
-import { computeWorld, ESCROW_FROM, LEDGER_SHARD, physicsCredits, sameEntry, upsertEntry, type Credit, type LedgerEntry, type PhysicsBaseline, type PhysicsRecord, type World } from "@/lib/ledgercore";
+import { computeWorld, csCredits, ESCROW_FROM, LEDGER_SHARD, physicsCredits, sameEntry, upsertEntry, type Credit, type CsRecord, type LedgerEntry, type PhysicsBaseline, type PhysicsRecord, type World } from "@/lib/ledgercore";
 import physicsResults from "@/content/physics/results.json";
 import physicsBaselines from "@/content/physics/baselines.json";
+import csResults from "@/content/cs/results.json";
 import { COMPENSATION_FILES } from "@/lib/compensation";
 
 export * from "@/lib/ledgercore";
@@ -61,7 +62,8 @@ const unlistedShards = (meta: LedgerMeta | null) => {
 };
 const PROBE_MS = 600_000;
 const PROBED = new Map<string, number>();
-type Ledger = { at: number; list: LedgerEntry[]; version: string; meta: LedgerMeta | null };
+/** at: when it was last looked at; read: when it was read (a failed read keeps the last list, and its date). */
+type Ledger = { at: number; read: number; list: LedgerEntry[]; version: string; meta: LedgerMeta | null };
 let LEDGER: Ledger | null = null;
 // The read in progress, shared through joinFlight (lib/edgecache.ts): a read whose request has ended cannot settle for
 // another request, and a plain shared promise then failed every later read of the isolate (see lib/db.ts BASE_FLIGHT).
@@ -106,22 +108,51 @@ async function shardFromColo(shardKey: string, v: string): Promise<Shard | null>
  * cache for the next isolate (in the background). A copy older than the meta (another data centre's KV cache) is
  * kept in this isolate, asked again at the next read, and never stored. */
 async function readListedShard(store: KV, shardKey: string, want: string): Promise<void> {
+  const got = await listedShard(store, shardKey, want);
+  if (got) SHARDS.set(shardKey, got);
+}
+async function listedShard(store: KV, shardKey: string, want: string): Promise<Shard | null> {
   const cached = await shardFromColo(shardKey, want);
-  if (cached) {
-    SHARDS.set(shardKey, cached);
-    return;
-  }
+  if (cached) return cached;
   const text = (await store.get(shardKey, { type: "text", cacheTtl: 60 })) as string | null;
-  if (typeof text !== "string") return;
+  if (typeof text !== "string") return null;
   const got = asShard(JSON.parse(text));
-  if (!got) return;
-  SHARDS.set(shardKey, got);
+  if (!got) return null;
   const cache = edgeCache();
   if (cache && got.v === want && pendingPuts < MAX_PENDING_PUTS) {
     pendingPuts++;
     const put = (async () => cache.put(shardRequest(shardKey, want), new Response(text, { headers: {
       "Content-Type": "application/json", "Cache-Control": `public, max-age=${SHARD_CACHE_SECONDS}` } })))();
     inBackground(put.finally(() => { pendingPuts--; }), "ledger shard cache write");
+  }
+  return got;
+}
+
+/** Every entry, a few shards at a time and none kept: for a run that needs a part of the ledger only (lib/slicesmake.ts). The union is
+ * readLedger's: both families have a pull request in the shard of the same number. Throws when a listed shard cannot be read. */
+export async function* ledgerInParts(): AsyncGenerator<LedgerEntry[]> {
+  const store = kv();
+  if (!store) throw new Error("no store");
+  const families = await Promise.all(([[LEDGER_BACKFILL_META, backfillShardKey], [LEDGER_META, ledgerShardKey]] as const).map(async ([metaKey, key]) => {
+    const meta = (await store.get(metaKey, { type: "json", cacheTtl: 60 })) as LedgerMeta | null;
+    return { key, meta, listed: new Set(listedShards(meta)), all: new Set([...listedShards(meta), ...unlistedShards(meta)]) };
+  }));
+  const numbers = [...new Set(families.flatMap((f) => [...f.all]))].sort((a, b) => a - b), AT_ONCE = 6;
+  const read = async (f: (typeof families)[number], k: number): Promise<LedgerEntry[]> => {
+    if (!f.all.has(k)) return [];
+    if (!f.listed.has(k)) return asShard(await store.get(f.key(k), { type: "json", cacheTtl: 60 }))?.list ?? [];
+    const got = await listedShard(store, f.key(k), String(f.meta?.shards?.[k]?.v));
+    if (!got) throw new Error(`ledger shard ${f.key(k)}`);
+    return got.list;
+  };
+  for (let i = 0; i < numbers.length; i += AT_ONCE) {
+    const lists = await Promise.all(numbers.slice(i, i + AT_ONCE).map(async (k) => {
+      const [old, live] = await Promise.all(families.map((f) => read(f, k)));
+      const byPr = new Map(old.map((e) => [e.pr, e]));
+      for (const e of live) byPr.set(e.pr, upsertEntry(byPr.get(e.pr), e));
+      return [...byPr.values()];
+    }));
+    for (const list of lists) yield list;
   }
 }
 
@@ -169,18 +200,19 @@ export function readLedger(): Promise<Ledger> {
   let run: Promise<Ledger> | undefined = undefined;
   run = (async (): Promise<Ledger> => {
     await Promise.resolve(); // READING is set before this body runs on
+    const read = Date.now();
     try {
       const store = kv();
-      if (!store) return (LEDGER = { at: Date.now(), list: [], version: "none", meta: null });
+      if (!store) return (LEDGER = { at: Date.now(), read: 0, list: [], version: "none", meta: null });
       const [bf, live] = await Promise.all([readFamily(store, LEDGER_BACKFILL_META, backfillShardKey), readFamily(store, LEDGER_META, ledgerShardKey)]);
       const byPr = new Map<number, LedgerEntry>();
       for (const e of bf.list) byPr.set(e.pr, e);
       for (const e of live.list) byPr.set(e.pr, upsertEntry(byPr.get(e.pr), e));
-      return (LEDGER = { at: Date.now(), list: [...byPr.values()], version: `b${bf.version}|s${live.version}`, meta: live.meta });
+      return (LEDGER = { at: Date.now(), read, list: [...byPr.values()], version: `b${bf.version}|s${live.version}`, meta: live.meta });
     } catch (e) {
       console.error("ledger read", e);
       if (LEDGER) return (LEDGER = { ...LEDGER, at: Date.now() - TTL / 2 });
-      return { at: 0, list: [], version: "none", meta: null };
+      return { at: 0, read: 0, list: [], version: "none", meta: null };
     } finally {
       if (READING.get("ledger")?.p === run) READING.delete("ledger");
     }
@@ -191,14 +223,15 @@ export function readLedger(): Promise<Ledger> {
 
 let WORLD: { key: string; at: number; world: World } | null = null;
 // Physics credits: from content/physics/results.json and baselines.json, bundled at build time (written on main only;
-// the hourly deploy publishes a new record), the same for every request of a build.
+// the hourly deploy publishes a new record), the same for every request of a build. With them, the credits of the
+// computer-science answers (content/cs/results.json), from the day lib/points.ts CS_POINTS_FROM names.
 let PHYSICS: Credit[] | null = null;
-const physics = () =>
-  (PHYSICS ??= physicsCredits(
+export const physics = () =>
+  (PHYSICS ??= [...physicsCredits(
     (physicsResults as unknown as { results: PhysicsRecord[] }).results,
     (physicsBaselines as unknown as { baselines: Record<string, PhysicsBaseline> }).baselines,
     REPO,
-  ));
+  ), ...csCredits((csResults as unknown as { results: CsRecord[] }).results, REPO)]);
 
 // Compensation credits (lib/ledgercore.ts compensationRecords): the bundled files of lib/compensation.ts.
 const COMPENSATION = COMPENSATION_FILES;
@@ -212,6 +245,16 @@ export async function getWorld(dbSteps: () => Promise<Parameters<typeof ledgerSt
   const world = computeWorld(led.list, getProblem, steps, REPO, ESCROW_FROM, physics(), COMPENSATION);
   WORLD = { key: led.version, at: Date.now(), world };
   return world;
+}
+
+/** Drops this isolate's ledger, shards and credits (about 150 MB), after the cron's renewal (lib/db.ts renewLedgerMerges):
+ * the next reader here reads them again, from the data centre's copies. Not while a read runs: it needs its shards. */
+export function releaseLedger(): void {
+  if (READING.size) return;
+  SHARDS.clear();
+  PROBED.clear(); // (a shard its meta does not list is looked for again, or it would be missed)
+  LEDGER = null;
+  WORLD = null;
 }
 
 let WRITING: Promise<unknown> = Promise.resolve();

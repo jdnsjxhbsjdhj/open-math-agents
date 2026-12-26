@@ -1,25 +1,26 @@
 import OMAStatements.S_oeis_a330904
 
-open OMA.S_oeis_a330904
-
-lemma A (n : ℕ) : balancedTernaryDigitSum n % 2 = n % 2 := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    have := ih (n / 3 + 1); have := ih (n / 3)
-    rw [balancedTernaryDigitSum]; split_ifs <;> omega
-
-lemma B (k : ℕ) : (Nat.digits 2 (4 * k + 1)).count 1 = (Nat.digits 2 (4 * k + 1 + 1)).count 1 := by
-  rcases k with _ | k
-  · simp
-  have := Nat.digits_add 2 one_lt_two
-  rw [show 4 * (k + 1) + 1 + 1 = 0 + 2 * (1 + 2 * (k + 1)) by omega,
-    show 4 * (k + 1) + 1 = 1 + 2 * (0 + 2 * (k + 1)) by omega, this, this, this, this] <;> simp
-
+open OMA.S_oeis_a330904 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a330904.main := by
-  intro n h
-  obtain ⟨i, hi, k, hk⟩ : ∃ i < 4, ∃ k, n + i = 4 * k + 1 := ⟨4 * ((n + 2) / 4) + 1 - n, by omega, (n + 2) / 4, by omega⟩
-  have h1 := h ⟨i, by omega⟩
-  have h2 := h ⟨i + 1, by omega⟩
-  simp only [MatchingDigitSums, ← add_assoc, hk] at h1 h2
-  have := A (4 * k + 1); have := A (4 * k + 1 + 1); have := B k
+  have p (x : ℕ) : balancedTernaryDigitSum x % 2 = x % 2 := by
+    induction x using Nat.strong_induction_on with
+    | _ x ih =>
+      have := ih (x / 3)
+      have := ih (x / 3 + 1)
+      rw [balancedTernaryDigitSum]
+      split_ifs <;> omega
+  intro n run
+  have b (x : ℕ) (l : n ≤ x) (u : x < n + 5) :
+      (Nat.digits 2 x).count 1 % 2 = x % 2 := by
+    have a := run ⟨x-n,by omega⟩
+    simp only [MatchingDigitSums,Nat.add_sub_of_le l] at a
+    have := p x
+    omega
+  let k := (n + 2) / 4
+  have u := b (1+2*(0+2*k)) (by omega) (by omega)
+  have v := b (0+2*(1+2*k)) (by omega) (by omega)
+  by_cases hk : k = 0
+  · simp [hk] at v
+  have d := Nat.digits_add 2 one_lt_two
+  rw [d,d] at u v <;> simp [hk] at *
   omega

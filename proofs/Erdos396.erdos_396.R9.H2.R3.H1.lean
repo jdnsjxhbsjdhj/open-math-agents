@@ -5,10 +5,10 @@ open Finset
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R9_H2_R3.H1 := by
   intro p n hp _
-  by_cases hn0 : n = 0
-  · subst hn0; simp
+  by_cases hn : n = 0
+  · simp [hn]
   · rw [Nat.centralBinom, two_mul,
-      Nat.factorization_choose' hp (Nat.lt_succ_self (Nat.log p (n + n)))]
+      Nat.factorization_choose' hp (Nat.lt_succ_self _)]
     congr 1
     ext j
     simp

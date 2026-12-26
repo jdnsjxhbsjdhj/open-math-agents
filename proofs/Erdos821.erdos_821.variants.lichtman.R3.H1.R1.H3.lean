@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos821_erdos_821_variants_lichtman_R3_H1_R1
+
+theorem OMA.solution : OMA.R_Erdos821_erdos_821_variants_lichtman_R3_H1_R1.H3 := by
+  exact OMA.R_Erdos821_erdos_821_variants_lichtman_R3_H1_R1.log_growth

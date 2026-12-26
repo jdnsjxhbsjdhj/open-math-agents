@@ -20,10 +20,5 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R3_H2_R4_H2_R2_H1_R3.H1 :=
       _ = (A ^ 2 * M) * T := by ring
       _ ≤ T * T := Nat.mul_le_mul_right _ (by nlinarith)
   have h3 : A < T := by nlinarith
-  have hsum : 3 * (K * (c * ((k + 1) * (T / B + Nat.sqrt (M * T) + 1)))) < 3 * T := by
-    have heq : 3 * (K * (c * ((k + 1) * (T / B + Nat.sqrt (M * T) + 1)))) =
-        A * (T / B) + A * Nat.sqrt (M * T) + A := by
-      dsimp [A]; ring
-    omega
-  have hKS : K * (c * ((k + 1) * (T / B + Nat.sqrt (M * T) + 1))) < K * S := by omega
-  exact Nat.lt_of_mul_lt_mul_left hKS
+  dsimp [A] at *
+  nlinarith [h1, h2, h3, hTS]

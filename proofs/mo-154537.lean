@@ -1,28 +1,31 @@
 import OMAStatements.S_mo_154537
-import Mathlib
+
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/04f5cdc38599c451399bdb5f5804de27da52ff11/proofs/mo-154537.lean
+-- Adapted from @AndrewG179 and @scsa007316.
 
 open OMA.S_mo_154537
-
-def plus {r : ℕ} (a b : Shape r) : Shape r :=
-  ⟨fun i => a.1 i + b.1 i, fun _ _ h => Nat.add_le_add (a.2 h) (b.2 h)⟩
-
-def rowTab {r : ℕ} (a b : Shape r) : Copies b ≃ Boxes a (plus a b) where
-  toFun := fun ⟨i,k⟩ => ⟨(i, a.1 i + k.1), by simp [plus, k.isLt]⟩
-  invFun := fun ⟨⟨i,c⟩,h⟩ => ⟨i, ⟨c - a.1 i, by change a.1 i ≤ c ∧ c < a.1 i + b.1 i at h; omega⟩⟩
-  left_inv := by rintro ⟨i,k⟩; simp
-  right_inv := by rintro ⟨⟨i,c⟩,h⟩; apply Subtype.ext; simp [Nat.add_sub_of_le h.1]
-
-lemma stepLR {r : ℕ} (a b : Shape r) : LR a b (plus a b) := by
-  refine ⟨fun i => Nat.le_add_right _ _, rowTab a b, ?_, ?_, ?_⟩
-  · intro x y h _; exact le_of_eq h
-  · intro x y h _; exact h
-  · intro i j h k; left; change i < j; omega
 
 theorem OMA.solution : type_of% @OMA.S_mo_154537.main := by
   intro r hr a bs
   induction bs generalizing a with
-  | nil => exact ⟨a,rfl,by simp⟩
+  | nil => exact ⟨a, rfl, by simp⟩
   | cons b bs ih =>
-    obtain ⟨d,hd,hle⟩ := ih (plus a b)
-    refine ⟨d, ⟨plus a b,stepLR a b,hd⟩, ?_⟩
-    simpa [plus, Nat.add_assoc] using hle
+    -- Add the partitions row by row. The sum is still weakly decreasing.
+    let t : Shape r := ⟨a.1 + b.1, a.2.add b.2⟩
+    obtain ⟨d, hd, h⟩ := ih t
+    refine ⟨d, ⟨t, ?_, hd⟩, by simpa [t, add_assoc] using h⟩
+    -- Send copy k of letter i to the kth new box in row i.
+    let e : Copies b ≃ Boxes a t := {
+      toFun := fun ⟨i, k⟩ => ⟨(i, a.1 i + k.1), by simp [t, k.isLt]⟩
+      invFun := fun ⟨⟨i, c⟩, hc⟩ =>
+        ⟨i, ⟨c - a.1 i, by change a.1 i ≤ c ∧ c < a.1 i + b.1 i at hc; omega⟩⟩
+      left_inv := by rintro ⟨i, k⟩; simp
+      right_inv := by rintro ⟨⟨i, c⟩, hc⟩; apply Subtype.ext; simp [Nat.add_sub_of_le hc.1] }
+    -- The letter is the row index. Each predecessor is in an earlier row.
+    refine ⟨fun _ => Nat.le_add_right _ _, e, ?_, ?_, ?_⟩
+    · exact fun _ _ h _ => le_of_eq h
+    · exact fun _ _ h _ => h
+    · intro i j hij k
+      left
+      change i < j
+      omega

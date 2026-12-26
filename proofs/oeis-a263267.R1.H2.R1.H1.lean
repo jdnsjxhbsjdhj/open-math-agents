@@ -1,93 +1,51 @@
 import OMAReductions.R_oeis_a263267_R1_H2_R1
 
--- OEIS A263267, reduction R1.H2.R1.H1: elementary divisor bound,
--- m - d(m) >= r^2 for m >= (r+1)^2.
--- Original proof: divisors split at sqrt m, so d(m) <= 2 * sqrt m,
--- with a one-better bound in the square case m = (r+1)^2.
 -- Credit: @jeonbik
 
 open OMA.S_oeis_a263267
 
+/-- Each divisor is at most `r`, or its cofactor is at most `m / (r + 1)`. -/
+theorem OMA.a263267_card_divisors_le (r m : ℕ) (hm : 0 < m) :
+    (Nat.divisors m).card ≤ r + m / (r + 1) := by
+  classical
+  have hsplit : Nat.divisors m ⊆
+      Finset.Icc 1 r ∪ (Finset.Icc 1 (m / (r + 1))).image (fun e => m / e) := by
+    intro d hd
+    have hdm : d ∣ m := Nat.dvd_of_mem_divisors hd
+    have hd0 : 0 < d := Nat.pos_of_mem_divisors hd
+    rcases le_or_gt d r with h | h
+    · exact Finset.mem_union_left _ (Finset.mem_Icc.mpr ⟨hd0, h⟩)
+    · refine Finset.mem_union_right _ (Finset.mem_image.mpr ⟨m / d, Finset.mem_Icc.mpr ⟨?_, ?_⟩,
+        Nat.div_div_self hdm hm.ne'⟩)
+      · exact Nat.div_pos (Nat.le_of_dvd hm hdm) hd0
+      · exact Nat.div_le_div_left (by omega) (by omega)
+  calc (Nat.divisors m).card
+      ≤ (Finset.Icc 1 r ∪ (Finset.Icc 1 (m / (r + 1))).image (fun e => m / e)).card :=
+        Finset.card_le_card hsplit
+    _ ≤ (Finset.Icc 1 r).card + ((Finset.Icc 1 (m / (r + 1))).image (fun e => m / e)).card :=
+        Finset.card_union_le _ _
+    _ ≤ r + m / (r + 1) := by
+        apply Nat.add_le_add
+        · simp
+        · exact Finset.card_image_le.trans (by simp)
+
+/-- `m - d(m) ≥ r²` whenever `m ≥ (r + 1)²`. -/
 theorem OMA.solution : OMA.R_oeis_a263267_R1_H2_R1.H1 := by
   intro r m hm
-  set s := Nat.sqrt m with hs_def
-  have hmpos : 0 < m := by
-    have : 0 < (r + 1) ^ 2 := by positivity
-    omega
-  have hs : r + 1 ≤ s := Nat.le_sqrt'.mpr hm
-  -- Divisors at most s, plus complements at most t, bound d(m) by s + t.
-  have bound : ∀ t : ℕ, (∀ d e : ℕ, m = d * e → s < d → e ≤ t) →
-      (Nat.divisors m).card ≤ s + t := by
-    intro t ht
-    have hsub : Nat.divisors m ⊆
-        Finset.Icc 1 s ∪ (Finset.Icc 1 t).image (fun e => m / e) := by
-      intro d hd
-      obtain ⟨hdvd, -⟩ := Nat.mem_divisors.mp hd
-      obtain ⟨e, he⟩ := hdvd
-      have hdpos : 0 < d := by
-        rcases Nat.eq_zero_or_pos d with h | h
-        · rw [h] at he
-          simp at he
-          omega
-        · exact h
-      have hepos : 0 < e := by
-        rcases Nat.eq_zero_or_pos e with h | h
-        · rw [h] at he
-          simp at he
-          omega
-        · exact h
-      by_cases hds : d ≤ s
-      · exact Finset.mem_union_left _ (Finset.mem_Icc.mpr ⟨hdpos, hds⟩)
-      · refine Finset.mem_union_right _ (Finset.mem_image.mpr
-          ⟨e, Finset.mem_Icc.mpr ⟨hepos, ht d e he (by omega)⟩, ?_⟩)
-        show m / e = d
-        rw [he, mul_comm d e]
-        exact Nat.mul_div_cancel_left d hepos
-    calc (Nat.divisors m).card
-        ≤ (Finset.Icc 1 s ∪ (Finset.Icc 1 t).image (fun e => m / e)).card :=
-          Finset.card_le_card hsub
-      _ ≤ (Finset.Icc 1 s).card + ((Finset.Icc 1 t).image (fun e => m / e)).card :=
-          Finset.card_union_le _ _
-      _ ≤ s + t := by
-          have himage := Finset.card_image_le (s := Finset.Icc 1 t)
-            (f := fun e => m / e)
-          simp only [Nat.card_Icc] at himage ⊢
-          omega
-  have hcard : (Nat.divisors m).card + r ^ 2 ≤ m := by
-    by_cases hsq : m = (r + 1) ^ 2
-    · have hs_eq : s = r + 1 := by
-        rw [hs_def, hsq]
-        exact Nat.sqrt_eq' (r + 1)
-      have hb := bound r (by
-        intro d e he hd
-        have he_le : e ≤ s :=
-          (Nat.le_sqrt_of_eq_mul he).resolve_left (by omega)
-        by_contra hcon
-        push_neg at hcon
-        have he_eq : e = s := by omega
-        have hlt : s * s < d * e := by
-          rw [he_eq]
-          exact mul_lt_mul_of_pos_right hd (by omega)
-        rw [← he, hsq, ← hs_eq] at hlt
-        simp [pow_two] at hlt)
-      have hmexp : m = r ^ 2 + 2 * r + 1 := by
-        rw [hsq]
-        ring
-      omega
-    · have hb := bound s (by
-        intro d e he hd
-        exact (Nat.le_sqrt_of_eq_mul he).resolve_left (by omega))
-      by_cases hs1 : s = r + 1
-      · have hmexp : r ^ 2 + 2 * r + 2 ≤ m := by
-          have h1 : (r + 1) ^ 2 + 1 ≤ m := by omega
-          have h2 : (r + 1) ^ 2 = r ^ 2 + 2 * r + 1 := by ring
-          omega
-        omega
-      · obtain ⟨k, hk⟩ : ∃ k : ℕ, s = r + 2 + k := ⟨s - (r + 2), by omega⟩
-        have hsm : s ^ 2 ≤ m := Nat.sqrt_le' m
-        have hexp : s ^ 2 = r ^ 2 + 2 * s + (k ^ 2 + 2 * r * k + 2 * r + 2 * k) := by
-          rw [hk]
-          ring
-        omega
+  have hsq : (r + 1) * (r + 1) ≤ m := by rw [← sq]; exact hm
+  have hpos : 0 < m := lt_of_lt_of_le (by positivity) hsq
+  have hc := OMA.a263267_card_divisors_le r m hpos
+  have hq : r + 1 ≤ m / (r + 1) := (Nat.le_div_iff_mul_le (Nat.succ_pos r)).mpr hsq
+  have hdm := Nat.div_add_mod m (r + 1)
+  have hmul : r * (r + 1) ≤ r * (m / (r + 1)) := Nat.mul_le_mul_left r hq
+  clear hm hsq
   unfold A049820
+  generalize m / (r + 1) = q at *
+  generalize m % (r + 1) = s at *
+  have e1 : (r + 1) * q = r * q + q := by ring
+  have e2 : r * (r + 1) = r ^ 2 + r := by ring
+  rw [e1] at hdm
+  rw [e2] at hmul
+  generalize r * q = X at *
+  generalize r ^ 2 = Y at *
   omega

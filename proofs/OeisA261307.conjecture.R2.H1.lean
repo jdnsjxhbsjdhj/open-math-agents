@@ -19,23 +19,18 @@ theorem OMA.solution : OMA.R_OeisA261307_conjecture_R2.H1 := by
   change 1 < g at hg
   change ∀ p : ℕ, p ^ 2 ≤ B - 7 * (g - 1) → p ≤ x - g
   intro p hp
-  have hB : 0 < B := by dsimp [B]; omega
+  have hB : 0 < B := by omega
   have hgx : g ≤ x := Nat.le_of_dvd hx (Nat.gcd_dvd_left x B)
   have hgB : g ∣ B := Nat.gcd_dvd_right x B
   have hcomp : ¬ B.Prime := by
     intro hprime
-    rcases (Nat.dvd_prime hprime).mp hgB with h | h
-    · omega
-    · dsimp [B] at h
-      omega
+    rcases (Nat.dvd_prime hprime).mp hgB with h | h <;> omega
   let d := B.minFac
   have hd : 1 < d :=
-    (Nat.minFac_prime (show B ≠ 1 by dsimp [B]; omega)).one_lt
+    (Nat.minFac_prime (show B ≠ 1 by omega)).one_lt
   have hdB : d ∣ B := Nat.minFac_dvd B
   have hdb : 10 * d ≤ q + 10 := root_bound hq (Nat.minFac_sq_le_self hB hcomp)
   have hpb : 10 * p ≤ q + 10 := root_bound hq (hp.trans (Nat.sub_le _ _))
-
-  -- The last multiple of d at most q cannot lie after x.
   let t := (q / d) * d
   have htq : t ≤ q := Nat.div_mul_le_self q d
   have hnear : q < t + d := by
@@ -53,10 +48,6 @@ theorem OMA.solution : OMA.R_OeisA261307_conjecture_R2.H1 := by
     rw [he] at hdiv
     exact hd.ne' (Nat.dvd_one.mp hdiv)
   have hxnear : q < x + d := by omega
-
-  -- If the gcd were x, the quotient B/x would be strictly between 8 and 9.
-  have h8 : 8 * x < B := by dsimp [B]; omega
-  have h9 : B < 9 * x := by dsimp [B]; omega
   have hglt : g < x := by
     by_contra! h
     have he : g = x := le_antisymm hgx h

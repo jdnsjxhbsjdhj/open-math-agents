@@ -12,9 +12,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a272027.main := by
       isMultiplicative_sigma.map_mul_of_coprime (c _), sigma_one_apply_prime_pow hp,
       sigma_one_apply_prime_pow hp, Finset.sum_range_succ _ (a + 1)]
     set S := ∑ k ∈ Finset.range (a + 1), p ^ k with hS
-    rw [show (p + 1) * (S * sigma 1 m) = (S + p ^ (a + 1)) * sigma 1 m ↔ S = p ^ a from
-      ⟨fun h => Nat.eq_of_mul_eq_mul_left hp.pos (Nat.eq_of_mul_eq_mul_right hM (by rw [pow_succ'] at h; ring_nf at h ⊢; linarith)),
-        fun h => by rw [h, pow_succ']; ring⟩]
+    rw [← mul_assoc, Nat.mul_left_inj hM.ne', add_mul, one_mul, add_comm S,
+      add_left_inj, pow_succ', Nat.mul_right_inj hp.ne_zero]
     rcases a with _ | b
     · simp [hS, hm]
     · simp only [(dvd_pow_self p (Nat.succ_ne_zero b)).mul_right m, not_true_eq_false, iff_false]

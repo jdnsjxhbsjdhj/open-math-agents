@@ -10,15 +10,11 @@ open Finset
 
 theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R50_H2_R3_H2_R2_H1_R2.H2 := by
   intro M q f
-  rcases Nat.eq_zero_or_pos q with hq | hq
-  · subst hq
-    exact (f 0).elim0
-  by_contra h
-  push_neg at h
-  have hsum : ∑ c : Fin q, ((Icc 1 M).filter fun n => f n = c).card = (Icc 1 M).card :=
+  rcases Nat.eq_zero_or_pos q with rfl | hq
+  · exact (f 0).elim0
+  by_contra! h
+  have hs : ∑ c : Fin q, ((Icc 1 M).filter fun n => f n = c).card = (Icc 1 M).card :=
     (card_eq_sum_card_fiberwise (by intro x _; exact mem_univ (f x))).symm
-  have hlt : ∑ c : Fin q, q * ((Icc 1 M).filter fun n => f n = c).card < ∑ _c : Fin q, M :=
-    Finset.sum_lt_sum_of_nonempty ⟨⟨0, hq⟩, mem_univ _⟩ (fun c _ => h c)
-  rw [← Finset.mul_sum, hsum, sum_const, card_univ, Fintype.card_fin, smul_eq_mul,
-    Nat.card_Icc] at hlt
-  simp at hlt
+  have := Finset.sum_lt_sum_of_nonempty ⟨⟨0, hq⟩, mem_univ _⟩ (fun c _ => h c)
+  rw [← Finset.mul_sum, hs, sum_const, card_univ, Fintype.card_fin, smul_eq_mul, Nat.card_Icc] at this
+  simp at this

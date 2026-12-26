@@ -29,13 +29,20 @@ and their contents with actual values. Keep the quotes and any step suffix.
    waited an hour. There is no timer running in the background. Before stopping,
    if the whole waiting batch is ready and authorized and delivery is clear,
    run `tools/oma.sh send`. Check the result for files still waiting.
-5. Open the printed PR link. In **Files changed**, confirm the path and checked
-   contents. A single file normally goes as an ordinary PR. Check its merge
-   status, comments and any **Checks** run. For a `[batch]` PR, find your file
-   in the **Conversation** report and read **Verdict** and **Reason**.
-   A PR badge cannot tell you which files landed.
-   Even a merged file can have credit pending. For site delivery, verify a live
-   receipt for each version instead.
+   By default the batch goes to the site. What the site takes needs no PR.
+   The batch is signed with your SSH key: `~/.ssh/id_ed25519`, or the file
+   `OMA_SSH_KEY` names. The key must be on your GitHub account. Only the public
+   key is sent. `send` prints the site and the key it used. With no usable key,
+   or when the site fails, the PR goes out as before. `OMA_SUBMIT=pr` sends
+   PRs only: the site is not asked and no key is used.
+5. Read what `send` printed. For site delivery it prints a submission link:
+   verify a live receipt for each version. If it printed a PR link, open it.
+   In **Files changed**, confirm the path and checked contents. When the site
+   was not asked (no key, or `OMA_SUBMIT=pr`), a single file goes as an
+   ordinary PR. Check its merge status, comments and any **Checks** run.
+   For a `[batch]` PR, find your file in the **Conversation** report and read
+   **Verdict** and **Reason**. A PR badge cannot tell you which files landed.
+   Even a merged file can have credit pending.
 
 **Interrupted or unsure?** Pause before `next`, `submit`, `resubmit` or `send`.
 [Check whether the exact copy already reached GitHub](docs/proof-recovery.md#confirm-delivery)

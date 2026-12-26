@@ -8,8 +8,4 @@ import Mathlib
 /-! Each listed value is checked by kernel evaluation of the defining finite sum. -/
 
 theorem OMA.solution : OMA.R_OeisA237720_conjecture_2_R1.H1 := by
-  rintro n (rfl | rfl | rfl | ⟨h1, h2⟩)
-  · decide +kernel
-  · decide +kernel
-  · decide +kernel
-  · interval_cases n <;> decide +kernel
+  rintro n (rfl | rfl | rfl | ⟨h1, h2⟩) <;> (try interval_cases n) <;> decide +kernel

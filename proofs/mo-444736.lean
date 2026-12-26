@@ -4,27 +4,29 @@ open OMA.S_mo_444736
 
 namespace OMA_mo_444736
 
+variable {G : Type} [Group G] [Fintype G] [DecidableEq G] {d : ℕ}
+
 private lemma card_G_ne_zero (G : Type) [Group G] [Fintype G] : (Fintype.card G : ℂ) ≠ 0 :=
   Nat.cast_ne_zero.mpr (Fintype.card_pos_iff.mpr ⟨1⟩).ne'
 
-private lemma coeff_mul_eq_sum {G : Type} [Group G] [Fintype G]
+private lemma coeff_mul_eq_sum 
     (a b : MonoidAlgebra ℂ G) (g : G) :
     (a * b).coeff g = ∑ x : G, a.coeff x * b.coeff (x⁻¹ * g) := by
   rw [MonoidAlgebra.coeff_mul_apply_left, Finsupp.sum_fintype _ _ (fun _ => by simp)]
 
-private lemma coeff_mul_eq_sum_right {G : Type} [Group G] [Fintype G]
+private lemma coeff_mul_eq_sum_right 
     (a b : MonoidAlgebra ℂ G) (g : G) :
     (a * b).coeff g = ∑ x : G, a.coeff (g * x⁻¹) * b.coeff x := by
   rw [MonoidAlgebra.coeff_mul_apply_right, Finsupp.sum_fintype _ _ (fun _ => by simp)]
 
-private lemma eq_sum_single {G : Type} [Group G] [Fintype G] (a : MonoidAlgebra ℂ G) :
+private lemma eq_sum_single  (a : MonoidAlgebra ℂ G) :
     a = ∑ g : G, a.coeff g • MonoidAlgebra.single g (1 : ℂ) := by
   conv_lhs => rw [← MonoidAlgebra.sum_coeff_single a]
   rw [Finsupp.sum_fintype _ _ (fun _ => MonoidAlgebra.single_zero _)]
   refine Finset.sum_congr rfl fun g _ => ?_
   rw [MonoidAlgebra.smul_single', mul_one]
 
-private lemma charOfIdempotent_eq_sum {G : Type} [Group G] [Fintype G] [DecidableEq G]
+private lemma charOfIdempotent_eq_sum 
     (e : MonoidAlgebra ℂ G) (h : G) :
     charOfIdempotent e h = ∑ x : G, e.coeff (x⁻¹ * h⁻¹ * x) := by
   unfold charOfIdempotent
@@ -36,7 +38,7 @@ private lemma charOfIdempotent_eq_sum {G : Type} [Group G] [Fintype G] [Decidabl
   rw [← mul_assoc, MonoidAlgebra.single_mul_single, mul_one,
     MonoidAlgebra.coeff_single_mul_apply, one_mul, mul_inv_rev]
 
-private lemma trace_leftMulOnIdeal_eq {G : Type} [Group G] [Fintype G] [DecidableEq G]
+private lemma trace_leftMulOnIdeal_eq 
     (e : MonoidAlgebra ℂ G) (he : e * e = e) (h : G) :
     LinearMap.trace ℂ (leftIdeal e) (leftMulOnIdeal e h) = charOfIdempotent e h := by
   have : Module.Finite ℂ (MonoidAlgebra ℂ G) := Module.Finite.of_basis (MonoidAlgebra.basis G ℂ)
@@ -44,14 +46,14 @@ private lemma trace_leftMulOnIdeal_eq {G : Type} [Group G] [Fintype G] [Decidabl
   let L : Module.End ℂ (MonoidAlgebra ℂ G) := LinearMap.mulLeft ℂ (MonoidAlgebra.single h 1)
   have hP_idem : ∀ v, P (P v) = P v := fun v => by
     simp only [P, LinearMap.mulRight_apply, mul_assoc, he]
-  have hP_on_ideal : ∀ v ∈ leftIdeal e, P v = v := by
+  have q2 : ∀ v ∈ leftIdeal e, P v = v := by
     rintro v ⟨a, rfl⟩
     exact hP_idem a
   have hcompl : IsCompl (leftIdeal e) (LinearMap.ker P) := by
     refine ⟨?_, ?_⟩
     · rw [Submodule.disjoint_def]
       intro v hv1 hv2
-      have h1 := hP_on_ideal v hv1
+      have h1 := q2 v hv1
       rw [LinearMap.mem_ker] at hv2
       exact h1.symm.trans hv2
     · rw [codisjoint_iff, eq_top_iff]
@@ -71,7 +73,7 @@ private lemma trace_leftMulOnIdeal_eq {G : Type} [Group G] [Fintype G] [Decidabl
     rw [h1]
     have heIso : ∀ (x : leftIdeal e) (y : LinearMap.ker P),
         eIso (x, y) = (x : MonoidAlgebra ℂ G) + (y : MonoidAlgebra ℂ G) := fun _ _ => rfl
-    rw [heIso, LinearMap.comp_apply, map_add, hP_on_ideal u.1 u.2,
+    rw [heIso, LinearMap.comp_apply, map_add, q2 u.1 u.2,
       LinearMap.mem_ker.mp w.2, add_zero]
     simp [LinearMap.prodMap_apply, heIso, leftMulOnIdeal, L]
   unfold charOfIdempotent
@@ -79,7 +81,7 @@ private lemma trace_leftMulOnIdeal_eq {G : Type} [Group G] [Fintype G] [Decidabl
     LinearMap.trace ℂ (MonoidAlgebra ℂ G) (L ∘ₗ P)
   rw [hconj, LinearMap.trace_conj', LinearMap.trace_prodMap', map_zero, add_zero]
 
-private lemma charOfIdempotent_eq_conjClass {G : Type} [Group G] [Fintype G] [DecidableEq G]
+private lemma charOfIdempotent_eq_conjClass 
     (e : MonoidAlgebra ℂ G) (h : G) :
     charOfIdempotent e h =
       (Fintype.card {x : G // x * h = h * x} : ℂ) *
@@ -103,7 +105,7 @@ private lemma charOfIdempotent_eq_conjClass {G : Type} [Group G] [Fintype G] [De
     rw [← Finset.card_univ]
     refine Finset.card_bij
       (fun x hx => ⟨x * x₀⁻¹, by
-        have hx' : x⁻¹ * h⁻¹ * x = x₀⁻¹ * h⁻¹ * x₀ :=
+        have hx' :=
           (Finset.mem_filter.mp hx).2.trans hx₀.symm
         have h1 : (x * x₀⁻¹)⁻¹ * h⁻¹ * (x * x₀⁻¹) = h⁻¹ := by
           calc (x * x₀⁻¹)⁻¹ * h⁻¹ * (x * x₀⁻¹)
@@ -120,7 +122,7 @@ private lemma charOfIdempotent_eq_conjClass {G : Type} [Group G] [Fintype G] [De
           _ = h * (x * x₀⁻¹) := by group⟩)
       (fun _ _ => Finset.mem_univ _)
       (fun x₁ _ x₂ _ heq => by
-        have hval : x₁ * x₀⁻¹ = x₂ * x₀⁻¹ := congrArg Subtype.val heq
+        have hval := congrArg Subtype.val heq
         exact mul_right_cancel hval)
       (fun ⟨y, hy⟩ _ => ⟨y * x₀, by
         simp only [Finset.mem_filter, Finset.mem_univ, true_and]
@@ -136,8 +138,8 @@ private lemma charOfIdempotent_eq_conjClass {G : Type} [Group G] [Fintype G] [De
         Subtype.ext (by group)⟩)
   exact_mod_cast hcard
 
-private lemma schur_lemma {G : Type} [Group G] {d : ℕ} (hd : 1 ≤ d)
-    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ)
+private lemma schur_lemma  (hd : 1 ≤ d)
+    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ)
     (M : Matrix (Fin d) (Fin d) ℂ) (hcomm : ∀ g : G, ρ g * M = M * ρ g) :
     ∃ μ : ℂ, M = μ • (1 : Matrix (Fin d) (Fin d) ℂ) := by
   have : Nontrivial (Fin d → ℂ) :=
@@ -152,7 +154,7 @@ private lemma schur_lemma {G : Type} [Group G] {d : ℕ} (hd : 1 ≤ d)
     rw [Matrix.mulVec_mulVec, ← hcomm g, ← Matrix.mulVec_mulVec]
     change (ρ g).mulVec (T v) = _
     rw [hv, Matrix.mulVec_smul]
-  have hWtop : W = ⊤ := (hirred W hWinv).resolve_left hμ
+  have hWtop : W = ⊤ := (q1 W hWinv).resolve_left hμ
   refine ⟨μ, Matrix.toLin'.injective ?_⟩
   apply LinearMap.ext
   intro v
@@ -160,8 +162,8 @@ private lemma schur_lemma {G : Type} [Group G] {d : ℕ} (hd : 1 ≤ d)
   rw [Module.End.mem_eigenspace_iff] at hv
   simpa [T, Matrix.toLin'_apply] using hv
 
-private lemma schur_avg {G : Type} [Group G] [Fintype G] {d : ℕ} (hd : 1 ≤ d)
-    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ)
+private lemma schur_avg  (hd : 1 ≤ d)
+    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ)
     (A : Matrix (Fin d) (Fin d) ℂ) :
     ∑ g : G, ρ g * A * ρ g⁻¹ =
       (((Fintype.card G : ℂ) / (d : ℂ)) * A.trace) • (1 : Matrix (Fin d) (Fin d) ℂ) := by
@@ -173,7 +175,7 @@ private lemma schur_avg {G : Type} [Group G] [Fintype G] {d : ℕ} (hd : 1 ≤ d
     change ρ h * (ρ g * A * ρ g⁻¹) = ρ (h * g) * A * ρ (h * g)⁻¹ * ρ h
     simp only [← mul_assoc, ← map_mul]
     rw [mul_assoc (ρ (h * g) * A), ← map_mul, mul_inv_rev, inv_mul_cancel_right]
-  obtain ⟨μ, hμ⟩ := schur_lemma hd ρ hirred S hcomm
+  obtain ⟨μ, hμ⟩ := schur_lemma hd ρ q1 S hcomm
   have htr_lhs : S.trace = (Fintype.card G : ℂ) * A.trace := by
     have hterm : ∀ g : G, (ρ g * A * ρ g⁻¹).trace = A.trace := fun g => by
       rw [Matrix.trace_mul_cycle, ← map_mul, inv_mul_cancel, map_one, one_mul]
@@ -188,13 +190,13 @@ private lemma schur_avg {G : Type} [Group G] [Fintype G] {d : ℕ} (hd : 1 ≤ d
     linear_combination htr
   simpa [S, hμ_eq] using hμ
 
-private lemma schur_ortho {G : Type} [Group G] [Fintype G] {d : ℕ} (hd : 1 ≤ d)
-    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ)
+private lemma schur_ortho  (hd : 1 ≤ d)
+    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ)
     (a j k b : Fin d) :
     ∑ g : G, (ρ g) a j * (ρ g⁻¹) k b =
       ((Fintype.card G : ℂ) / (d : ℂ)) * (if j = k then 1 else 0) * (if a = b then 1 else 0) := by
   let E : Matrix (Fin d) (Fin d) ℂ := Matrix.of fun r s => if r = j ∧ s = k then 1 else 0
-  have h := congrFun (congrFun (schur_avg hd ρ hirred E) a) b
+  have h := congrFun (congrFun (schur_avg hd ρ q1 E) a) b
   have htr : E.trace = if j = k then 1 else 0 := by
     simp only [Matrix.trace, Matrix.diag_apply, E, Matrix.of_apply]
     by_cases hjk : j = k
@@ -217,21 +219,21 @@ private lemma schur_ortho {G : Type} [Group G] [Fintype G] {d : ℕ} (hd : 1 ≤
   rw [hlhs, htr] at h
   simpa [Matrix.smul_apply, Matrix.one_apply, mul_assoc] using h
 
-private lemma matIdempotent_coeff {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (i : Fin d) (g : G) :
+private lemma matIdempotent_coeff 
+    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (i : Fin d) (g : G) :
     (matIdempotent ρ i).coeff g = ((d : ℂ) / (Fintype.card G : ℂ)) * (ρ g⁻¹) i i := by
   simp [matIdempotent, MonoidAlgebra.coeff_sum, Finsupp.single_apply]
 
-private lemma centIdempotent_coeff {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (g : G) :
+private lemma centIdempotent_coeff 
+    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (g : G) :
     (centIdempotent ρ).coeff g = ((d : ℂ) / (Fintype.card G : ℂ)) * (ρ g⁻¹).trace := by
   simp [centIdempotent, MonoidAlgebra.coeff_sum, Finsupp.single_apply]
 
-private lemma matIdempotent_mul {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ)
+private lemma matIdempotent_mul 
+    (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ)
     (i j : Fin d) :
     matIdempotent ρ i * matIdempotent ρ j = if i = j then matIdempotent ρ i else 0 := by
-  have hG0 : (Fintype.card G : ℂ) ≠ 0 := card_G_ne_zero G
+  have hG0 := card_G_ne_zero G
   have hd0 : (d : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
   apply MonoidAlgebra.coeff_injective
   ext g
@@ -255,7 +257,7 @@ private lemma matIdempotent_mul {G : Type} [Group G] [Fintype G] [DecidableEq G]
       refine Finset.sum_congr rfl fun a _ => ?_
       rw [← Finset.mul_sum, ← Finset.mul_sum]
   rw [hrearr]
-  simp_rw [schur_ortho hd ρ hirred _ j i i]
+  simp_rw [schur_ortho hd ρ q1 _ j i i]
   by_cases hij : i = j
   · subst hij
     simp only [↓reduceIte, mul_one, mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ,
@@ -264,8 +266,8 @@ private lemma matIdempotent_mul {G : Type} [Group G] [Fintype G] [DecidableEq G]
   · have hji : j ≠ i := fun h => hij h.symm
     simp [hij, hji]
 
-private lemma sum_matIdempotent {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (ρ : G →* Matrix (Fin d) (Fin d) ℂ) :
+private lemma sum_matIdempotent 
+    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) :
     ∑ i : Fin d, matIdempotent ρ i = centIdempotent ρ := by
   apply MonoidAlgebra.coeff_injective
   ext g
@@ -274,15 +276,15 @@ private lemma sum_matIdempotent {G : Type} [Group G] [Fintype G] [DecidableEq G]
   rw [← Finset.mul_sum, Matrix.trace]
   rfl
 
-private lemma centIdempotent_mul_self {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ) :
+private lemma centIdempotent_mul_self 
+    (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ) :
     centIdempotent ρ * centIdempotent ρ = centIdempotent ρ := by
   rw [← sum_matIdempotent, Finset.sum_mul]
-  simp_rw [Finset.mul_sum, matIdempotent_mul hd ρ hirred]
+  simp_rw [Finset.mul_sum, matIdempotent_mul hd ρ q1]
   simp
 
-private lemma centIdempotent_central {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (a : MonoidAlgebra ℂ G) :
+private lemma centIdempotent_central 
+    (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (a : MonoidAlgebra ℂ G) :
     a * centIdempotent ρ = centIdempotent ρ * a := by
   apply MonoidAlgebra.coeff_injective
   ext g
@@ -292,24 +294,24 @@ private lemma centIdempotent_central {G : Type} [Group G] [Fintype G] [Decidable
     map_mul, map_mul, Matrix.trace_mul_comm]
   ring
 
-private lemma matIdempotent_ne_zero {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (i : Fin d) :
+private lemma matIdempotent_ne_zero 
+    (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (i : Fin d) :
     matIdempotent ρ i ≠ 0 := by
   intro h
   have h1 := congrArg (fun x : MonoidAlgebra ℂ G => x.coeff 1) h
   rw [matIdempotent_coeff] at h1
   simp only [inv_one, map_one, Matrix.one_apply_eq, mul_one, MonoidAlgebra.coeff_zero,
     Finsupp.coe_zero, Pi.zero_apply] at h1
-  have hG0 : (Fintype.card G : ℂ) ≠ 0 := card_G_ne_zero G
+  have hG0 := card_G_ne_zero G
   have hd0 : (d : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
   exact div_ne_zero hd0 hG0 h1
 
-private lemma matIdempotent_sandwich_single {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ)
+private lemma matIdempotent_sandwich_single 
+    (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ)
     (i : Fin d) (h : G) :
     matIdempotent ρ i * MonoidAlgebra.single h (1 : ℂ) * matIdempotent ρ i =
       (ρ h) i i • matIdempotent ρ i := by
-  have hG0 : (Fintype.card G : ℂ) ≠ 0 := card_G_ne_zero G
+  have hG0 := card_G_ne_zero G
   have hd0 : (d : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
   apply MonoidAlgebra.coeff_injective
   ext g
@@ -340,12 +342,12 @@ private lemma matIdempotent_sandwich_single {G : Type} [Group G] [Fintype G] [De
       refine Finset.sum_congr rfl fun b _ => ?_
       rw [← Finset.mul_sum, ← Finset.mul_sum]
   rw [hrearr]
-  simp_rw [schur_ortho hd ρ hirred _ i _ i]
+  simp_rw [schur_ortho hd ρ q1 _ i _ i]
   simp [matIdempotent_coeff]
   field_simp [hG0, hd0]
 
-private lemma matIdempotent_primitive {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ)
+private lemma matIdempotent_primitive 
+    (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ)
     (i : Fin d) (f₁ f₂ : MonoidAlgebra ℂ G)
     (hf₁ : f₁ * f₁ = f₁) (hf₂ : f₂ * f₂ = f₂) (h12 : f₁ * f₂ = 0) (h21 : f₂ * f₁ = 0)
     (hsum : matIdempotent ρ i = f₁ + f₂) : f₁ = 0 ∨ f₂ = 0 := by
@@ -356,7 +358,7 @@ private lemma matIdempotent_primitive {G : Type} [Group G] [Fintype G] [Decidabl
     conv_lhs => rw [eq_sum_single x]
     rw [Finset.mul_sum, Finset.sum_mul, Finset.sum_smul]
     refine Finset.sum_congr rfl fun h _ => ?_
-    rw [mul_smul_comm, smul_mul_assoc, matIdempotent_sandwich_single hd ρ hirred i h, smul_smul]
+    rw [mul_smul_comm, smul_mul_assoc, matIdempotent_sandwich_single hd ρ q1 i h, smul_smul]
   have hf₁_eq : matIdempotent ρ i * f₁ * matIdempotent ρ i = f₁ := by
     rw [hsum, add_mul, hf₁, h21, add_zero, mul_add, hf₁, h12, add_zero]
   have hf₂_eq : matIdempotent ρ i * f₂ * matIdempotent ρ i = f₂ := by
@@ -367,7 +369,7 @@ private lemma matIdempotent_primitive {G : Type} [Group G] [Fintype G] [Decidabl
   rw [hf₂_eq] at hc₂
   have hprod : (c₁ * c₂) • matIdempotent ρ i = 0 := by
     have he2 : matIdempotent ρ i * matIdempotent ρ i = matIdempotent ρ i := by
-      simpa using matIdempotent_mul hd ρ hirred i i
+      simpa using matIdempotent_mul hd ρ q1 i i
     calc (c₁ * c₂) • matIdempotent ρ i
         = (c₁ * c₂) • (matIdempotent ρ i * matIdempotent ρ i) := by rw [he2]
       _ = (c₁ • matIdempotent ρ i) * (c₂ • matIdempotent ρ i) := by
@@ -382,11 +384,11 @@ private lemma matIdempotent_primitive {G : Type} [Group G] [Fintype G] [Decidabl
       rw [hc₂, h0, zero_smul]
   · exact absurd he0 (matIdempotent_ne_zero hd ρ i)
 
-private lemma matIdempotent_char {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ)
+private lemma matIdempotent_char 
+    (hd : 1 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ)
     (i : Fin d) (h : G) :
     charOfIdempotent (matIdempotent ρ i) h = (ρ h).trace := by
-  have hG0 : (Fintype.card G : ℂ) ≠ 0 := card_G_ne_zero G
+  have hG0 := card_G_ne_zero G
   have hd0 : (d : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
   rw [charOfIdempotent_eq_sum]
   simp_rw [matIdempotent_coeff]
@@ -395,19 +397,19 @@ private lemma matIdempotent_char {G : Type} [Group G] [Fintype G] [DecidableEq G
     rw [Matrix.sum_apply]
     refine Fintype.sum_equiv (Equiv.inv G) _ _ fun x => ?_
     simp only [Equiv.inv_apply, mul_inv_rev, inv_inv, map_mul, mul_assoc]
-  rw [hsum, schur_avg hd ρ hirred (ρ h)]
+  rw [hsum, schur_avg hd ρ q1 (ρ h)]
   simp only [Matrix.smul_apply, Matrix.one_apply_eq, smul_eq_mul, mul_one]
   field_simp [hG0, hd0]
 
-private lemma central_idempotent_obstruction {G : Type} [Group G] [Fintype G] [DecidableEq G]
-    {d : ℕ} (hd2 : 2 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (hirred : IsIrredMatRep ρ) :
+private lemma central_idempotent_obstruction 
+    (hd2 : 2 ≤ d) (ρ : G →* Matrix (Fin d) (Fin d) ℂ) (q1 : IsIrredMatRep ρ) :
     ¬ ∃ e : MonoidAlgebra ℂ G,
       e * e = e ∧
       (∀ a : MonoidAlgebra ℂ G, a * e = e * a) ∧
       (∀ h : G, charOfIdempotent e h = (ρ h).trace) := by
   rintro ⟨e, he_idem, he_cent, he_char⟩
   have hd1 : 1 ≤ d := by omega
-  have hG0 : (Fintype.card G : ℂ) ≠ 0 := card_G_ne_zero G
+  have hG0 := card_G_ne_zero G
   have hd0 : (d : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
   let Φ : MonoidAlgebra ℂ G → Matrix (Fin d) (Fin d) ℂ := fun a => ∑ g : G, a.coeff g • ρ g
   have hΦ_mul : ∀ a b : MonoidAlgebra ℂ G, Φ (a * b) = Φ a * Φ b := by
@@ -428,13 +430,13 @@ private lemma central_idempotent_obstruction {G : Type} [Group G] [Fintype G] [D
     simp [Φ, Finsupp.single_apply]
   have hΦ_comm : ∀ g : G, ρ g * Φ e = Φ e * ρ g := fun g => by
     rw [← hΦ_single g, ← hΦ_mul, ← hΦ_mul, he_cent]
-  obtain ⟨μ, hμ⟩ := schur_lemma hd1 ρ hirred (Φ e) hΦ_comm
+  obtain ⟨μ, hμ⟩ := schur_lemma hd1 ρ q1 (Φ e) hΦ_comm
   have hμ_idem : μ * μ = μ := by
     have hsq : Φ e * Φ e = Φ e := by rw [← hΦ_mul, he_idem]
     rw [hμ, smul_mul_smul_comm, one_mul] at hsq
     have h00 := congrFun (congrFun hsq ⟨0, by omega⟩) ⟨0, by omega⟩
     simpa [Matrix.smul_apply, Matrix.one_apply_eq] using h00
-  have he_conj_inv : ∀ x h : G, e.coeff (x⁻¹ * h⁻¹ * x) = e.coeff h⁻¹ := fun x h => by
+  have q3 : ∀ x h : G, e.coeff (x⁻¹ * h⁻¹ * x) = e.coeff h⁻¹ := fun x h => by
     have h1 := congrArg (fun a : MonoidAlgebra ℂ G => a.coeff (h⁻¹ * x))
       (he_cent (MonoidAlgebra.single x 1))
     simp only [MonoidAlgebra.coeff_single_mul_apply, MonoidAlgebra.coeff_mul_single_apply,
@@ -442,7 +444,7 @@ private lemma central_idempotent_obstruction {G : Type} [Group G] [Fintype G] [D
     simpa [mul_assoc] using h1
   have hchar_cent : ∀ h : G, charOfIdempotent e h = (Fintype.card G : ℂ) * e.coeff h⁻¹ := fun h => by
     rw [charOfIdempotent_eq_sum]
-    simp_rw [he_conj_inv _ h, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+    simp_rw [q3 _ h, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   have hway1 : ∑ h : G, charOfIdempotent e h * (ρ h⁻¹).trace = (Fintype.card G : ℂ) := by
     simp_rw [he_char, Matrix.trace, Matrix.diag_apply]
     trans ∑ i : Fin d, ∑ j : Fin d, ∑ h : G, (ρ h) i i * (ρ h⁻¹) j j
@@ -454,7 +456,7 @@ private lemma central_idempotent_obstruction {G : Type} [Group G] [Fintype G] [D
       · rw [Finset.sum_comm]
         refine Finset.sum_congr rfl fun i _ => ?_
         rw [Finset.sum_comm]
-    · simp_rw [schur_ortho hd1 ρ hirred]
+    · simp_rw [schur_ortho hd1 ρ q1]
       simp only [mul_ite, mul_one, mul_zero, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte,
         Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
       field_simp [hd0]
@@ -492,13 +494,13 @@ theorem OMA.solution : type_of% @OMA.S_mo_444736.main := by
     exact ⟨OMA_mo_444736.trace_leftMulOnIdeal_eq e he h,
       OMA_mo_444736.charOfIdempotent_eq_sum e h,
       OMA_mo_444736.charOfIdempotent_eq_conjClass e h⟩
-  · intro G _ _ _ d hd ρ hirred
-    refine ⟨OMA_mo_444736.matIdempotent_mul hd ρ hirred,
+  · intro G _ _ _ d hd ρ q1
+    refine ⟨OMA_mo_444736.matIdempotent_mul hd ρ q1,
       ⟨OMA_mo_444736.sum_matIdempotent ρ,
-       OMA_mo_444736.centIdempotent_mul_self hd ρ hirred,
+       OMA_mo_444736.centIdempotent_mul_self hd ρ q1,
        OMA_mo_444736.centIdempotent_central ρ⟩,
       fun i => ⟨OMA_mo_444736.matIdempotent_ne_zero hd ρ i,
-        OMA_mo_444736.matIdempotent_primitive hd ρ hirred i⟩,
-      OMA_mo_444736.matIdempotent_char hd ρ hirred⟩
-  · intro G _ _ _ d hd2 ρ hirred
-    exact OMA_mo_444736.central_idempotent_obstruction hd2 ρ hirred
+        OMA_mo_444736.matIdempotent_primitive hd ρ q1 i⟩,
+      OMA_mo_444736.matIdempotent_char hd ρ q1⟩
+  · intro G _ _ _ d hd2 ρ q1
+    exact OMA_mo_444736.central_idempotent_obstruction hd2 ρ q1

@@ -1,44 +1,21 @@
 import OMAStatements.S_mo_456895
-import Mathlib
 
+-- Sum of the quadratic character of x^3+ax vanishes (odd function, chi(-1) = -1 as p = 3 mod 4),
+-- and each x contributes 1 + chi(x^3+ax) points.
 theorem OMA.solution : type_of% @OMA.S_mo_456895.main := by
   intro p hp k hk a ha
   have := Fact.mk hp
-  have hp2 := hp.two_le
-  obtain ⟨m, rfl⟩ : ∃ m, k = m + 2 := by
-    rcases k with _ | _ | m
-    · simp at hk; omega
-    · simp at hk; omega
-    · exact ⟨m, rfl⟩
-  have hpow : 2 ^ (m + 2) = 4 * 2 ^ m := by ring
-  have hm : 1 ≤ 2 ^ m := Nat.one_le_two_pow
-  have hp4 : p % 4 = 3 := by omega
-  have hF : ringChar (ZMod p) ≠ 2 := by
-    rw [ZMod.ringChar_zmod_n]; omega
-  have hneg : quadraticChar (ZMod p) (-1) = -1 := by
-    rw [quadraticChar_neg_one_iff_not_isSquare, FiniteField.isSquare_neg_one_iff, ZMod.card]
-    omega
-  set f : ZMod p → ZMod p := fun x => x ^ 3 + a * x with hf
-  have hS : ∑ x : ZMod p, quadraticChar (ZMod p) (f x) = 0 := by
-    have h1 : ∑ x : ZMod p, quadraticChar (ZMod p) (f x)
-        = ∑ x : ZMod p, quadraticChar (ZMod p) (f (-x)) :=
-      (Fintype.sum_equiv (Equiv.neg (ZMod p)) _ _ (fun x => by simp)).symm
-    have h2 : ∀ x, quadraticChar (ZMod p) (f (-x)) = - quadraticChar (ZMod p) (f x) := by
-      intro x
-      have : f (-x) = (-1) * f x := by simp only [hf]; ring
-      rw [this, map_mul, hneg]; ring
-    simp only [h2, Finset.sum_neg_distrib] at h1
-    linarith
-  have hcard : (Fintype.card {q : ZMod p × ZMod p // q.2 ^ 2 = q.1 ^ 3 + a * q.1} : ℤ)
-      = ∑ x : ZMod p, (quadraticChar (ZMod p) (f x) + 1) := by
-    rw [Fintype.card_subtype, Finset.card_filter, Fintype.sum_prod_type]
+  have h4 : p % 4 = 3 ∧ 2 ^ k = p + 1 := by
+    have := hp.two_le; rcases k with _ | _ | m <;> simp [pow_succ] at hk ⊢ <;> omega
+  have hS := Equiv.sum_comp (.neg _) fun x : ZMod p => quadraticChar (ZMod p) (x ^ 3 + a * x)
+  have h2 (x : ZMod p) : quadraticChar (ZMod p) ((-x) ^ 3 + a * -x) = -quadraticChar (ZMod p) (x ^ 3 + a * x) := by
+    rw [show (-x) ^ 3 + a * -x = -1 * (x ^ 3 + a * x) by ring, map_mul, quadraticChar_neg_one_iff_not_isSquare.2 (by rw [ZMod.exists_sq_eq_neg_one_iff]; omega)]; ring
+  simp only [Equiv.neg_apply, h2, Finset.sum_neg_distrib] at hS
+  have hcard : (Fintype.card {q : ZMod p × ZMod p // q.2 ^ 2 = q.1 ^ 3 + a * q.1} : ℤ) = ∑ x : ZMod p, (quadraticChar (ZMod p) (x ^ 3 + a * x) + 1) := by
+    simp only [Fintype.card_subtype, Finset.card_filter, Fintype.sum_prod_type, ← quadraticChar_card_sqrts (show ringChar (ZMod p) ≠ 2 by rw [ZMod.ringChar_zmod_n]; omega)]
     push_cast
-    refine Finset.sum_congr rfl (fun x _ => ?_)
-    rw [← quadraticChar_card_sqrts hF (f x)]
-    simp only [Finset.sum_boole, Set.toFinset_ofPred, hf]
-  rw [Finset.sum_add_distrib, hS] at hcard
-  simp only [Finset.sum_const, Finset.card_univ, ZMod.card, nsmul_eq_mul, mul_one,
-    zero_add] at hcard
-  have : Fintype.card {q : ZMod p × ZMod p // q.2 ^ 2 = q.1 ^ 3 + a * q.1} = p := by
-    exact_mod_cast hcard
-  rw [Nat.card_eq_fintype_card, this]; omega
+    simp [Finset.sum_boole]
+  simp [Finset.sum_add_distrib] at hcard hS
+  rw [h4.2, Nat.card_eq_fintype_card]
+  zify
+  linarith

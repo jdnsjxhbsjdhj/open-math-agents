@@ -1,65 +1,29 @@
 import OMAStatements.S_oeis_a344185
 
+/-!
+Shorter version of the merged disproof: a(2) = 3 since X^2 + X + 1 is irreducible over GF(2)
+while X^2, X^2 + 1 and X^2 + X have a root, and an irreducible polynomial with a root has degree 1.
+Then a(2) = 3 = 1 + 2^1 is of the excluded product form with m = 1, k = 1.
+-/
+
 open OMA.S_oeis_a344185 Polynomial
-
-private theorem no_root_of_irreducible {p : Polynomial (ZMod 2)} (h : Irreducible p)
-    (hd : p.natDegree = 2) {r : ZMod 2} : ¬ IsRoot p r := by
-  have hz := (irreducible_iff_roots_eq_zero_of_degree_le_three
-    (by omega : 2 ≤ p.natDegree) (by omega : p.natDegree ≤ 3)).mp h
-  intro hr
-  have hm := (mem_roots h.ne_zero).mpr hr
-  simp [hz] at hm
-
-private theorem bin_zero : binaryPoly 0 = 0 := by
-  simp [binaryPoly, show Nat.log2 0 = 0 by decide]
-
-private theorem bin_one : binaryPoly 1 = 1 := by
-  simp [binaryPoly, show Nat.log2 1 = 0 by decide]
-
-private theorem bin_two : binaryPoly 2 = X := by
-  have h₀ : (2 : ℕ).testBit 0 = false := by decide
-  have h₁ : (2 : ℕ).testBit 1 = true := by decide
-  simp [binaryPoly, show Nat.log2 2 = 1 by decide, Finset.sum_range_succ, h₀, h₁]
-
-private theorem bin_three : binaryPoly 3 = X + 1 := by
-  have h₀ : (3 : ℕ).testBit 0 = true := by decide
-  have h₁ : (3 : ℕ).testBit 1 = true := by decide
-  simp [binaryPoly, show Nat.log2 3 = 1 by decide, Finset.sum_range_succ, h₀, h₁,
-    add_comm]
-
-private theorem term_two : a 2 = 3 := by
-  let good := {v | v < 2 ^ 2 ∧ Irreducible ((X : Polynomial (ZMod 2)) ^ 2 + binaryPoly v)}
-  have hg : 3 ∈ good := by
-    refine ⟨by decide, ?_⟩
-    rw [bin_three]
-    apply irreducible_of_degree_le_three_of_not_isRoot
-    · have hd : ((X : Polynomial (ZMod 2)) ^ 2 + (X + 1)).natDegree = 2 := by
-        compute_degree!
-      rw [hd]
-      decide
-    · intro r
-      fin_cases r
-      · change ¬ IsRoot (X ^ 2 + (X + 1)) (0 : ZMod 2)
-        simp [IsRoot]
-      · change ¬ IsRoot (X ^ 2 + (X + 1)) (1 : ZMod 2)
-        simp [IsRoot, show (1 + 1 : ZMod 2) = 0 by decide]
-  have hmin : sInf good ∈ good := Nat.sInf_mem ⟨3, hg⟩
-  have hle : sInf good ≤ 3 := Nat.sInf_le hg
-  change sInf good = 3
-  by_contra! h
-  have hlt : sInf good < 3 := by omega
-  let v := sInf good
-  change v < 3 at hlt
-  have hi : Irreducible ((X : Polynomial (ZMod 2)) ^ 2 + binaryPoly v) := hmin.2
-  interval_cases v
-  · rw [bin_zero] at hi
-    exact no_root_of_irreducible hi (by compute_degree!) (r := 0) (by simp [IsRoot])
-  · rw [bin_one] at hi
-    exact no_root_of_irreducible hi (by compute_degree!) (r := 1)
-      (by simp [IsRoot, show (1 + 1 : ZMod 2) = 0 by decide])
-  · rw [bin_two] at hi
-    exact no_root_of_irreducible hi (by compute_degree!) (r := 0) (by simp [IsRoot])
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a344185.main) := by
   intro h
-  exact h 2 (by decide) 1 1 (by decide) (term_two.trans (by decide))
+  have l : Nat.log2 0 = 0 ∧ Nat.log2 1 = 0 ∧ Nat.log2 2 = 1 ∧ Nat.log2 3 = 1 := by decide
+  have r {p : (ZMod 2)[X]} (x) (hi : Irreducible p) (hx : p.IsRoot x) (hd : p.natDegree = 2) : False := by
+    have := degree_eq_one_of_irreducible_of_root hi hx
+    rw [degree_eq_natDegree hi.ne_zero, hd] at this
+    exact absurd this (by decide)
+  have hg : Irreducible ((X : (ZMod 2)[X]) ^ 2 + binaryPoly 3) := by
+    rw [show binaryPoly 3 = X + 1 by simp +decide [binaryPoly, Finset.sum_range_succ, l, add_comm]]
+    apply irreducible_of_degree_le_three_of_not_isRoot
+    · rw [show (X ^ 2 + (X + 1) : (ZMod 2)[X]).natDegree = 2 by compute_degree!]; decide
+    · intro x; simp [IsRoot]; revert x; decide
+  refine h 2 (by decide) 1 1 (by decide) ((show a 2 = 3 from le_antisymm (Nat.sInf_le ⟨by decide, hg⟩)
+    (le_csInf ⟨3, by decide, hg⟩ fun v ⟨hv, hi⟩ => ?_)).trans (by decide))
+  by_contra! hv3
+  interval_cases v <;> simp +decide [binaryPoly, Finset.sum_range_succ, l] at hi
+  · exact r 0 hi (by simp) (by compute_degree!)
+  · exact r 1 hi (by simp; decide) (by compute_degree!)
+  · exact r 0 hi (by simp) (by compute_degree!)

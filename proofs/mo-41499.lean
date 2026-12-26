@@ -1,61 +1,63 @@
 import OMAStatements.S_mo_41499
 
-open OMA.S_mo_41499
+namespace OMA.S_mo_41499
 
 universe u
 
-lemma oma41499_homotopic_mul {X : Type u} [TopologicalSpace X]
-    {f₀ f₁ g₀ g₁ : C(X, Circle)}
-    (hf : f₀.Homotopic f₁) (hg : g₀.Homotopic g₁) :
-    (f₀ * g₀).Homotopic (f₁ * g₁) := by
-  rcases hf with ⟨F⟩
-  rcases hg with ⟨H⟩
-  refine ⟨{
-    toContinuousMap := F.toContinuousMap * H.toContinuousMap
-    map_zero_left := ?_
-    map_one_left := ?_ }⟩
-  · intro x
-    exact congrArg₂ (fun a b : Circle => a * b) (F.map_zero_left x) (H.map_zero_left x)
-  · intro x
-    exact congrArg₂ (fun a b : Circle => a * b) (F.map_one_left x) (H.map_one_left x)
+def homCon (X : Type u) [TopologicalSpace X] : Con C(X, Circle) where
+  toSetoid := circleHomotopySetoid X
+  mul' := by
+    intro a c b d h1 h2
+    exact (ContinuousMap.Homotopic.refl (⟨fun p : Circle × Circle => p.1 * p.2,
+        continuous_mul⟩ : C(Circle × Circle, Circle))).comp
+      (ContinuousMap.Homotopic.prodMk (show ContinuousMap.Homotopic a c from h1)
+      (show ContinuousMap.Homotopic b d from h2))
 
-lemma oma41499_wedgeFold_apply (z : CircleWedge) :
+noncomputable def groupClasses (X : Type u) [TopologicalSpace X] : CommGroup (CircleClasses X) :=
+  inferInstanceAs (CommGroup (homCon X).Quotient)
+
+theorem wedgeFold_apply (z : CircleWedge) :
     wedgeFold z = wedgeLeft z * wedgeRight z := by
   classical
-  change (if z.val.1 = 1 then z.val.2 else z.val.1) = z.val.1 * z.val.2
-  by_cases h : z.val.1 = 1
-  · simp [h]
-  · have hz : z.val.2 = 1 := z.property.resolve_left h
-    simp [h, hz]
+  obtain ⟨⟨a, b⟩, hz⟩ := z
+  show (if a = 1 then b else a) = a * b
+  rcases hz with h | h
+  · have h : a = 1 := h
+    simp [h]
+  · have h : b = 1 := h
+    by_cases h' : a = 1 <;> simp [h, h']
+
+end OMA.S_mo_41499
+
+open OMA.S_mo_41499
 
 theorem OMA.solution : type_of% @OMA.S_mo_41499.main := by
-  let G (X : Type _) (t : TopologicalSpace X) : CommGroup (@CircleClasses X t) := by
-    letI := t
-    let c : Con C(X, Circle) :=
-      { toSetoid := circleHomotopySetoid X
-        mul' := fun hf hg => oma41499_homotopic_mul hf hg }
-    exact Con.commGroup c
-  refine ⟨G, ?_, ?_⟩
+  refine ⟨fun X t => groupClasses X, ?_, ?_⟩
   · intro X t
-    refine ⟨fun _ _ => rfl, rfl, fun _ => rfl, ?_⟩
-    intro f g w hf hg
-    have hw : wedgeFold.comp w = wedgeLeft.comp w * wedgeRight.comp w :=
-      DFunLike.ext _ _ (fun x => oma41499_wedgeFold_apply (w x))
-    rw [hw]
-    change classOf (wedgeLeft.comp w * wedgeRight.comp w) = classOf (f * g)
-    exact Quotient.sound (s := circleHomotopySetoid X) (oma41499_homotopic_mul hf hg)
-  · intro X Y tX tY k
-    let pull : CircleClasses Y → CircleClasses X :=
-      Quotient.lift (s := circleHomotopySetoid Y) (fun f => classOf (f.comp k)) (by
-        intro f g h
-        change f.Homotopic g at h
-        exact Quotient.sound (s := circleHomotopySetoid X)
-          (h.comp (ContinuousMap.Homotopic.refl k)))
-    refine ⟨{ toFun := pull, map_one' := ?_, map_mul' := ?_ }, ?_⟩
+    letI := groupClasses X
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro f g; rfl
     · rfl
-    · intro a b
-      refine Quotient.inductionOn₂ a b ?_
-      intro f g
+    · intro f; rfl
+    · intro f g w hf hg
+      have e : wedgeFold.comp w = (wedgeLeft.comp w) * (wedgeRight.comp w) := by
+        ext x
+        exact congrArg _ (wedgeFold_apply (w x))
+      rw [e]
+      have h1 : classOf (wedgeLeft.comp w) = classOf f := Quotient.sound hf
+      have h2 : classOf (wedgeRight.comp w) = classOf g := Quotient.sound hg
+      rw [← h1, ← h2]
       rfl
-    · intro f
-      rfl
+  · intro X Y tX tY k
+    letI := groupClasses X
+    letI := groupClasses Y
+    let φ : C(Y, Circle) →* C(X, Circle) :=
+      { toFun := fun f => f.comp k
+        map_one' := rfl
+        map_mul' := fun _ _ => rfl }
+    let ψ : C(Y, Circle) →* (homCon X).Quotient := (Con.mk' (homCon X)).comp φ
+    have hψ : homCon Y ≤ Con.ker ψ := by
+      intro a b h
+      exact Quotient.sound ((show ContinuousMap.Homotopic a b from h).comp
+        (ContinuousMap.Homotopic.refl k))
+    exact ⟨Con.lift (homCon Y) ψ hψ, fun f => rfl⟩

@@ -25,17 +25,15 @@ end OMA.E910H1
 open OMA.E910H1 in
 theorem OMA.solution : OMA.R_Erdos910_erdos_910_parts_i_R1.H1 := by
   intro n X _hX _hnt ⟨a, b, hab, hseg⟩
-  set L := AffineMap.lineMap (k := ℝ) a b with hL
+  set L := AffineMap.lineMap (k := ℝ) a b
   have hLc : Continuous L := AffineMap.lineMap_continuous
   have hinj : Function.Injective L := AffineMap.lineMap_injective ℝ hab
   have hsegL : segment ℝ a b = L '' Set.Icc 0 1 := segment_eq_image_lineMap ℝ a b
   have hL0 : L 0 = a := AffineMap.lineMap_apply_zero a b
   have hL1 : L 1 = b := AffineMap.lineMap_apply_one a b
   by_cases hX : IsCompact X
-  · -- the half-open segment
-    refine ⟨L '' Set.Ico 0 1, ?_, ?_, ?_, ?_⟩
-    · exact (Set.image_mono Set.Ico_subset_Icc_self).trans (hsegL ▸ hseg)
-    · exact (isConnected_Ico (by norm_num : (0 : ℝ) < 1)).image _ hLc.continuousOn
+  · refine ⟨L '' Set.Ico 0 1, (Set.image_mono Set.Ico_subset_Icc_self).trans (hsegL ▸ hseg),
+      (isConnected_Ico (by norm_num : (0 : ℝ) < 1)).image _ hLc.continuousOn, ?_, ?_⟩
     · refine ⟨L 0, ⟨0, by norm_num, rfl⟩, L (1 / 2), ⟨1 / 2, by norm_num, rfl⟩, ?_⟩
       intro h
       have := hinj h
@@ -43,21 +41,16 @@ theorem OMA.solution : OMA.R_Erdos910_erdos_910_parts_i_R1.H1 := by
     · apply not_homeo_of_compact
       refine ⟨fun h => absurd hX ?_, fun h => absurd hX h⟩
       intro _
-      -- b is in the closure of L '' [0,1) but not in it
       have hcl : b ∈ closure (L '' Set.Ico 0 1) := by
-        have hsub : L '' closure (Set.Ico (0 : ℝ) 1) ⊆ closure (L '' Set.Ico 0 1) :=
-          image_closure_subset_closure_image hLc
-        apply hsub
-        refine ⟨1, ?_, hL1⟩
+        apply (image_closure_subset_closure_image hLc) ⟨1, ?_, hL1⟩
         rw [closure_Ico (by norm_num : (0 : ℝ) ≠ 1)]
-        exact ⟨by norm_num, le_refl _⟩
+        exact ⟨by norm_num, le_rfl⟩
       rw [h.isClosed.closure_eq] at hcl
       obtain ⟨t, ht, hteq⟩ := hcl
       rw [← hL1] at hteq
       have := hinj hteq
       exact absurd ht.2 (by rw [this]; exact lt_irrefl 1)
-  · -- the closed segment
-    refine ⟨segment ℝ a b, hseg, ?_, ⟨a, left_mem_segment ℝ a b, b, right_mem_segment ℝ a b, hab⟩, ?_⟩
+  · refine ⟨segment ℝ a b, hseg, ?_, ⟨a, left_mem_segment ℝ a b, b, right_mem_segment ℝ a b, hab⟩, ?_⟩
     · rw [hsegL]
       exact (isConnected_Icc (by norm_num : (0 : ℝ) ≤ 1)).image _ hLc.continuousOn
     · apply not_homeo_of_compact

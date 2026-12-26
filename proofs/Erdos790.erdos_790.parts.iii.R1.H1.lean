@@ -5,7 +5,6 @@ open Filter Erdos790
 theorem OMA.solution : OMA.R_Erdos790_erdos_790_parts_iii_R1.H1 := by
   classical
   rintro ⟨m, N, hm, h⟩
-  have pos : (0 : ℝ) < m := by exact_mod_cast (by omega : 0 < m)
   refine ⟨1 / (m : ℝ), by positivity, ?_⟩
   filter_upwards [eventually_ge_atTop N] with n hn
   obtain ⟨A, sz, bound⟩ := h n hn

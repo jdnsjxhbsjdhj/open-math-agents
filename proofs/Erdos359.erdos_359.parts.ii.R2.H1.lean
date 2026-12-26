@@ -27,27 +27,23 @@ end OMA.B1Erdos359
 
 theorem OMA.solution : OMA.R_Erdos359_erdos_359_parts_ii_R2.H1 := by
   intro h A hA c hc
-  have hequiv := h A hA
   have hg : (fun k : ℕ ↦ (k : ℝ) * (k : ℝ).log / (k : ℝ).log.log) =O[atTop]
       (fun k : ℕ ↦ (k : ℝ) * (k : ℝ).log) := by
     refine IsBigO.of_bound 1 ?_
     filter_upwards [eventually_ge_atTop 16] with k hk
     have hll := OMA.B1Erdos359.loglog_ge_one k hk
-    have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast (show 1 ≤ k by omega)
-    have hlog0 : 0 ≤ Real.log (k : ℝ) := Real.log_nonneg hk1
-    have hnum : 0 ≤ (k : ℝ) * Real.log k := mul_nonneg (by linarith) hlog0
-    rw [one_mul, Real.norm_of_nonneg hnum, Real.norm_of_nonneg (div_nonneg hnum (by linarith))]
-    exact div_le_self hnum hll
+    have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast (by omega)
+    have hn : 0 ≤ (k : ℝ) * Real.log k :=
+      mul_nonneg (by positivity) (Real.log_nonneg hk1)
+    rw [one_mul, Real.norm_of_nonneg hn,
+      Real.norm_of_nonneg (div_nonneg hn (by linarith))]
+    exact div_le_self hn (by linarith)
   have hlog : (fun k : ℕ ↦ Real.log (k : ℝ)) =o[atTop] (fun k : ℕ ↦ (k : ℝ) ^ c) :=
     (isLittleO_log_rpow_atTop hc).comp_tendsto tendsto_natCast_atTop_atTop
-  have hkl : (fun k : ℕ ↦ (k : ℝ) * Real.log (k : ℝ)) =o[atTop]
-      (fun k : ℕ ↦ (k : ℝ) * (k : ℝ) ^ c) :=
-    (isBigO_refl (fun k : ℕ ↦ (k : ℝ)) atTop).mul_isLittleO hlog
-  have heq : (fun k : ℕ ↦ (k : ℝ) * (k : ℝ) ^ c) =ᶠ[atTop] (fun k : ℕ ↦ (k : ℝ) ^ (1 + c)) := by
+  have heq : (fun k : ℕ ↦ (k : ℝ) * (k : ℝ) ^ c) =ᶠ[atTop]
+      (fun k ↦ (k : ℝ) ^ (1 + c)) := by
     filter_upwards [eventually_ge_atTop 1] with k hk
-    have hkpos : (0 : ℝ) < k := by exact_mod_cast (show 0 < k by omega)
-    rw [Real.rpow_add hkpos, Real.rpow_one]
-  have hfin : (fun k : ℕ ↦ (A k : ℝ)) =o[atTop] (fun k : ℕ ↦ (k : ℝ) ^ (1 + c)) :=
-    hequiv.isBigO.trans_isLittleO
-      (hg.trans_isLittleO (hkl.congr' (EventuallyEq.refl _ _) heq))
-  exact hfin.tendsto_div_nhds_zero
+    rw [Real.rpow_add (by exact_mod_cast (show 0 < k by omega)), Real.rpow_one]
+  exact (h A hA).isBigO.trans_isLittleO (hg.trans_isLittleO
+    (((isBigO_refl _ atTop).mul_isLittleO hlog).congr' (EventuallyEq.refl _ _) heq))
+    |>.tendsto_div_nhds_zero

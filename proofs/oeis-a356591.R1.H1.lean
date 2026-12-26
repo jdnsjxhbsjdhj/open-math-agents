@@ -5,15 +5,15 @@ open OMA.S_oeis_a356591 Filter
 
 theorem OMA.solution : OMA.R_oeis_a356591_R1.H1 := by
   intro h
-  have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
   have hφ : Real.goldenRatio = (1 + Real.sqrt 5) / 2 := rfl
   have hsq : Real.goldenRatio ^ 2 = Real.goldenRatio + 1 := by
-    rw [hφ]; linear_combination h5 / 4
+    rw [hφ]
+    nlinarith [Real.sq_sqrt (show (0 : ℝ) ≤ 5 by norm_num)]
   have hpos : 0 < Real.goldenRatio := by rw [hφ]; positivity
-  have hinv : Real.goldenRatio⁻¹ = Real.goldenRatio - 1 :=
-    inv_eq_of_mul_eq_one_right (by linear_combination hsq)
   have hval : 1 - Real.goldenRatio⁻¹ = Real.goldenRatio⁻¹ ^ 2 := by
-    rw [hinv]; linear_combination -hsq
+    have hφ0 : Real.goldenRatio ≠ 0 := ne_of_gt hpos
+    field_simp [hφ0]
+    nlinarith [hsq]
   have hev : ∀ᶠ N in atTop,
       0 < ({k | k ∈ S ∧ k ≤ N ∧ Odd k}.ncard : ℝ) / {k | k ∈ S ∧ k ≤ N}.ncard :=
     h.eventually (lt_mem_nhds (inv_pos.mpr hpos))

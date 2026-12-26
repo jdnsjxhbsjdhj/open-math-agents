@@ -1,91 +1,92 @@
 import OMAReductions.R_OeisA212844_conjecture_R2
 
-/-! OeisA212844.conjecture.R2.H1: strong induction on r = 2^e m (m odd). With L = φ(m) < r and
-g = gcd(L, r) < r, the induction hypothesis at g gives n0 ≥ e with n0 ≡ A·2^n0 + c (mod g); Bezout
-solves n0 + L t ≡ A·2^n0 + c (mod r), and 2^n has period L modulo r for n ≥ e (CRT with Euler). -/
+/-!
+# Arithmetic progressions of solutions of an exponential congruence
 
-namespace OMA.P_OeisA212844_conjecture_R2_H1
+Strong induction on the modulus uses a shorter eventual period of the
+powers of two. This proves step OeisA212844.conjecture.R2.H1.
+-/
+-- Credit: @mk1over137-source
 
-/-- For `r = 2^e m` with `m` odd and `n ≥ e`, `2^n` modulo `r` has period `φ(m)`. -/
-theorem period {r e m : ℕ} (hr : r = 2 ^ e * m) (hm : Odd m) {n : ℕ} (hn : e ≤ n) (k : ℕ) :
-    2 ^ (n + m.totient * k) ≡ 2 ^ n [MOD r] := by
-  have hcop : Nat.Coprime (2 ^ e) m := Nat.Coprime.pow_left _ (Nat.coprime_two_left.mpr hm)
-  subst hr
-  rw [← Nat.modEq_and_modEq_iff_modEq_mul hcop]
-  constructor
-  · have h1 : 2 ^ e ∣ 2 ^ (n + m.totient * k) := pow_dvd_pow 2 (by omega)
-    have h2 : 2 ^ e ∣ 2 ^ n := pow_dvd_pow 2 hn
-    exact (Nat.modEq_zero_iff_dvd.mpr h1).trans (Nat.modEq_zero_iff_dvd.mpr h2).symm
-  · have hphi : 2 ^ m.totient ≡ 1 [MOD m] := Nat.ModEq.pow_totient (Nat.coprime_two_left.mpr hm)
-    calc 2 ^ (n + m.totient * k) = 2 ^ n * (2 ^ m.totient) ^ k := by rw [pow_add, pow_mul]
-      _ ≡ 2 ^ n * 1 ^ k [MOD m] := (hphi.pow k).mul_left _
-      _ = 2 ^ n := by simp
+namespace DiagonalProgression
 
-theorem main_strong : ∀ r : ℕ, 0 < r → ∀ A c : ℕ, ∃ v P : ℕ, 0 < P ∧
-    ∀ j : ℕ, v + P * j ≡ A * 2 ^ (v + P * j) + c [MOD r] := by
-  intro r
+-- Among the first r positive powers there is a repetition. Otherwise
+-- both 0 and 1 occur, giving incompatible values at a common exponent.
+lemma repeatPower {r : ℕ} (hr : 1 < r) :
+    ∃ a d : ℕ, 0 < d ∧ d < r ∧ 2 ^ a ≡ 2 ^ (a + d) [MOD r] := by
+  let f : Fin r → Fin r := fun i => ⟨2 ^ (i.val + 1) % r, Nat.mod_lt _ (by omega)⟩
+  have h : ¬Function.Injective f := by
+    intro hinj
+    have surj := Finite.surjective_of_injective hinj
+    obtain ⟨i, hi⟩ := surj ⟨0, by omega⟩
+    obtain ⟨j, hj⟩ := surj ⟨1, hr⟩
+    have h0 : 2 ^ (i.val + 1) ≡ 0 [MOD r] := by
+      simpa [Nat.ModEq, f] using congrArg Fin.val hi
+    have h1 : 2 ^ (j.val + 1) ≡ 1 [MOD r] := by
+      simpa [Nat.ModEq, f, Nat.mod_eq_of_lt hr] using congrArg Fin.val hj
+    have x := h0.pow (j.val + 1)
+    have y := h1.pow (i.val + 1)
+    rw [← pow_mul, zero_pow (Nat.succ_ne_zero _)] at x
+    rw [← pow_mul, Nat.mul_comm, one_pow] at y
+    have h01 := x.symm.trans y
+    simp [Nat.ModEq, Nat.mod_eq_of_lt hr] at h01
+  have pair : ∃ i j, i < j ∧ f i = f j := by
+    by_contra hn
+    apply h
+    intro i j hij
+    rcases lt_trichotomy i j with l | e | g
+    · exact (hn ⟨i, j, l, hij⟩).elim
+    · exact e
+    · exact (hn ⟨j, i, g, hij.symm⟩).elim
+  obtain ⟨i, j, hij, he⟩ := pair
+  refine ⟨i.val + 1, j.val - i.val, by omega, by omega, ?_⟩
+  rw [show i.val + 1 + (j.val - i.val) = j.val + 1 by omega]
+  exact congrArg Fin.val he
+
+-- Shift both exponents along the tail, then iterate the period.
+lemma powerTail {r a d x y : ℕ} (h : 2 ^ a ≡ 2 ^ (a + d) [MOD r])
+    (ha : a ≤ x) (hx : x ≤ y) (he : x ≡ y [MOD d]) :
+    2 ^ x ≡ 2 ^ y [MOD r] := by
+  obtain ⟨k, hk⟩ := (Nat.modEq_iff_dvd' hx).mp he
+  have step (n : ℕ) (hn : a ≤ n) : 2 ^ n ≡ 2 ^ (n + d) [MOD r] := by
+    have g := h.mul_left (2 ^ (n - a))
+    rwa [← pow_add, ← pow_add, ← Nat.add_assoc, Nat.sub_add_cancel hn] at g
+  suffices ∀ m : ℕ, 2 ^ x ≡ 2 ^ (x + d * m) [MOD r] by
+    simpa [← hk, Nat.add_sub_of_le hx] using this k
+  intro m
+  induction m with
+  | zero => simp [Nat.ModEq]
+  | succ m ih =>
+    rw [Nat.mul_succ, ← Nat.add_assoc]
+    exact ih.trans (step _ (by omega))
+
+end DiagonalProgression
+
+open DiagonalProgression
+
+theorem OMA.solution : OMA.R_OeisA212844_conjecture_R2.H1 := by
+  intro r A c hr hA
   induction r using Nat.strong_induction_on with
-  | _ r ih =>
-  intro hr A c
-  rcases Nat.lt_or_ge 1 r with hr1 | hr1
-  swap
-  · have : r = 1 := by omega
-    subst this
-    exact ⟨0, 1, one_pos, fun j => Nat.modEq_one⟩
-  obtain ⟨e, m, hm, hrm⟩ := Nat.exists_eq_two_pow_mul_odd (n := r) (by omega)
-  have hm0 : 0 < m := hm.pos
-  have hLpos : 0 < m.totient := Nat.totient_pos.mpr hm0
-  have hmr : m ≤ r := by rw [hrm]; exact Nat.le_mul_of_pos_left m (by positivity)
-  have hLr : m.totient < r := by
-    rcases Nat.lt_or_ge 1 m with h | h
-    · exact lt_of_lt_of_le (Nat.totient_lt m h) hmr
-    · have : m = 1 := by omega
-      rw [this, Nat.totient_one]; exact hr1
-  have hgpos : 0 < Nat.gcd m.totient r := Nat.gcd_pos_of_pos_left _ hLpos
-  have hgr : Nat.gcd m.totient r < r := lt_of_le_of_lt (Nat.gcd_le_left _ hLpos) hLr
-  obtain ⟨v0, P0, hP0, h0⟩ := ih _ hgr hgpos A c
-  have hen0 : e ≤ v0 + P0 * e := by
-    have := Nat.le_mul_of_pos_left e hP0
-    omega
-  have hdvd : ((Nat.gcd m.totient r : ℕ) : ℤ) ∣
-      ((A * 2 ^ (v0 + P0 * e) + c : ℕ) : ℤ) - ((v0 + P0 * e : ℕ) : ℤ) :=
-    Nat.modEq_iff_dvd.mp (h0 e)
-  obtain ⟨s, hs⟩ := hdvd
-  have hbez : ((Nat.gcd m.totient r : ℕ) : ℤ) =
-      m.totient * Nat.gcdA m.totient r + r * Nat.gcdB m.totient r := Nat.gcd_eq_gcd_ab _ _
-  have hrz : (r : ℤ) ≠ 0 := by exact_mod_cast hr.ne'
-  have htz : (((Nat.gcdA m.totient r * s) % (r : ℤ)).toNat : ℤ) =
-      (Nat.gcdA m.totient r * s) % (r : ℤ) :=
-    Int.toNat_of_nonneg (Int.emod_nonneg _ hrz)
-  set t : ℕ := ((Nat.gcdA m.totient r * s) % (r : ℤ)).toNat with ht
-  have hn1B : v0 + P0 * e + m.totient * t ≡ A * 2 ^ (v0 + P0 * e) + c [MOD r] := by
-    rw [Nat.modEq_iff_dvd]
-    have hdiv := Int.emod_add_mul_ediv (Nat.gcdA m.totient r * s) r
-    refine ⟨Nat.gcdB m.totient r * s + m.totient * ((Nat.gcdA m.totient r * s) / r), ?_⟩
-    have hBs : ((A * 2 ^ (v0 + P0 * e) + c : ℕ) : ℤ) - ((v0 + P0 * e : ℕ) : ℤ) =
-        (m.totient * Nat.gcdA m.totient r + r * Nat.gcdB m.totient r) * s := by
-      rw [← hbez, hs]
-    have hcast : ((v0 + P0 * e + m.totient * t : ℕ) : ℤ) =
-        ((v0 + P0 * e : ℕ) : ℤ) + (m.totient : ℤ) * (t : ℤ) := by push_cast; ring
-    rw [hcast, htz]
-    linear_combination hBs - (m.totient : ℤ) * hdiv
-  refine ⟨v0 + P0 * e + m.totient * t, r * m.totient, Nat.mul_pos hr hLpos, fun j => ?_⟩
-  have hp1 : 2 ^ (v0 + P0 * e + m.totient * t + r * m.totient * j) ≡
-      2 ^ (v0 + P0 * e + m.totient * t) [MOD r] := by
-    have := period hrm hm (n := v0 + P0 * e + m.totient * t) (by omega) (r * j)
-    rwa [show m.totient * (r * j) = r * m.totient * j by ring] at this
-  have hp0 : 2 ^ (v0 + P0 * e + m.totient * t) ≡ 2 ^ (v0 + P0 * e) [MOD r] :=
-    period hrm hm hen0 t
-  have hpow : A * 2 ^ (v0 + P0 * e + m.totient * t + r * m.totient * j) + c ≡
-      A * 2 ^ (v0 + P0 * e) + c [MOD r] :=
-    ((hp1.trans hp0).mul_left A).add_right c
-  have hlin : v0 + P0 * e + m.totient * t + r * m.totient * j ≡
-      v0 + P0 * e + m.totient * t [MOD r] := by
-    have : r * m.totient * j ≡ 0 [MOD r] := Nat.modEq_zero_iff_dvd.mpr ⟨m.totient * j, by ring⟩
-    simpa using this.add_left (v0 + P0 * e + m.totient * t)
-  exact hlin.trans (hn1B.trans hpow.symm)
-
-end OMA.P_OeisA212844_conjecture_R2_H1
-
-theorem OMA.solution : OMA.R_OeisA212844_conjecture_R2.H1 :=
-  fun r A c hr _ => OMA.P_OeisA212844_conjecture_R2_H1.main_strong r hr A c
+  | h r ih =>
+    by_cases h : r = 1
+    · subst r
+      exact ⟨0, 1, by decide, by intro j; simp [Nat.ModEq, Nat.mod_one]⟩
+    obtain ⟨a, d, hd, hdr, hp⟩ := repeatPower (show 1 < r by omega)
+    obtain ⟨u, Q, hQ, hs⟩ := ih d hdr hd
+    -- Take a sufficiently large solution x modulo d. Its image v
+    -- agrees with x modulo d and gives the desired residue modulo r.
+    let x := u + Q * a
+    let v := A * 2 ^ x + c
+    have ha : a ≤ x := (Nat.le_mul_of_pos_left a hQ).trans (Nat.le_add_left _ _)
+    have hx : x ≤ v :=
+      (Nat.lt_two_pow_self.le.trans (Nat.le_mul_of_pos_left _ hA)).trans (Nat.le_add_right _ _)
+    have he : x ≡ v [MOD d] := hs a
+    refine ⟨v, r * d, Nat.mul_pos hr hd, ?_⟩
+    intro j
+    have shift (m : ℕ) (hm : m ∣ r * d) : v ≡ v + r * d * j [MOD m] := by
+      apply Nat.modEq_of_dvd' (Nat.le_add_right _ _)
+      rw [Nat.add_sub_cancel_left]
+      exact dvd_mul_of_dvd_left hm _
+    have hy := he.trans (shift d (dvd_mul_left _ _))
+    have hy' := powerTail hp ha (hx.trans (Nat.le_add_right _ _)) hy
+    exact (shift r (dvd_mul_right _ _)).symm.trans ((hy'.mul_left A).add_right c)

@@ -1,9 +1,7 @@
 import OMAStatements.S_arxiv_2105_08580
-import Mathlib
 open OMA.S_arxiv_2105_08580
 
 set_option maxRecDepth 10000 in
-set_option maxHeartbeats 1000000 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2105_08580.main := by
   have A : H 3 ![[2], [1], [1, 1]] ![0, 1, 2] = {-2, -1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3} := by
     simp only [H, Fin.sum_univ_three]

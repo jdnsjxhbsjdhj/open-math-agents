@@ -10,20 +10,21 @@ theorem OMA.solution : OMA.R_Irrational_irrational_e_plus_pi_R1.H1 := by
   intro h
   rintro ⟨r, hr⟩
   obtain ⟨p, q, hpos, hlt⟩ := h r.den
-  have hden : (0 : ℝ) < r.den := by exact_mod_cast r.pos
+  have hd : (0 : ℝ) < r.den := by exact_mod_cast r.pos
   rw [← hr] at hpos hlt
   have key : (q : ℝ) * r - p = ((q * r.num - p * r.den : ℤ) : ℝ) / r.den := by
-    rw [eq_div_iff hden.ne', Rat.cast_def]
+    rw [eq_div_iff hd.ne', Rat.cast_def]
     push_cast
     field_simp
-  rw [key, abs_div, abs_of_pos hden] at hpos hlt
-  have hz : (q * r.num - p * r.den : ℤ) ≠ 0 := by
-    intro h0; rw [h0] at hpos; simp at hpos
+  rw [key, abs_div, abs_of_pos hd] at hpos hlt
   have h1 : (1 : ℝ) ≤ |((q * r.num - p * r.den : ℤ) : ℝ)| := by
-    rw [← Int.cast_abs]; exact_mod_cast Int.one_le_abs hz
-  have h3 : |((q * r.num - p * r.den : ℤ) : ℝ)| < 1 := by
-    rw [div_lt_iff₀ hden] at hlt
-    have : (r.den : ℝ) * ((r.den : ℝ) + 1)⁻¹ < 1 := by
-      rw [mul_inv_lt_iff₀ (by positivity)]; linarith
+    rw [← Int.cast_abs]
+    exact_mod_cast Int.one_le_abs (by
+      intro hz
+      rw [hz] at hpos
+      simp at hpos)
+  rw [div_lt_iff₀ hd] at hlt
+  have hi : (r.den : ℝ) * ((r.den : ℝ) + 1)⁻¹ < 1 := by
+    rw [mul_inv_lt_iff₀ (by positivity)]
     linarith
   linarith

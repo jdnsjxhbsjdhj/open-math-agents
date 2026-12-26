@@ -1,6 +1,5 @@
 import OMAStatements.S_mo_294690
 
-open OMA.S_mo_294690
 
 theorem OMA.solution : type_of% @OMA.S_mo_294690.main := by
   classical
@@ -18,10 +17,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_294690.main := by
             hchain.directedOn (isLUB_sSup C) hsup
           exact hC hZ hIZ) K hK
       exact (huniq M hM) ▸ hKM
-    have hex : ∃ y : R, y ∈ I ∧ y ∉ J := by
-      by_contra! hn
-      exact hJ.1 hn
-    obtain ⟨y, hyI, hyJ⟩ := hex
+    obtain ⟨y, hyI, hyJ⟩ := SetLike.not_le_iff_exists.1 hJ.1
     have heq : I = Ideal.span {y} := by
       refine le_antisymm ?_ ((Ideal.span_singleton_le_iff_mem I).mpr hyI)
       by_contra hn
@@ -29,31 +25,18 @@ theorem OMA.solution : type_of% @OMA.S_mo_294690.main := by
     refine ⟨y, heq, ?_⟩
     intro a b hab
     by_contra! hn
-    have hmem (x : R) (hx : ¬ x ∣ y) : x ∈ J := by
-      have hnot : ¬ I ≤ Ideal.span {x} := by
-        intro hle
-        exact hx (Ideal.mem_span_singleton.mp (hle hyI))
-      exact hbelow _ hnot (Ideal.mem_span_singleton_self x)
+    have hmem (x : R) (hx : ¬ x ∣ y) : x ∈ J :=
+      hbelow _ (fun hle => hx (Ideal.mem_span_singleton.mp (hle hyI))) (Ideal.mem_span_singleton_self x)
     exact hyJ ((Ideal.span_singleton_le_iff_mem J).mpr
       (J.add_mem (hmem a hn.1) (hmem b hn.2)) (Ideal.mem_span_singleton.mpr hab))
   · rintro ⟨y, rfl, hadd⟩
-    have hy : y ≠ 0 := by
-      intro he
-      apply hI
-      simp [he]
+    have hy : y ≠ 0 := fun he => hI (by simp [he])
     let J : Ideal R :=
       { carrier := {x | ¬ x ∣ y}
         zero_mem' := by simpa using hy
-        add_mem' := by
-          intro a b ha hb hab
-          exact (hadd a b hab).elim ha hb
-        smul_mem' := by
-          intro a b hb hab
-          exact hb ((dvd_mul_left b a).trans hab) }
-    have hJ : ¬ Ideal.span {y} ≤ J := by
-      intro hle
-      have hm : y ∈ J := hle (Ideal.mem_span_singleton_self y)
-      exact hm (dvd_refl y)
+        add_mem' := fun ha hb hab => (hadd _ _ hab).elim ha hb
+        smul_mem' := fun a b hb hab => hb ((dvd_mul_left b a).trans hab) }
+    have hJ : ¬ Ideal.span {y} ≤ J := fun hle => hle (Ideal.mem_span_singleton_self y) (dvd_refl y)
     have hbelow (K : Ideal R) (hK : ¬ Ideal.span {y} ≤ K) : K ≤ J := by
       intro x hx
       change ¬ x ∣ y

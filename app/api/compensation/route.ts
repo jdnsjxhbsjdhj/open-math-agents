@@ -23,5 +23,5 @@ export async function GET(req: Request) {
   return NextResponse.json({
     pr, record: true, handle: rec.handle, problem: rec.problem, points: Number(rec.points),
     live: Boolean(row), shown: row?.points ?? null, held: row?.held ?? 0,
-  }, { headers: H });
+  }, { headers: p?.partial ? { ...H, "Cache-Control": "no-store" } : H });
 }

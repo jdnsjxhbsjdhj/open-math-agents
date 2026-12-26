@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos824_erdos_824_variants_squarefree_R2_H2_R1
+
+theorem OMA.solution : OMA.R_Erdos824_erdos_824_variants_squarefree_R2_H2_R1.H2 := by
+  exact OMA.R_Erdos824_erdos_824_variants_squarefree_R2_H2_R1.count_pairs

@@ -1,63 +1,45 @@
 import OMAStatements.S_mo_314015
-import Mathlib
-open Finset
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Tactic.Linarith
 
-open OMA.S_mo_314015
-
-def masks : Fin 4 → Fin 3 → Bool :=
-  ![![false, false, false], ![true, true, false], ![true, false, true], ![false, true, true]]
-
-noncomputable def fail {n : ℕ} (w : Fin n → ℝ) (s : Bool) : Finset (Fin n → Bool) :=
-  univ.filter fun x => sideSum w s x < 1
-
-lemma fcard {n : ℕ} (w : Fin n → ℝ) (s : Bool) (p : Fin n → Fin 3)
-    (hw : ∀ i, 0 ≤ w i) (hp : ∀ j, ∑ i, (if p i = j then w i else 0) = 1) :
-    4 * (fail w s).card ≤ Fintype.card (Fin n → Bool) := by
-  have hdiff : ∀ u v : Fin 4, u ≠ v →
-      ∃ i j : Fin 3, i ≠ j ∧ masks u i ≠ masks v i ∧ masks u j ≠ masks v j := by decide +kernel
-  let fl (z : Fin 4 × ↥(fail w s)) (l : Fin n) := z.2.1 l ^^ masks z.1 (p l)
-  simpa using Fintype.card_le_of_injective fl fun ⟨u, x⟩ ⟨v, y⟩ he => by
-    by_cases huv : u = v
-    · subst huv; refine Prod.ext rfl (Subtype.ext (funext fun l => ?_))
-      have h := congrFun he l
-      change (x.1 l ^^ masks u (p l)) = (y.1 l ^^ masks u (p l)) at h
-      cases hx : x.1 l <;> cases hy : y.1 l <;> cases hm : masks u (p l) <;> simp_all
-    · exfalso
-      obtain ⟨i, j, hij, hi, hj⟩ := hdiff u v huv
-      have h2 : 2 ≤ sideSum w s x.1 + sideSum w s y.1 := by
-        have htwo : (∑ l, if p l = i then w l else 0) + (∑ l, if p l = j then w l else 0) = 2 := by
-          rw [hp, hp]; norm_num
-        rw [sideSum, sideSum, ← sum_add_distrib, ← htwo, ← sum_add_distrib]
-        refine sum_le_sum fun l _ => ?_
-        have h := congrFun he l
-        change (x.1 l ^^ masks u (p l)) = (y.1 l ^^ masks v (p l)) at h
-        by_cases hli : p l = i
-        · have hlj : p l ≠ j := hli ▸ hij
-          rw [hli] at h
-          cases s <;> cases hx : x.1 l <;> cases hy : y.1 l <;> cases hu : masks u i <;>
-            cases hv : masks v i <;> simp_all
-        · by_cases hlj : p l = j
-          · rw [hlj] at h
-            cases s <;> cases hx : x.1 l <;> cases hy : y.1 l <;> cases hu : masks u j <;>
-              cases hv : masks v j <;> simp_all
-          · simp only [hli, hlj, ite_false, add_zero]
-            have := hw l; split_ifs <;> linarith
-      linarith [(mem_filter.1 x.2).2, (mem_filter.1 y.2).2]
+-- Formal proof history in #60280, #82797, #224667.
+-- One formula for the four masks gives the same disjointness argument.
+-- Perplexity Claude Opus 5.6 High drafted the shortening.
+-- Codex GPT-6.3 Astra independently checked this version.
+open Finset OMA.S_mo_314015
 
 theorem OMA.solution : type_of% @OMA.S_mo_314015.main := by
   intro n w hw _ hp
-  let b (j : Fin 4) := fail (w j) (desiredSide j)
-  have hc (j : Fin 4) : 4 * (b j).card ≤ Fintype.card (Fin n → Bool) :=
-    let ⟨p, hpj⟩ := hp j; fcard _ _ p (fun i => (hw j i).le) hpj
-  have hint : 0 < (b 0 ∩ b 1).card := card_pos.2 ⟨fun _ => false, by
-    simp [b, fail, sideSum, desiredSide]⟩
-  have hlt : ((b 0 ∪ b 1) ∪ (b 2 ∪ b 3)).card < (univ : Finset (Fin n → Bool)).card := by
-    have := hc 0; have := hc 1; have := hc 2; have := hc 3
+  -- Any two of these four masks differ on two of the three parts.
+  let m (u : Fin 4) (k : Fin 3) : Bool := u != 0 && u != k.succ
+  have d : ∀ u v, u ≠ v → ∃ i j, i ≠ j ∧ m u i ≠ m v i ∧ m u j ≠ m v j := by decide
+  let b (j : Fin 4) : Finset (Fin n → Bool) := {x | sideSum (w j) (desiredSide j) x < 1}
+  -- So the four translates of a bad set are disjoint.
+  have c j : 4 * #(b j) ≤ Fintype.card (Fin n → Bool) := by
+    obtain ⟨p, hp⟩ := hp j
+    simpa using Fintype.card_le_of_injective
+      (fun (z : Fin 4 × b j) l => z.2.1 l ^^ m z.1 (p l)) fun ⟨u, x⟩ ⟨v, y⟩ e => by
+        have e l : (x.1 l ^^ m u (p l)) = (y.1 l ^^ m v (p l)) := congrFun e l
+        by_cases h : u = v
+        · subst h
+          exact congrArg _ (Subtype.ext (funext fun l => by simpa using e l))
+        obtain ⟨i, k, q, r, t⟩ := d u v h
+        have s : ∑ l, (if p l = i then w j l else 0) + ∑ l, (if p l = k then w j l else 0) ≤
+            sideSum (w j) (desiredSide j) x.1 + sideSum (w j) (desiredSide j) y.1 := by
+          rw [sideSum, sideSum, ← sum_add_distrib, ← sum_add_distrib]
+          refine sum_le_sum fun l _ => ?_
+          have := hw j l
+          have := e l
+          grind
+        rw [hp, hp] at s
+        linarith [(mem_filter.1 x.2).2, (mem_filter.1 y.2).2]
+  have z : 0 < #(b 0 ∩ b 1) := card_pos.2 ⟨fun _ => false, by simp [b, sideSum, desiredSide]⟩
+  obtain ⟨x, _, hx⟩ := exists_mem_notMem_of_card_lt_card
+      (s := b 0 ∪ b 1 ∪ (b 2 ∪ b 3)) (t := univ) (by
     have := card_union_add_card_inter (b 0) (b 1)
     have := card_union_le (b 2) (b 3)
     have := card_union_le (b 0 ∪ b 1) (b 2 ∪ b 3)
-    rw [card_univ]; omega
-  obtain ⟨x, _, hx⟩ := exists_mem_notMem_of_card_lt_card hlt
-  refine ⟨x, fun j => le_of_not_gt fun hj => hx ?_⟩
-  have hm : x ∈ b j := mem_filter.2 ⟨mem_univ _, hj⟩
-  fin_cases j <;> simp only [mem_union] <;> tauto
+    rw [card_univ]
+    linarith [c 0, c 1, c 2, c 3])
+  exact ⟨x, by simpa [b, Fin.forall_fin_succ, and_assoc] using hx⟩

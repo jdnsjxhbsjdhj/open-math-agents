@@ -11,13 +11,7 @@ open OMA.S_mo_273733
 namespace OMA.P_mo_273733
 
 theorem pf : Nat.primeFactors 935 = {5, 11, 17} := by
-  have h : (935 : ℕ) = 5 * 11 * 17 := by norm_num
-  rw [h, Nat.primeFactors_mul (by norm_num) (by norm_num),
-    Nat.primeFactors_mul (by norm_num) (by norm_num),
-    Nat.Prime.primeFactors (by norm_num), Nat.Prime.primeFactors (by norm_num),
-    Nat.Prime.primeFactors (by norm_num)]
-  decide
-
+  simp only [Nat.primeFactors, Nat.primeFactorsList_ofNat]; decide
 theorem qsum :
     (∑ T ∈ (({5, 11, 17} : Finset ℕ).powerset.filter (fun T => T.Nonempty)),
       (-1 : ℚ) ^ (T.card + 1) * (((155 % ∏ p ∈ T, p : ℕ) : ℚ) / ((∏ p ∈ T, p : ℕ) : ℚ)))

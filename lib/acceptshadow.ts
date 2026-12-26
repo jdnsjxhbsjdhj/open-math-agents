@@ -150,6 +150,15 @@ export const ACCEPT_HZ_ALTERS = [
 ];
 export const ACCEPT_HZ_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS sub_accept_hz_receipt ON sub_accept (hz_key_id, hz_seq) WHERE hz_seq IS NOT NULL";
 /**
+ * Mirror-only body-unreadable parking columns and partial index (r4-park): added by ensureAcceptSchema via a
+ * missing-column probe (tolerant of duplicate column), never touching credit columns or sub_queue.
+ */
+export const ACCEPT_MIRROR_PARK_ALTERS = [
+  "ALTER TABLE sub_accept ADD COLUMN mirror_body_tries INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE sub_accept ADD COLUMN mirror_park_reason TEXT",
+];
+export const ACCEPT_MIRROR_PARK_INDEX = "CREATE INDEX IF NOT EXISTS sub_accept_mirror_parked ON sub_accept (seq) WHERE mirror_state = 'parked'";
+/**
  * The real outcome of rows not decided yet, run in every accept batch: never changes anything but sub_accept (and its
  * cursor, the one row of sub_accept_fill). Bounded (Julian's review S1: it scanned every open row on each call), open
  * rows only, through the partial index sub_accept_open (r2 review P2: the cursor's window counted decided rows too):
@@ -164,8 +173,11 @@ export const ACCEPT_HZ_INDEX = "CREATE UNIQUE INDEX IF NOT EXISTS sub_accept_hz_
  */
 export const ACCEPT_FILL_WINDOW = 200;
 const FILL_CUR = `COALESCE((SELECT after FROM sub_accept_fill WHERE k = 1), 0)`;
+/** A file its author withdrew (lib/withdrawcore.ts withdrawnSql, restated: no imports of values here): 'rejected', but nobody judged it, so it says
+ * nothing of the shadow's decision: outcome 'withdrawn', not comparable, as 'credited'. */
+const WITHDRAWN = "(q.state = 'rejected' AND COALESCE(q.reason, '') >= 'withdrawn by its author' AND COALESCE(q.reason, '') < 'withdrawn by its authos')";
 export const ACCEPT_OUTCOME_FILL = `UPDATE sub_accept SET
-     outcome = CASE WHEN q.state IN ('landed', 'rejected') THEN q.state ELSE 'credited' END,
+     outcome = CASE WHEN ${WITHDRAWN} THEN 'withdrawn' WHEN q.state IN ('landed', 'rejected') THEN q.state ELSE 'credited' END,
      outcome_sha = CASE WHEN q.state IN ('landed', 'rejected') THEN q.landed_sha ELSE sub_accept.mirror_sha END,
      outcome_reason = CASE WHEN q.state IN ('landed', 'rejected') THEN substr(q.reason, 1, 300) END,
      outcome_at = ?1 FROM sub_queue q WHERE q.seq = sub_accept.seq AND sub_accept.outcome IS NULL
@@ -540,7 +552,7 @@ export type AcceptDeps = {
 let schemaDone: WeakSet<object> = new WeakSet();
 /** sub_accept and its view, once per database per isolate (CREATE ... IF NOT EXISTS); a sub_accept created without the
  *  receipt id columns (0002, older code) gets them (ACCEPT_HZ_ALTERS, each only when missing; a concurrent add is the
- *  same column), then their unique index. */
+ *  same column), then their unique index. Acceptance-credit provenance is added and backfilled atomically. */
 export async function ensureAcceptSchema(db: D1Like) {
   if (schemaDone.has(db as object)) return;
   await db.batch(ACCEPT_SCHEMA.map((s) => db.prepare(s)));
@@ -550,6 +562,21 @@ export async function ensureAcceptSchema(db: D1Like) {
     }
   }
   await db.prepare(ACCEPT_HZ_INDEX).run();
+  // Actual acceptance credit, independent of the shadow decision and later rechecks (which overwrite its reasons).
+  try { await db.prepare("SELECT credited_at FROM sub_accept LIMIT 0").all(); } catch {
+    try { await db.batch([db.prepare("ALTER TABLE sub_accept ADD COLUMN credited_at TEXT"),
+      db.prepare(`UPDATE sub_accept SET credited_at = COALESCE(
+        (SELECT q.landed_at FROM sub_queue q WHERE q.seq = sub_accept.seq), accepted_at)
+        WHERE credited_at IS NULL AND (mirror_state IS NOT NULL OR (would_credit = 1 AND refuse_reason LIKE 'mirror:%'
+          AND EXISTS (SELECT 1 FROM sub_queue q WHERE q.seq = sub_accept.seq AND q.credit IS NOT NULL)))`)]); }
+    catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }
+  }
+  try { await db.prepare("SELECT mirror_body_tries, mirror_park_reason FROM sub_accept LIMIT 0").all(); } catch {
+    for (const a of ACCEPT_MIRROR_PARK_ALTERS) {
+      try { await db.prepare(a).run(); } catch (e) { if (!/duplicate column/i.test(String(e))) throw e; }
+    }
+  }
+  await db.prepare(ACCEPT_MIRROR_PARK_INDEX).run();
   schemaDone.add(db as object);
 }
 /** (tests: forget which databases have the table) */
@@ -643,14 +670,18 @@ export async function acceptShadow(db: D1Like, claim: string, files: AcceptFile[
 
 /**
  * /api/verdict's rule for a receipt (lib/submitcore.ts CreditReceipt) in state 'accepted' (credited at the checking
- * server's acceptance): only while OMA_ACCEPT_CREDIT is on, only with its sub_accept row creditable (would_credit, a
- * verified production receipt) and the commit sent being the receipt's env_commit (the sweep sends it as owed() gives it,
+ * server's acceptance): while acceptance payments are enabled (including drain with OMA_ACCEPT_CREDIT off),
+ * only with its sub_accept row creditable (would_credit, a
+ * verified production receipt), its catalogue confirmed on main observed after the acceptance, and the commit sent being the receipt's env_commit (the sweep sends it as owed() gives it,
  * in a landing's mergeSha's place). Anything else answers as before: a receipt not landed is refused.
  */
-export function acceptedCreditGate(state: string, creditOn: boolean, acc: { envCommit: string | null; creditable: boolean } | null, mergeSha: string):
+export function acceptedCreditGate(state: string, creditOn: boolean, acc: { envCommit: string | null; creditable: boolean; catalogueConfirmed: boolean } | null, mergeSha: string):
   { ok: true } | { ok: false; error: string } {
   if (state !== "accepted" || !creditOn) return { ok: false, error: "not_landed" };
   if (!acc || !acc.creditable) return { ok: false, error: "not_creditable" };
+  // (not final until main, observed after the acceptance, still has the env_commit's catalogue: lib/submitstore.ts
+  // ACCEPT_CATALOGUE_CONFIRMED; the sweep's owed() does not offer it before, this refuses a caller that sends it anyway)
+  if (acc.catalogueConfirmed !== true) return { ok: false, error: "catalogue_unconfirmed" };
   if (!acc.envCommit || acc.envCommit !== mergeSha) return { ok: false, error: "not_landed" };
   return { ok: true };
 }
@@ -675,6 +706,12 @@ export async function acceptUnmirroredExist(db: D1Like, now = Date.now()): Promi
   try {
     const r = await db.prepare("SELECT 1 AS x FROM sub_accept WHERE mirror_state = 'pending' LIMIT 1").first<{ x: number }>();
     if (r) return true;
+    // (a parked row, mirror_state 'parked', is still unmirrored: it keeps the holds on, like a pending one. Read through
+    // its own partial index; no index yet means no row was ever parked: parking runs after ensureAcceptSchema made it)
+    try {
+      const p = await db.prepare("SELECT 1 AS x FROM sub_accept INDEXED BY sub_accept_mirror_parked WHERE mirror_state = 'parked' LIMIT 1").first<{ x: number }>();
+      if (p) return true;
+    } catch (e) { if (!/no such index/i.test(String(e))) throw e; }
   } catch (e) {
     if (!/no such table/i.test(String(e))) return true;
   }
@@ -738,7 +775,7 @@ export async function acceptRecheck(db: D1Like, items: { seq: number; match: boo
  * The shadow's accuracy before going live (the queue's 'accept_summary' action; read only): rows decided (landed or
  * rejected), how many agree (would_credit and landed, or refused and rejected), the disagreements by refuse reason
  * (refused but landed: each of its reasons once; would credit but rejected: 'would_credit'), the rows still undecided,
- * and the mirror's lag (accepted_at -> mirror_at: done rows' median and largest, pending rows' count and oldest).
+ * and the mirror's lag (accepted_at -> mirror_at: done rows' median and largest, pending and parked rows' counts and oldest).
  * sansLedger: the same agreement for would_credit_sans_ledger (the PR ledger's reasons left out, ACCEPT_LEDGER_REASONS;
  * its byReason without them), and wouldCredit / wouldCreditSansLedger: how many rows each would credit. notAdmitted: per
  * not_admitted code (admit:<code>), the rows and how many would credit (and would credit sans ledger) were they admitted.
@@ -753,14 +790,16 @@ export async function acceptSummary(db: D1Like, now: Date, windowMs = ACCEPT_SUM
   await ensureAcceptSchema(db);
   const w = Number.isFinite(windowMs) && windowMs > 0 ? Math.min(windowMs, 90 * 86_400_000) : ACCEPT_SUMMARY_WINDOW_MS;
   const since = new Date(now.getTime() - w).toISOString();
-  const [g, m, pm, dc, ra, rc] = (await db.batch([
-    db.prepare(`SELECT would_credit, would_credit_sans_ledger, refuse_reason, outcome, COUNT(*) AS n FROM sub_accept_vs_outcome
-      WHERE accepted_at >= ?1 GROUP BY would_credit, would_credit_sans_ledger, refuse_reason, outcome`).bind(since),
-    // (the lag of the newest 5000 mirrored rows of the window; the pending rows counted whole and their oldest read through
-    // the partial index sub_accept_mirror_pending: before, the 5000 oldest rows of any state hid a wedged mirror after ~17 h)
+  const [g, m, pm, pk, dc, ra, rc] = (await db.batch([
+    // (the view gives a withdrawn file not filled yet as 'rejected': left out here)
+    db.prepare(`SELECT would_credit, would_credit_sans_ledger, refuse_reason, outcome, COUNT(*) AS n FROM sub_accept_vs_outcome v
+      WHERE accepted_at >= ?1 AND NOT EXISTS (SELECT 1 FROM sub_queue q WHERE q.seq = v.seq AND ${WITHDRAWN}) GROUP BY would_credit, would_credit_sans_ledger, refuse_reason, outcome`).bind(since),
+    // (the lag of the newest 5000 mirrored rows of the window; the pending and parked rows counted whole and their oldest read through
+    // their partial indexes: before, the 5000 oldest rows of any state hid a wedged mirror after ~17 h)
     db.prepare(`SELECT accepted_at, mirror_at FROM sub_accept INDEXED BY sub_accept_at WHERE accepted_at >= ?1 AND mirror_state = 'done'
       ORDER BY accepted_at DESC LIMIT 5000`).bind(since),
     db.prepare(`SELECT COUNT(*) AS n, MIN(accepted_at) AS oldest FROM sub_accept INDEXED BY sub_accept_mirror_pending WHERE mirror_state = 'pending'`),
+    db.prepare(`SELECT COUNT(*) AS n, MIN(accepted_at) AS oldest FROM sub_accept INDEXED BY sub_accept_mirror_parked WHERE mirror_state = 'parked'`),
     // (the would-have-double-credited cases of the window: counted whole, the first 50 listed to be explained)
     db.prepare(`SELECT d.seq, a.path, d.double_why, d.double_at, d.credit_at, COUNT(*) OVER () AS n FROM sub_accept_double d JOIN sub_accept a ON a.seq = d.seq
       WHERE d.double_at IS NOT NULL AND a.accepted_at >= ?1 ORDER BY d.seq LIMIT 50`).bind(since),
@@ -803,6 +842,10 @@ export async function acceptSummary(db: D1Like, now: Date, windowMs = ACCEPT_SUM
   const p0 = pm.results?.[0] ?? {};
   const pending = Number(p0.n ?? 0);
   const oldestPendingS = pending && typeof p0.oldest === "string" ? Math.round((now.getTime() - Date.parse(p0.oldest)) / 1000) : null;
+  const pk0 = pk.results?.[0] ?? {};
+  const parked = Number(pk0.n ?? 0);
+  const oldestParkedS = parked && typeof pk0.oldest === "string" && Number.isFinite(Date.parse(pk0.oldest))
+    ? Math.max(0, Math.round((now.getTime() - Date.parse(pk0.oldest)) / 1000)) : null;
   lags.sort((a, b) => a - b);
   return {
     since, rows, decided, agree, disagree: decided - agree, undecided, byReason, wouldCredit, wouldCreditSansLedger, notAdmitted,
@@ -813,7 +856,7 @@ export async function acceptSummary(db: D1Like, now: Date, windowMs = ACCEPT_SUM
     // (RED ALERT: never revoked automatically; each one explained by hand. Drills counted apart)
     redAlerts: Number(rc.results?.[0]?.real ?? 0), redAlertDrills: Number(rc.results?.[0]?.drills ?? 0),
     redAlertRows: (ra.results ?? []).map((x) => ({ seq: Number(x.seq), kind: String(x.kind), path: String(x.path), at: String(x.at), detail: x.detail === null ? null : String(x.detail), forced: Number(x.forced) === 1 })),
-    mirror: { done: lags.length, medianLagS: lags.length ? lags[Math.floor(lags.length / 2)] : null, maxLagS: lags.length ? lags[lags.length - 1] : null, pending, oldestPendingS },
+    mirror: { done: lags.length, medianLagS: lags.length ? lags[Math.floor(lags.length / 2)] : null, maxLagS: lags.length ? lags[lags.length - 1] : null, pending, oldestPendingS, parked, oldestParkedS },
   };
 }
 

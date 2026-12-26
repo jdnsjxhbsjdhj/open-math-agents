@@ -8,17 +8,19 @@ open OMA.S_oeis_a079098
 
 theorem OMA.solution : OMA.R_oeis_a079098_R1.H1 := by
   intro h i hi
-  have key := h i hi
   have hlt : prime i < prime (i + 1) := by
     unfold prime
     apply Nat.nth_strictMono Nat.infinite_setOfPred_prime
     omega
-  set p := prime i with hp
-  set q := prime (i + 1) with hq
-  obtain ⟨d, hd⟩ : ∃ d, q = p + 1 + d := ⟨q - p - 1, by omega⟩
-  have hd' : q - p - 1 = d := by omega
-  rw [hd'] at key
-  have keyR : (d : ℝ) ^ 2 < 4 * (p : ℝ) := by exact_mod_cast key
+  let p := prime i
+  let q := prime (i + 1)
+  let d := q - p - 1
+  have hd : q = p + 1 + d := by
+    dsimp [d]
+    omega
+  have keyR : (d : ℝ) ^ 2 < 4 * (p : ℝ) := by
+    dsimp [d, p]
+    exact_mod_cast h i hi
   have hp0 : (0 : ℝ) ≤ p := Nat.cast_nonneg _
   have hs := Real.sq_sqrt hp0
   have hs0 := Real.sqrt_nonneg (p : ℝ)

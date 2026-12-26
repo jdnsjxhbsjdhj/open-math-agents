@@ -49,13 +49,11 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R4_H3_R1_H2_R3.H1 := by
   set a := Nat.log p r + 1 with ha
   have hra : r < p ^ a := Nat.lt_pow_succ_log_self hp.one_lt r
   have hpow : p ^ a ∣ (2 * K).factorial := by
-    have h1 : p ^ Nat.log p r ∣ K.factorial :=
-      Nat.dvd_factorial (pow_pos hp.pos _) ((Nat.pow_log_le_self p hr.ne').trans hrK)
-    have h2 : p ∣ K.factorial := Nat.dvd_factorial hp.pos hpK
-    have h3 : K.factorial * K.factorial ∣ (2 * K).factorial := by
-      simpa [two_mul] using Nat.factorial_mul_factorial_dvd_factorial_add K K
     rw [ha, pow_succ]
-    exact (mul_dvd_mul h1 h2).trans h3
+    exact (Nat.mul_dvd_mul
+      (Nat.dvd_factorial (pow_pos hp.pos _) ((Nat.pow_log_le_self p hr.ne').trans hrK))
+      (Nat.dvd_factorial hp.pos hpK)).trans
+        (by simpa [two_mul] using Nat.factorial_mul_factorial_dvd_factorial_add K K)
   have h2a : p ^ (2 * a) ∣ (2 * K).factorial ^ 2 := by
     rw [mul_comm, pow_mul]
     exact pow_dvd_pow_of_dvd hpow 2

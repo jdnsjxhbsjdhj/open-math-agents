@@ -18,9 +18,7 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R3_H2_R3_H2_R1_H2_R3_H2_R3_H4_R3
     have hmod : X % p ^ j < p ^ j := Nat.mod_lt _ hq
     have h1 : (2 * X) / p ^ j = 2 * (X / p ^ j) + (2 * (X % p ^ j)) / p ^ j := by
       have e : 2 * X = 2 * (X % p ^ j) + p ^ j * (2 * (X / p ^ j)) := by
-        have := Nat.mod_add_div X (p ^ j)
-        calc 2 * X = 2 * (X % p ^ j + p ^ j * (X / p ^ j)) := by rw [this]
-          _ = 2 * (X % p ^ j) + p ^ j * (2 * (X / p ^ j)) := by ring
+        nlinarith [Nat.mod_add_div X (p ^ j)]
       rw [e, Nat.add_mul_div_left _ _ hq]
       ring
     rw [h1]

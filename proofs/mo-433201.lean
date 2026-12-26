@@ -1,4 +1,12 @@
 import OMAStatements.S_mo_433201
+open Complex renaming ofReal_injective → 𝓖,ofRealHom → 𝓵
+open Finset renaming exists_ne_zero_of_sum_ne_zero → 𝒱,sum_eq_single → 𝒳,sum_congr → 𝓁,sum_eq_zero → 𝓃,le_sup → 𝓍,mem_filter → 𝓔,exists_mem_eq_sup → 𝓗,mem_range → 𝓪,mem_image → 𝓸,sum_subset → 𝔒,sum_ite_eq' → 𝔓,sum_image → 𝔔,range → 𝔖,not_nonempty_iff_eq_empty → 𝔗,mul_sum → 𝔘,exists_max_image → 𝔙
+open Finset.HasAntidiagonal renaming mem_antidiagonal → 𝒥,antidiagonal → 𝒶
+open Matrix renaming cons_val_zero → 𝓚,cons_val_one → 𝓜,head_cons → 𝓷,of_apply → 𝔐,det_fin_two → 𝔑
+open MvPolynomial renaming notMem_support_iff → 𝒩,induction_on → 𝓆,coeff_pderiv → 𝓩,support_nonempty → 𝓻,support_eq_empty → 𝓼
+open Nat renaming cast_sub → 𝓒,cast_one → 𝓓,sub_add_cancel → 𝓦,mul_le_mul_left → 𝓶,pos_of_ne_zero → 𝓹,cast_ofNat → 𝓺
+open Polynomial renaming derivative → 𝒜,C → 𝒞,X → 𝒢,coeff_C_mul → 𝒦,coeff_X_pow → 𝒪,derivative_mul → 𝒬,leadingCoeff_ne_zero → 𝒯,derivative_X_sub_C → 𝒰,leadingCoeff → 𝒲,eval_sub → 𝒴,eval_mul → 𝒵,exists_eq_pow_rootMultiplicity_mul_and_not_dvd → 𝒷,eval_X → 𝒸,eval_C → 𝒹,finsetSum_coeff → 𝒻,C_eq_algebraMap → 𝒽,dvd_iff_isRoot → 𝒾,coeff_one → 𝒿,derivative_C → 𝓀,natDegree_eq_zero → 𝓂,coeff_zero → 𝓅,natDegree_zero → 𝓇,derivative_pow → 𝓈,natDegree_pow → 𝓉,coeff_zero_eq_eval_zero → 𝓊,rootMultiplicity_pos → 𝓋,eval → 𝓌,eval_pow → 𝓎,eval_add → 𝓏,coeff_derivative → 𝓐,natDegree_mul → 𝓑,natDegree_map_eq_of_injective → 𝓘,coeff_map → 𝓙,le_natDegree_of_ne_zero → 𝓛,degree_eq_natDegree → 𝓠,natDegree_X_sub_C → 𝓢,leadingCoeff_zero → 𝓣,coeff_mul_natCast → 𝓥,leadingCoeff_pow → 𝓧,leadingCoeff_mul → 𝓨,X_sub_C_ne_zero → 𝓫,derivative_one → 𝓬,derivative_map → 𝓭,derivative_X → 𝓮,coeff_C_zero → 𝓯,map_pow → 𝓱,map_mul → 𝓲,map_C → 𝓳,map → 𝓴,natDegree_le_iff_coeff_eq_zero → 𝓽,natDegree_derivative_le → 𝓾,monomial → 𝓿,monic_X_sub_C → 𝔀,map_sub → 𝔁,map_injective → 𝔂,map_X → 𝔃,irreducible_X_sub_C → 𝔄,derivative_zero → 𝔅,derivative_add → 𝔇,coeff_sub → 𝔈,coeff_one_zero → 𝔉,coeff_mul → 𝔊,coeff_monomial → 𝔍,coeff_C → 𝔎
+
 
 -- Problem: Monge-Ampere equation with polynomials (MathOverflow 433201)
 -- Upstream: statements/mo-433201.lean (declaration OMA.S_mo_433201.main)
@@ -26,22 +34,22 @@ private lemma exp2_eq_add (s : Exp2) : s = s0 (s 0) + s1 (s 1) := by
 
 -- Univariate polynomial helpers
 private lemma deriv_eq_zero_of_natDegree_zero {K : Type*} [Field K] {p : Polynomial K}
-    (h : p.natDegree = 0) : Polynomial.derivative p = 0 := by
-  obtain ⟨c, hc⟩ := Polynomial.natDegree_eq_zero.mp h
-  rw [← hc, Polynomial.derivative_C]
+    (h : p.natDegree = 0) : 𝒜                     p = 0 := by
+  obtain ⟨c, hc⟩ := 𝓂.mp                            h
+  rw [← hc, 𝓀                      ]
 
 private lemma natDegree_deriv_charZero {K : Type*} [Field K] [CharZero K] (p : Polynomial K) :
-    (Polynomial.derivative p).natDegree = p.natDegree - 1 := by
+    (𝒜                     p).natDegree = p.natDegree - 1 := by
   by_cases h0 : p.natDegree = 0
   · rw [deriv_eq_zero_of_natDegree_zero h0, h0]; simp
   · have hpne : p ≠ 0 := fun h => h0 (by simp [h])
     apply le_antisymm
-    · exact Polynomial.natDegree_derivative_le p
-    · refine Polynomial.le_natDegree_of_ne_zero ?_
-      rw [Polynomial.coeff_derivative]
+    · exact 𝓾                                  p
+    · refine 𝓛                                  ?_
+      rw [𝓐                          ]
       have h1 : p.natDegree - 1 + 1 = p.natDegree := by omega
       rw [h1]
-      have hc : p.coeff p.natDegree ≠ 0 := Polynomial.leadingCoeff_ne_zero.mpr hpne
+      have hc : p.coeff p.natDegree ≠ 0 := 𝒯.mpr                               hpne
       have hk : ((p.natDegree - 1 : ℕ) : K) + 1 ≠ 0 := by
         have : ((p.natDegree - 1 : ℕ) : K) + 1 = (p.natDegree : K) := by norm_cast
         rw [this]; exact Nat.cast_ne_zero.mpr h0
@@ -49,11 +57,11 @@ private lemma natDegree_deriv_charZero {K : Type*} [Field K] [CharZero K] (p : P
 
 private lemma leadingCoeff_deriv_charZero {K : Type*} [Field K] [CharZero K] {p : Polynomial K}
     (h : 1 ≤ p.natDegree) :
-    (Polynomial.derivative p).leadingCoeff = (p.natDegree : K) * p.leadingCoeff := by
-  rw [Polynomial.leadingCoeff, natDegree_deriv_charZero, Polynomial.coeff_derivative]
+    (𝒜                     p).leadingCoeff = (p.natDegree : K) * p.leadingCoeff := by
+  rw [𝒲                      , natDegree_deriv_charZero, 𝓐                          ]
   have h1 : p.natDegree - 1 + 1 = p.natDegree := by omega
   have h2 : ((p.natDegree - 1 : ℕ) : K) + 1 = (p.natDegree : K) := by norm_cast
-  rw [h1, h2, ← Polynomial.leadingCoeff, mul_comm]
+  rw [h1, h2, ← 𝒲                      , mul_comm]
 
 private noncomputable def Hdet (Q : Poly2) : Poly2 :=
   pderiv 0 (pderiv 0 Q) * pderiv 1 (pderiv 1 Q) - pderiv 0 (pderiv 1 Q) ^ 2
@@ -68,7 +76,7 @@ private lemma pderiv01_comm (Q : Poly2) :
   ring
 
 private lemma hessian_det_eq_Hdet (Q : Poly2) : (OMA.S_mo_433201.hessian Q).det = Hdet Q := by
-  simp only [OMA.S_mo_433201.hessian, Hdet, Matrix.det_fin_two, Matrix.of_apply, sq]
+  simp only [OMA.S_mo_433201.hessian, Hdet, 𝔑                 , 𝔐              , sq]
   rw [pderiv01_comm]
 
 private noncomputable def targetP : Poly2 :=
@@ -90,7 +98,7 @@ private lemma rot_targetP {c s : ℝ} (hcs : c ^ 2 + s ^ 2 = 1) :
 
 private lemma pderiv0_rot (c s : ℝ) (Q : Poly2) :
     pderiv 0 (rot c s Q) = C c * rot c s (pderiv 0 Q) + C s * rot c s (pderiv 1 Q) := by
-  induction Q using MvPolynomial.induction_on with
+  induction Q using 𝓆                         with
   | C a => simp [rot]
   | add p q hp hq => simp only [map_add, hp, hq]; ring
   | mul_X p i hp =>
@@ -109,7 +117,7 @@ private lemma pderiv0_rot (c s : ℝ) (Q : Poly2) :
 
 private lemma pderiv1_rot (c s : ℝ) (Q : Poly2) :
     pderiv 1 (rot c s Q) = -C s * rot c s (pderiv 0 Q) + C c * rot c s (pderiv 1 Q) := by
-  induction Q using MvPolynomial.induction_on with
+  induction Q using 𝓆                         with
   | C a => simp [rot]
   | add p q hp hq => simp only [map_add, hp, hq]; ring
   | mul_X p i hp =>
@@ -172,7 +180,7 @@ private noncomputable def wtPart (w0 w1 W : ℕ) (Q : Poly2) : Poly2 :=
 private lemma coeff_wtPart (w0 w1 W : ℕ) (Q : Poly2) (s : Exp2) :
     (wtPart w0 w1 W Q).coeff s = if wt w0 w1 s = W then Q.coeff s else 0 := by
   classical
-  simp only [wtPart, coeff_sum, coeff_monomial, Finset.sum_ite_eq', Finset.mem_filter,
+  simp only [wtPart, coeff_sum, coeff_monomial, 𝔓                 , 𝓔                ,
     mem_support_iff]
   by_cases h1 : wt w0 w1 s = W
   · simp only [h1, and_true, ↓reduceIte]
@@ -186,11 +194,11 @@ private lemma wtPart_mem_support {w0 w1 W : ℕ} {Q : Poly2} {s : Exp2}
 
 private lemma coeff_pderiv0 (Q : Poly2) (s : Exp2) :
     (pderiv 0 Q).coeff s = ((s 0 + 1 : ℕ) : ℝ) * Q.coeff (s + s0 1) := by
-  rw [MvPolynomial.coeff_pderiv]; simp only [s0]; push_cast; ring
+  rw [𝓩                        ]; simp only [s0]; push_cast; ring
 
 private lemma coeff_pderiv1 (Q : Poly2) (s : Exp2) :
     (pderiv 1 Q).coeff s = ((s 1 + 1 : ℕ) : ℝ) * Q.coeff (s + s1 1) := by
-  rw [MvPolynomial.coeff_pderiv]; simp only [s1]; push_cast; ring
+  rw [𝓩                        ]; simp only [s1]; push_cast; ring
 
 private lemma pderiv0_wt_le {w0 w1 W : ℕ} {Q : Poly2}
     (hQ : ∀ s ∈ Q.support, wt w0 w1 s ≤ W) {s : Exp2} (hs : s ∈ (pderiv 0 Q).support) :
@@ -214,8 +222,8 @@ private lemma coeff_mul_top_wt {w0 w1 A B : ℕ} {P Q : Poly2}
     (P * Q).coeff t = (wtPart w0 w1 A P * wtPart w0 w1 B Q).coeff t := by
   classical
   rw [coeff_mul, coeff_mul]
-  refine Finset.sum_congr rfl fun xy hxy => ?_
-  rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+  refine 𝓁                rfl fun xy hxy => ?_
+  rw [𝒥                                      ] at hxy
   by_cases h1 : xy.1 ∈ P.support
   · by_cases h2 : xy.2 ∈ Q.support
     · have ha := hP xy.1 h1
@@ -224,9 +232,9 @@ private lemma coeff_mul_top_wt {w0 w1 A B : ℕ} {P Q : Poly2}
       have ha' : wt w0 w1 xy.1 = A := by omega
       have hb' : wt w0 w1 xy.2 = B := by omega
       rw [coeff_wtPart, coeff_wtPart, if_pos ha', if_pos hb']
-    · have hz : Q.coeff xy.2 = 0 := MvPolynomial.notMem_support_iff.mp h2
+    · have hz : Q.coeff xy.2 = 0 := 𝒩.mp                               h2
       rw [hz, mul_zero, coeff_wtPart, coeff_wtPart, hz, ite_self, mul_zero]
-  · have hz : P.coeff xy.1 = 0 := MvPolynomial.notMem_support_iff.mp h1
+  · have hz : P.coeff xy.1 = 0 := 𝒩.mp                               h1
     rw [hz, zero_mul, coeff_wtPart, hz, ite_self, zero_mul]
 
 private lemma pderiv0_wtPart_eq {w0 w1 W : ℕ} (hW : w0 ≤ W) (Q : Poly2) :
@@ -283,8 +291,8 @@ private lemma wtPart_Hdet {w0 w1 W : ℕ} {Q : Poly2}
     rw [Hdet, sq, mem_support_iff, coeff_sub] at hs
     by_cases h1 : (pderiv 0 (pderiv 0 (wtPart w0 w1 W Q)) * pderiv 1 (pderiv 1 (wtPart w0 w1 W Q))).coeff s ≠ 0
     · rw [coeff_mul] at h1
-      obtain ⟨xy, hxy, hne⟩ := Finset.exists_ne_zero_of_sum_ne_zero h1
-      rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+      obtain ⟨xy, hxy, hne⟩ := 𝒱                                    h1
+      rw [𝒥                                      ] at hxy
       have hx := hF00 xy.1 (mem_support_iff.mpr (left_ne_zero_of_mul hne))
       have hy := hF11 xy.2 (mem_support_iff.mpr (right_ne_zero_of_mul hne))
       have := wt_add w0 w1 xy.1 xy.2
@@ -293,8 +301,8 @@ private lemma wtPart_Hdet {w0 w1 W : ℕ} {Q : Poly2}
       have h2 : (pderiv 0 (pderiv 1 (wtPart w0 w1 W Q)) * pderiv 0 (pderiv 1 (wtPart w0 w1 W Q))).coeff s ≠ 0 := by
         intro hz; rw [h1, hz, sub_zero] at hs; exact hs rfl
       rw [coeff_mul] at h2
-      obtain ⟨xy, hxy, hne⟩ := Finset.exists_ne_zero_of_sum_ne_zero h2
-      rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+      obtain ⟨xy, hxy, hne⟩ := 𝒱                                    h2
+      rw [𝒥                                      ] at hxy
       have hx := hF01 xy.1 (mem_support_iff.mpr (left_ne_zero_of_mul hne))
       have hy := hF01 xy.2 (mem_support_iff.mpr (right_ne_zero_of_mul hne))
       have := wt_add w0 w1 xy.1 xy.2
@@ -317,7 +325,7 @@ private lemma coeff_X0_mul_pderiv0 (F : Poly2) (s : Exp2) :
   rw [coeff_X_mul']
   by_cases h : (0 : Fin 2) ∈ s.support
   · rw [if_pos h]
-    have hpos : 1 ≤ s 0 := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp h)
+    have hpos : 1 ≤ s 0 := 𝓹                  (Finsupp.mem_support_iff.mp h)
     have hs' : s - s0 1 + s0 1 = s := by ext a; fin_cases a <;> simp [s0] <;> omega
     have hval : (s - s0 1) 0 + 1 = s 0 := by simp [s0]; omega
     change (pderiv 0 F).coeff (s - s0 1) = (s 0 : ℝ) * F.coeff s
@@ -331,7 +339,7 @@ private lemma coeff_X1_mul_pderiv1 (F : Poly2) (s : Exp2) :
   rw [coeff_X_mul']
   by_cases h : (1 : Fin 2) ∈ s.support
   · rw [if_pos h]
-    have hpos : 1 ≤ s 1 := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp h)
+    have hpos : 1 ≤ s 1 := 𝓹                  (Finsupp.mem_support_iff.mp h)
     have hs' : s - s1 1 + s1 1 = s := by ext a; fin_cases a <;> simp [s1] <;> omega
     have hval : (s - s1 1) 1 + 1 = s 1 := by simp [s1]; omega
     change (pderiv 1 F).coeff (s - s1 1) = (s 1 : ℝ) * F.coeff s
@@ -349,64 +357,64 @@ private lemma weighted_euler {w0 w1 W : ℕ} {F : Poly2}
   · have hwt : (w0 : ℝ) * (s 0 : ℝ) + (w1 : ℝ) * (s 1 : ℝ) = (W : ℝ) := by
       exact_mod_cast hF s hs
     linear_combination F.coeff s * hwt
-  · rw [MvPolynomial.notMem_support_iff.mp hs]; ring
+  · rw [𝒩.mp                               hs]; ring
 
 private noncomputable def evalAt1_right : Poly2 →ₐ[ℝ] Polynomial ℝ :=
-  aeval ![Polynomial.X, (1 : Polynomial ℝ)]
+  aeval ![𝒢           , (1 : Polynomial ℝ)]
 
 private noncomputable def evalAt1_left : Poly2 →ₐ[ℝ] Polynomial ℝ :=
-  aeval ![(1 : Polynomial ℝ), Polynomial.X]
+  aeval ![(1 : Polynomial ℝ), 𝒢           ]
 
-private lemma evalAt1_right_C (a : ℝ) : evalAt1_right (C a) = Polynomial.C a := by
-  simp [evalAt1_right, Polynomial.C_eq_algebraMap]
+private lemma evalAt1_right_C (a : ℝ) : evalAt1_right (C a) = 𝒞            a := by
+  simp [evalAt1_right, 𝒽                         ]
 
-private lemma evalAt1_left_C (a : ℝ) : evalAt1_left (C a) = Polynomial.C a := by
-  simp [evalAt1_left, Polynomial.C_eq_algebraMap]
+private lemma evalAt1_left_C (a : ℝ) : evalAt1_left (C a) = 𝒞            a := by
+  simp [evalAt1_left, 𝒽                         ]
 
-private lemma evalAt1_right_X0 : evalAt1_right (X 0) = Polynomial.X := by simp [evalAt1_right]
+private lemma evalAt1_right_X0 : evalAt1_right (X 0) = 𝒢            := by simp [evalAt1_right]
 private lemma evalAt1_right_X1 : evalAt1_right (X 1) = 1 := by simp [evalAt1_right]
 private lemma evalAt1_left_X0 : evalAt1_left (X 0) = 1 := by simp [evalAt1_left]
-private lemma evalAt1_left_X1 : evalAt1_left (X 1) = Polynomial.X := by simp [evalAt1_left]
+private lemma evalAt1_left_X1 : evalAt1_left (X 1) = 𝒢            := by simp [evalAt1_left]
 
 private lemma deriv_evalAt1_right (F : Poly2) :
-    Polynomial.derivative (evalAt1_right F) = evalAt1_right (pderiv 0 F) := by
-  induction F using MvPolynomial.induction_on with
-  | C a => rw [evalAt1_right_C, Polynomial.derivative_C, pderiv_C, map_zero]
+    𝒜                     (evalAt1_right F) = evalAt1_right (pderiv 0 F) := by
+  induction F using 𝓆                         with
+  | C a => rw [evalAt1_right_C, 𝓀                      , pderiv_C, map_zero]
   | add p q hp hq => simp [map_add, hp, hq]
   | mul_X p i hp =>
-    simp only [map_mul, Polynomial.derivative_mul, Derivation.leibniz, smul_eq_mul, map_add, hp]
+    simp only [map_mul, 𝒬                        , Derivation.leibniz, smul_eq_mul, map_add, hp]
     fin_cases i
-    · simp only [Fin.zero_eta, Fin.isValue, evalAt1_right_X0, Polynomial.derivative_X, pderiv_X_self,
+    · simp only [Fin.zero_eta, Fin.isValue, evalAt1_right_X0, 𝓮                      , pderiv_X_self,
         map_one]
       ring
-    · simp only [Fin.mk_one, Fin.isValue, evalAt1_right_X1, Polynomial.derivative_one,
+    · simp only [Fin.mk_one, Fin.isValue, evalAt1_right_X1, 𝓬                        ,
         pderiv_X_of_ne (by decide : (1 : Fin 2) ≠ 0), map_zero]
       ring
 
 private lemma deriv_evalAt1_left (F : Poly2) :
-    Polynomial.derivative (evalAt1_left F) = evalAt1_left (pderiv 1 F) := by
-  induction F using MvPolynomial.induction_on with
-  | C a => rw [evalAt1_left_C, Polynomial.derivative_C, pderiv_C, map_zero]
+    𝒜                     (evalAt1_left F) = evalAt1_left (pderiv 1 F) := by
+  induction F using 𝓆                         with
+  | C a => rw [evalAt1_left_C, 𝓀                      , pderiv_C, map_zero]
   | add p q hp hq => simp [map_add, hp, hq]
   | mul_X p i hp =>
-    simp only [map_mul, Polynomial.derivative_mul, Derivation.leibniz, smul_eq_mul, map_add, hp]
+    simp only [map_mul, 𝒬                        , Derivation.leibniz, smul_eq_mul, map_add, hp]
     fin_cases i
-    · simp only [Fin.zero_eta, Fin.isValue, evalAt1_left_X0, Polynomial.derivative_one,
+    · simp only [Fin.zero_eta, Fin.isValue, evalAt1_left_X0, 𝓬                        ,
         pderiv_X_of_ne (by decide : (0 : Fin 2) ≠ 1), map_zero]
       ring
-    · simp only [Fin.mk_one, Fin.isValue, evalAt1_left_X1, Polynomial.derivative_X, pderiv_X_self,
+    · simp only [Fin.mk_one, Fin.isValue, evalAt1_left_X1, 𝓮                      , pderiv_X_self,
         map_one]
       ring
 
 private lemma weighted_Hdet_eval_left {w0 w1 : ℕ} {F : Poly2}
     (hF : ∀ s ∈ F.support, wt w0 w1 s = w0 * w1) :
-    Polynomial.C ((w0 : ℝ) ^ 2) * evalAt1_left (Hdet F) =
-      Polynomial.C (w1 : ℝ) *
-        (Polynomial.C ((w0 : ℝ) ^ 2 * ((w1 : ℝ) - 1)) * evalAt1_left F -
-          Polynomial.C ((w1 : ℝ) - (w0 : ℝ)) * Polynomial.X * Polynomial.derivative (evalAt1_left F)) *
-        Polynomial.derivative (Polynomial.derivative (evalAt1_left F)) -
-      Polynomial.C ((w1 : ℝ) ^ 2 * ((w0 : ℝ) - 1) ^ 2) *
-        Polynomial.derivative (evalAt1_left F) ^ 2 := by
+    𝒞            ((w0 : ℝ) ^ 2) * evalAt1_left (Hdet F) =
+      𝒞            (w1 : ℝ) *
+        (𝒞            ((w0 : ℝ) ^ 2 * ((w1 : ℝ) - 1)) * evalAt1_left F -
+          𝒞            ((w1 : ℝ) - (w0 : ℝ)) * 𝒢            * 𝒜                     (evalAt1_left F)) *
+        𝒜                     (𝒜                     (evalAt1_left F)) -
+      𝒞            ((w1 : ℝ) ^ 2 * ((w0 : ℝ) - 1) ^ 2) *
+        𝒜                     (evalAt1_left F) ^ 2 := by
   have heul := weighted_euler hF
   have heul_y : C (w0 : ℝ) * (X 0 * pderiv 0 (pderiv 1 F)) + C (w1 : ℝ) * pderiv 1 F +
       C (w1 : ℝ) * (X 1 * pderiv 1 (pderiv 1 F)) = C ((w0 * w1 : ℕ) : ℝ) * pderiv 1 F := by
@@ -428,16 +436,16 @@ private lemma weighted_Hdet_eval_left {w0 w1 : ℕ} {F : Poly2}
   have h3 := congrArg evalAt1_left heul_x
   simp only [map_add, map_mul, evalAt1_left_C, evalAt1_left_X0, evalAt1_left_X1, one_mul,
     Nat.cast_mul] at h1 h2 h3
-  have hd1 : evalAt1_left (pderiv 1 F) = Polynomial.derivative (evalAt1_left F) :=
+  have hd1 : evalAt1_left (pderiv 1 F) = 𝒜                     (evalAt1_left F) :=
     (deriv_evalAt1_left F).symm
   have hd2 : evalAt1_left (pderiv 1 (pderiv 1 F)) =
-      Polynomial.derivative (Polynomial.derivative (evalAt1_left F)) := by
+      𝒜                     (𝒜                     (evalAt1_left F)) := by
     rw [← deriv_evalAt1_left, ← deriv_evalAt1_left]
   rw [hd1] at h1 h2
   rw [hd2] at h2
   set h := evalAt1_left F
-  set hp := Polynomial.derivative h
-  set hpp := Polynomial.derivative hp
+  set hp := 𝒜                     h
+  set hpp := 𝒜                     hp
   set fx := evalAt1_left (pderiv 0 F)
   set fxx := evalAt1_left (pderiv 0 (pderiv 0 F))
   set fxy := evalAt1_left (pderiv 0 (pderiv 1 F))
@@ -446,19 +454,19 @@ private lemma weighted_Hdet_eval_left {w0 w1 : ℕ} {F : Poly2}
   rw [hH]
   simp only [map_pow, map_mul, map_sub, map_one] at h1 h2 h3 ⊢
   linear_combination
-    Polynomial.C (w0 : ℝ) * hpp * h3 +
-    (Polynomial.C (w0 : ℝ) * Polynomial.C (w1 : ℝ) - Polynomial.C (w0 : ℝ)) * hpp * h1 -
-    (Polynomial.C (w0 : ℝ) * fxy + Polynomial.C (w1 : ℝ) * (Polynomial.C (w0 : ℝ) - 1) * hp) * h2
+    𝒞            (w0 : ℝ) * hpp * h3 +
+    (𝒞            (w0 : ℝ) * 𝒞            (w1 : ℝ) - 𝒞            (w0 : ℝ)) * hpp * h1 -
+    (𝒞            (w0 : ℝ) * fxy + 𝒞            (w1 : ℝ) * (𝒞            (w0 : ℝ) - 1) * hp) * h2
 
 private lemma homog_Hdet_eval_right {d : ℕ} {F : Poly2}
     (hF : ∀ s ∈ F.support, wt 1 1 s = d) :
     evalAt1_right (Hdet F) =
-      Polynomial.C ((d : ℝ) - 1) *
-        (Polynomial.C (d : ℝ) * evalAt1_right F *
-          Polynomial.derivative (Polynomial.derivative (evalAt1_right F)) -
-          Polynomial.C ((d : ℝ) - 1) * Polynomial.derivative (evalAt1_right F) ^ 2) := by
+      𝒞            ((d : ℝ) - 1) *
+        (𝒞            (d : ℝ) * evalAt1_right F *
+          𝒜                     (𝒜                     (evalAt1_right F)) -
+          𝒞            ((d : ℝ) - 1) * 𝒜                     (evalAt1_right F) ^ 2) := by
   have heul := weighted_euler hF
-  simp only [Nat.cast_one, map_one, one_mul] at heul
+  simp only [𝓓           , map_one, one_mul] at heul
   have heul_x : X 0 * pderiv 0 (pderiv 0 F) + pderiv 0 F + X 1 * pderiv 0 (pderiv 1 F) =
       C (d : ℝ) * pderiv 0 F := by
     have h := congrArg (pderiv 0) heul
@@ -478,16 +486,16 @@ private lemma homog_Hdet_eval_right {d : ℕ} {F : Poly2}
   have h2 := congrArg evalAt1_right heul_x
   have h3 := congrArg evalAt1_right heul_y
   simp only [map_add, map_mul, evalAt1_right_C, evalAt1_right_X0, evalAt1_right_X1, one_mul] at h1 h2 h3
-  have hd1 : evalAt1_right (pderiv 0 F) = Polynomial.derivative (evalAt1_right F) :=
+  have hd1 : evalAt1_right (pderiv 0 F) = 𝒜                     (evalAt1_right F) :=
     (deriv_evalAt1_right F).symm
   have hd2 : evalAt1_right (pderiv 0 (pderiv 0 F)) =
-      Polynomial.derivative (Polynomial.derivative (evalAt1_right F)) := by
+      𝒜                     (𝒜                     (evalAt1_right F)) := by
     rw [← deriv_evalAt1_right, ← deriv_evalAt1_right]
   rw [hd1] at h1 h2
   rw [hd2] at h2
   set f := evalAt1_right F
-  set fp := Polynomial.derivative f
-  set fpp := Polynomial.derivative fp
+  set fp := 𝒜                     f
+  set fpp := 𝒜                     fp
   set fy := evalAt1_right (pderiv 1 F)
   set fyy := evalAt1_right (pderiv 1 (pderiv 1 F))
   set fxy := evalAt1_right (pderiv 0 (pderiv 1 F))
@@ -496,104 +504,104 @@ private lemma homog_Hdet_eval_right {d : ℕ} {F : Poly2}
   rw [hH]
   simp only [map_sub, map_one]
   linear_combination
-    fpp * h3 + (Polynomial.C (d : ℝ) - 1) * fpp * h1 -
-    (fxy + (Polynomial.C (d : ℝ) - 1) * fp) * h2
+    fpp * h3 + (𝒞            (d : ℝ) - 1) * fpp * h1 -
+    (fxy + (𝒞            (d : ℝ) - 1) * fp) * h2
 
 -- Univariate complex ODE lemmas
 private lemma complex_homog_ode {d : ℕ} (hd : 2 ≤ d) {g : Polynomial ℂ}
     (hdeg : g.natDegree = d)
-    (hode : Polynomial.C (d : ℂ) * g * Polynomial.derivative (Polynomial.derivative g) =
-      Polynomial.C ((d : ℂ) - 1) * Polynomial.derivative g ^ 2) :
-    ∃ (c r : ℂ), c ≠ 0 ∧ g = Polynomial.C c * (Polynomial.X - Polynomial.C r) ^ d := by
-  have hgne : g ≠ 0 := by intro h; rw [h, Polynomial.natDegree_zero] at hdeg; omega
+    (hode : 𝒞            (d : ℂ) * g * 𝒜                     (𝒜                     g) =
+      𝒞            ((d : ℂ) - 1) * 𝒜                     g ^ 2) :
+    ∃ (c r : ℂ), c ≠ 0 ∧ g = 𝒞            c * (𝒢            - 𝒞            r) ^ d := by
+  have hgne : g ≠ 0 := by intro h; rw [h, 𝓇                        ] at hdeg; omega
   have hdeg_pos : 0 < g.degree := by
-    rw [Polynomial.degree_eq_natDegree hgne, hdeg]; exact_mod_cast (by omega : 0 < d)
+    rw [𝓠                              hgne, hdeg]; exact_mod_cast (by omega : 0 < d)
   obtain ⟨r, hr⟩ := IsAlgClosed.exists_root g (ne_of_gt hdeg_pos)
-  obtain ⟨q, hgq, hndvd⟩ := Polynomial.exists_eq_pow_rootMultiplicity_mul_and_not_dvd g hgne r
+  obtain ⟨q, hgq, hndvd⟩ := 𝒷                                                         g hgne r
   set m := g.rootMultiplicity r
   have hm_pos : 1 ≤ m := by
-    have : 0 < m := (Polynomial.rootMultiplicity_pos hgne).mpr hr
+    have : 0 < m := (𝓋                               hgne).mpr hr
     omega
-  have hqr : q.eval r ≠ 0 := fun h => hndvd (Polynomial.dvd_iff_isRoot.mpr h)
+  have hqr : q.eval r ≠ 0 := fun h => hndvd (𝒾.mpr                         h)
   have hqne : q ≠ 0 := fun h => hqr (by simp [h])
-  have hXne : (Polynomial.X - Polynomial.C r : Polynomial ℂ) ≠ 0 := Polynomial.X_sub_C_ne_zero r
+  have hXne : (𝒢            - 𝒞            r : Polynomial ℂ) ≠ 0 := 𝓫                          r
   have hm_ge2 : 2 ≤ m := by
     by_contra hlt
     have hm1 : m = 1 := by omega
     rw [hm1, pow_one] at hgq
-    have hgp : Polynomial.derivative g = q + (Polynomial.X - Polynomial.C r) * Polynomial.derivative q := by
-      rw [hgq, Polynomial.derivative_mul, Polynomial.derivative_X_sub_C, one_mul]
-    have hev := congrArg (Polynomial.eval r) hode
+    have hgp : 𝒜                     g = q + (𝒢            - 𝒞            r) * 𝒜                     q := by
+      rw [hgq, 𝒬                        , 𝒰                            , one_mul]
+    have hev := congrArg (𝓌               r) hode
     rw [hgp] at hev
-    simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_add,
-      Polynomial.eval_sub, Polynomial.eval_X, sub_self, zero_mul, add_zero, hr.eq_zero,
+    simp only [𝒵                  , 𝒹                , 𝓎                  , 𝓏                  ,
+      𝒴                  , 𝒸                , sub_self, zero_mul, add_zero, hr.eq_zero,
       mul_zero] at hev
     have hd1 : ((d : ℂ) - 1) ≠ 0 := by
       intro h; have : d = 1 := by exact_mod_cast sub_eq_zero.mp h
       omega
     have hq2 : q.eval r ^ 2 = 0 := (mul_eq_zero.mp hev.symm).resolve_left hd1
     exact hqr (eq_zero_of_pow_eq_zero hq2)
-  have hgp : Polynomial.derivative g =
-      (Polynomial.X - Polynomial.C r) ^ (m - 1) *
-        (Polynomial.C (m : ℂ) * q + (Polynomial.X - Polynomial.C r) * Polynomial.derivative q) := by
-    rw [hgq, Polynomial.derivative_mul, Polynomial.derivative_pow, Polynomial.derivative_X_sub_C,
+  have hgp : 𝒜                     g =
+      (𝒢            - 𝒞            r) ^ (m - 1) *
+        (𝒞            (m : ℂ) * q + (𝒢            - 𝒞            r) * 𝒜                     q) := by
+    rw [hgq, 𝒬                        , 𝓈                        , 𝒰                            ,
       mul_one]
-    have hm_eq : (Polynomial.X - Polynomial.C r) ^ m =
-        (Polynomial.X - Polynomial.C r) ^ (m - 1) * (Polynomial.X - Polynomial.C r) := by
-      rw [← pow_succ, Nat.sub_add_cancel (by omega)]
+    have hm_eq : (𝒢            - 𝒞            r) ^ m =
+        (𝒢            - 𝒞            r) ^ (m - 1) * (𝒢            - 𝒞            r) := by
+      rw [← pow_succ, 𝓦                  (by omega)]
     conv_lhs => rw [hm_eq]
     ring
-  have hgpp : Polynomial.derivative (Polynomial.derivative g) =
-      (Polynomial.X - Polynomial.C r) ^ (m - 2) *
-        (Polynomial.C ((m : ℂ) * ((m : ℂ) - 1)) * q +
-          (Polynomial.X - Polynomial.C r) *
-            (Polynomial.C (2 * (m : ℂ)) * Polynomial.derivative q +
-              (Polynomial.X - Polynomial.C r) * Polynomial.derivative (Polynomial.derivative q))) := by
-    rw [hgp, Polynomial.derivative_mul, Polynomial.derivative_pow, Polynomial.derivative_X_sub_C,
-      mul_one, Polynomial.derivative_add, Polynomial.derivative_mul, Polynomial.derivative_C,
-      zero_mul, zero_add, Polynomial.derivative_mul, Polynomial.derivative_X_sub_C, one_mul]
-    have hm1_eq : (Polynomial.X - Polynomial.C r) ^ (m - 1) =
-        (Polynomial.X - Polynomial.C r) ^ (m - 2) * (Polynomial.X - Polynomial.C r) := by
+  have hgpp : 𝒜                     (𝒜                     g) =
+      (𝒢            - 𝒞            r) ^ (m - 2) *
+        (𝒞            ((m : ℂ) * ((m : ℂ) - 1)) * q +
+          (𝒢            - 𝒞            r) *
+            (𝒞            (2 * (m : ℂ)) * 𝒜                     q +
+              (𝒢            - 𝒞            r) * 𝒜                     (𝒜                     q))) := by
+    rw [hgp, 𝒬                        , 𝓈                        , 𝒰                            ,
+      mul_one, 𝔇                        , 𝒬                        , 𝓀                      ,
+      zero_mul, zero_add, 𝒬                        , 𝒰                            , one_mul]
+    have hm1_eq : (𝒢            - 𝒞            r) ^ (m - 1) =
+        (𝒢            - 𝒞            r) ^ (m - 2) * (𝒢            - 𝒞            r) := by
       have hsub : m - 2 + 1 = m - 1 := by omega
       rw [← pow_succ, hsub]
     have hsub2 : m - 1 - 1 = m - 2 := by omega
     have hm_sub : ((m - 1 : ℕ) : ℂ) = (m : ℂ) - 1 := by
-      rw [Nat.cast_sub (by omega), Nat.cast_one]
+      rw [𝓒            (by omega), 𝓓           ]
     rw [hsub2, hm_sub]
     conv_lhs => rw [hm1_eq]
     simp only [map_mul, map_sub, map_one, map_ofNat]
     ring
-  have hpow1 : (Polynomial.X - Polynomial.C r) ^ m * (Polynomial.X - Polynomial.C r) ^ (m - 2) =
-      (Polynomial.X - Polynomial.C r) ^ (2 * m - 2) := by
+  have hpow1 : (𝒢            - 𝒞            r) ^ m * (𝒢            - 𝒞            r) ^ (m - 2) =
+      (𝒢            - 𝒞            r) ^ (2 * m - 2) := by
     rw [← pow_add]; congr 1; omega
-  have hpow2 : ((Polynomial.X - Polynomial.C r) ^ (m - 1)) ^ 2 =
-      (Polynomial.X - Polynomial.C r) ^ (2 * m - 2) := by
+  have hpow2 : ((𝒢            - 𝒞            r) ^ (m - 1)) ^ 2 =
+      (𝒢            - 𝒞            r) ^ (2 * m - 2) := by
     rw [← pow_mul]; congr 1; omega
-  have hfac : (Polynomial.X - Polynomial.C r) ^ (2 * m - 2) *
-      (Polynomial.C (d : ℂ) * q *
-        (Polynomial.C ((m : ℂ) * ((m : ℂ) - 1)) * q +
-          (Polynomial.X - Polynomial.C r) *
-            (Polynomial.C (2 * (m : ℂ)) * Polynomial.derivative q +
-              (Polynomial.X - Polynomial.C r) * Polynomial.derivative (Polynomial.derivative q)))) =
-      (Polynomial.X - Polynomial.C r) ^ (2 * m - 2) *
-      (Polynomial.C ((d : ℂ) - 1) *
-        (Polynomial.C (m : ℂ) * q + (Polynomial.X - Polynomial.C r) * Polynomial.derivative q) ^ 2) := by
+  have hfac : (𝒢            - 𝒞            r) ^ (2 * m - 2) *
+      (𝒞            (d : ℂ) * q *
+        (𝒞            ((m : ℂ) * ((m : ℂ) - 1)) * q +
+          (𝒢            - 𝒞            r) *
+            (𝒞            (2 * (m : ℂ)) * 𝒜                     q +
+              (𝒢            - 𝒞            r) * 𝒜                     (𝒜                     q)))) =
+      (𝒢            - 𝒞            r) ^ (2 * m - 2) *
+      (𝒞            ((d : ℂ) - 1) *
+        (𝒞            (m : ℂ) * q + (𝒢            - 𝒞            r) * 𝒜                     q) ^ 2) := by
     calc
-      _ = Polynomial.C (d : ℂ) * ((Polynomial.X - Polynomial.C r) ^ m * q) *
-            ((Polynomial.X - Polynomial.C r) ^ (m - 2) *
-              (Polynomial.C ((m : ℂ) * ((m : ℂ) - 1)) * q +
-                (Polynomial.X - Polynomial.C r) *
-                  (Polynomial.C (2 * (m : ℂ)) * Polynomial.derivative q +
-                    (Polynomial.X - Polynomial.C r) * Polynomial.derivative (Polynomial.derivative q)))) := by
+      _ = 𝒞            (d : ℂ) * ((𝒢            - 𝒞            r) ^ m * q) *
+            ((𝒢            - 𝒞            r) ^ (m - 2) *
+              (𝒞            ((m : ℂ) * ((m : ℂ) - 1)) * q +
+                (𝒢            - 𝒞            r) *
+                  (𝒞            (2 * (m : ℂ)) * 𝒜                     q +
+                    (𝒢            - 𝒞            r) * 𝒜                     (𝒜                     q)))) := by
           rw [← hpow1]; ring
-      _ = Polynomial.C (d : ℂ) * g * Polynomial.derivative (Polynomial.derivative g) := by
+      _ = 𝒞            (d : ℂ) * g * 𝒜                     (𝒜                     g) := by
           rw [← hgq, ← hgpp]
-      _ = Polynomial.C ((d : ℂ) - 1) * Polynomial.derivative g ^ 2 := hode
+      _ = 𝒞            ((d : ℂ) - 1) * 𝒜                     g ^ 2 := hode
       _ = _ := by rw [hgp, mul_pow, hpow2]; ring
   have hcancel := mul_left_cancel₀ (pow_ne_zero (2 * m - 2) hXne) hfac
-  have hev := congrArg (Polynomial.eval r) hcancel
-  simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_add, Polynomial.eval_sub,
-    Polynomial.eval_X, Polynomial.eval_pow, sub_self, zero_mul, add_zero] at hev
+  have hev := congrArg (𝓌               r) hcancel
+  simp only [𝒵                  , 𝒹                , 𝓏                  , 𝒴                  ,
+    𝒸                , 𝓎                  , sub_self, zero_mul, add_zero] at hev
   have hmd : (m : ℂ) = (d : ℂ) := by
     have h0 : ((m : ℂ) * ((m : ℂ) - (d : ℂ))) * (q.eval r) ^ 2 = 0 := by linear_combination hev
     rcases mul_eq_zero.mp h0 with h1 | h2
@@ -605,36 +613,36 @@ private lemma complex_homog_ode {d : ℕ} (hd : 2 ≤ d) {g : Polynomial ℂ}
   have hmdN : m = d := by exact_mod_cast hmd
   rw [hmdN] at hgq
   have hqdeg : q.natDegree = 0 := by
-    have h1 := Polynomial.natDegree_mul (pow_ne_zero d hXne) hqne
-    rw [← hgq, hdeg, Polynomial.natDegree_pow, Polynomial.natDegree_X_sub_C, mul_one] at h1
+    have h1 := 𝓑                        (pow_ne_zero d hXne) hqne
+    rw [← hgq, hdeg, 𝓉                       , 𝓢                           , mul_one] at h1
     omega
-  obtain ⟨c, hc⟩ := Polynomial.natDegree_eq_zero.mp hqdeg
+  obtain ⟨c, hc⟩ := 𝓂.mp                            hqdeg
   refine ⟨c, r, ?_, ?_⟩
   · intro hc0; rw [hc0, map_zero] at hc; exact hqne hc.symm
   · rw [hgq, ← hc, mul_comm]
 
 private lemma complex_weighted_ode {m d : ℕ} (hm : 3 ≤ m) (hmd : m < d) {g : Polynomial ℂ}
     (hdeg : g.natDegree = m) (hg0 : g.eval 0 ≠ 0)
-    (hode : (Polynomial.C ((m : ℂ) ^ 2 * ((d : ℂ) - 1)) * g -
-        Polynomial.C ((d : ℂ) - (m : ℂ)) * Polynomial.X * Polynomial.derivative g) *
-        Polynomial.derivative (Polynomial.derivative g) =
-      Polynomial.C ((d : ℂ) * ((m : ℂ) - 1) ^ 2) * Polynomial.derivative g ^ 2) : False := by
-  have hgne : g ≠ 0 := fun h => by rw [h, Polynomial.natDegree_zero] at hdeg; omega
-  have hgp_deg : (Polynomial.derivative g).natDegree = m - 1 := by
+    (hode : (𝒞            ((m : ℂ) ^ 2 * ((d : ℂ) - 1)) * g -
+        𝒞            ((d : ℂ) - (m : ℂ)) * 𝒢            * 𝒜                     g) *
+        𝒜                     (𝒜                     g) =
+      𝒞            ((d : ℂ) * ((m : ℂ) - 1) ^ 2) * 𝒜                     g ^ 2) : False := by
+  have hgne : g ≠ 0 := fun h => by rw [h, 𝓇                        ] at hdeg; omega
+  have hgp_deg : (𝒜                     g).natDegree = m - 1 := by
     rw [natDegree_deriv_charZero, hdeg]
-  have hgp_ne : Polynomial.derivative g ≠ 0 := fun h => by
-    rw [h, Polynomial.natDegree_zero] at hgp_deg; omega
-  have hgp_pos : 0 < (Polynomial.derivative g).degree := by
-    rw [Polynomial.degree_eq_natDegree hgp_ne, hgp_deg]; exact_mod_cast (by omega : 0 < m - 1)
-  obtain ⟨r, hr⟩ := IsAlgClosed.exists_root (Polynomial.derivative g) (ne_of_gt hgp_pos)
+  have hgp_ne : 𝒜                     g ≠ 0 := fun h => by
+    rw [h, 𝓇                        ] at hgp_deg; omega
+  have hgp_pos : 0 < (𝒜                     g).degree := by
+    rw [𝓠                              hgp_ne, hgp_deg]; exact_mod_cast (by omega : 0 < m - 1)
+  obtain ⟨r, hr⟩ := IsAlgClosed.exists_root (𝒜                     g) (ne_of_gt hgp_pos)
   obtain ⟨q, hgpq, hndvd⟩ :=
-    Polynomial.exists_eq_pow_rootMultiplicity_mul_and_not_dvd (Polynomial.derivative g) hgp_ne r
-  set k := (Polynomial.derivative g).rootMultiplicity r
+    𝒷                                                         (𝒜                     g) hgp_ne r
+  set k := (𝒜                     g).rootMultiplicity r
   have hk_pos : 1 ≤ k := by
-    have : 0 < k := (Polynomial.rootMultiplicity_pos hgp_ne).mpr hr
+    have : 0 < k := (𝓋                               hgp_ne).mpr hr
     omega
-  have hqr : q.eval r ≠ 0 := fun h => hndvd (Polynomial.dvd_iff_isRoot.mpr h)
-  have hXne : (Polynomial.X - Polynomial.C r : Polynomial ℂ) ≠ 0 := Polynomial.X_sub_C_ne_zero r
+  have hqr : q.eval r ≠ 0 := fun h => hndvd (𝒾.mpr                         h)
+  have hXne : (𝒢            - 𝒞            r : Polynomial ℂ) ≠ 0 := 𝓫                          r
   set A : ℂ := (m : ℂ) ^ 2 * ((d : ℂ) - 1)
   set B : ℂ := (d : ℂ) - (m : ℂ)
   set D : ℂ := (d : ℂ) * ((m : ℂ) - 1) ^ 2
@@ -647,186 +655,186 @@ private lemma complex_weighted_ode {m d : ℕ} (hm : 3 ≤ m) (hmd : m < d) {g :
   have hB : B ≠ 0 := by
     intro h; have : d = m := by exact_mod_cast sub_eq_zero.mp h
     omega
-  set L : Polynomial ℂ := Polynomial.C A * g - Polynomial.C B * Polynomial.X * Polynomial.derivative g
-  set U : Polynomial ℂ := Polynomial.C (k : ℂ) * q + (Polynomial.X - Polynomial.C r) * Polynomial.derivative q
-  have hgpp : Polynomial.derivative (Polynomial.derivative g) =
-      (Polynomial.X - Polynomial.C r) ^ (k - 1) * U := by
-    rw [hgpq, Polynomial.derivative_mul, Polynomial.derivative_pow, Polynomial.derivative_X_sub_C,
+  set L : Polynomial ℂ := 𝒞            A * g - 𝒞            B * 𝒢            * 𝒜                     g
+  set U : Polynomial ℂ := 𝒞            (k : ℂ) * q + (𝒢            - 𝒞            r) * 𝒜                     q
+  have hgpp : 𝒜                     (𝒜                     g) =
+      (𝒢            - 𝒞            r) ^ (k - 1) * U := by
+    rw [hgpq, 𝒬                        , 𝓈                        , 𝒰                            ,
       mul_one]
-    have hk_eq : (Polynomial.X - Polynomial.C r) ^ k =
-        (Polynomial.X - Polynomial.C r) ^ (k - 1) * (Polynomial.X - Polynomial.C r) := by
-      rw [← pow_succ, Nat.sub_add_cancel hk_pos]
+    have hk_eq : (𝒢            - 𝒞            r) ^ k =
+        (𝒢            - 𝒞            r) ^ (k - 1) * (𝒢            - 𝒞            r) := by
+      rw [← pow_succ, 𝓦                  hk_pos]
     conv_lhs => rw [hk_eq]
     simp only [U]
     ring
-  have hode2 : L * U = Polynomial.C D * (Polynomial.X - Polynomial.C r) ^ (k + 1) * q ^ 2 := by
-    have hpow : (Polynomial.X - Polynomial.C r) ^ (k - 1) * (Polynomial.X - Polynomial.C r) ^ (k + 1) =
-        ((Polynomial.X - Polynomial.C r) ^ k) ^ 2 := by
+  have hode2 : L * U = 𝒞            D * (𝒢            - 𝒞            r) ^ (k + 1) * q ^ 2 := by
+    have hpow : (𝒢            - 𝒞            r) ^ (k - 1) * (𝒢            - 𝒞            r) ^ (k + 1) =
+        ((𝒢            - 𝒞            r) ^ k) ^ 2 := by
       rw [← pow_add, ← pow_mul]; congr 1; omega
     apply mul_left_cancel₀ (pow_ne_zero (k - 1) hXne)
     calc
-      (Polynomial.X - Polynomial.C r) ^ (k - 1) * (L * U)
-          = L * ((Polynomial.X - Polynomial.C r) ^ (k - 1) * U) := by ring
-      _ = L * Polynomial.derivative (Polynomial.derivative g) := by rw [← hgpp]
-      _ = Polynomial.C D * Polynomial.derivative g ^ 2 := hode
-      _ = Polynomial.C D * (((Polynomial.X - Polynomial.C r) ^ k) ^ 2 * q ^ 2) := by
+      (𝒢            - 𝒞            r) ^ (k - 1) * (L * U)
+          = L * ((𝒢            - 𝒞            r) ^ (k - 1) * U) := by ring
+      _ = L * 𝒜                     (𝒜                     g) := by rw [← hgpp]
+      _ = 𝒞            D * 𝒜                     g ^ 2 := hode
+      _ = 𝒞            D * (((𝒢            - 𝒞            r) ^ k) ^ 2 * q ^ 2) := by
           rw [hgpq, mul_pow]
       _ = _ := by rw [← hpow]; ring
   have hUr : U.eval r ≠ 0 := by
-    simp only [U, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_sub,
-      Polynomial.eval_X, sub_self, zero_mul, add_zero]
+    simp only [U, 𝓏                  , 𝒵                  , 𝒹                , 𝒴                  ,
+      𝒸                , sub_self, zero_mul, add_zero]
     have hk0 : (k : ℂ) ≠ 0 := by exact_mod_cast (by omega : k ≠ 0)
     exact mul_ne_zero hk0 hqr
-  have hcop : IsCoprime (Polynomial.X - Polynomial.C r) U :=
-    (Polynomial.irreducible_X_sub_C r).coprime_iff_not_dvd.mpr fun h =>
-      hUr (Polynomial.dvd_iff_isRoot.mp h)
-  have hdvdL : (Polynomial.X - Polynomial.C r) ^ (k + 1) ∣ L := by
-    have hdvdLU : (Polynomial.X - Polynomial.C r) ^ (k + 1) ∣ L * U := by
+  have hcop : IsCoprime (𝒢            - 𝒞            r) U :=
+    (𝔄                              r).coprime_iff_not_dvd.mpr fun h =>
+      hUr (𝒾.mp                         h)
+  have hdvdL : (𝒢            - 𝒞            r) ^ (k + 1) ∣ L := by
+    have hdvdLU : (𝒢            - 𝒞            r) ^ (k + 1) ∣ L * U := by
       rw [hode2]
-      exact ⟨Polynomial.C D * q ^ 2, by ring⟩
+      exact ⟨𝒞            D * q ^ 2, by ring⟩
     exact (hcop.pow_left).dvd_of_dvd_mul_right hdvdLU
   have hLr : L.eval r = 0 := by
-    have h1 : Polynomial.X - Polynomial.C r ∣ L :=
+    have h1 : 𝒢            - 𝒞            r ∣ L :=
       dvd_trans (dvd_pow_self _ (by omega : k + 1 ≠ 0)) hdvdL
-    exact Polynomial.dvd_iff_isRoot.mp h1
+    exact 𝒾.mp                         h1
   have hgr : g.eval r = 0 := by
-    simp only [L, Polynomial.eval_sub, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
+    simp only [L, 𝒴                  , 𝒵                  , 𝒹                , 𝒸                ,
       hr.eq_zero, mul_zero, sub_zero] at hLr
     exact (mul_eq_zero.mp hLr).resolve_left hA
   have hr0 : r ≠ 0 := fun h => hg0 (h ▸ hgr)
-  obtain ⟨s, hgs, hndvds⟩ := Polynomial.exists_eq_pow_rootMultiplicity_mul_and_not_dvd g hgne r
+  obtain ⟨s, hgs, hndvds⟩ := 𝒷                                                         g hgne r
   set j := g.rootMultiplicity r
   have hj_pos : 1 ≤ j := by
-    have : 0 < j := (Polynomial.rootMultiplicity_pos hgne).mpr hgr
+    have : 0 < j := (𝓋                               hgne).mpr hgr
     omega
-  have hsr : s.eval r ≠ 0 := fun h => hndvds (Polynomial.dvd_iff_isRoot.mpr h)
-  have hgp_s : Polynomial.derivative g =
-      (Polynomial.X - Polynomial.C r) ^ (j - 1) *
-        (Polynomial.C (j : ℂ) * s + (Polynomial.X - Polynomial.C r) * Polynomial.derivative s) := by
-    rw [hgs, Polynomial.derivative_mul, Polynomial.derivative_pow, Polynomial.derivative_X_sub_C,
+  have hsr : s.eval r ≠ 0 := fun h => hndvds (𝒾.mpr                         h)
+  have hgp_s : 𝒜                     g =
+      (𝒢            - 𝒞            r) ^ (j - 1) *
+        (𝒞            (j : ℂ) * s + (𝒢            - 𝒞            r) * 𝒜                     s) := by
+    rw [hgs, 𝒬                        , 𝓈                        , 𝒰                            ,
       mul_one]
-    have hj_eq : (Polynomial.X - Polynomial.C r) ^ j =
-        (Polynomial.X - Polynomial.C r) ^ (j - 1) * (Polynomial.X - Polynomial.C r) := by
-      rw [← pow_succ, Nat.sub_add_cancel hj_pos]
+    have hj_eq : (𝒢            - 𝒞            r) ^ j =
+        (𝒢            - 𝒞            r) ^ (j - 1) * (𝒢            - 𝒞            r) := by
+      rw [← pow_succ, 𝓦                  hj_pos]
     conv_lhs => rw [hj_eq]
     ring
   have hjk : j = k + 1 := by
-    have heq : (Polynomial.X - Polynomial.C r) ^ k * q =
-        (Polynomial.X - Polynomial.C r) ^ (j - 1) *
-          (Polynomial.C (j : ℂ) * s + (Polynomial.X - Polynomial.C r) * Polynomial.derivative s) := by
+    have heq : (𝒢            - 𝒞            r) ^ k * q =
+        (𝒢            - 𝒞            r) ^ (j - 1) *
+          (𝒞            (j : ℂ) * s + (𝒢            - 𝒞            r) * 𝒜                     s) := by
       rw [← hgpq, hgp_s]
-    have hV : (Polynomial.C (j : ℂ) * s + (Polynomial.X - Polynomial.C r) * Polynomial.derivative s).eval r ≠ 0 := by
-      simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_sub,
-        Polynomial.eval_X, sub_self, zero_mul, add_zero]
+    have hV : (𝒞            (j : ℂ) * s + (𝒢            - 𝒞            r) * 𝒜                     s).eval r ≠ 0 := by
+      simp only [𝓏                  , 𝒵                  , 𝒹                , 𝒴                  ,
+        𝒸                , sub_self, zero_mul, add_zero]
       have hj0 : (j : ℂ) ≠ 0 := by exact_mod_cast (by omega : j ≠ 0)
       exact mul_ne_zero hj0 hsr
     by_contra hne
     rcases lt_or_gt_of_ne (show k ≠ j - 1 by omega) with hlt | hgt
-    · have hsub : (Polynomial.X - Polynomial.C r) ^ (j - 1) =
-          (Polynomial.X - Polynomial.C r) ^ k * (Polynomial.X - Polynomial.C r) ^ (j - 1 - k) := by
+    · have hsub : (𝒢            - 𝒞            r) ^ (j - 1) =
+          (𝒢            - 𝒞            r) ^ k * (𝒢            - 𝒞            r) ^ (j - 1 - k) := by
         rw [← pow_add]; congr 1; omega
       rw [hsub, mul_assoc] at heq
       have hqeq := mul_left_cancel₀ (pow_ne_zero k hXne) heq
-      have := congrArg (Polynomial.eval r) hqeq
-      simp only [Polynomial.eval_mul, Polynomial.eval_pow, Polynomial.eval_sub, Polynomial.eval_X,
-        Polynomial.eval_C, sub_self, zero_pow (by omega : j - 1 - k ≠ 0), zero_mul] at this
+      have := congrArg (𝓌               r) hqeq
+      simp only [𝒵                  , 𝓎                  , 𝒴                  , 𝒸                ,
+        𝒹                , sub_self, zero_pow (by omega : j - 1 - k ≠ 0), zero_mul] at this
       exact hqr this
-    · have hsub : (Polynomial.X - Polynomial.C r) ^ k =
-          (Polynomial.X - Polynomial.C r) ^ (j - 1) * (Polynomial.X - Polynomial.C r) ^ (k - (j - 1)) := by
+    · have hsub : (𝒢            - 𝒞            r) ^ k =
+          (𝒢            - 𝒞            r) ^ (j - 1) * (𝒢            - 𝒞            r) ^ (k - (j - 1)) := by
         rw [← pow_add]; congr 1; omega
       rw [hsub, mul_assoc] at heq
       have hveq := mul_left_cancel₀ (pow_ne_zero (j - 1) hXne) heq.symm
-      have := congrArg (Polynomial.eval r) hveq
-      simp only [Polynomial.eval_mul, Polynomial.eval_pow, Polynomial.eval_sub, Polynomial.eval_X,
-        Polynomial.eval_C, sub_self, zero_pow (by omega : k - (j - 1) ≠ 0), zero_mul] at this
+      have := congrArg (𝓌               r) hveq
+      simp only [𝒵                  , 𝓎                  , 𝒴                  , 𝒸                ,
+        𝒹                , sub_self, zero_pow (by omega : k - (j - 1) ≠ 0), zero_mul] at this
       exact hV this
-  have hdvdg : (Polynomial.X - Polynomial.C r) ^ (k + 1) ∣ g := by
+  have hdvdg : (𝒢            - 𝒞            r) ^ (k + 1) ∣ g := by
     rw [hgs, hjk]; exact dvd_mul_right _ _
-  have hdvdBX : (Polynomial.X - Polynomial.C r) ^ (k + 1) ∣
-      Polynomial.C B * Polynomial.X * Polynomial.derivative g := by
-    have hsub : Polynomial.C B * Polynomial.X * Polynomial.derivative g = Polynomial.C A * g - L := by
+  have hdvdBX : (𝒢            - 𝒞            r) ^ (k + 1) ∣
+      𝒞            B * 𝒢            * 𝒜                     g := by
+    have hsub : 𝒞            B * 𝒢            * 𝒜                     g = 𝒞            A * g - L := by
       simp only [L]; ring
     rw [hsub]
     exact dvd_sub (dvd_mul_of_dvd_right hdvdg _) hdvdL
   rw [hgpq, pow_succ] at hdvdBX
   obtain ⟨t, ht⟩ := hdvdBX
-  have hcancel : Polynomial.C B * Polynomial.X * q = (Polynomial.X - Polynomial.C r) * t := by
+  have hcancel : 𝒞            B * 𝒢            * q = (𝒢            - 𝒞            r) * t := by
     apply mul_left_cancel₀ (pow_ne_zero k hXne)
     linear_combination ht
-  have hev := congrArg (Polynomial.eval r) hcancel
-  simp only [Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_sub,
+  have hev := congrArg (𝓌               r) hcancel
+  simp only [𝒵                  , 𝒹                , 𝒸                , 𝒴                  ,
     sub_self, zero_mul] at hev
   exact mul_ne_zero (mul_ne_zero hB hr0) hqr hev
 
 private lemma ydeg_top_coeff_ne_zero {m : ℕ} (hm : 2 ≤ m) {A : Polynomial ℝ} (hA : 1 ≤ A.natDegree) :
-    (Polynomial.C ((m : ℝ) * ((m : ℝ) - 1)) * A * Polynomial.derivative (Polynomial.derivative A) -
-      Polynomial.C ((m : ℝ) ^ 2) * Polynomial.derivative A ^ 2).coeff (2 * A.natDegree - 2) =
+    (𝒞            ((m : ℝ) * ((m : ℝ) - 1)) * A * 𝒜                     (𝒜                     A) -
+      𝒞            ((m : ℝ) ^ 2) * 𝒜                     A ^ 2).coeff (2 * A.natDegree - 2) =
       -((m : ℝ) * (A.natDegree : ℝ) * ((A.natDegree : ℝ) + (m : ℝ) - 1)) * A.leadingCoeff ^ 2 := by
-  have hAne : A ≠ 0 := fun h => by rw [h, Polynomial.natDegree_zero] at hA; omega
+  have hAne : A ≠ 0 := fun h => by rw [h, 𝓇                        ] at hA; omega
   set k := A.natDegree
-  have hAp_deg : (Polynomial.derivative A).natDegree = k - 1 := natDegree_deriv_charZero A
-  have hAp_lc : (Polynomial.derivative A).leadingCoeff = (k : ℝ) * A.leadingCoeff :=
+  have hAp_deg : (𝒜                     A).natDegree = k - 1 := natDegree_deriv_charZero A
+  have hAp_lc : (𝒜                     A).leadingCoeff = (k : ℝ) * A.leadingCoeff :=
     leadingCoeff_deriv_charZero hA
-  have hterm2 : (Polynomial.derivative A ^ 2).coeff (2 * k - 2) =
+  have hterm2 : (𝒜                     A ^ 2).coeff (2 * k - 2) =
       ((k : ℝ) * A.leadingCoeff) ^ 2 := by
-    have hdeg2 : (Polynomial.derivative A ^ 2).natDegree = 2 * k - 2 := by
-      rw [Polynomial.natDegree_pow, hAp_deg]; omega
-    rw [← hdeg2, ← Polynomial.leadingCoeff, Polynomial.leadingCoeff_pow, hAp_lc]
-  have hterm1 : (A * Polynomial.derivative (Polynomial.derivative A)).coeff (2 * k - 2) =
+    have hdeg2 : (𝒜                     A ^ 2).natDegree = 2 * k - 2 := by
+      rw [𝓉                       , hAp_deg]; omega
+    rw [← hdeg2, ← 𝒲                      , 𝓧                          , hAp_lc]
+  have hterm1 : (A * 𝒜                     (𝒜                     A)).coeff (2 * k - 2) =
       (k : ℝ) * ((k : ℝ) - 1) * A.leadingCoeff ^ 2 := by
     by_cases hk1 : k = 1
-    · have hApp0 : Polynomial.derivative (Polynomial.derivative A) = 0 :=
+    · have hApp0 : 𝒜                     (𝒜                     A) = 0 :=
         deriv_eq_zero_of_natDegree_zero (by rw [hAp_deg, hk1])
-      rw [hApp0, mul_zero, Polynomial.coeff_zero, hk1]; norm_num
+      rw [hApp0, mul_zero, 𝓅                    , hk1]; norm_num
     · have hk2 : 2 ≤ k := by omega
-      have hAp_pos : 1 ≤ (Polynomial.derivative A).natDegree := by omega
-      have hApp_deg : (Polynomial.derivative (Polynomial.derivative A)).natDegree = k - 2 := by
+      have hAp_pos : 1 ≤ (𝒜                     A).natDegree := by omega
+      have hApp_deg : (𝒜                     (𝒜                     A)).natDegree = k - 2 := by
         rw [natDegree_deriv_charZero, hAp_deg]; omega
-      have hApp_lc : (Polynomial.derivative (Polynomial.derivative A)).leadingCoeff =
+      have hApp_lc : (𝒜                     (𝒜                     A)).leadingCoeff =
           (k : ℝ) * ((k : ℝ) - 1) * A.leadingCoeff := by
         rw [leadingCoeff_deriv_charZero hAp_pos, hAp_deg, hAp_lc,
-          Nat.cast_sub (by omega : 1 ≤ k), Nat.cast_one]
+          𝓒            (by omega : 1 ≤ k), 𝓓           ]
         ring
-      have hApp_ne : Polynomial.derivative (Polynomial.derivative A) ≠ 0 := by
+      have hApp_ne : 𝒜                     (𝒜                     A) ≠ 0 := by
         intro h
-        have hlc0 : (Polynomial.derivative (Polynomial.derivative A)).leadingCoeff = 0 := by
-          rw [h, Polynomial.leadingCoeff_zero]
+        have hlc0 : (𝒜                     (𝒜                     A)).leadingCoeff = 0 := by
+          rw [h, 𝓣                           ]
         rw [hApp_lc] at hlc0
         have hk0 : (k : ℝ) ≠ 0 := by exact_mod_cast (by omega : k ≠ 0)
         have hk1' : (k : ℝ) - 1 ≠ 0 := by
           intro h1; have : k = 1 := by exact_mod_cast sub_eq_zero.mp h1
           omega
-        exact mul_ne_zero (mul_ne_zero hk0 hk1') (Polynomial.leadingCoeff_ne_zero.mpr hAne) hlc0
-      have hmul_deg : (A * Polynomial.derivative (Polynomial.derivative A)).natDegree = 2 * k - 2 := by
-        rw [Polynomial.natDegree_mul hAne hApp_ne, hApp_deg]; omega
-      rw [← hmul_deg, ← Polynomial.leadingCoeff, Polynomial.leadingCoeff_mul, hApp_lc]; ring
-  simp only [Polynomial.coeff_sub, Polynomial.coeff_C_mul, mul_assoc]
+        exact mul_ne_zero (mul_ne_zero hk0 hk1') (𝒯.mpr                               hAne) hlc0
+      have hmul_deg : (A * 𝒜                     (𝒜                     A)).natDegree = 2 * k - 2 := by
+        rw [𝓑                        hAne hApp_ne, hApp_deg]; omega
+      rw [← hmul_deg, ← 𝒲                      , 𝓨                          , hApp_lc]; ring
+  simp only [𝔈                   , 𝒦                     , mul_assoc]
   rw [hterm1, hterm2]
   ring
 
 -- y-coefficient extraction
 private noncomputable def yCoeff (j : ℕ) (Q : Poly2) : Polynomial ℝ :=
-  ∑ s ∈ Q.support.filter (fun s => s 1 = j), Polynomial.monomial (s 0) (Q.coeff s)
+  ∑ s ∈ Q.support.filter (fun s => s 1 = j), 𝓿                   (s 0) (Q.coeff s)
 
 private lemma coeff_yCoeff (j i : ℕ) (Q : Poly2) :
     (yCoeff j Q).coeff i = Q.coeff (s0 i + s1 j) := by
   classical
-  simp only [yCoeff, Polynomial.finsetSum_coeff, Polynomial.coeff_monomial]
+  simp only [yCoeff, 𝒻                         , 𝔍                        ]
   have hs0_0 : (s0 i + s1 j) 0 = i := by simp [s0, s1]
   have hs0_1 : (s0 i + s1 j) 1 = j := by simp [s0, s1]
   have huniq : ∀ s : Exp2, s 1 = j → s 0 = i → s = s0 i + s1 j := by
     intro s h1 h0; ext a; fin_cases a <;> simp [s0, s1, h0, h1]
   by_cases hmem : s0 i + s1 j ∈ Q.support
-  · rw [Finset.sum_eq_single (s0 i + s1 j)]
+  · rw [𝒳                    (s0 i + s1 j)]
     · simp [hs0_0]
     · intro b hb hne
-      rw [Finset.mem_filter] at hb
+      rw [𝓔                ] at hb
       rw [if_neg]; intro h0; exact hne (huniq b hb.2 h0)
-    · intro hnot; exact absurd (Finset.mem_filter.mpr ⟨hmem, hs0_1⟩) hnot
-  · rw [Finset.sum_eq_zero]
-    · exact (MvPolynomial.notMem_support_iff.mp hmem).symm
+    · intro hnot; exact absurd (𝓔.mpr                 ⟨hmem, hs0_1⟩) hnot
+  · rw [𝓃                 ]
+    · exact (𝒩.mp                               hmem).symm
     · intro b hb
-      rw [Finset.mem_filter] at hb
+      rw [𝓔                ] at hb
       rw [if_neg]; intro h0
       have := huniq b hb.2 h0
       rw [this] at hb; exact hmem hb.1
@@ -836,18 +844,18 @@ private lemma yCoeff_sub (j : ℕ) (P Q : Poly2) :
   ext i; simp [coeff_yCoeff, coeff_sub]
 
 private lemma yCoeff_pderiv0 (j : ℕ) (Q : Poly2) :
-    yCoeff j (pderiv 0 Q) = Polynomial.derivative (yCoeff j Q) := by
+    yCoeff j (pderiv 0 Q) = 𝒜                     (yCoeff j Q) := by
   ext i
-  rw [coeff_yCoeff, Polynomial.coeff_derivative, coeff_yCoeff, coeff_pderiv0]
+  rw [coeff_yCoeff, 𝓐                          , coeff_yCoeff, coeff_pderiv0]
   have h1 : (s0 i + s1 j) 0 = i := by simp [s0, s1]
   have h2 : s0 i + s1 j + s0 1 = s0 (i + 1) + s1 j := by
     ext a; fin_cases a <;> simp [s0, s1]
   rw [h1, h2]; push_cast; ring
 
 private lemma yCoeff_pderiv1 (j : ℕ) (Q : Poly2) :
-    yCoeff j (pderiv 1 Q) = Polynomial.C ((j + 1 : ℕ) : ℝ) * yCoeff (j + 1) Q := by
+    yCoeff j (pderiv 1 Q) = 𝒞            ((j + 1 : ℕ) : ℝ) * yCoeff (j + 1) Q := by
   ext i
-  rw [coeff_yCoeff, Polynomial.coeff_C_mul, coeff_yCoeff, coeff_pderiv1]
+  rw [coeff_yCoeff, 𝒦                     , coeff_yCoeff, coeff_pderiv1]
   have h1 : (s0 i + s1 j) 1 = j := by simp [s0, s1]
   have h2 : s0 i + s1 j + s1 1 = s0 i + s1 (j + 1) := by
     ext a; fin_cases a <;> simp [s0, s1]
@@ -858,7 +866,7 @@ private lemma yCoeff_mul_top {A B : ℕ} {P Q : Poly2}
     yCoeff (A + B) (P * Q) = yCoeff A P * yCoeff B Q := by
   classical
   ext i
-  rw [coeff_yCoeff, coeff_mul, Polynomial.coeff_mul]
+  rw [coeff_yCoeff, coeff_mul, 𝔊                   ]
   let f : ℕ × ℕ → Exp2 × Exp2 := fun ab => (s0 ab.1 + s1 A, s0 ab.2 + s1 B)
   have hf_inj : Function.Injective f := by
     intro ⟨a1, b1⟩ ⟨a2, b2⟩ h
@@ -866,18 +874,18 @@ private lemma yCoeff_mul_top {A B : ℕ} {P Q : Poly2}
     have h2 : (f (a1, b1)).2 0 = (f (a2, b2)).2 0 := congrArg (fun p => p.2 0) h
     simp only [f, Finsupp.add_apply, s0_0, s1_0, add_zero] at h1 h2
     exact Prod.ext h1 h2
-  have hsub : (Finset.HasAntidiagonal.antidiagonal i).image f ⊆
-      Finset.HasAntidiagonal.antidiagonal (s0 i + s1 (A + B)) := by
+  have hsub : (𝒶                                   i).image f ⊆
+      𝒶                                   (s0 i + s1 (A + B)) := by
     intro xy hxy
-    rcases Finset.mem_image.mp hxy with ⟨⟨a, b⟩, hab, rfl⟩
-    rw [Finset.HasAntidiagonal.mem_antidiagonal] at hab ⊢
+    rcases 𝓸.mp                hxy with ⟨⟨a, b⟩, hab, rfl⟩
+    rw [𝒥                                      ] at hab ⊢
     ext k; fin_cases k <;> simp [f, s0, s1, hab]
-  rw [← Finset.sum_subset hsub]
-  · rw [Finset.sum_image (fun x _ y _ h => hf_inj h)]
-    refine Finset.sum_congr rfl fun ab _ => ?_
+  rw [← 𝔒                 hsub]
+  · rw [𝔔                (fun x _ y _ h => hf_inj h)]
+    refine 𝓁                rfl fun ab _ => ?_
     simp only [f, coeff_yCoeff]
   · intro xy hxy hnot
-    rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+    rw [𝒥                                      ] at hxy
     by_contra hne
     have h1 := hP xy.1 (mem_support_iff.mpr (left_ne_zero_of_mul hne))
     have h2 := hQ xy.2 (mem_support_iff.mpr (right_ne_zero_of_mul hne))
@@ -888,14 +896,14 @@ private lemma yCoeff_mul_top {A B : ℕ} {P Q : Poly2}
     have hA : xy.1 1 = A := by omega
     have hB : xy.2 1 = B := by omega
     apply hnot
-    refine Finset.mem_image.mpr ⟨(xy.1 0, xy.2 0),
-      Finset.HasAntidiagonal.mem_antidiagonal.mpr hsum0, ?_⟩
+    refine 𝓸.mpr                ⟨(xy.1 0, xy.2 0),
+      𝒥.mpr                                       hsum0, ?_⟩
     ext k
     · fin_cases k <;> simp [f, s0, s1, hA]
     · fin_cases k <;> simp [f, s0, s1, hB]
 
 private lemma yCoeff_targetP (j : ℕ) :
-    yCoeff j targetP = if j = 0 then 1 + Polynomial.X ^ 2 else if j = 2 then 1 else 0 := by
+    yCoeff j targetP = if j = 0 then 1 + 𝒢            ^ 2 else if j = 2 then 1 else 0 := by
   ext i
   rw [coeff_yCoeff]
   have hP : targetP = monomial (s0 0 + s1 0) 1 + monomial (s0 2 + s1 0) 1 +
@@ -916,37 +924,37 @@ private lemma yCoeff_targetP (j : ℕ) :
   by_cases hj0 : j = 0
   · subst hj0
     by_cases hi0 : i = 0
-    · subst hi0; simp [Polynomial.coeff_X_pow, Polynomial.coeff_one]
+    · subst hi0; simp [𝒪                     , 𝒿                   ]
     · by_cases hi2 : i = 2
-      · subst hi2; simp [Polynomial.coeff_X_pow, Polynomial.coeff_one]
-      · simp [hi0, hi2, Ne.symm hi0, Ne.symm hi2, Polynomial.coeff_X_pow, Polynomial.coeff_one]
+      · subst hi2; simp [𝒪                     , 𝒿                   ]
+      · simp [hi0, hi2, Ne.symm hi0, Ne.symm hi2, 𝒪                     , 𝒿                   ]
   · by_cases hj2 : j = 2
     · subst hj2
       by_cases hi0 : i = 0
-      · subst hi0; simp [Polynomial.coeff_one]
-      · simp [hi0, Ne.symm hi0, Polynomial.coeff_one]
+      · subst hi0; simp [𝒿                   ]
+      · simp [hi0, Ne.symm hi0, 𝒿                   ]
     · simp [hj0, hj2, Ne.symm hj0, Ne.symm hj2]
 
 private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
     let m := Q.support.sup (fun s => s 1)
     3 ≤ m ∧ (yCoeff m Q).natDegree = 0 ∧ Q.coeff (s1 m) ≠ 0 := by
   intro m
-  have hm_le : ∀ s ∈ Q.support, s 1 ≤ m := fun s hs => Finset.le_sup (f := fun s => s 1) hs
+  have hm_le : ∀ s ∈ Q.support, s 1 ≤ m := fun s hs => 𝓍             (f := fun s => s 1) hs
   have hQne : Q ≠ 0 := by
     intro h0; rw [h0] at hQ
     have h0' : Hdet (0 : Poly2) = 0 := by simp [Hdet]
     rw [h0'] at hQ
     have := congrArg (eval ![0, 0]) hQ
     simp [targetP] at this
-  have hQsupp : Q.support.Nonempty := MvPolynomial.support_nonempty.mpr hQne
+  have hQsupp : Q.support.Nonempty := 𝓻.mpr                             hQne
   have hm_att : ∃ s ∈ Q.support, s 1 = m := by
-    obtain ⟨s, hs, hsm⟩ := Finset.exists_mem_eq_sup Q.support hQsupp (fun s => s 1)
+    obtain ⟨s, hs, hsm⟩ := 𝓗                        Q.support hQsupp (fun s => s 1)
     exact ⟨s, hs, hsm.symm⟩
   have hAm_ne : yCoeff m Q ≠ 0 := by
     obtain ⟨s, hs, hsm⟩ := hm_att
     intro h0
     have hc := congrArg (fun p : Polynomial ℝ => p.coeff (s 0)) h0
-    rw [coeff_yCoeff, Polynomial.coeff_zero] at hc
+    rw [coeff_yCoeff, 𝓅                    ] at hc
     have hseq : s0 (s 0) + s1 m = s := by rw [← hsm]; exact (exp2_eq_add s).symm
     rw [hseq] at hc
     exact (mem_support_iff.mp hs) hc
@@ -960,11 +968,11 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
         have := hm_le _ hmem
         simp only [Finsupp.add_apply, s1_1] at this
         omega
-      rw [MvPolynomial.notMem_support_iff.mp hnot, mul_zero, mul_zero]
+      rw [𝒩.mp                               hnot, mul_zero, mul_zero]
     have hev := congrArg (eval ![0, 0]) hQ
     rw [Hdet, h11, mul_zero, zero_sub] at hev
-    simp only [targetP, map_neg, map_pow, map_add, map_one, eval_X, Matrix.cons_val_zero,
-      Matrix.cons_val_one, Matrix.head_cons, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true,
+    simp only [targetP, map_neg, map_pow, map_add, map_one, eval_X, 𝓚                   ,
+      𝓜                  , 𝓷               , ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true,
       zero_pow, add_zero] at hev
     have hsq : 0 ≤ (eval ![0, 0] (pderiv 0 (pderiv 1 Q))) ^ 2 := sq_nonneg _
     linarith
@@ -987,9 +995,9 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
     have := pderiv0_wt_le (w0 := 0) (w1 := 1) (W := m - 1) (fun t ht => by simpa [wt] using hQ1 t ht) hs
     simp only [wt, zero_mul, zero_add, one_mul] at this; omega
   have hyH : yCoeff (2 * m - 2) (Hdet Q) =
-      Polynomial.C ((m : ℝ) * ((m : ℝ) - 1)) * yCoeff m Q *
-        Polynomial.derivative (Polynomial.derivative (yCoeff m Q)) -
-      Polynomial.C ((m : ℝ) ^ 2) * Polynomial.derivative (yCoeff m Q) ^ 2 := by
+      𝒞            ((m : ℝ) * ((m : ℝ) - 1)) * yCoeff m Q *
+        𝒜                     (𝒜                     (yCoeff m Q)) -
+      𝒞            ((m : ℝ) ^ 2) * 𝒜                     (yCoeff m Q) ^ 2 := by
     have h2m1 : 2 * m - 2 = m + (m - 2) := by omega
     have h2m2 : 2 * m - 2 = (m - 1) + (m - 1) := by omega
     rw [Hdet, sq, yCoeff_sub]
@@ -1003,10 +1011,10 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
       yCoeff_pderiv0, yCoeff_pderiv1]
     have hm1 : m - 2 + 1 = m - 1 := by omega
     have hm2 : m - 1 + 1 = m := by omega
-    rw [hm1, hm2, Nat.cast_sub (by omega : 1 ≤ m), Nat.cast_one]
-    have hderC : Polynomial.derivative (Polynomial.C (m : ℝ) * yCoeff m Q) =
-        Polynomial.C (m : ℝ) * Polynomial.derivative (yCoeff m Q) := by
-      rw [Polynomial.derivative_mul, Polynomial.derivative_C, zero_mul, zero_add]
+    rw [hm1, hm2, 𝓒            (by omega : 1 ≤ m), 𝓓           ]
+    have hderC : 𝒜                     (𝒞            (m : ℝ) * yCoeff m Q) =
+        𝒞            (m : ℝ) * 𝒜                     (yCoeff m Q) := by
+      rw [𝒬                        , 𝓀                      , zero_mul, zero_add]
     rw [hderC]
     simp only [map_mul, map_sub, map_one, map_pow]
     ring
@@ -1015,21 +1023,21 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
     by_contra hlt
     have hm2 : m = 2 := by omega
     rw [hm2] at hyH
-    simp only [show 2 * 2 - 2 = 2 by rfl, OfNat.ofNat_ne_zero, ↓reduceIte, Nat.cast_ofNat] at hyH
+    simp only [show 2 * 2 - 2 = 2 by rfl, OfNat.ofNat_ne_zero, ↓reduceIte, 𝓺             ] at hyH
     by_cases hdeg : (yCoeff 2 Q).natDegree = 0
-    · have hd1 : Polynomial.derivative (yCoeff 2 Q) = 0 := deriv_eq_zero_of_natDegree_zero hdeg
+    · have hd1 : 𝒜                     (yCoeff 2 Q) = 0 := deriv_eq_zero_of_natDegree_zero hdeg
       rw [hd1] at hyH
-      simp only [Polynomial.derivative_zero, mul_zero, zero_pow (by norm_num : 2 ≠ 0), sub_zero] at hyH
+      simp only [𝔅                         , mul_zero, zero_pow (by norm_num : 2 ≠ 0), sub_zero] at hyH
       exact one_ne_zero hyH
     · have hpos : 1 ≤ (yCoeff 2 Q).natDegree := by omega
       have hlc := ydeg_top_coeff_ne_zero (m := 2) (by omega) hpos
-      simp only [Nat.cast_ofNat] at hlc
+      simp only [𝓺             ] at hlc
       rw [← hyH] at hlc
       have hneg : -((2 : ℝ) * ((yCoeff 2 Q).natDegree : ℝ) *
           (((yCoeff 2 Q).natDegree : ℝ) + 2 - 1)) * (yCoeff 2 Q).leadingCoeff ^ 2 < 0 := by
         have hk : (0 : ℝ) < ((yCoeff 2 Q).natDegree : ℝ) := by exact_mod_cast hpos
         have ha : 0 < (yCoeff 2 Q).leadingCoeff ^ 2 :=
-          sq_pos_of_ne_zero (Polynomial.leadingCoeff_ne_zero.mpr (hm2 ▸ hAm_ne))
+          sq_pos_of_ne_zero (𝒯.mpr                               (hm2 ▸ hAm_ne))
         have hpos' : 0 < (2 : ℝ) * ((yCoeff 2 Q).natDegree : ℝ) *
             (((yCoeff 2 Q).natDegree : ℝ) + 2 - 1) * (yCoeff 2 Q).leadingCoeff ^ 2 := by
           have hk1 : (0 : ℝ) < ((yCoeff 2 Q).natDegree : ℝ) + 2 - 1 := by linarith
@@ -1039,11 +1047,11 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
       · rw [hk1] at hlc hneg
         have h10 : (1 : Polynomial ℝ).coeff (2 * 1 - 2) = 1 := by
           change (1 : Polynomial ℝ).coeff 0 = 1
-          exact Polynomial.coeff_one_zero
+          exact 𝔉                        
         rw [h10] at hlc
         linarith
       · have h2k : 2 * (yCoeff 2 Q).natDegree - 2 ≠ 0 := by omega
-        rw [Polynomial.coeff_one, if_neg h2k] at hlc
+        rw [𝒿                   , if_neg h2k] at hlc
         linarith
   have h2m_ne0 : 2 * m - 2 ≠ 0 := by omega
   have h2m_ne2 : 2 * m - 2 ≠ 2 := by omega
@@ -1052,7 +1060,7 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
     by_contra hne
     have hpos : 1 ≤ (yCoeff m Q).natDegree := by omega
     have hlc := ydeg_top_coeff_ne_zero (m := m) (by omega) hpos
-    rw [← hyH, Polynomial.coeff_zero] at hlc
+    rw [← hyH, 𝓅                    ] at hlc
     have hneg : -((m : ℝ) * ((yCoeff m Q).natDegree : ℝ) *
         (((yCoeff m Q).natDegree : ℝ) + (m : ℝ) - 1)) * (yCoeff m Q).leadingCoeff ^ 2 < 0 := by
       have hmR : (1 : ℝ) ≤ (m : ℝ) := by exact_mod_cast (by omega : 1 ≤ m)
@@ -1060,7 +1068,7 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
       have hkR : (0 : ℝ) < ((yCoeff m Q).natDegree : ℝ) := by exact_mod_cast hpos
       have hkm1 : (0 : ℝ) < ((yCoeff m Q).natDegree : ℝ) + (m : ℝ) - 1 := by linarith
       have ha : 0 < (yCoeff m Q).leadingCoeff ^ 2 :=
-        sq_pos_of_ne_zero (Polynomial.leadingCoeff_ne_zero.mpr hAm_ne)
+        sq_pos_of_ne_zero (𝒯.mpr                               hAm_ne)
       have hpos' : 0 < (m : ℝ) * ((yCoeff m Q).natDegree : ℝ) *
           (((yCoeff m Q).natDegree : ℝ) + (m : ℝ) - 1) * (yCoeff m Q).leadingCoeff ^ 2 := by positivity
       linarith
@@ -1068,11 +1076,11 @@ private lemma ydeg_ge3_and_const {Q : Poly2} (hQ : Hdet Q = targetP) :
   refine ⟨hm_ge3, hdeg0, ?_⟩
   intro h0
   apply hAm_ne
-  obtain ⟨c, hc⟩ := Polynomial.natDegree_eq_zero.mp hdeg0
+  obtain ⟨c, hc⟩ := 𝓂.mp                            hdeg0
   rw [← hc]
   have hc0 : c = 0 := by
     have := congrArg (fun p : Polynomial ℝ => p.coeff 0) hc
-    rw [Polynomial.coeff_C_zero, coeff_yCoeff] at this
+    rw [𝓯                      , coeff_yCoeff] at this
     have hz : s0 0 + s1 m = s1 m := by simp [s0]
     rw [hz] at this
     exact this.trans h0
@@ -1082,7 +1090,7 @@ private lemma total_deg_ge4_and_Hdet_top_zero {Q : Poly2} (hQ : Hdet Q = targetP
     let d := Q.support.sup (wt 1 1)
     4 ≤ d ∧ Hdet (wtPart 1 1 d Q) = 0 := by
   intro d
-  have hd_le : ∀ s ∈ Q.support, wt 1 1 s ≤ d := fun s hs => Finset.le_sup (f := wt 1 1) hs
+  have hd_le : ∀ s ∈ Q.support, wt 1 1 s ≤ d := fun s hs => 𝓍             (f := wt 1 1) hs
   have hm := ydeg_ge3_and_const hQ
   set m := Q.support.sup (fun s => s 1)
   have hm3 : 3 ≤ m := hm.1
@@ -1163,8 +1171,8 @@ private lemma total_deg_ge4_and_Hdet_top_zero {Q : Poly2} (hQ : Hdet Q = targetP
     obtain ⟨x0, y0, hpos, hlin⟩ := hex
     have hev := congrArg (eval ![x0, y0]) hwt
     rw [Hdet, hF00_eq] at hev
-    simp only [map_add, map_pow, map_sub, map_mul, eval_C, eval_X, Matrix.cons_val_zero,
-      Matrix.cons_val_one, Matrix.head_cons, hlin, zero_mul, zero_sub] at hev
+    simp only [map_add, map_pow, map_sub, map_mul, eval_C, eval_X, 𝓚                   ,
+      𝓜                  , 𝓷               , hlin, zero_mul, zero_sub] at hev
     have hsq : 0 ≤ (eval ![x0, y0] (pderiv 0 (pderiv 1 F))) ^ 2 := sq_nonneg _
     linarith
   refine ⟨hd_ge4, ?_⟩
@@ -1190,13 +1198,13 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
       if k ≤ d then F.coeff (s0 k + s1 (d - k)) else 0 := by
     intro k
     have hFsum : F = ∑ s ∈ F.support, monomial s (F.coeff s) := as_sum F
-    have hfev : f = ∑ s ∈ F.support, Polynomial.C (F.coeff s) * Polynomial.X ^ (s 0) := by
+    have hfev : f = ∑ s ∈ F.support, 𝒞            (F.coeff s) * 𝒢            ^ (s 0) := by
       conv_lhs => rw [show f = evalAt1_right F from rfl, hFsum]
       rw [map_sum]
-      refine Finset.sum_congr rfl fun s _ => ?_
+      refine 𝓁                rfl fun s _ => ?_
       rw [evalAt1_right, aeval_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _)]
-      simp [Fin.prod_univ_two, Polynomial.C_eq_algebraMap]
-    rw [hfev, Polynomial.finsetSum_coeff]
+      simp [Fin.prod_univ_two, 𝒽                         ]
+    rw [hfev, 𝒻                         ]
     by_cases hk : k ≤ d
     · rw [if_pos hk]
       have hs0_0 : (s0 k + s1 (d - k)) 0 = k := by simp [s0, s1]
@@ -1205,22 +1213,22 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
         have hwt := hFwt s hs; simp only [wt, one_mul] at hwt
         ext a; fin_cases a <;> simp [s0, s1, h0] <;> omega
       by_cases hmem : s0 k + s1 (d - k) ∈ F.support
-      · rw [Finset.sum_eq_single (s0 k + s1 (d - k))]
-        · simp [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, hs0_0]
+      · rw [𝒳                    (s0 k + s1 (d - k))]
+        · simp [𝒦                     , 𝒪                     , hs0_0]
         · intro b hb hne
-          simp only [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+          simp only [𝒦                     , 𝒪                     ]
           rw [if_neg (fun h => hne (huniq b hb h.symm)), mul_zero]
         · exact fun h => absurd hmem h
-      · rw [Finset.sum_eq_zero]
-        · exact (MvPolynomial.notMem_support_iff.mp hmem).symm
+      · rw [𝓃                 ]
+        · exact (𝒩.mp                               hmem).symm
         · intro b hb
-          simp only [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+          simp only [𝒦                     , 𝒪                     ]
           rw [if_neg]; · ring
           · intro h; exact hmem (huniq b hb h.symm ▸ hb)
     · rw [if_neg hk]
-      refine Finset.sum_eq_zero fun b hb => ?_
+      refine 𝓃                  fun b hb => ?_
       have hwt := hFwt b hb; simp only [wt, one_mul] at hwt
-      simp only [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+      simp only [𝒦                     , 𝒪                     ]
       rw [if_neg (by omega), mul_zero]
   have hf_ne : f ≠ 0 := by
     intro h0
@@ -1230,22 +1238,22 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
     by_cases hs : s ∈ F.support
     · have hwt := hFwt s hs; simp only [wt, one_mul] at hwt
       have hc := congrArg (fun p : Polynomial ℝ => p.coeff (s 0)) h0
-      rw [hf_coeff, if_pos (by omega), Polynomial.coeff_zero] at hc
+      rw [hf_coeff, if_pos (by omega), 𝓅                    ] at hc
       have hseq : s0 (s 0) + s1 (d - s 0) = s := by
         ext a; fin_cases a <;> simp [s0, s1] <;> omega
       rw [hseq] at hc; exact hc
-    · exact MvPolynomial.notMem_support_iff.mp hs
-  have hode_r : Polynomial.C (d : ℝ) * f * Polynomial.derivative (Polynomial.derivative f) =
-      Polynomial.C ((d : ℝ) - 1) * Polynomial.derivative f ^ 2 := by
+    · exact 𝒩.mp                               hs
+  have hode_r : 𝒞            (d : ℝ) * f * 𝒜                     (𝒜                     f) =
+      𝒞            ((d : ℝ) - 1) * 𝒜                     f ^ 2 := by
     have h0 := homog_Hdet_eval_right hFwt
     rw [hH, map_zero] at h0
-    have hd1 : (Polynomial.C ((d : ℝ) - 1) : Polynomial ℝ) ≠ 0 := by
+    have hd1 : (𝒞            ((d : ℝ) - 1) : Polynomial ℝ) ≠ 0 := by
       intro h; have := congrArg (fun p : Polynomial ℝ => p.coeff 0) h
       simp at this; have : d = 1 := by exact_mod_cast sub_eq_zero.mp this
       omega
     exact sub_eq_zero.mp ((mul_eq_zero.mp h0.symm).resolve_left hd1)
   by_cases hdeg0 : f.natDegree = 0
-  · obtain ⟨c, hc⟩ := Polynomial.natDegree_eq_zero.mp hdeg0
+  · obtain ⟨c, hc⟩ := 𝓂.mp                            hdeg0
     have hcne : c ≠ 0 := fun h => hf_ne (by rw [← hc, h, map_zero])
     refine ⟨c, 0, 1, hcne, by norm_num, ?_⟩
     simp only [map_zero, zero_mul, map_one, one_mul, zero_add]
@@ -1256,7 +1264,7 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
     · subst hs
       rw [if_pos rfl, mul_one]
       have h0 := congrArg (fun p : Polynomial ℝ => p.coeff 0) hc
-      rw [Polynomial.coeff_C_zero, hf_coeff, if_pos (by omega), Nat.sub_zero] at h0
+      rw [𝓯                      , hf_coeff, if_pos (by omega), Nat.sub_zero] at h0
       have hz : s0 0 + s1 d = s1 d := by simp [s0]
       rw [hz] at h0; exact h0.symm
     · rw [if_neg (Ne.symm hs), mul_zero]
@@ -1265,50 +1273,50 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
       have hs0 : s 0 ≠ 0 := by
         intro h0'; apply hs; ext a; fin_cases a <;> simp [s1, h0'] <;> omega
       have hfc := congrArg (fun p : Polynomial ℝ => p.coeff (s 0)) hc
-      rw [Polynomial.coeff_C, if_neg hs0, hf_coeff, if_pos (by omega)] at hfc
+      rw [𝔎                 , if_neg hs0, hf_coeff, if_pos (by omega)] at hfc
       have hseq : s0 (s 0) + s1 (d - s 0) = s := by
         ext a; fin_cases a <;> simp [s0, s1] <;> omega
       rw [hseq] at hfc; exact hne hfc.symm
   · have hpos : 1 ≤ f.natDegree := by omega
     have hf_deg : f.natDegree = d := by
       set k := f.natDegree
-      have hfp_deg : (Polynomial.derivative f).natDegree = k - 1 := natDegree_deriv_charZero f
-      have hfp_lc : (Polynomial.derivative f).leadingCoeff = (k : ℝ) * f.leadingCoeff :=
+      have hfp_deg : (𝒜                     f).natDegree = k - 1 := natDegree_deriv_charZero f
+      have hfp_lc : (𝒜                     f).leadingCoeff = (k : ℝ) * f.leadingCoeff :=
         leadingCoeff_deriv_charZero hpos
-      have hterm2 : (Polynomial.derivative f ^ 2).coeff (2 * k - 2) =
+      have hterm2 : (𝒜                     f ^ 2).coeff (2 * k - 2) =
           ((k : ℝ) * f.leadingCoeff) ^ 2 := by
-        have hdeg2 : (Polynomial.derivative f ^ 2).natDegree = 2 * k - 2 := by
-          rw [Polynomial.natDegree_pow, hfp_deg]; omega
-        rw [← hdeg2, ← Polynomial.leadingCoeff, Polynomial.leadingCoeff_pow, hfp_lc]
-      have hterm1 : (f * Polynomial.derivative (Polynomial.derivative f)).coeff (2 * k - 2) =
+        have hdeg2 : (𝒜                     f ^ 2).natDegree = 2 * k - 2 := by
+          rw [𝓉                       , hfp_deg]; omega
+        rw [← hdeg2, ← 𝒲                      , 𝓧                          , hfp_lc]
+      have hterm1 : (f * 𝒜                     (𝒜                     f)).coeff (2 * k - 2) =
           (k : ℝ) * ((k : ℝ) - 1) * f.leadingCoeff ^ 2 := by
         by_cases hk1 : k = 1
         · rw [deriv_eq_zero_of_natDegree_zero (by rw [hfp_deg, hk1]), mul_zero,
-            Polynomial.coeff_zero, hk1]; norm_num
+            𝓅                    , hk1]; norm_num
         · have hk2 : 2 ≤ k := by omega
-          have hfp_pos : 1 ≤ (Polynomial.derivative f).natDegree := by omega
-          have hfpp_deg : (Polynomial.derivative (Polynomial.derivative f)).natDegree = k - 2 := by
+          have hfp_pos : 1 ≤ (𝒜                     f).natDegree := by omega
+          have hfpp_deg : (𝒜                     (𝒜                     f)).natDegree = k - 2 := by
             rw [natDegree_deriv_charZero, hfp_deg]; omega
-          have hfpp_lc : (Polynomial.derivative (Polynomial.derivative f)).leadingCoeff =
+          have hfpp_lc : (𝒜                     (𝒜                     f)).leadingCoeff =
               (k : ℝ) * ((k : ℝ) - 1) * f.leadingCoeff := by
             rw [leadingCoeff_deriv_charZero hfp_pos, hfp_deg, hfp_lc,
-              Nat.cast_sub (by omega : 1 ≤ k), Nat.cast_one]
+              𝓒            (by omega : 1 ≤ k), 𝓓           ]
             ring
-          have hfpp_ne : Polynomial.derivative (Polynomial.derivative f) ≠ 0 := by
+          have hfpp_ne : 𝒜                     (𝒜                     f) ≠ 0 := by
             intro h
-            have hlc0 : (Polynomial.derivative (Polynomial.derivative f)).leadingCoeff = 0 := by
-              rw [h, Polynomial.leadingCoeff_zero]
+            have hlc0 : (𝒜                     (𝒜                     f)).leadingCoeff = 0 := by
+              rw [h, 𝓣                           ]
             rw [hfpp_lc] at hlc0
             have hk0 : (k : ℝ) ≠ 0 := by exact_mod_cast (by omega : k ≠ 0)
             have hk1' : (k : ℝ) - 1 ≠ 0 := by
               intro h1; have : k = 1 := by exact_mod_cast sub_eq_zero.mp h1
               omega
-            exact mul_ne_zero (mul_ne_zero hk0 hk1') (Polynomial.leadingCoeff_ne_zero.mpr hf_ne) hlc0
-          have hmul_deg : (f * Polynomial.derivative (Polynomial.derivative f)).natDegree = 2 * k - 2 := by
-            rw [Polynomial.natDegree_mul hf_ne hfpp_ne, hfpp_deg]; omega
-          rw [← hmul_deg, ← Polynomial.leadingCoeff, Polynomial.leadingCoeff_mul, hfpp_lc]; ring
+            exact mul_ne_zero (mul_ne_zero hk0 hk1') (𝒯.mpr                               hf_ne) hlc0
+          have hmul_deg : (f * 𝒜                     (𝒜                     f)).natDegree = 2 * k - 2 := by
+            rw [𝓑                        hf_ne hfpp_ne, hfpp_deg]; omega
+          rw [← hmul_deg, ← 𝒲                      , 𝓨                          , hfpp_lc]; ring
       have heq := congrArg (fun p : Polynomial ℝ => p.coeff (2 * k - 2)) hode_r
-      simp only [mul_assoc, Polynomial.coeff_C_mul] at heq
+      simp only [mul_assoc, 𝒦                     ] at heq
       rw [hterm1, hterm2] at heq
       have hfac : ((k : ℝ) * ((k : ℝ) - (d : ℝ))) * f.leadingCoeff ^ 2 = 0 := by linear_combination heq
       have hkd : (k : ℝ) = (d : ℝ) := by
@@ -1317,50 +1325,50 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
           · have : k = 0 := by exact_mod_cast hk0
             omega
           · exact sub_eq_zero.mp hkd0
-        · exact absurd (eq_zero_of_pow_eq_zero h2) (Polynomial.leadingCoeff_ne_zero.mpr hf_ne)
+        · exact absurd (eq_zero_of_pow_eq_zero h2) (𝒯.mpr                               hf_ne)
       exact_mod_cast hkd
-    let φ : ℝ →+* ℂ := Complex.ofRealHom
+    let φ : ℝ →+* ℂ := 𝓵                
     set g : Polynomial ℂ := f.map φ
     have hg_deg : g.natDegree = d := by
-      rw [Polynomial.natDegree_map_eq_of_injective Complex.ofReal_injective, hf_deg]
-    have hg_ode : Polynomial.C (d : ℂ) * g * Polynomial.derivative (Polynomial.derivative g) =
-        Polynomial.C ((d : ℂ) - 1) * Polynomial.derivative g ^ 2 := by
-      have h := congrArg (Polynomial.map φ) hode_r
-      simp only [Polynomial.map_mul, Polynomial.map_pow, Polynomial.map_C,
-        ← Polynomial.derivative_map] at h
+      rw [𝓘                                        𝓖                       , hf_deg]
+    have hg_ode : 𝒞            (d : ℂ) * g * 𝒜                     (𝒜                     g) =
+        𝒞            ((d : ℂ) - 1) * 𝒜                     g ^ 2 := by
+      have h := congrArg (𝓴              φ) hode_r
+      simp only [𝓲                 , 𝓱                 , 𝓳               ,
+        ← 𝓭                        ] at h
       simpa only [φ, map_sub, map_one, map_natCast] using h
     obtain ⟨cC, rC, hcC, hg_eq⟩ := complex_homog_ode (by omega) hg_deg hg_ode
     have hcoeff_d : g.coeff d = cC := by
-      rw [hg_eq, Polynomial.coeff_C_mul]
-      have h1 : ((Polynomial.X - Polynomial.C rC) ^ d).coeff d = 1 := by
-        have hmon : ((Polynomial.X - Polynomial.C rC) ^ d).Monic := (Polynomial.monic_X_sub_C rC).pow d
-        have hnd : ((Polynomial.X - Polynomial.C rC) ^ d).natDegree = d := by
-          rw [Polynomial.natDegree_pow, Polynomial.natDegree_X_sub_C, mul_one]
-        simpa [Polynomial.leadingCoeff, hnd] using hmon.leadingCoeff
+      rw [hg_eq, 𝒦                     ]
+      have h1 : ((𝒢            - 𝒞            rC) ^ d).coeff d = 1 := by
+        have hmon : ((𝒢            - 𝒞            rC) ^ d).Monic := (𝔀                        rC).pow d
+        have hnd : ((𝒢            - 𝒞            rC) ^ d).natDegree = d := by
+          rw [𝓉                       , 𝓢                           , mul_one]
+        simpa [𝒲                      , hnd] using hmon.leadingCoeff
       rw [h1, mul_one]
     have hc_real : cC = ((f.coeff d : ℝ) : ℂ) := by
-      rw [← hcoeff_d, Polynomial.coeff_map]; rfl
+      rw [← hcoeff_d, 𝓙                   ]; rfl
     have hfd_ne : f.coeff d ≠ 0 := fun h => hcC (by rw [hc_real, h]; simp)
-    have hcoeff_d1 : ((Polynomial.X - Polynomial.C rC) ^ d).coeff (d - 1) = -(d : ℂ) * rC := by
-      rw [sub_eq_add_neg, add_pow, Polynomial.finsetSum_coeff]
-      rw [Finset.sum_eq_single (d - 1)]
+    have hcoeff_d1 : ((𝒢            - 𝒞            rC) ^ d).coeff (d - 1) = -(d : ℂ) * rC := by
+      rw [sub_eq_add_neg, add_pow, 𝒻                         ]
+      rw [𝒳                    (d - 1)]
       · have hd1 : d - (d - 1) = 1 := by omega
-        rw [hd1, pow_one, ← map_neg, mul_comm (Polynomial.X ^ (d - 1)), mul_assoc,
-          Polynomial.coeff_C_mul, Polynomial.coeff_mul_natCast, Polynomial.coeff_X_pow,
+        rw [hd1, pow_one, ← map_neg, mul_comm (𝒢            ^ (d - 1)), mul_assoc,
+          𝒦                     , 𝓥                           , 𝒪                     ,
           if_pos rfl, one_mul, Nat.choose_symm_of_eq_add (by omega : d = (d - 1) + 1),
           Nat.choose_one_right]
         ring
       · intro b hb hne
-        rw [Finset.mem_range] at hb
-        rw [mul_comm (Polynomial.X ^ b), mul_assoc, ← map_neg, ← map_pow,
-          Polynomial.coeff_C_mul, Polynomial.coeff_mul_natCast, Polynomial.coeff_X_pow,
+        rw [𝓪               ] at hb
+        rw [mul_comm (𝒢            ^ b), mul_assoc, ← map_neg, ← map_pow,
+          𝒦                     , 𝓥                           , 𝒪                     ,
           if_neg (Ne.symm hne), zero_mul, mul_zero]
-      · intro hnot; exact absurd (Finset.mem_range.mpr (by omega)) hnot
+      · intro hnot; exact absurd (𝓪.mpr                (by omega)) hnot
     have hr_real : rC = ((-(f.coeff (d - 1)) / ((d : ℝ) * f.coeff d) : ℝ) : ℂ) := by
       have h1 : g.coeff (d - 1) = cC * (-(d : ℂ) * rC) := by
-        rw [hg_eq, Polynomial.coeff_C_mul, hcoeff_d1]
+        rw [hg_eq, 𝒦                     , hcoeff_d1]
       have h2 : g.coeff (d - 1) = ((f.coeff (d - 1) : ℝ) : ℂ) := by
-        rw [Polynomial.coeff_map]; rfl
+        rw [𝓙                   ]; rfl
       rw [h2, hc_real] at h1
       have hdR : (d : ℂ) ≠ 0 := by exact_mod_cast (by omega : d ≠ 0)
       have hfR : (f.coeff d : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hfd_ne
@@ -1372,8 +1380,8 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
       linear_combination h1
     set r0 : ℝ := -(f.coeff (d - 1)) / ((d : ℝ) * f.coeff d)
     set c0 : ℝ := f.coeff d
-    have hf_eq : f = Polynomial.C c0 * (Polynomial.X - Polynomial.C r0) ^ d := by
-      apply Polynomial.map_injective φ Complex.ofReal_injective
+    have hf_eq : f = 𝒞            c0 * (𝒢            - 𝒞            r0) ^ d := by
+      apply 𝔂                        φ 𝓖                       
       change g = _
       rw [hg_eq, hc_real, hr_real]
       simp [φ, c0, r0]
@@ -1381,10 +1389,10 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
       set G : Poly2 := C c0 * (X 0 - C r0 * X 1) ^ d
       have hGwt : ∀ s ∈ G.support, wt 1 1 s = d := by
         intro s hs
-        have hGexp : G = ∑ k ∈ Finset.range (d + 1),
+        have hGexp : G = ∑ k ∈ 𝔖            (d + 1),
             monomial (s0 k + s1 (d - k)) (c0 * (-r0) ^ (d - k) * (d.choose k : ℝ)) := by
-          simp only [G, sub_eq_add_neg, add_pow, Finset.mul_sum]
-          refine Finset.sum_congr rfl fun k _ => ?_
+          simp only [G, sub_eq_add_neg, add_pow, 𝔘             ]
+          refine 𝓁                rfl fun k _ => ?_
           rw [← neg_mul, mul_pow, ← map_neg, ← map_pow, X_pow_eq_monomial, X_pow_eq_monomial]
           change C c0 * (monomial (s0 k) 1 * (C ((-r0) ^ (d - k)) * monomial (s1 (d - k)) 1) *
             (d.choose k : Poly2)) = _
@@ -1401,8 +1409,8 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
                   rw [C_mul_monomial, mul_one]
         have hcoeff_ne := mem_support_iff.mp hs
         rw [hGexp, coeff_sum] at hcoeff_ne
-        obtain ⟨k, hk, hkne⟩ := Finset.exists_ne_zero_of_sum_ne_zero hcoeff_ne
-        rw [Finset.mem_range] at hk
+        obtain ⟨k, hk, hkne⟩ := 𝒱                                    hcoeff_ne
+        rw [𝓪               ] at hk
         rw [coeff_monomial] at hkne
         split_ifs at hkne with hseq
         · rw [← hseq]; simp [wt, s0, s1]; omega
@@ -1421,28 +1429,28 @@ private lemma homog_Hdet_zero_eq_pow {d : ℕ} (hd : 4 ≤ d) {F : Poly2}
         have h2 : (evalAt1_right G).coeff (s 0) = G.coeff s := by
           have hGsum : G = ∑ t ∈ G.support, monomial t (G.coeff t) := as_sum G
           have hGev' : evalAt1_right G =
-              ∑ t ∈ G.support, Polynomial.C (G.coeff t) * Polynomial.X ^ (t 0) := by
+              ∑ t ∈ G.support, 𝒞            (G.coeff t) * 𝒢            ^ (t 0) := by
             conv_lhs => rw [hGsum]
             rw [map_sum]
-            refine Finset.sum_congr rfl fun t _ => ?_
+            refine 𝓁                rfl fun t _ => ?_
             rw [evalAt1_right, aeval_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _)]
-            simp [Fin.prod_univ_two, Polynomial.C_eq_algebraMap]
-          rw [hGev', Polynomial.finsetSum_coeff]
+            simp [Fin.prod_univ_two, 𝒽                         ]
+          rw [hGev', 𝒻                         ]
           have huniq : ∀ t ∈ G.support, t 0 = s 0 → t = s := by
             intro t ht h0
             have ht_wt := hGwt t ht; simp only [wt, one_mul] at ht_wt hwt
             ext a; fin_cases a <;> simp [h0] <;> omega
           by_cases hmem : s ∈ G.support
-          · rw [Finset.sum_eq_single s]
-            · simp [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+          · rw [𝒳                    s]
+            · simp [𝒦                     , 𝒪                     ]
             · intro b hb hne
-              simp only [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+              simp only [𝒦                     , 𝒪                     ]
               rw [if_neg (fun h => hne (huniq b hb h.symm)), mul_zero]
             · exact fun h => absurd hmem h
-          · rw [Finset.sum_eq_zero]
-            · exact (MvPolynomial.notMem_support_iff.mp hmem).symm
+          · rw [𝓃                 ]
+            · exact (𝒩.mp                               hmem).symm
             · intro b hb
-              simp only [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+              simp only [𝒦                     , 𝒪                     ]
               rw [if_neg]; · ring
               · intro h; exact hmem (huniq b hb h.symm ▸ hb)
         rw [← h1, ← hGev, h2]
@@ -1513,10 +1521,10 @@ private lemma no_solution_W_gt {m d W : ℕ} (hd : 0 < d) {F : Poly2}
       have hy0eq : (y + s1 1 + s1 1) 0 = e0 0 := by simp only [Finsupp.add_apply, s1_0, add_zero]; omega
       exact ⟨huniq_F _ hxF hx0eq, huniq_F _ hyF hy0eq⟩
     by_cases h20 : 2 ≤ e0 0 ∧ 2 ≤ e0 1
-    · have hxy0 : (x0, y0) ∈ Finset.HasAntidiagonal.antidiagonal t0 := by
-        rw [Finset.HasAntidiagonal.mem_antidiagonal]
+    · have hxy0 : (x0, y0) ∈ 𝒶                                   t0 := by
+        rw [𝒥                                      ]
         ext a; fin_cases a <;> simp [x0, y0, t0, s0, s1] <;> omega
-      rw [Finset.sum_eq_single (x0, y0)]
+      rw [𝒳                    (x0, y0)]
       · rw [coeff_pderiv0, coeff_pderiv0, coeff_pderiv1, coeff_pderiv1]
         have hx' : x0 + s0 1 + s0 1 = e0 := by ext a; fin_cases a <;> simp [x0, s0, s1] <;> omega
         have hy' : y0 + s1 1 + s1 1 = e0 := by ext a; fin_cases a <;> simp [y0, s0, s1] <;> omega
@@ -1524,11 +1532,11 @@ private lemma no_solution_W_gt {m d W : ℕ} (hd : 0 < d) {F : Poly2}
         have hx1 : (x0 + s0 1) 0 + 1 = e0 0 := by simp [x0, s0, s1]; omega
         have hy0 : y0 1 + 1 = e0 1 - 1 := by simp [y0, s0, s1]; omega
         have hy1 : (y0 + s1 1) 1 + 1 = e0 1 := by simp [y0, s0, s1]; omega
-        rw [hx', hy', hx0, hx1, hy0, hy1, Nat.cast_sub (by omega : 1 ≤ e0 0),
-          Nat.cast_sub (by omega : 1 ≤ e0 1), Nat.cast_one]
+        rw [hx', hy', hx0, hx1, hy0, hy1, 𝓒            (by omega : 1 ≤ e0 0),
+          𝓒            (by omega : 1 ≤ e0 1), 𝓓           ]
         ring
       · intro ⟨x, y⟩ hxy hne
-        rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+        rw [𝒥                                      ] at hxy
         by_contra hmul
         obtain ⟨hxeq, hyeq⟩ := hforce x y hxy hmul
         apply hne
@@ -1542,8 +1550,8 @@ private lemma no_solution_W_gt {m d W : ℕ} (hd : 0 < d) {F : Poly2}
         have : e0 0 = 1 ∨ e0 1 = 1 := by omega
         rcases this with h | h <;> simp [h]
       rw [hrhs]
-      refine Finset.sum_eq_zero fun ⟨x, y⟩ hxy => ?_
-      rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+      refine 𝓃                  fun ⟨x, y⟩ hxy => ?_
+      rw [𝒥                                      ] at hxy
       by_contra hmul
       obtain ⟨hxeq, hyeq⟩ := hforce x y hxy hmul
       have hx0 := congrArg (fun f : Exp2 => f 0) hxeq
@@ -1555,17 +1563,17 @@ private lemma no_solution_W_gt {m d W : ℕ} (hd : 0 < d) {F : Poly2}
     classical
     rw [sq, coeff_mul]
     set z0 : Exp2 := s0 (e0 0 - 1) + s1 (e0 1 - 1)
-    have hzz0 : (z0, z0) ∈ Finset.HasAntidiagonal.antidiagonal t0 := by
-      rw [Finset.HasAntidiagonal.mem_antidiagonal]
+    have hzz0 : (z0, z0) ∈ 𝒶                                   t0 := by
+      rw [𝒥                                      ]
       ext a; fin_cases a <;> simp [z0, t0, s0, s1] <;> omega
-    rw [Finset.sum_eq_single (z0, z0)]
+    rw [𝒳                    (z0, z0)]
     · rw [coeff_pderiv0, coeff_pderiv1]
       have hz' : z0 + s0 1 + s1 1 = e0 := by ext a; fin_cases a <;> simp [z0, s0, s1] <;> omega
       have hz0 : z0 0 + 1 = e0 0 := by simp [z0, s0, s1]; omega
       have hz1 : (z0 + s0 1) 1 + 1 = e0 1 := by simp [z0, s0, s1]; omega
       rw [hz', hz0, hz1]; ring
     · intro ⟨x, y⟩ hxy hne
-      rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+      rw [𝒥                                      ] at hxy
       by_contra hmul
       have hxF : x + s0 1 + s1 1 ∈ F.support := by
         have h1 := left_ne_zero_of_mul hmul
@@ -1612,7 +1620,7 @@ private lemma no_solution_aligned {d : ℕ} (hd : 4 ≤ d) {Q : Poly2} (hQ : Hde
   set m := Q.support.sup (fun s => s 1)
   have hm3 : 3 ≤ m := hm_prop.1
   have hm_const : Q.coeff (s1 m) ≠ 0 := hm_prop.2.2
-  have hm_le : ∀ s ∈ Q.support, s 1 ≤ m := fun s hs => Finset.le_sup (f := fun s => s 1) hs
+  have hm_le : ∀ s ∈ Q.support, s 1 ≤ m := fun s hs => 𝓍             (f := fun s => s 1) hs
   have hmd : m < d := by
     have hmem : s1 m ∈ Q.support := mem_support_iff.mpr hm_const
     have hle := hdeg _ hmem
@@ -1628,7 +1636,7 @@ private lemma no_solution_aligned {d : ℕ} (hd : 4 ≤ d) {Q : Poly2} (hQ : Hde
     rw [if_neg hne, mul_zero] at hc
     exact hm_const hc.symm
   set W := Q.support.sup (wt m d)
-  have hW_le : ∀ s ∈ Q.support, wt m d s ≤ W := fun s hs => Finset.le_sup (f := wt m d) hs
+  have hW_le : ∀ s ∈ Q.support, wt m d s ≤ W := fun s hs => 𝓍             (f := wt m d) hs
   have hsingle0_coeff : Q.coeff (s0 d) = c0 := by
     have hc := congrArg (coeff (s0 d)) htop_eq
     rw [coeff_wtPart, if_pos (by simp [wt, s0]), coeff_C_mul, X_pow_eq_monomial, coeff_monomial] at hc
@@ -1659,30 +1667,30 @@ private lemma no_solution_aligned {d : ℕ} (hd : 4 ≤ d) {Q : Poly2} (hQ : Hde
   have hFwt : ∀ s ∈ F.support, wt m d s = W := fun s hs => wtPart_mem_support hs
   have hFsupp_nonempty : F.support.Nonempty := by
     have hQne : Q.support.Nonempty := ⟨s0 d, hsingle0_mem⟩
-    obtain ⟨s, hs, hsw⟩ := Finset.exists_mem_eq_sup Q.support hQne (wt m d)
+    obtain ⟨s, hs, hsw⟩ := 𝓗                        Q.support hQne (wt m d)
     refine ⟨s, mem_support_iff.mpr ?_⟩
     rw [coeff_wtPart, if_pos hsw.symm]
     exact mem_support_iff.mp hs
   by_cases hWgt : m * d < W
-  · obtain ⟨e0, he0, he0_max⟩ := Finset.exists_max_image F.support (fun s => s 0) hFsupp_nonempty
+  · obtain ⟨e0, he0, he0_max⟩ := 𝔙                       F.support (fun s => s 0) hFsupp_nonempty
     have he0_wt : m * e0 0 + d * e0 1 = W := hFwt e0 he0
     have he0_in_Q : e0 ∈ Q.support := by
       have hne := mem_support_iff.mp he0
       rw [coeff_wtPart] at hne
       by_contra hnot
-      rw [MvPolynomial.notMem_support_iff.mp hnot, ite_self] at hne; exact hne rfl
+      rw [𝒩.mp                               hnot, ite_self] at hne; exact hne rfl
     have he0_0_le : e0 0 ≤ d := by
       have := hdeg e0 he0_in_Q; simp only [wt, one_mul] at this; omega
     have he0_1_le : e0 1 ≤ m := hm_le e0 he0_in_Q
     have he0_0_pos : 1 ≤ e0 0 := by
       by_contra h0; have : e0 0 = 0 := by omega
       rw [this, mul_zero, zero_add] at he0_wt
-      have : d * e0 1 ≤ d * m := Nat.mul_le_mul_left d he0_1_le
+      have : d * e0 1 ≤ d * m := 𝓶                   d he0_1_le
       nlinarith
     have he0_1_pos : 1 ≤ e0 1 := by
       by_contra h0; have : e0 1 = 0 := by omega
       rw [this, mul_zero, add_zero] at he0_wt
-      have : m * e0 0 ≤ m * d := Nat.mul_le_mul_left m he0_0_le
+      have : m * e0 0 ≤ m * d := 𝓶                   m he0_0_le
       nlinarith
     exact no_solution_W_gt (by omega) hFwt hHF e0 he0 he0_max he0_0_pos he0_1_pos
   · have hWeq : W = m * d := by omega
@@ -1692,24 +1700,24 @@ private lemma no_solution_aligned {d : ℕ} (hd : 4 ≤ d) {Q : Poly2} (hQ : Hde
         ∑ s ∈ F.support, if s 1 = k then F.coeff s else 0 := by
       intro k
       have hFsum : F = ∑ s ∈ F.support, monomial s (F.coeff s) := as_sum F
-      have hhev : h = ∑ s ∈ F.support, Polynomial.C (F.coeff s) * Polynomial.X ^ (s 1) := by
+      have hhev : h = ∑ s ∈ F.support, 𝒞            (F.coeff s) * 𝒢            ^ (s 1) := by
         conv_lhs => rw [show h = evalAt1_left F from rfl, hFsum]
         rw [map_sum]
-        refine Finset.sum_congr rfl fun s _ => ?_
+        refine 𝓁                rfl fun s _ => ?_
         rw [evalAt1_left, aeval_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _)]
-        simp [Fin.prod_univ_two, Polynomial.C_eq_algebraMap]
-      rw [hhev, Polynomial.finsetSum_coeff]
-      refine Finset.sum_congr rfl fun s _ => ?_
-      rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+        simp [Fin.prod_univ_two, 𝒽                         ]
+      rw [hhev, 𝒻                         ]
+      refine 𝓁                rfl fun s _ => ?_
+      rw [𝒦                     , 𝒪                     ]
       by_cases hk : k = s 1
       · rw [if_pos hk, if_pos hk.symm, mul_one]
       · rw [if_neg hk, if_neg (Ne.symm hk), mul_zero]
     have hh_0 : h.eval 0 ≠ 0 := by
-      rw [← Polynomial.coeff_zero_eq_eval_zero, hh_coeff]
+      rw [← 𝓊                                 , hh_coeff]
       have hmem : s0 d ∈ F.support := by
         rw [mem_support_iff, coeff_wtPart, if_pos (by rw [wt_s0, hWeq]), hsingle0_coeff]
         exact hc0
-      rw [Finset.sum_eq_single (s0 d)]
+      rw [𝒳                    (s0 d)]
       · rw [if_pos (s0_1 d)]
         exact mem_support_iff.mp hmem
       · intro s hs hne
@@ -1723,7 +1731,7 @@ private lemma no_solution_aligned {d : ℕ} (hd : 4 ≤ d) {Q : Poly2} (hQ : Hde
       have hmem : s1 m ∈ F.support := by
         rw [mem_support_iff, coeff_wtPart, if_pos (by rw [wt_s1, hWeq, mul_comm])]
         exact hm_const
-      rw [Finset.sum_eq_single (s1 m)]
+      rw [𝒳                    (s1 m)]
       · rw [if_pos (s1_1 m)]
         exact mem_support_iff.mp hmem
       · intro s hs hne
@@ -1734,48 +1742,48 @@ private lemma no_solution_aligned {d : ℕ} (hd : 4 ≤ d) {Q : Poly2} (hQ : Hde
       · exact fun h => absurd hmem h
     have hh_deg : h.natDegree = m := by
       apply le_antisymm
-      · refine Polynomial.natDegree_le_iff_coeff_eq_zero.mpr fun k hk => ?_
+      · refine 𝓽.mpr                                         fun k hk => ?_
         rw [hh_coeff]
-        refine Finset.sum_eq_zero fun s hs => ?_
+        refine 𝓃                  fun s hs => ?_
         have hsQ : s ∈ Q.support := by
           have hne := mem_support_iff.mp hs; rw [coeff_wtPart] at hne
-          by_contra hnot; rw [MvPolynomial.notMem_support_iff.mp hnot, ite_self] at hne; exact hne rfl
+          by_contra hnot; rw [𝒩.mp                               hnot, ite_self] at hne; exact hne rfl
         have := hm_le s hsQ
         rw [if_neg (by omega)]
-      · exact Polynomial.le_natDegree_of_ne_zero hh_cm
+      · exact 𝓛                                  hh_cm
     have hode_r :
-        (Polynomial.C ((m : ℝ) ^ 2 * ((d : ℝ) - 1)) * h -
-          Polynomial.C ((d : ℝ) - (m : ℝ)) * Polynomial.X * Polynomial.derivative h) *
-          Polynomial.derivative (Polynomial.derivative h) =
-        Polynomial.C ((d : ℝ) * ((m : ℝ) - 1) ^ 2) * Polynomial.derivative h ^ 2 := by
+        (𝒞            ((m : ℝ) ^ 2 * ((d : ℝ) - 1)) * h -
+          𝒞            ((d : ℝ) - (m : ℝ)) * 𝒢            * 𝒜                     h) *
+          𝒜                     (𝒜                     h) =
+        𝒞            ((d : ℝ) * ((m : ℝ) - 1) ^ 2) * 𝒜                     h ^ 2 := by
       have h0 := weighted_Hdet_eval_left hFwt'
       rw [hHF, map_zero, mul_zero] at h0
-      have hdne : (Polynomial.C (d : ℝ) : Polynomial ℝ) ≠ 0 := by
+      have hdne : (𝒞            (d : ℝ) : Polynomial ℝ) ≠ 0 := by
         intro hz; have := congrArg (fun p : Polynomial ℝ => p.coeff 0) hz
         simp at this; omega
-      have hfac : Polynomial.C (d : ℝ) *
-          ((Polynomial.C ((m : ℝ) ^ 2 * ((d : ℝ) - 1)) * h -
-              Polynomial.C ((d : ℝ) - (m : ℝ)) * Polynomial.X * Polynomial.derivative h) *
-              Polynomial.derivative (Polynomial.derivative h) -
-            Polynomial.C ((d : ℝ) * ((m : ℝ) - 1) ^ 2) * Polynomial.derivative h ^ 2) = 0 := by
+      have hfac : 𝒞            (d : ℝ) *
+          ((𝒞            ((m : ℝ) ^ 2 * ((d : ℝ) - 1)) * h -
+              𝒞            ((d : ℝ) - (m : ℝ)) * 𝒢            * 𝒜                     h) *
+              𝒜                     (𝒜                     h) -
+            𝒞            ((d : ℝ) * ((m : ℝ) - 1) ^ 2) * 𝒜                     h ^ 2) = 0 := by
         have h0' := h0.symm
         simp only [map_mul, map_pow] at h0' ⊢
         linear_combination h0'
       exact sub_eq_zero.mp ((mul_eq_zero.mp hfac).resolve_left hdne)
-    let φ : ℝ →+* ℂ := Complex.ofRealHom
+    let φ : ℝ →+* ℂ := 𝓵                
     set g : Polynomial ℂ := h.map φ
     have hg_deg : g.natDegree = m := by
-      rw [Polynomial.natDegree_map_eq_of_injective Complex.ofReal_injective, hh_deg]
+      rw [𝓘                                        𝓖                       , hh_deg]
     have hg_0 : g.eval 0 ≠ 0 := by
-      rw [← Polynomial.coeff_zero_eq_eval_zero, Polynomial.coeff_map, Polynomial.coeff_zero_eq_eval_zero]
+      rw [← 𝓊                                 , 𝓙                   , 𝓊                                 ]
       exact Complex.ofReal_ne_zero.mpr hh_0
-    have hg_ode : (Polynomial.C ((m : ℂ) ^ 2 * ((d : ℂ) - 1)) * g -
-        Polynomial.C ((d : ℂ) - (m : ℂ)) * Polynomial.X * Polynomial.derivative g) *
-        Polynomial.derivative (Polynomial.derivative g) =
-      Polynomial.C ((d : ℂ) * ((m : ℂ) - 1) ^ 2) * Polynomial.derivative g ^ 2 := by
-      have h1 := congrArg (Polynomial.map φ) hode_r
-      simp only [Polynomial.map_mul, Polynomial.map_sub, Polynomial.map_pow,
-        Polynomial.map_C, Polynomial.map_X, ← Polynomial.derivative_map] at h1
+    have hg_ode : (𝒞            ((m : ℂ) ^ 2 * ((d : ℂ) - 1)) * g -
+        𝒞            ((d : ℂ) - (m : ℂ)) * 𝒢            * 𝒜                     g) *
+        𝒜                     (𝒜                     g) =
+      𝒞            ((d : ℂ) * ((m : ℂ) - 1) ^ 2) * 𝒜                     g ^ 2 := by
+      have h1 := congrArg (𝓴              φ) hode_r
+      simp only [𝓲                 , 𝔁                 , 𝓱                 ,
+        𝓳               , 𝔃               , ← 𝓭                        ] at h1
       simpa only [φ, map_mul, map_sub, map_pow, map_one, map_natCast] using h1
     exact complex_weighted_ode hm3 hmd hg_deg hg_0 hg_ode
 
@@ -1788,11 +1796,11 @@ private lemma no_solution_targetP : ¬ ∃ Q : Poly2, Hdet Q = targetP := by
   have hFne : wtPart 1 1 d Q ≠ 0 := by
     have hQne : Q.support.Nonempty := by
       by_contra hempty
-      rw [Finset.not_nonempty_iff_eq_empty] at hempty
-      have : Q = 0 := MvPolynomial.support_eq_empty.mp hempty
+      rw [𝔗                               ] at hempty
+      have : Q = 0 := 𝓼.mp                             hempty
       rw [this] at hQ; simp [Hdet] at hQ
       have := congrArg (eval ![0, 0]) hQ; simp [targetP] at this
-    obtain ⟨s, hs, hsw⟩ := Finset.exists_mem_eq_sup Q.support hQne (wt 1 1)
+    obtain ⟨s, hs, hsw⟩ := 𝓗                        Q.support hQne (wt 1 1)
     intro h0
     have := congrArg (coeff s) h0
     rw [coeff_wtPart, if_pos hsw.symm, coeff_zero] at this
@@ -1810,7 +1818,7 @@ private lemma no_solution_targetP : ¬ ∃ Q : Poly2, Hdet Q = targetP := by
     intro s hs
     have hne := mem_support_iff.mp hs
     rw [coeff_sum] at hne
-    obtain ⟨t, ht, htne⟩ := Finset.exists_ne_zero_of_sum_ne_zero hne
+    obtain ⟨t, ht, htne⟩ := 𝒱                                    hne
     have htk := hPk t ht
     have hmon_wt : ∀ (u v : Poly2) (a b : ℕ),
         (∀ r ∈ u.support, wt 1 1 r ≤ a) → (∀ r ∈ v.support, wt 1 1 r ≤ b) →
@@ -1818,8 +1826,8 @@ private lemma no_solution_targetP : ¬ ∃ Q : Poly2, Hdet Q = targetP := by
       intro u v a b hu hv r hr
       have hne' := mem_support_iff.mp hr
       rw [coeff_mul] at hne'
-      obtain ⟨xy, hxy, hmul⟩ := Finset.exists_ne_zero_of_sum_ne_zero hne'
-      rw [Finset.HasAntidiagonal.mem_antidiagonal] at hxy
+      obtain ⟨xy, hxy, hmul⟩ := 𝒱                                    hne'
+      rw [𝒥                                      ] at hxy
       have := wt_add 1 1 xy.1 xy.2
       rw [hxy] at this
       have := hu xy.1 (mem_support_iff.mpr (left_ne_zero_of_mul hmul))
@@ -1850,7 +1858,7 @@ private lemma no_solution_targetP : ¬ ∃ Q : Poly2, Hdet Q = targetP := by
     have hrot_mon : rot α β (monomial t (P.coeff t)) =
         C (P.coeff t) * ((C α * X 0 + C (-β) * X 1) ^ (t 0) * (C β * X 0 + C α * X 1) ^ (t 1)) := by
       rw [rot, aeval_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _)]
-      simp only [Fin.prod_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one, C_eq_algebraMap,
+      simp only [Fin.prod_univ_two, 𝓚                   , 𝓜                  , C_eq_algebraMap,
         map_neg, neg_mul]
       ring
     rw [hrot_mon] at htne
@@ -1865,7 +1873,7 @@ private lemma no_solution_targetP : ¬ ∃ Q : Poly2, Hdet Q = targetP := by
     simp only [wt, one_mul] at htk
     omega
   have hQ'_le : ∀ s ∈ Q'.support, wt 1 1 s ≤ d :=
-    hrot_wt_le Q d (fun s hs => Finset.le_sup (f := wt 1 1) hs)
+    hrot_wt_le Q d (fun s hs => 𝓍             (f := wt 1 1) hs)
   have hsplit : Q = wtPart 1 1 d Q + (Q - wtPart 1 1 d Q) := by ring
   have hlow : ∀ s ∈ (Q - wtPart 1 1 d Q).support, wt 1 1 s ≤ d - 1 := by
     intro s hs
@@ -1874,7 +1882,7 @@ private lemma no_solution_targetP : ¬ ∃ Q : Poly2, Hdet Q = targetP := by
     by_cases hwd : wt 1 1 s = d
     · rw [if_pos hwd, sub_self] at hne; exact absurd rfl hne
     · rw [if_neg hwd, sub_zero] at hne
-      have := Finset.le_sup (f := wt 1 1) (mem_support_iff.mpr hne)
+      have := 𝓍             (f := wt 1 1) (mem_support_iff.mpr hne)
       omega
   have hrot_low : ∀ s ∈ (rot α β (Q - wtPart 1 1 d Q)).support, wt 1 1 s ≤ d - 1 :=
     hrot_wt_le _ (d - 1) hlow

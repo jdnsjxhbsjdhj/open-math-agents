@@ -18,10 +18,9 @@ theorem OMA.solution : OMA.R_oeis_a287251_R1.H1 := by
   refine ⟨(k : ℝ), by exact_mod_cast hk, (C : ℝ), N, fun n hn he => ?_⟩
   have h1 := h n hn he
   rw [Real.rpow_natCast]
-  have h2 : ((Nat.log 3 n : ℕ) : ℝ) ^ k ≤ (Real.log n) ^ k :=
-    pow_le_pow_left₀ (Nat.cast_nonneg _) (natLog3_le_log n) k
-  have hC : (0 : ℝ) ≤ C := Nat.cast_nonneg _
   calc _ ≤ ((C * Nat.log 3 n ^ k : ℕ) : ℝ) := by exact_mod_cast h1
     _ = (C : ℝ) * ((Nat.log 3 n : ℕ) : ℝ) ^ k := by push_cast; ring
-    _ ≤ (C : ℝ) * (Real.log n) ^ k := mul_le_mul_of_nonneg_left h2 hC
-
+    _ ≤ (C : ℝ) * (Real.log n) ^ k :=
+      mul_le_mul_of_nonneg_left
+        (pow_le_pow_left₀ (Nat.cast_nonneg _) (natLog3_le_log n) k)
+        (Nat.cast_nonneg _)

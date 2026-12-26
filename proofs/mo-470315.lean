@@ -1,30 +1,21 @@
 import OMAStatements.S_mo_470315
-import Mathlib.Algebra.MonoidAlgebra.Basic
-import Mathlib.Algebra.MonoidAlgebra.MapDomain
-
-private noncomputable def actAlgEquiv {G k M : Type} [Group G] [CommRing k] [AddCommGroup M]
-    [DistribMulAction G M] (g : G) :
-    AddMonoidAlgebra k M ≃ₐ[k] AddMonoidAlgebra k M :=
-  AddMonoidAlgebra.domCongr k k (DistribMulAction.toAddEquiv M g)
-
-private lemma actAlgEquiv_single {G k M : Type} [Group G] [CommRing k] [AddCommGroup M]
-    [DistribMulAction G M] (g : G) (m : M) (r : k) :
-    actAlgEquiv (k := k) g (AddMonoidAlgebra.single m r) =
-      AddMonoidAlgebra.single (g • m) r := by
-  simp [actAlgEquiv, AddMonoidAlgebra.domCongr_single]
+import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_470315.main := by
   intro G k M _ _ _ _
-  refine ⟨{
-    toFun := actAlgEquiv (k := k)
-    map_one' := by
-      apply AlgEquiv.coe_toAlgHom_injective
-      apply AddMonoidAlgebra.algHom_ext
-      · intro r; simp [actAlgEquiv_single]
-      · ext
-    map_mul' := fun g h => by
-      apply AlgEquiv.coe_toAlgHom_injective
-      apply AddMonoidAlgebra.algHom_ext
-      · intro r; simp [actAlgEquiv_single, mul_smul]
-      · ext
-  }, fun g m r => actAlgEquiv_single g m r⟩
+  let eM : G → (M ≃+ M) := fun g =>
+    { toFun := fun m => g • m
+      invFun := fun m => g⁻¹ • m
+      left_inv := fun m => inv_smul_smul g m
+      right_inv := fun m => smul_inv_smul g m
+      map_add' := fun a b => smul_add g a b }
+  let φ : G →* (AddMonoidAlgebra k M ≃ₐ[k] AddMonoidAlgebra k M) :=
+    { toFun := fun g => AddMonoidAlgebra.domCongr k k (eM g)
+      map_one' := by
+        ext m
+        simp [eM]
+      map_mul' := fun g h => by
+        ext m
+        simp [eM, mul_smul] }
+  refine ⟨φ, fun g m r => ?_⟩
+  simp [φ, eM]

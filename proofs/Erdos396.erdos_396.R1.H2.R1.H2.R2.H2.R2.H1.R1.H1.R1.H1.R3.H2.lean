@@ -86,18 +86,22 @@ theorem big_prime_multiples_card (N : ℕ) (hN : 32 ≤ N) :
   omega
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R1_H2_R2_H2_R2_H1_R1_H1_R1_H1_R3.H2 := by
-  intro C hC
+  intro C _
   obtain ⟨X₀, hX₀⟩ := cheb_bound_ev (8 * C)
-  refine ⟨max (max X₀ 32) (2 * C + 9), fun N hN => ?_⟩
-  have hA : max X₀ 32 ≤ N := le_trans (le_max_left _ _) hN
-  have hNX : X₀ ≤ N + 9 := by have := le_max_left X₀ 32; omega
-  have hN32 : 32 ≤ N := by have := le_max_right X₀ 32; omega
-  have hNC : 2 * C + 9 ≤ N := le_trans (le_max_right _ _) hN
+  refine ⟨max (max X₀ 32) (2 * C + 9), ?_⟩
+  intro N hN
+  have hN32 : 32 ≤ N := by omega
+  have hNC : 2 * C + 9 ≤ N := by omega
+  have hNX : X₀ ≤ N + 9 := by omega
+  let P := (range (N + 9)).filter Nat.Prime
+  have hpi := hX₀ (N + 9) hNX
+  have hmul : 8 * (C * P.card) ≤ N + 9 := by
+    simpa [Nat.mul_assoc] using hpi
+  have hkey : C + 4 * (C * P.card) ≤ N := by omega
   have hcard := big_prime_multiples_card N hN32
-  have hpi : 8 * C * ((range (N + 9)).filter Nat.Prime).card ≤ N + 9 := hX₀ (N + 9) hNX
-  have e1 : C * (1 + 4 * ((range (N + 9)).filter Nat.Prime).card) =
-      C + 4 * (C * ((range (N + 9)).filter Nat.Prime).card) := by ring
-  have e2 : 8 * C * ((range (N + 9)).filter Nat.Prime).card =
-      8 * (C * ((range (N + 9)).filter Nat.Prime).card) := by ring
-  have key : C * (1 + 4 * ((range (N + 9)).filter Nat.Prime).card) ≤ N := by omega
-  exact le_trans (Nat.mul_le_mul_left C hcard) key
+  calc
+    C * ((range (N + 9)).filter
+        (fun t => ∃ p : ℕ, p.Prime ∧ N < 4 * p ∧ p ∣ t)).card
+        ≤ C * (1 + 4 * P.card) := Nat.mul_le_mul_left C hcard
+    _ = C + 4 * (C * P.card) := by ring
+    _ ≤ N := hkey

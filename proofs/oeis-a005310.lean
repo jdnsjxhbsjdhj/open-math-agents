@@ -1,51 +1,48 @@
 import OMAStatements.S_oeis_a005310
-import Mathlib
+import Mathlib.Algebra.BigOperators.Intervals
+import Mathlib.Tactic.Ring
 
-open OMA.S_oeis_a005310 PowerSeries
+open OMA.S_oeis_a005310 PowerSeries Finset
 
-def lm (a b : List ℤ) : List ℤ :=
-  (List.range 8).map fun n => ∑ i ∈ Finset.range (n + 1), a.getD i 0 * b.getD (n - i) 0
+-- The coefficient-seven comparison also appears in the incumbent proof.
+-- Here each factor acts by sparse convolution directly on coefficient sequences.
+namespace OMA.A005310
 
-def Ag (F : ℤ⟦X⟧) (a : List ℤ) : Prop := ∀ n < 8, coeff n F = a.getD n 0
+-- Multiplication by the k-th factor, acting on a sequence of coefficients.
+def multiplyFactor (k : ℕ) (f : ℕ → ℤ) (n : ℕ) : ℤ :=
+  ∑ ij ∈ antidiagonal n, if ij.1 = 0 then f ij.2 else if k ∣ ij.1 then 2 * f ij.2 else 0
 
-theorem am {F G a b} (hF : Ag F a) (hG : Ag G b) : Ag (F * G) (lm a b) := fun n hn => by
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => coeff i F * coeff j G), lm,
-    List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hn]
-  exact Finset.sum_congr rfl fun i hi => by simp at hi; rw [hF i (by omega), hG _ (by omega)]
+lemma multiply_ok (k m : ℕ) (f : ℕ → ℤ) :
+    mk ((multiplyFactor k)^[m] f) = fermionicFactor k ^ m * mk f := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    rw [Function.iterate_succ_apply', pow_succ', mul_assoc, ← ih]
+    ext n
+    simp [multiplyFactor, fermionicFactor, coeff_mul]
 
-def lo : List ℤ := [1, 0, 0, 0, 0, 0, 0, 0]
+def partialProd : ℕ → ℕ → ℤ
+  | 0 => fun i => if i = 0 then 1 else 0
+  | k + 1 => (multiplyFactor (k + 1))^[k] (partialProd k)
 
-theorem a1 : Ag 1 lo := fun n hn => by rw [coeff_one]; interval_cases n <;> rfl
+lemma partialProd_ok (k : ℕ) :
+    mk (partialProd k) = ∏ j ∈ Icc 1 k, fermionicFactor j ^ (j - 1) := by
+  induction k with
+  | zero => ext n; simp [partialProd, coeff_one]
+  | succ k ih => rw [partialProd, multiply_ok, prod_Icc_succ_top (by omega), ih]; simp [mul_comm]
 
-def pw (a : List ℤ) : ℕ → List ℤ
-  | 0 => lo
-  | m + 1 => lm (pw a m) a
+end OMA.A005310
 
-theorem ap' {F a} (hF : Ag F a) : ∀ m, Ag (F ^ m) (pw a m)
-  | 0 => by rw [pow_zero]; exact a1
-  | m + 1 => by rw [pow_succ]; exact am (ap' hF m) hF
-
-def lq : ℕ → List ℤ
-  | 0 => lo
-  | m + 1 => lm (lq m) (pw ((List.range 8).map fun i => if i = 0 then (1 : ℤ) else if m + 1 ∣ i then 2 else 0) m)
-
-theorem aq : ∀ m, Ag (∏ k ∈ Finset.Icc 1 m, fermionicFactor k ^ (k - 1)) (lq m)
-  | 0 => by simpa [lq] using a1
-  | m + 1 => by
-    rw [Finset.prod_Icc_succ_top (by omega), Nat.add_sub_cancel]
-    exact am (aq m) (ap' (fun n hn => by simp [fermionicFactor, List.getElem?_range hn]) m)
-
+open OMA.A005310 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a005310.main) := by
   intro h
   have e := congrArg (coeff 7) h
-  have h0 : ((-1 + C (2 : ℤ) * X) * (X - 1) : PowerSeries ℤ) = 1 - 3 * X + 2 * X ^ 2 := by
+  have form : ((-1 + C (2 : ℤ) * X) * (X - 1) : PowerSeries ℤ) = 1 - 3 * X + 2 * X ^ 2 := by
     simp only [map_ofNat]; ring
-  rw [h0] at e
+  rw [form] at e
   simp only [sub_mul, add_mul, one_mul, mul_assoc, map_add, map_sub, coeff_succ_X_mul,
     pow_succ, pow_zero, coeff_mk, coeff_C_mul, coeff_one, coeff_X,
     show (3 : PowerSeries ℤ) = C 3 by simp, show (2 : PowerSeries ℤ) = C 2 by simp] at e
-  simp only [A005310, A005309, Finset.sum_range_succ, Finset.sum_range_zero,
-    aq 0 0 (by norm_num), aq 1 1 (by norm_num), aq 2 2 (by norm_num), aq 3 3 (by norm_num),
-    aq 4 4 (by norm_num), aq 5 5 (by norm_num), aq 6 6 (by norm_num), aq 7 7 (by norm_num)] at e
+  simp only [A005310, A005309, ← partialProd_ok, coeff_mk] at e
   revert e
-  decide
+  decide +kernel

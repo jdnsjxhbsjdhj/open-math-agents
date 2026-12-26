@@ -23,13 +23,8 @@ private lemma two_mul_choose_two (n : ℕ) : 2 * (n + 2).choose 2 = (n + 2) * (n
 theorem OMA.solution : OMA.R_oeis_a046747_R1_H2_R1_H2_R1.H1 := by
   intro h ε hε
   obtain ⟨m, hm⟩ := exists_nat_gt (1 / ε)
-  have hm1 : 1 ≤ m := by
-    have : (0 : ℝ) < 1 / ε := one_div_pos.mpr hε
-    have : (0 : ℝ) < m := this.trans hm
-    exact_mod_cast this
-  obtain ⟨N, hN⟩ := h m hm1
-  rw [Filter.eventually_atTop]
-  refine ⟨N, fun n hn => ?_⟩
+  obtain ⟨N, hN⟩ := h m (by exact_mod_cast (one_div_pos.mpr hε).trans hm)
+  filter_upwards [Filter.eventually_atTop.2 ⟨N, hN⟩] with n hn
   dsimp only
   rw [two_mul_choose_two]
-  exact nat_mul_le_to_real hε hm (hN n hn)
+  exact nat_mul_le_to_real hε hm hn

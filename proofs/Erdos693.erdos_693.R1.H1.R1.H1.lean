@@ -11,14 +11,11 @@ theorem OMA.solution : OMA.R_Erdos693_erdos_693_R1_H1_R1.H1 := by
     rw [← Real.log_exp 1]
     exact Real.log_le_log (Real.exp_pos _) (by linarith [Real.exp_one_lt_d9])
   have hpw : (3 : ℝ) ^ Nat.log 3 n ≤ (n : ℝ) := by
-    exact_mod_cast Nat.pow_log_le_self 3 (show n ≠ 0 by omega)
+    exact_mod_cast Nat.pow_log_le_self 3 (by omega)
   have hlog := Real.log_le_log (by positivity : (0 : ℝ) < 3 ^ Nat.log 3 n) hpw
   rw [Real.log_pow] at hlog
   have hlogn : (Nat.log 3 n : ℝ) ≤ Real.log n := by
-    calc
-      (Nat.log 3 n : ℝ) ≤ (Nat.log 3 n : ℝ) * Real.log 3 := by
-        simpa using mul_le_mul_of_nonneg_left hlog3 (by positivity : (0 : ℝ) ≤ Nat.log 3 n)
-      _ ≤ _ := hlog
+    nlinarith [hlog, hlog3]
   refine ⟨B, hB, (show (B : ℝ) ≤ (Nat.log 3 n : ℝ) ^ C by exact_mod_cast hW).trans
     (pow_le_pow_left₀ (by positivity) hlogn _), ?_⟩
   rintro m ⟨t, rfl⟩ hm hM

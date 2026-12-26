@@ -9,7 +9,6 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4_H2_R2.H1 :=
     intro a ha b hb hab
     apply hinj ha hb
     simp only [Prod.mk.injEq] at hab
-    simp only [hab.1, hab.2]
-  calc T.card ≤ (Finset.univ : Finset (S × S)).card :=
-        Finset.card_le_card_of_injOn _ (by intro x _; exact Finset.mem_univ _) hg
-    _ = S.card ^ 2 := by simp [Finset.card_univ, Fintype.card_prod, sq]
+    simpa only [hab.1, hab.2]
+  simpa [Fintype.card_prod, sq] using
+    (Finset.card_le_card_of_injOn _ (fun _ _ => Finset.mem_univ _) hg)

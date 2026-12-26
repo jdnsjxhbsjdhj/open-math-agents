@@ -13,7 +13,7 @@ uniqueness it equals `γ`. At the midpoint `t = d / 2` this says `f (γ (d / 2))
 theorem OMA.solution : OMA.R_mo_188657_R1.H2 := by
   intro X _ _ g f hf h2
   obtain ⟨x⟩ := ‹Nonempty X›
-  have hd0 : 0 ≤ dist x (f x) := dist_nonneg
+  have hd : 0 ≤ dist x (f x) := dist_nonneg
   obtain ⟨γ, ⟨iso, a, b⟩, uniq⟩ := g x (f x)
   have hff : f (f x) = x := by simpa using congrFun h2 x
   let rev : Set.Icc (0 : ℝ) (dist x (f x)) → Set.Icc (0 : ℝ) (dist x (f x)) :=
@@ -23,15 +23,14 @@ theorem OMA.solution : OMA.R_mo_188657_R1.H2 := by
     rw [Subtype.dist_eq, Subtype.dist_eq, Real.dist_eq, Real.dist_eq, abs_sub_comm]
     congr 1
     simp [rev]
-  have h0 : rev ⟨0, le_rfl, hd0⟩ = ⟨dist x (f x), hd0, le_rfl⟩ := Subtype.ext (by simp [rev])
-  have hd' : rev ⟨dist x (f x), hd0, le_rfl⟩ = ⟨0, le_rfl, hd0⟩ := Subtype.ext (by simp [rev])
   have hγ' : f ∘ γ ∘ rev = γ := by
     apply uniq
     refine ⟨hf.comp (iso.comp hrev), ?_, ?_⟩
-    · show f (γ (rev ⟨0, le_rfl, hd0⟩)) = x
-      rw [h0, b, hff]
-    · show f (γ (rev ⟨dist x (f x), hd0, le_rfl⟩)) = f x
-      rw [hd', a]
-  let m : Set.Icc (0 : ℝ) (dist x (f x)) := ⟨dist x (f x) / 2, by linarith, by linarith⟩
+    · change f (γ (rev ⟨0, le_rfl, hd⟩)) = x
+      simp [rev, b, hff]
+    · change f (γ (rev ⟨dist x (f x), hd, le_rfl⟩)) = f x
+      simp [rev, a]
+  let m : Set.Icc (0 : ℝ) (dist x (f x)) :=
+    ⟨dist x (f x) / 2, by constructor <;> linarith [hd]⟩
   have hm : rev m = m := Subtype.ext (by show dist x (f x) - dist x (f x) / 2 = dist x (f x) / 2; ring)
   exact ⟨γ m, by simpa [hm] using congrFun hγ' m⟩

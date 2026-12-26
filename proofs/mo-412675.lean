@@ -1,316 +1,247 @@
 import OMAStatements.S_mo_412675
 
 open Set Topology
-open scoped ContDiff Interval
-open OMA.S_mo_412675
+open scoped ContDiff
+open Filter
 
-namespace OMA.S_mo_412675
+namespace OMA.S_mo_412675.Counterexample
 
-private abbrev Curve := ℝ → Space
+private def x (u : ℝ) : ℝ := u * (1 - u)
+private def y (u : ℝ) : ℝ := (2 * u - 1) * x u
+private def loop (a b : ℝ) (u : ℝ) : Space := (a * x u, b * y u, 0)
 
-private abbrev unitCube := Icc (0 : ℝ) 1
+private theorem x_pos {u : ℝ} (hu : u ∈ Interior) : 0 < x u :=
+  mul_pos hu.1 (sub_pos.mpr hu.2)
 
-private def loopX (t : ℝ) : ℝ := t * (1 - t)
-private def loopY (t : ℝ) : ℝ := loopX t * (2 * t - 1)
-private def loop (s : ℝ) (t : ℝ) : Space := (loopX t, s * loopY t, 0)
-private def stem (t : ℝ) : Space := (0, 0, t)
+private theorem x_nonneg (u : unitInterval) : 0 ≤ x u :=
+  mul_nonneg u.property.1 (sub_nonneg.mpr u.property.2)
 
-private def form (p : Space) : Space →L[ℝ] ℝ :=
-  p.1 • ((ContinuousLinearMap.fst ℝ ℝ ℝ).comp
-    (ContinuousLinearMap.snd ℝ ℝ (ℝ × ℝ))) +
-  (ContinuousLinearMap.snd ℝ ℝ ℝ).comp (ContinuousLinearMap.snd ℝ ℝ (ℝ × ℝ))
+private theorem x_zero {u : unitInterval} (h : x u = 0) : (u : ℝ) = 0 ∨ (u : ℝ) = 1 := by
+  rcases mul_eq_zero.mp h with h | h
+  · exact Or.inl h
+  · exact Or.inr (by linarith)
 
-private noncomputable def coordinateIntegral (f : Curve) := ∫ t in (0 : ℝ)..1, form (f t) (deriv f t)
-
-private lemma loop_derivative (s t : ℝ) :
-    HasDerivAt (loop s) (1 - 2 * t, s * (-6 * t^2 + 6 * t - 1), 0) t := by
-  unfold loop loopY loopX
-  have hx : HasDerivAt (fun u : ℝ => u * (1 - u)) (1 - 2 * t) t := by
-    convert (hasDerivAt_id t).mul ((hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_id t)) using 1
-    <;> first | rfl | (simp only [Pi.sub_apply, id_eq]; ring)
-  have hy : HasDerivAt (fun u : ℝ => 2 * u - 1) 2 t := by
-    simpa using ((hasDerivAt_id t).const_mul (2 : ℝ)).sub_const 1
-  convert hx.prodMk (((hx.mul hy).const_mul s).prodMk (hasDerivAt_const t (0 : ℝ))) using 1
-  all_goals first | rfl | (simp only [Prod.mk.injEq, true_and, and_true]; ring)
-
-private lemma stem_derivative (t : ℝ) : HasDerivAt stem (0, 0, 1) t := by
-  exact (hasDerivAt_const t (0 : ℝ)).prodMk
-    ((hasDerivAt_const t (0 : ℝ)).prodMk (hasDerivAt_id t))
-
-private lemma ofLine_integral_eq (w : Space → Space →L[ℝ] ℝ) (f : Curve)
-    (hf : Continuous f) :
-    curveIntegral w (Path.ofLine hf.continuousOn rfl rfl) =
-      ∫ t in (0 : ℝ)..1, w (f t) (deriv f t) := by
-  rw [curveIntegral_eq_intervalIntegral_deriv]
-  apply intervalIntegral.integral_congr_Ioo_of_le zero_le_one
-  intro t ht
-  let γ := Path.ofLine hf.continuousOn (rfl : f 0 = f 0) (rfl : f 1 = f 1)
-  change w (γ.extend t) (deriv γ.extend t) = w (f t) (deriv f t)
-  have eq (u : ℝ) (hu : u ∈ Ioo (0 : ℝ) 1) : γ.extend u = f u := by
-    rw [Path.extend_apply γ (Ioo_subset_Icc_self hu)]
-    rfl
-  have e : γ.extend =ᶠ[nhds t] f :=
-    Filter.mem_of_superset (isOpen_Ioo.mem_nhds ht) (fun u hu => eq u hu)
-  rw [eq t ht, e.deriv_eq]
-
-private lemma loop_integral (s : ℝ) : coordinateIntegral (loop s) = s / 30 := by
-  unfold coordinateIntegral
-  simp only [funext (fun t => (loop_derivative s t).deriv)]
-  change (∫ t in (0 : ℝ)..1, loopX t * (s * (-6 * t^2 + 6 * t - 1)) + 0) = s / 30
-  simp only [add_zero]
-  have h (t : ℝ) : HasDerivAt (fun u : ℝ =>
-      s * (6 * u^5 / 5 - 3 * u^4 + 7 * u^3 / 3 - u^2 / 2))
-      (loopX t * (s * (-6 * t^2 + 6 * t - 1))) t := by
-    have h1 := ((hasDerivAt_id t).pow 5).const_mul (6 : ℝ) |>.div_const 5
-    have h2 := ((hasDerivAt_id t).pow 4).const_mul (3 : ℝ)
-    have h3 := ((hasDerivAt_id t).pow 3).const_mul (7 : ℝ) |>.div_const 3
-    have h4 := (hasDerivAt_id t).pow 2 |>.div_const (2 : ℝ)
-    convert ((((h1.sub h2).add h3).sub h4).const_mul s) using 1
-    <;> first | rfl | (simp only [loopX, id_eq]; ring)
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ => h t)]
-  · ring
-  · apply Continuous.intervalIntegrable
-    unfold loopX
-    fun_prop
-
-private lemma stem_integral : coordinateIntegral stem = 1 := by
-  unfold coordinateIntegral
-  simp only [funext (fun t => (stem_derivative t).deriv)]
-  change (∫ _ in (0 : ℝ)..1, (0 : ℝ) * 0 + 1) = 1
-  simp
-
-private lemma loop_support : loop 1 '' unitCube = loop (-1) '' unitCube := by
-  have refl (t : ℝ) (ht : t ∈ unitCube) : 1 - t ∈ unitCube := by
-    exact ⟨sub_nonneg.mpr ht.2, sub_le_self _ ht.1⟩
-  have flip (s t : ℝ) : loop s (1 - t) = loop (-s) t := by
-    simp only [loop, loopX, loopY, Prod.mk.injEq, and_true]
-    constructor <;> ring
-  ext p
-  constructor
-  · rintro ⟨t, ht, rfl⟩
-    refine ⟨1 - t, refl t ht, ?_⟩
-    rw [flip]
-    norm_num
-  · rintro ⟨t, ht, rfl⟩
-    exact ⟨1 - t, refl t ht, flip 1 t⟩
-
-private lemma loop_smooth (s : ℝ) : ContDiff ℝ ∞ (loop s) := by
-  unfold loop loopY loopX
+private theorem smoothLoop (a b : ℝ) : ContDiff ℝ ∞ (loop a b) := by
+  unfold loop y x
   fun_prop
 
-private lemma stem_smooth : ContDiff ℝ ∞ stem := by
-  unfold stem
-  fun_prop
+private def cell (a b : ℝ) : Cell :=
+  ⟨fun u => loop a b u, (smoothLoop a b).continuous.comp continuous_subtype_val⟩
 
-private def restrictCell (f : Curve) (hf : Continuous f) : Cell :=
-  (Path.ofLine hf.continuousOn rfl rfl).toContinuousMap
+@[simp] private theorem cell_zero (a b : ℝ) : cell a b 0 = 0 := by
+  change loop a b 0 = 0
+  simp [loop, x, y]
 
-private lemma restrict_smooth (f : Curve) (hf : ContDiff ℝ ∞ f) :
-    smoothCell (restrictCell f hf.continuous) :=
-  ⟨f, univ, isOpen_univ, subset_univ _, hf.contDiffOn, fun _ => rfl⟩
+@[simp] private theorem cell_one (a b : ℝ) : cell a b 1 = 0 := by
+  change loop a b 1 = 0
+  simp [loop, x, y]
 
-private lemma restrict_range (f : Curve) (hf : Continuous f) :
-    range (restrictCell f hf) = f '' unitCube := by
-  ext p
-  exact ⟨fun ⟨t, ht⟩ => ⟨t, t.property, ht⟩, fun ⟨t, ht, hp⟩ => ⟨⟨t, ht⟩, hp⟩⟩
+private theorem extend_eq (a b : ℝ) {u : ℝ} (hu : u ∈ Interior) :
+    (asPath (cell a b)).extend u = loop a b u :=
+  (asPath (cell a b)).extend_apply (Ioo_subset_Icc_self hu)
 
-private lemma restrict_interior_range (f : Curve) (hf : Continuous f) :
-    range (interiorParam (restrictCell f hf)) = f '' Interior := by
-  ext p
-  exact ⟨fun ⟨t, ht⟩ => ⟨t, t.property, ht⟩, fun ⟨t, ht, hp⟩ => ⟨⟨t, ht⟩, hp⟩⟩
+private def dx (u : ℝ) : ℝ := 1 - 2 * u
+private def dy (u : ℝ) : ℝ := 2 * x u + (2 * u - 1) * dx u
 
-private lemma restrict_deriv (f : Curve) (hf : Continuous f) {t : ℝ} (ht : t ∈ Interior) :
-    deriv (asPath (restrictCell f hf)).extend t = deriv f t := by
-  apply Filter.EventuallyEq.deriv_eq
-  filter_upwards [isOpen_Ioo.mem_nhds ht] with u hu
-  rw [Path.extend_apply _ (Ioo_subset_Icc_self hu)]
-  rfl
+private theorem loop_derivative (a b u : ℝ) :
+    HasDerivAt (loop a b) (a * dx u, b * dy u, 0) u := by
+  have h := hasDerivAt_id u
+  have hx : HasDerivAt x (dx u) u := by
+    rw [show dx u = 1 * (1 - u) + u * (-1) by unfold dx; ring]
+    exact h.mul (h.const_sub 1)
+  have hy : HasDerivAt y (dy u) u := by
+    unfold y dy
+    simpa only [id_eq, mul_one, one_mul, add_comm] using
+      ((h.const_mul 2).sub_const 1).fun_mul hx
+  exact (hx.const_mul a).prodMk ((hy.const_mul b).prodMk (hasDerivAt_const u (0 : ℝ)))
 
-private lemma loopX_pos {t : ℝ} (ht : t ∈ Interior) : 0 < loopX t :=
-  mul_pos ht.1 (sub_pos.mpr ht.2)
+private theorem path_derivative (a b : ℝ) {u : ℝ} (hu : u ∈ Interior) :
+    deriv (asPath (cell a b)).extend u = (a * dx u, b * dy u, 0) := by
+  have h : ∀ᶠ t in 𝓝 u, t ∈ Interior := isOpen_Ioo.mem_nhds hu
+  exact ((loop_derivative a b u).congr_of_eventuallyEq
+    (h.mono fun _ ht => extend_eq a b ht)).deriv
 
-private lemma loop_embedding (s : ℝ) (hs : s ≠ 0) :
-    IsEmbedding (fun t : Interior => loop s t) := by
-  let PositiveFirst := {p : Space // 0 < p.1}
-  let lifted : Interior → PositiveFirst := fun t => ⟨loop s t, loopX_pos t.property⟩
-  let recover : PositiveFirst → ℝ := fun p => ((p.val.2.1 / (s * p.val.1)) + 1) / 2
-  have h_lifted : Continuous lifted :=
-    ((loop_smooth s).continuous.comp continuous_subtype_val).subtype_mk _
-  have h_recover : Continuous recover := by
-    have h_denominator : Continuous (fun p : PositiveFirst => s * p.val.1) := by fun_prop
-    have h_numerator : Continuous (fun p : PositiveFirst => p.val.2.1) := by fun_prop
-    exact ((h_numerator.div h_denominator
-      (fun p => mul_ne_zero hs p.property.ne')).add_const 1).div_const 2
-  have h_comp : recover ∘ lifted = (Subtype.val : Interior → ℝ) := by
-    funext t
-    change (s * loopY t / (s * loopX t) + 1) / 2 = (t : ℝ)
-    have h_ne : s * loopX t ≠ 0 := mul_ne_zero hs (loopX_pos t.property).ne'
-    rw [loopY, ← mul_assoc, mul_div_cancel_left₀ _ h_ne]
-    ring
-  have h_emb : IsEmbedding lifted :=
-    IsEmbedding.of_comp h_lifted h_recover (h_comp.symm ▸ IsEmbedding.subtypeVal)
-  exact IsEmbedding.subtypeVal.comp h_emb
+private theorem embedded (a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
+    embeddedInside (cell a b) := by
+  constructor
+  · let U := {p : Space | p.1 ≠ 0}
+    let f : Interior → U := fun u =>
+      ⟨loop a b u, mul_ne_zero ha (x_pos u.property).ne'⟩
+    let g : U → ℝ := fun p => (1 + (p.val.2.1 / b) / (p.val.1 / a)) / 2
+    have hf : Continuous f :=
+      ((smoothLoop a b).continuous.comp continuous_subtype_val).subtype_mk _
+    have hg : Continuous g := by
+      have h₁ : Continuous (fun p : U => p.val.1 / a) :=
+        (continuous_fst.comp continuous_subtype_val).div_const _
+      have h₂ : Continuous (fun p : U => p.val.2.1 / b) :=
+        (continuous_fst.comp (continuous_snd.comp continuous_subtype_val)).div_const _
+      exact (continuous_const.add (h₂.div h₁ fun p => div_ne_zero p.property ha)).div_const _
+    have hgf : g ∘ f = (Subtype.val : Interior → ℝ) := by
+      funext u
+      change (1 + (b * y u / b) / (a * x u / a)) / 2 = _
+      field_simp [ha, hb, (x_pos u.property).ne']
+      simp only [y]
+      ring
+    exact IsEmbedding.subtypeVal.comp
+      (IsEmbedding.of_comp hf hg (hgf.symm ▸ IsEmbedding.subtypeVal))
+  · intro u hu h
+    rw [path_derivative a b hu] at h
+    have h₁ : a * dx u = 0 := congrArg Prod.fst h
+    have h₂ : b * dy u = 0 := congrArg (fun p : Space => p.2.1) h
+    have hdx := (mul_eq_zero.mp h₁).resolve_left ha
+    have hdy := (mul_eq_zero.mp h₂).resolve_left hb
+    simp [dy, hdx, (x_pos hu).ne'] at hdy
 
-private lemma stem_embedding : IsEmbedding (fun t : Interior => stem t) := by
-  have h_stem : Continuous (fun t : Interior => stem t) :=
-    stem_smooth.continuous.comp continuous_subtype_val
-  exact IsEmbedding.of_comp h_stem (continuous_snd.snd)
-    (show IsEmbedding (Subtype.val : Interior → ℝ) from IsEmbedding.subtypeVal)
+private theorem regular (a b : ℝ) (ha : a ≠ 0) (hb : b ≠ 0) :
+    smoothCell (cell a b) ∧ embeddedInside (cell a b) :=
+  ⟨⟨loop a b, univ, isOpen_univ, subset_univ _, (smoothLoop a b).contDiffOn,
+    fun _ => rfl⟩, embedded a b ha hb⟩
 
-private lemma loop_embeddedInside (s : ℝ) (hs : s ≠ 0) :
-    embeddedInside (restrictCell (loop s) (loop_smooth s).continuous) := by
-  refine ⟨loop_embedding s hs, fun t ht => ?_⟩
-  rw [restrict_deriv _ _ ht, (loop_derivative s t).deriv]
-  intro h
-  have hx : 1 - 2 * t = 0 := congrArg Prod.fst h
-  have hy : s * (-6 * t^2 + 6 * t - 1) = 0 := congrArg (fun p : Space => p.2.1) h
-  have ht' : t = 1 / 2 := by linarith
-  rw [ht'] at hy
-  norm_num at hy
-  exact hs (by linarith)
-
-private lemma stem_embeddedInside : embeddedInside (restrictCell stem stem_smooth.continuous) := by
-  refine ⟨stem_embedding, fun t ht => ?_⟩
-  rw [restrict_deriv _ _ ht, (stem_derivative t).deriv]
-  exact fun h => one_ne_zero (congrArg (fun p : Space => p.2.2) h)
-
-private lemma interiors_disjoint (s : ℝ) : Disjoint (loop s '' Interior) (stem '' Interior) := by
-  refine Set.disjoint_left.mpr ?_
-  rintro _ ⟨u, hu, rfl⟩ ⟨v, _, hv⟩
-  exact (loopX_pos hu).ne' (congrArg Prod.fst hv).symm
-
-private lemma closed_intersection (s : ℝ) : loop s '' unitCube ∩ stem '' unitCube = {0} := by
+/-- The two lobes meet only at the origin. -/
+private theorem intersection (b : ℝ) :
+    range (cell 1 1) ∩ range (cell (-1) b) = {(0 : Space)} := by
   ext p
   constructor
-  · rintro ⟨⟨u, _, rfl⟩, ⟨v, _, hv⟩⟩
-    have hv0 : v = 0 := congrArg (fun p : Space => p.2.2) hv
-    rw [← hv, hv0]
-    rfl
-  · rintro (rfl : p = 0)
-    exact ⟨⟨1, by norm_num [unitCube], by simp [loop, loopX, loopY]⟩,
-      ⟨0, by norm_num [unitCube], rfl⟩⟩
+  · rintro ⟨⟨u, rfl⟩, ⟨v, h⟩⟩
+    have h₁ : -1 * x v = 1 * x u := congrArg Prod.fst h
+    have hx : x u = 0 := by linarith [x_nonneg u, x_nonneg v]
+    rcases x_zero hx with hu | hu <;>
+      simp [cell, loop, x, y, hu]
+  · rintro hp
+    have hp' : p = 0 := hp
+    subst p
+    exact ⟨⟨0, cell_zero 1 1⟩, ⟨0, cell_zero (-1) b⟩⟩
 
-private def loopCell (s : ℝ) : Cell :=
-  restrictCell (loop s) (loop_smooth s).continuous
+private theorem interior_disjoint (b : ℝ) :
+    Disjoint (range (interiorParam (cell 1 1))) (range (interiorParam (cell (-1) b))) := by
+  rw [Set.disjoint_left]
+  rintro _ ⟨u, rfl⟩ ⟨v, h⟩
+  have h₁ : -1 * x v = 1 * x u := congrArg Prod.fst h
+  linarith [x_pos u.property, x_pos v.property]
 
-private def stemCell : Cell :=
-  restrictCell stem stem_smooth.continuous
+private theorem faces (b : ℝ) (swap : Bool) :
+    oppositeFaces (if swap then cell (-1) b else cell 1 1)
+      (if swap then cell 1 1 else cell (-1) b) := by
+  cases swap
+  · intro _
+    refine ⟨0, 1, ?_, ?_, by norm_num [faceSign]⟩
+    · simp [facePoint]
+    · simpa [facePoint] using intersection b
+  · intro _
+    refine ⟨0, 1, ?_, ?_, by norm_num [faceSign]⟩
+    · simp [facePoint]
+    · simpa [facePoint, inter_comm] using intersection b
 
-private lemma loop_ne_stem (s : ℝ) : loopCell s ≠ stemCell := by
-  intro h
-  have h_end := congrArg (fun c : Cell => (c (1 : unitInterval)).2.2) h
-  change (0 : ℝ) = 1 at h_end
-  exact zero_ne_one h_end
-
-private def exampleChain (s : ℝ) : Chain where
+private def chain (b : ℝ) : Chain where
   size := 2
-  cell := ![loopCell s, stemCell]
-  coefficient := fun _ => 1
+  cell i := if i = 0 then cell 1 1 else cell (-1) b
+  coefficient _ := 1
   distinct := by
     intro i j h
     fin_cases i <;> fin_cases j
-    · rfl
-    · exact (loop_ne_stem s h).elim
-    · exact (loop_ne_stem s h.symm).elim
-    · rfl
+    all_goals try rfl
+    all_goals
+      have he := congrArg (fun c : Cell => (c ⟨1 / 2, by constructor <;> norm_num⟩).1) h
+      norm_num [cell, loop, x] at he
 
-private lemma cells_disjoint (s : ℝ) :
-    Disjoint (range (interiorParam (loopCell s))) (range (interiorParam stemCell)) := by
-  unfold loopCell stemCell
-  rw [restrict_interior_range, restrict_interior_range]
-  exact interiors_disjoint s
-
-private lemma cells_intersect (s : ℝ) : range (loopCell s) ∩ range stemCell = {0} := by
-  unfold loopCell stemCell
-  rw [restrict_range, restrict_range]
-  exact closed_intersection s
-
-private lemma cells_opposite (s : ℝ) : oppositeFaces (loopCell s) stemCell := by
-  intro _
-  have ha : facePoint (loopCell s) 1 = 0 := by
-    change (if (1 : Fin 2) = 0 then loop s 0 else loop s 1) = 0
-    simp [loop, loopX, loopY]
-  have hb : facePoint stemCell 0 = 0 := by
-    simp [facePoint, stemCell, restrictCell, Path.ofLine, stem]
-  exact ⟨1, 0, ha.trans hb.symm, by rw [cells_intersect, ha], by norm_num [faceSign]⟩
-
-private lemma oppositeFaces_symm {a b : Cell} (h : oppositeFaces a b) : oppositeFaces b a := by
-  intro h_inter
-  obtain ⟨α, β, hface, hset, hsign⟩ := h (inter_comm (range b) (range a) ▸ h_inter)
-  refine ⟨β, α, hface.symm, ?_, ?_⟩
-  · rw [inter_comm, hset, hface]
-  · rw [hsign, neg_neg]
-
-private lemma example_admissible (s : ℝ) (hs : s ≠ 0) : admissible (exampleChain s) := by
+private theorem admissible_chain (b : ℝ) (hb : b ≠ 0) : admissible (chain b) := by
   refine ⟨fun _ => rfl, ?_, ?_⟩
   · intro i
     fin_cases i
-    · exact ⟨restrict_smooth _ (loop_smooth s), loop_embeddedInside s hs⟩
-    · exact ⟨restrict_smooth _ stem_smooth, stem_embeddedInside⟩
+    · exact regular 1 1 one_ne_zero one_ne_zero
+    · exact regular (-1) b (by norm_num) hb
   · intro i j hij
     fin_cases i <;> fin_cases j
     · exact (hij rfl).elim
-    · exact ⟨cells_disjoint s, cells_opposite s⟩
-    · exact ⟨(cells_disjoint s).symm, oppositeFaces_symm (cells_opposite s)⟩
+    · exact ⟨interior_disjoint b, faces b false⟩
+    · exact ⟨(interior_disjoint b).symm, faces b true⟩
     · exact (hij rfl).elim
 
-private lemma example_support (s : ℝ) : support (exampleChain s) =
-    loop s '' unitCube ∪ stem '' unitCube := by
-  have h_union : support (exampleChain s) = range (loopCell s) ∪ range stemCell := by
-    ext p
-    simp only [support, mem_iUnion, mem_union]
-    change (∃ i : Fin 2, p ∈ range (![loopCell s, stemCell] i)) ↔
-      p ∈ range (loopCell s) ∨ p ∈ range stemCell
-    constructor
-    · rintro ⟨i, hi⟩
-      fin_cases i
-      · exact Or.inl hi
-      · exact Or.inr hi
-    · rintro (ha | hb)
-      · exact ⟨0, ha⟩
-      · exact ⟨1, hb⟩
-  rw [h_union]
-  unfold loopCell stemCell
-  rw [restrict_range, restrict_range]
+private theorem chain_support (b : ℝ) :
+    support (chain b) = range (cell 1 1) ∪ range (cell (-1) b) := by
+  change (⋃ i : Fin 2, range (⇑(if i = 0 then cell 1 1 else cell (-1) b))) = _
+  ext p
+  simp only [mem_iUnion, mem_union]
+  constructor
+  · rintro ⟨i, hi⟩
+    fin_cases i
+    · exact Or.inl hi
+    · exact Or.inr hi
+  · rintro (h | h)
+    · exact ⟨0, h⟩
+    · exact ⟨1, h⟩
 
-private lemma example_support_connected (s : ℝ) : IsConnected (support (exampleChain s)) := by
-  rw [example_support]
-  apply IsConnected.union
-  · rw [closed_intersection]
-    exact singleton_nonempty _
-  · exact (isConnected_Icc zero_le_one).image _ (loop_smooth s).continuous.continuousOn
-  · exact (isConnected_Icc zero_le_one).image _ stem_smooth.continuous.continuousOn
+private def rev (u : unitInterval) : unitInterval :=
+  ⟨1 - (u : ℝ), sub_nonneg.mpr u.property.2, by linarith [u.property.1]⟩
 
-private lemma example_integral (s : ℝ) : chainIntegral form (exampleChain s) = s / 30 + 1 := by
-  change (∑ i : Fin 2, (↑(1 : ℤ) : ℝ) *
-    curveIntegral form (asPath (![loopCell s, stemCell] i))) = _
+private theorem reverse_cell (u : unitInterval) :
+    cell (-1) (-1) u = cell (-1) 1 (rev u) := by
+  change loop (-1) (-1) u = loop (-1) 1 (1 - (u : ℝ))
+  apply Prod.ext
+  · simp [loop, x]
+    ring
+  · apply Prod.ext
+    · simp [loop, y, x]
+      ring
+    · rfl
+
+private theorem same_support : support (chain 1) = support (chain (-1)) := by
+  rw [chain_support, chain_support]
+  congr 1
+  ext p
+  constructor
+  · rintro ⟨u, rfl⟩
+    exact ⟨rev u, by rw [reverse_cell]; congr 1; apply Subtype.ext; simp [rev]⟩
+  · rintro ⟨u, rfl⟩
+    exact ⟨rev u, (reverse_cell u).symm⟩
+
+private theorem connected : IsConnected (support (chain 1)) := by
+  rw [chain_support]
+  exact IsConnected.union ⟨0, ⟨0, cell_zero 1 1⟩, ⟨0, cell_zero (-1) 1⟩⟩
+    (isConnected_range (cell 1 1).continuous) (isConnected_range (cell (-1) 1).continuous)
+
+private def first : Space →L[ℝ] ℝ := ContinuousLinearMap.fst ℝ ℝ (ℝ × ℝ)
+private def second : Space →L[ℝ] ℝ :=
+  (ContinuousLinearMap.fst ℝ ℝ ℝ).comp (ContinuousLinearMap.snd ℝ ℝ (ℝ × ℝ))
+
+private def form (p : Space) : Space →L[ℝ] ℝ := p.1 • second - p.2.1 • first
+
+private theorem smooth_form : ContDiff ℝ ∞ form := by
+  unfold form
+  fun_prop
+
+private noncomputable def area : ℝ := ∫ u in (0 : ℝ)..1, 2 * x u ^ 2
+
+private theorem area_pos : 0 < area := by
+  have hc : Continuous (fun u => 2 * x u ^ 2) := by unfold x; fun_prop
+  exact intervalIntegral.intervalIntegral_pos_of_pos_on (hc.intervalIntegrable 0 1)
+    (fun u hu => mul_pos (by norm_num) (pow_pos (x_pos hu) 2)) zero_lt_one
+
+private theorem integral_cell (a b : ℝ) :
+    curveIntegral form (asPath (cell a b)) = (a * b) * area := by
+  rw [curveIntegral_eq_intervalIntegral_deriv, area, ← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_congr_Ioo_of_le zero_le_one
+  intro u hu
+  dsimp only
+  rw [extend_eq a b hu, path_derivative a b hu]
+  change (a * x u) * (b * dy u) - (b * y u) * (a * dx u) = _
+  unfold dy y
+  ring
+
+private theorem integral_chain (b : ℝ) :
+    chainIntegral form (chain b) = area - b * area := by
+  unfold chainIntegral
+  change (∑ i : Fin 2, ((1 : ℤ) : ℝ) * curveIntegral form
+    (asPath (if i = 0 then cell 1 1 else cell (-1) b))) = _
   rw [Fin.sum_univ_two]
-  simp only [Int.cast_one, one_mul]
-  change curveIntegral form (Path.ofLine (loop_smooth s).continuous.continuousOn rfl rfl) +
-    curveIntegral form (Path.ofLine stem_smooth.continuous.continuousOn rfl rfl) = _
-  rw [ofLine_integral_eq form (loop s) (loop_smooth s).continuous,
-    ofLine_integral_eq form stem stem_smooth.continuous]
-  change coordinateIntegral (loop s) + coordinateIntegral stem = _
-  rw [loop_integral, stem_integral]
+  simp [integral_cell, sub_eq_add_neg]
 
-private lemma counterexample :
-    ∃ s t : Chain, admissible s ∧ admissible t ∧ support s = support t ∧
-      IsConnected (support s) ∧ ContDiff ℝ ∞ form ∧
-      chainIntegral form s = 31 / 30 ∧ chainIntegral form t = 29 / 30 := by
-  refine ⟨exampleChain 1, exampleChain (-1), example_admissible 1 one_ne_zero,
-    example_admissible (-1) (neg_ne_zero.mpr one_ne_zero), ?_,
-    example_support_connected 1, ?_, ?_, ?_⟩
-  · rw [example_support, example_support, loop_support]
-  · unfold form
-    fun_prop
-  · norm_num [example_integral]
-  · norm_num [example_integral]
+end OMA.S_mo_412675.Counterexample
 
-end OMA.S_mo_412675
-
+open OMA.S_mo_412675 OMA.S_mo_412675.Counterexample in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_412675.main) := by
   intro h
-  obtain ⟨s, t, hs, ht, hsupport, hconn, hform, hfirst, hsecond⟩ := counterexample
-  have hsign := h s t form hs ht hsupport hconn hform
-  rw [hfirst, hsecond] at hsign
-  norm_num at hsign
+  have hh := h (chain 1) (chain (-1)) form (admissible_chain 1 one_ne_zero)
+    (admissible_chain (-1) (by norm_num)) same_support connected smooth_form
+  rw [integral_chain, integral_chain] at hh
+  rcases hh with hh | hh <;> linarith [area_pos]

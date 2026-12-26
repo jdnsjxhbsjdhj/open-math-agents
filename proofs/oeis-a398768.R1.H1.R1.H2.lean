@@ -5,6 +5,5 @@ import Mathlib
 
 theorem OMA.solution : OMA.R_oeis_a398768_R1_H1_R1.H2 := by
   intro k hk _ h5 _ hk5 hdvd
-  have h5p : 5 ∣ (Nat.digits 10 k).prod := List.dvd_prod h5
-  have h5k : 5 ∣ k := (Dvd.dvd.mul_right h5p _).trans hdvd
+  have := ((List.dvd_prod h5).mul_right _).trans hdvd
   omega

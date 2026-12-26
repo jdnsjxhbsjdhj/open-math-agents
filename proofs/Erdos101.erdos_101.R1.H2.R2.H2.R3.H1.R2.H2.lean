@@ -27,10 +27,7 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R2_H2_R3_H1_R2.H2 := by
     have hpL : p ∈ affineSpan ℝ ({p, q} : Set ℝ²) := left_mem_affineSpan_pair _ _ _
     by_cases hpb : p = b
     · aesop
-    · refine Finset.mem_image.mpr ⟨(b, p), Finset.mem_product.mpr ⟨hb, hp⟩, ?_⟩
-      exact affineSpan_pair_eq_of_mem_of_mem_of_ne hbL hpL (Ne.symm hpb)
-  calc (L4.filter (fun L => ∃ b ∈ B, b ∈ L)).card
-      ≤ ((B ×ˢ T).image (fun x => affineSpan ℝ ({x.1, x.2} : Set ℝ²))).card :=
-        Finset.card_le_card key
-    _ ≤ (B ×ˢ T).card := Finset.card_image_le
-    _ = B.card * T.card := Finset.card_product _ _
+    · exact Finset.mem_image.mpr ⟨(b, p), Finset.mem_product.mpr ⟨hb, hp⟩,
+        affineSpan_pair_eq_of_mem_of_mem_of_ne hbL hpL (Ne.symm hpb)⟩
+  exact (Finset.card_le_card key).trans
+    (Finset.card_image_le.trans_eq (Finset.card_product _ _))

@@ -14,21 +14,16 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R9_H2_R2_H2_R1.H1 := by
   intro α V B C hN hBV hB hdeg
   classical
   have hn2 : 2 ≤ V.card := by omega
-  have hnR : (0 : ℝ) ≤ V.card := Nat.cast_nonneg _
   have hcn : (2 : ℝ) ≤ c * V.card := by
-    have h1 : (2 / c : ℝ) ≤ ⌈2 / c⌉₊ := Nat.le_ceil _
-    have h2 : ((⌈2 / c⌉₊ : ℕ) : ℝ) ≤ V.card := by exact_mod_cast (by omega : ⌈2 / c⌉₊ ≤ V.card)
-    have h3 : 2 / c ≤ (V.card : ℝ) := h1.trans h2
-    rw [div_le_iff₀ hc] at h3
+    have hle : 2 / c ≤ V.card := (Nat.le_ceil _).trans (by exact_mod_cast (show ⌈2 / c⌉₊ ≤ V.card by omega))
+    rw [div_le_iff₀ hc] at hle
     linarith
   have e := Finset.sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow (s := B) (t := V.offDiag)
     (fun x p => C x p.1 ∧ C x p.2)
   simp only [Finset.bipartiteAbove, Finset.bipartiteBelow] at e
   have eR : ∑ x ∈ B, ((V.offDiag.filter (fun p => C x p.1 ∧ C x p.2)).card : ℝ)
       = ∑ p ∈ V.offDiag, ((B.filter (fun x => C x p.1 ∧ C x p.2)).card : ℝ) := by
-    have h := congrArg (Nat.cast : ℕ → ℝ) e
-    push_cast at h
-    exact h
+    exact_mod_cast e
   have hx : ∀ x ∈ B, c ^ 2 * (V.card : ℝ) ^ 2 / 2
       ≤ ((V.offDiag.filter (fun p => C x p.1 ∧ C x p.2)).card : ℝ) := by
     intro x hx
@@ -67,9 +62,8 @@ theorem OMA.solution : OMA.R_Erdos101_erdos_101_R9_H2_R2_H2_R1.H1 := by
     (g := fun p => ((B.filter (fun x => C x p.1 ∧ C x p.2)).card : ℝ)) hne (by
       rw [Finset.sum_const, nsmul_eq_mul, Finset.offDiag_card]
       have h1 : ((V.card * V.card - V.card : ℕ) : ℝ) ≤ (V.card : ℝ) ^ 2 := by
-        have h0 : V.card * V.card - V.card ≤ V.card * V.card := Nat.sub_le _ _
         calc ((V.card * V.card - V.card : ℕ) : ℝ) ≤ ((V.card * V.card : ℕ) : ℝ) := by
-              exact_mod_cast h0
+                exact_mod_cast (Nat.sub_le (V.card * V.card) V.card)
           _ = (V.card : ℝ) ^ 2 := by push_cast; ring
       calc ((V.card * V.card - V.card : ℕ) : ℝ) * (c ^ 3 * (V.card : ℝ) / 2)
           ≤ (V.card : ℝ) ^ 2 * (c ^ 3 * (V.card : ℝ) / 2) :=

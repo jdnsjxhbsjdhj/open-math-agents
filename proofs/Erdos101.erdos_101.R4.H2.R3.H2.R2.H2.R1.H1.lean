@@ -35,54 +35,51 @@ private lemma below_cut (S : Finset ℝ) (x : ℝ) :
         (fun e => ha (e ▸ hyx))) hyx⟩
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R4_H2_R3_H2_R2_H2_R1.H1 := by
-  classical
   intro ρ hρ
   refine ⟨ρ^2/2, by positivity, 1, ?_⟩
   intro V Q hV _ ends unique dense
   let L (q : ℝ² × ℝ² × ℝ² × ℝ²) := q.2.1
   let R (q : ℝ² × ℝ² × ℝ² × ℝ²) := q.2.2.1
   let F (a : ℝ²) := Q.filter fun q => L q = a
-  let crosses (q : ℝ² × ℝ² × ℝ² × ℝ²) (v : ℝ²) := L q 0 < v 0 ∧ v 0 ≤ R q 0
-  let width q := (V.filter (crosses q)).card
-  let count (v : ℝ²) := (Q.filter fun q => crosses q v).card
-  have localBound (a : ℝ²) : (F a).card ^ 2 ≤ 2 * ∑ q ∈ F a, width q := by
+  let C (q : ℝ² × ℝ² × ℝ² × ℝ²) (v : ℝ²) := L q 0 < v 0 ∧ v 0 ≤ R q 0
+  let w q := (V.filter (C q)).card
+  let c (v : ℝ²) := (Q.filter fun q => C q v).card
+  have B (a : ℝ²) : (F a).card ^ 2 ≤ 2 * ∑ q ∈ F a, w q := by
     apply (ordered_count (F a) (fun q => R q 0)).trans
     apply Nat.mul_le_mul_left
     apply sum_le_sum
     intro q hq
-    obtain ⟨_, hqa⟩ := mem_filter.mp hq
+    obtain ⟨_, e⟩ := mem_filter.mp hq
     apply card_le_card_of_injOn R
     · intro r hr
       obtain ⟨hm, hle⟩ := mem_filter.mp hr
-      obtain ⟨hrQ, hra⟩ := mem_filter.mp hm
+      obtain ⟨hrQ, f⟩ := mem_filter.mp hm
       have h := ends r hrQ
-      exact mem_filter.mpr ⟨h.2.1, (hqa.trans hra.symm) ▸ h.2.2, hle⟩
-    · intro r hr s hs heq
-      obtain ⟨hrQ, hra⟩ := mem_filter.mp (mem_filter.mp hr).1
-      obtain ⟨hsQ, hsa⟩ := mem_filter.mp (mem_filter.mp hs).1
-      exact unique hrQ hsQ (Prod.ext (hra.trans hsa.symm) heq)
-  have maps : ∀ q ∈ Q, L q ∈ V := fun q h => (ends q h).1
-  have deg : Q.card = ∑ a ∈ V, (F a).card := card_eq_sum_card_fiberwise maps
-  have incidence : (∑ q ∈ Q, width q) = ∑ v ∈ V, count v :=
-    sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow crosses
-  have upper := sum_le_sum (fun a (_ : a ∈ V) => localBound a)
-  simp only [← mul_sum] at upper
-  change _ ≤ 2 * ∑ a ∈ V, ∑ q ∈ Q.filter (fun q => L q = a), width q at upper
-  rw [sum_fiberwise_of_maps_to maps, incidence] at upper
+      exact mem_filter.mpr ⟨h.2.1, (e.trans f.symm) ▸ h.2.2, hle⟩
+    · intro r hr s hs he
+      obtain ⟨hrQ, f⟩ := mem_filter.mp (mem_filter.mp hr).1
+      obtain ⟨hsQ, g⟩ := mem_filter.mp (mem_filter.mp hs).1
+      exact unique hrQ hsQ (Prod.ext (f.trans g.symm) he)
+  have m : ∀ q ∈ Q, L q ∈ V := fun q h => (ends q h).1
+  have I : (∑ q ∈ Q, w q) = ∑ v ∈ V, c v :=
+    sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow C
+  have U := sum_le_sum (fun a (_ : a ∈ V) => B a)
+  simp only [F, ← mul_sum] at U
+  rw [sum_fiberwise_of_maps_to m, I] at U
   have cs : Q.card ^ 2 ≤ V.card * ∑ a ∈ V, (F a).card ^ 2 := by
-    rw [deg]
+    rw [card_eq_sum_card_fiberwise m]
     exact sq_sum_le_card_mul_sum_sq
-  have total : (Q.card : ℝ)^2 ≤ V.card * (2 * ∑ v ∈ V, (count v : ℝ)) := by
-    exact_mod_cast cs.trans (Nat.mul_le_mul_left _ upper)
+  have T : (Q.card : ℝ)^2 ≤ V.card * (2 * ∑ v ∈ V, (c v : ℝ)) := by
+    exact_mod_cast cs.trans (Nat.mul_le_mul_left _ U)
   have pos : (0 : ℝ) < V.card := by exact_mod_cast hV
-  have averaged : ∑ _v ∈ V, (ρ^2/2 * (V.card : ℝ)^2) ≤ ∑ v ∈ V, (count v : ℝ) := by
+  have A : ∑ _ ∈ V, (ρ^2/2 * (V.card : ℝ)^2) ≤ ∑ v ∈ V, (c v : ℝ) := by
     simp only [sum_const, nsmul_eq_mul]
     apply le_of_mul_le_mul_left (a := 2 * (V.card : ℝ)) _ (by positivity)
-    nlinarith [sq_le_sq' (by linarith [show 0 ≤ ρ * (V.card : ℝ)^2 by positivity]) dense]
-  obtain ⟨v, _, hv⟩ := Finset.exists_le_of_sum_le (card_pos.mp hV) averaged
-  obtain ⟨t, ht, below⟩ := below_cut (V.image fun p => p 0) (v 0)
+    nlinarith [pow_le_pow_left₀ (by positivity) dense 2]
+  obtain ⟨v, _, hv⟩ := exists_le_of_sum_le (card_pos.mp hV) A
+  obtain ⟨t, ht, b⟩ := below_cut (V.image fun p => p 0) (v 0)
   refine ⟨t, hv.trans ?_⟩
-  exact_mod_cast card_le_card (show (Q.filter fun q => crosses q v) ⊆ _ from by
+  exact_mod_cast card_le_card (show (Q.filter fun q => C q v) ⊆ _ from by
     intro q hq
     obtain ⟨hm, hl, hr⟩ := mem_filter.mp hq
-    exact mem_filter.mpr ⟨hm, below _ (mem_image_of_mem _ (maps q hm)) hl, ht.trans_le hr⟩)
+    exact mem_filter.mpr ⟨hm, b _ (mem_image_of_mem _ (m q hm)) hl, ht.trans_le hr⟩)

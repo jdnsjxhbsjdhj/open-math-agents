@@ -22,7 +22,7 @@ theorem OMA.solution : OMA.R_Erdos420_erdos_420_parts_ii_R2.H1 := by
   have hxb : 0 ≤ x * b := mul_nonneg (by linarith) hb0.le
   have ha1 : x * b < ((⌊x * b⌋₊ + 1 : ℕ) : ℝ) := by
     push_cast
-    exact Nat.lt_floor_add_one (x * b)
+    exact Nat.lt_floor_add_one _
   have ha2 : ((⌊x * b⌋₊ + 1 : ℕ) : ℝ) ≤ x * b + 1 := by
     push_cast
     linarith [Nat.floor_le hxb]
@@ -34,24 +34,17 @@ theorem OMA.solution : OMA.R_Erdos420_erdos_420_parts_ii_R2.H1 := by
   obtain ⟨n, hn⟩ := hcore a b k hbpos hab
   refine ⟨Erdos420.F (fun m ↦ Real.log m) n, ⟨n, rfl⟩, ?_⟩
   unfold Erdos420.F
-  try beta_reduce
   generalize (σ 0 (n + ⌊Real.log (n : ℝ)⌋₊).factorial : ℕ) = N at hn ⊢
   generalize (σ 0 n.factorial : ℕ) = D at hn ⊢
   have hR : ((k : ℝ) + 1) * |(N : ℝ) * b - a * D| < b * D := by
-    have := (Int.cast_lt (R := ℝ)).mpr hn
-    push_cast at this
-    exact this
+    exact_mod_cast hn
   have hk1 : (0 : ℝ) < (k : ℝ) + 1 := by positivity
   have hbD : (0 : ℝ) < b * D := lt_of_le_of_lt (by positivity) hR
-  have hD : (0 : ℝ) < D := by
-    rcases (Nat.eq_zero_or_pos D) with h | h
-    · rw [h] at hbD; simp at hbD
-    · exact_mod_cast h
+  have hD : (0 : ℝ) < D := by nlinarith
   have key : |(N : ℝ) / D - a / b| < 1 / ((k : ℝ) + 1) := by
     rw [div_sub_div _ _ hD.ne' hb0.ne', abs_div, abs_of_pos (mul_pos hD hb0),
       div_lt_div_iff₀ (mul_pos hD hb0) hk1]
-    have e : (N : ℝ) * b - D * a = (N : ℝ) * b - a * D := by ring
-    rw [e]
+    rw [show (N : ℝ) * b - D * a = (N : ℝ) * b - a * D by ring]
     linarith [hR]
   have hxa : |x - a / b| < ε / 2 := by
     have h1 : x < a / b := by rw [lt_div_iff₀ hb0]; exact ha1

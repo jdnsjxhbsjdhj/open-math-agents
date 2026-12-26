@@ -1,57 +1,27 @@
 import OMAStatements.S_mo_422802
+import Mathlib.Tactic
 
-open OMA.S_mo_422802
-
-namespace OMA.P_mo_422802
-
-private lemma partialD_partialD_eq {d : ℕ} {χ : (Fin d → ℝ) → ℝ} (hχ : ContDiff ℝ 2 χ)
-    (μ ν : Fin d) (x : Fin d → ℝ) :
-    partialD μ (partialD ν χ) x = fderiv ℝ (fderiv ℝ χ) x (Pi.single μ 1) (Pi.single ν 1) := by
-  have hdiff : DifferentiableAt ℝ (fderiv ℝ χ) x :=
-    (hχ.fderiv_right (m := 1) (by norm_num)).differentiable one_ne_zero x
-  let eν : Fin d → ℝ := Pi.single ν 1
-  have hcomp : HasFDerivAt (fun y => fderiv ℝ χ y eν)
-      ((ContinuousLinearMap.apply ℝ ℝ eν).comp (fderiv ℝ (fderiv ℝ χ) x)) x :=
-    (ContinuousLinearMap.apply ℝ ℝ eν).hasFDerivAt.comp x hdiff.hasFDerivAt
-  change fderiv ℝ (fun y => fderiv ℝ χ y eν) x (Pi.single μ 1) = _
-  rw [hcomp.fderiv]
-  rfl
-
-private lemma partialD_add {d : ℕ} {f g : (Fin d → ℝ) → ℝ} {x : Fin d → ℝ}
-    (hf : DifferentiableAt ℝ f x) (hg : DifferentiableAt ℝ g x) (μ : Fin d) :
-    partialD μ (fun y => f y + g y) x = partialD μ f x + partialD μ g x := by
-  simp only [partialD]
-  rw [fderiv_fun_add hf hg]
-  rfl
-
-end OMA.P_mo_422802
-
-open OMA.S_mo_422802 OMA.P_mo_422802 in
+open OMA.S_mo_422802 in
 theorem OMA.solution : type_of% @OMA.S_mo_422802.main := by
   intro d A χ hA hχ μ ν x
-  refine ⟨?_, ?_⟩
-  · have hAν : DifferentiableAt ℝ (A ν) x := (hA ν).differentiable one_ne_zero x
-    have hAμ : DifferentiableAt ℝ (A μ) x := (hA μ).differentiable one_ne_zero x
-    have hdχ : DifferentiableAt ℝ (fderiv ℝ χ) x :=
-      (hχ.fderiv_right (m := 1) (by norm_num)).differentiable one_ne_zero x
-    let eν : Fin d → ℝ := Pi.single ν 1
-    let eμ : Fin d → ℝ := Pi.single μ 1
-    have hχν : DifferentiableAt ℝ (partialD ν χ) x :=
-      ((ContinuousLinearMap.apply ℝ ℝ eν).hasFDerivAt.comp x
-        hdχ.hasFDerivAt).differentiableAt
-    have hχμ : DifferentiableAt ℝ (partialD μ χ) x :=
-      ((ContinuousLinearMap.apply ℝ ℝ eμ).hasFDerivAt.comp x
-        hdχ.hasFDerivAt).differentiableAt
-    have hsymm : fderiv ℝ (fderiv ℝ χ) x eμ eν = fderiv ℝ (fderiv ℝ χ) x eν eμ :=
-      (hχ.contDiffAt.isSymmSndFDerivAt (by simp)) eμ eν
-    have hgt : ∀ α : Fin d, gaugeTransform A χ α = fun y => A α y + partialD α χ y := fun _ => rfl
-    simp only [fieldStrength, hgt]
-    rw [partialD_add hAν hχν μ, partialD_add hAμ hχμ ν,
-      partialD_partialD_eq hχ μ ν x, partialD_partialD_eq hχ ν μ x]
-    change partialD μ (A ν) x + fderiv ℝ (fderiv ℝ χ) x eμ eν -
-      (partialD ν (A μ) x + fderiv ℝ (fderiv ℝ χ) x eν eμ) =
-      partialD μ (A ν) x - partialD ν (A μ) x
-    rw [hsymm]
+  constructor
+  · have hdχ : Differentiable ℝ (fderiv ℝ χ) :=
+      (hχ.fderiv_right (m := 1) (by norm_num)).differentiable (by norm_num)
+    have key : ∀ a : Fin d, fderiv ℝ (gaugeTransform A χ a) x =
+        fderiv ℝ (A a) x + (fderiv ℝ (fderiv ℝ χ) x).flip (Pi.single a 1) := by
+      intro a
+      have h1 : HasFDerivAt (A a) (fderiv ℝ (A a) x) x :=
+        ((hA a).differentiable (by norm_num) x).hasFDerivAt
+      have h2 : HasFDerivAt (fun y => fderiv ℝ χ y (Pi.single a 1))
+          ((fderiv ℝ (fderiv ℝ χ) x).flip (Pi.single a 1)) x := by
+        have := (hdχ x).hasFDerivAt.clm_apply (hasFDerivAt_const (Pi.single a (1:ℝ)) x)
+        simpa using this
+      exact (h1.add h2).fderiv
+    simp only [fieldStrength, partialD]
+    rw [key, key]
+    have hsym : IsSymmSndFDerivAt ℝ χ x := hχ.contDiffAt.isSymmSndFDerivAt (by simp)
+    simp only [ContinuousLinearMap.add_apply, ContinuousLinearMap.flip_apply]
+    rw [hsym.eq (Pi.single ν 1) (Pi.single μ 1)]
     ring
   · simp only [fieldStrength]
     ring

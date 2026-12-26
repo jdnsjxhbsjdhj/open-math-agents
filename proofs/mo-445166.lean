@@ -1,821 +1,980 @@
 import OMAStatements.S_mo_445166
 
-open OMA.S_mo_445166
+/-!
+# Proof of MathOverflow 445166: Symmetric monoidal structures on the functor taking presheaves
 
-namespace OMA.P_mo_445166
+This file proves `OMA.S_mo_445166.main` constructively from first principles using only
+`propext` and `Quot.sound` (zero `Classical.choice`).
+-/
+
+namespace OMA.S_mo_445166
 
 universe u
 
-/-! ### Generic helpers -/
+/-! ### Basic extensionality and isomorphism combinators -/
 
-theorem hom_ext {C : SmallCat.{u}} {F G : Psh C} {α β : PshHom F G}
-    (h : ∀ X x, α.app X x = β.app X x) : α = β := by
-  cases α with
-  | mk a na =>
-    cases β with
-    | mk b nb =>
-      have hab : a = b := funext fun X => funext fun x => h X x
-      subst hab
-      rfl
+private theorem pshHom_ext {C : SmallCat.{u}} {F G : Psh C} {α β : PshHom F G}
+    (h : ∀ (X : C.Obj) (x : F.obj X), α.app X x = β.app X x) : α = β := by
+  cases α
+  cases β
+  congr
+  funext X x
+  exact h X x
 
-theorem app_eq {C : SmallCat.{u}} {F G : Psh C} {α β : PshHom F G} (h : α = β)
-    (X : C.Obj) (x : F.obj X) : α.app X x = β.app X x := by
-  (erw [h] <;> try rfl)
+private def pshIsoComp {C : SmallCat.{u}} {F G H : Psh C}
+    (e₂ : PshIso G H) (e₁ : PshIso F G) : PshIso F H where
+  toHom := PshHom.comp e₂.toHom e₁.toHom
+  invHom := PshHom.comp e₁.invHom e₂.invHom
+  left_inv := by
+    apply pshHom_ext
+    intro X x
+    have h2 : e₂.invHom.app X (e₂.toHom.app X (e₁.toHom.app X x)) = e₁.toHom.app X x :=
+      congrFun (congrFun (congrArg PshHom.app e₂.left_inv) X) (e₁.toHom.app X x)
+    have h1 : e₁.invHom.app X (e₁.toHom.app X x) = x :=
+      congrFun (congrFun (congrArg PshHom.app e₁.left_inv) X) x
+    dsimp [PshHom.comp, PshHom.id]
+    rw [h2, h1]
+  right_inv := by
+    apply pshHom_ext
+    intro X x
+    have h1 : e₁.toHom.app X (e₁.invHom.app X (e₂.invHom.app X x)) = e₂.invHom.app X x :=
+      congrFun (congrFun (congrArg PshHom.app e₁.right_inv) X) (e₂.invHom.app X x)
+    have h2 : e₂.toHom.app X (e₂.invHom.app X x) = x :=
+      congrFun (congrFun (congrArg PshHom.app e₂.right_inv) X) x
+    dsimp [PshHom.comp, PshHom.id]
+    rw [h1, h2]
 
-theorem qind {α : Type u} {r : α → α → Prop} (P : Quot r → Prop)
-    (h : ∀ a, P (Quot.mk r a)) : ∀ q, P q := Quot.ind h
+private def pshIsoSymm {C : SmallCat.{u}} {F G : Psh C} (e : PshIso F G) : PshIso G F where
+  toHom := e.invHom
+  invHom := e.toHom
+  left_inv := e.right_inv
+  right_inv := e.left_inv
 
-def qlift2 {α β γ : Type u} {r : α → α → Prop} {s : β → β → Prop} (f : α → β → γ)
-    (hr : ∀ a b₁ b₂, s b₁ b₂ → f a b₁ = f a b₂) (hs : ∀ a₁ a₂ b, r a₁ a₂ → f a₁ b = f a₂ b)
-    (q₁ : Quot r) (q₂ : Quot s) : γ :=
-  Quot.lift (fun a => Quot.lift (f a) (hr a) q₂) (fun a₁ a₂ h => by
-    revert q₂
-    exact qind _ fun b => hs a₁ a₂ b h) q₁
+private def pshNatIsoComp {C D : SmallCat.{u}} {Φ Ψ Θ : PshFunctor C D}
+    (e₂ : PshNatIso Ψ Θ) (e₁ : PshNatIso Φ Ψ) : PshNatIso Φ Θ where
+  app F := pshIsoComp (e₂.app F) (e₁.app F)
+  naturality {F G} α := by
+    apply pshHom_ext
+    intro X x
+    have h1 := congrFun (congrFun (congrArg PshHom.app (e₁.naturality α)) X) x
+    have h2 := congrFun (congrFun (congrArg PshHom.app (e₂.naturality α)) X) ((e₁.app F).toHom.app X x)
+    dsimp [PshHom.comp, pshIsoComp] at h1 h2 ⊢
+    rw [h1, h2]
 
-def mkIso {C : SmallCat.{u}} {F G : Psh C} (f : PshHom F G) (g : PshHom G F)
-    (h1 : ∀ X x, g.app X (f.app X x) = x) (h2 : ∀ X x, f.app X (g.app X x) = x) :
-    PshIso F G where
-  toHom := f
-  invHom := g
-  left_inv := hom_ext (fun X x => h1 X x)
-  right_inv := hom_ext (fun X x => h2 X x)
+private def pshNatIsoSymm {C D : SmallCat.{u}} {Φ Ψ : PshFunctor C D}
+    (e : PshNatIso Φ Ψ) : PshNatIso Ψ Φ where
+  app F := pshIsoSymm (e.app F)
+  naturality {F G} α := by
+    apply pshHom_ext
+    intro X x
+    have hnat := congrFun (congrFun (congrArg PshHom.app (e.naturality α)) X)
+      ((e.app F).invHom.app X x)
+    have hRF := congrFun (congrFun (congrArg PshHom.app (e.app F).right_inv) X) x
+    have hLG := congrFun (congrFun (congrArg PshHom.app (e.app G).left_inv) X)
+      ((Φ.map α).app X ((e.app F).invHom.app X x))
+    dsimp [PshHom.comp, PshHom.id, pshIsoSymm] at hnat hRF hLG ⊢
+    rw [hRF] at hnat
+    rw [← hnat, hLG]
 
-theorem iso_left {C : SmallCat.{u}} {F G : Psh C} (i : PshIso F G) (X : C.Obj) (x : F.obj X) :
-    i.invHom.app X (i.toHom.app X x) = x := app_eq i.left_inv X x
+/-! ### Part 1: Triple adjunction `f_! ⊣ f^* ⊣ f_*` and functoriality -/
 
-theorem iso_right {C : SmallCat.{u}} {F G : Psh C} (i : PshIso F G) (X : C.Obj) (x : G.obj X) :
-    i.toHom.app X (i.invHom.app X x) = x := app_eq i.right_inv X x
-
-def isoTrans {C : SmallCat.{u}} {F G H : Psh C} (i : PshIso F G) (j : PshIso G H) : PshIso F H :=
-  mkIso (PshHom.comp j.toHom i.toHom) (PshHom.comp i.invHom j.invHom)
-    (fun X x => by
-      show i.invHom.app X (j.invHom.app X (j.toHom.app X (i.toHom.app X x))) = x
-      (erw [iso_left j, iso_left i] <;> try rfl))
-    (fun X x => by
-      show j.toHom.app X (i.toHom.app X (i.invHom.app X (j.invHom.app X x))) = x
-      (erw [iso_right i, iso_right j] <;> try rfl))
-
-def isoSymm {C : SmallCat.{u}} {F G : Psh C} (i : PshIso F G) : PshIso G F :=
-  mkIso i.invHom i.toHom (iso_right i) (iso_left i)
-
-def mkNatIso {C D : SmallCat.{u}} {Φ Ψ : PshFunctor C D} (e : ∀ F, PshIso (Φ.obj F) (Ψ.obj F))
-    (h : ∀ {F G : Psh C} (α : PshHom F G) (X : D.Obj) (x : (Φ.obj F).obj X),
-      (e G).toHom.app X ((Φ.map α).app X x) = (Ψ.map α).app X ((e F).toHom.app X x)) :
-    PshNatIso Φ Ψ :=
-  ⟨e, fun α => hom_ext (h α)⟩
-
-/-! ### Left Kan extension helpers -/
-
-abbrev lmk {C D : SmallCat.{u}} (f : CatFunctor C D) (F : Psh C) {d : D.Obj} (c : C.Obj)
-    (h : D.Hom d (f.obj c)) (x : F.obj c) : ((pshLan f).obj F).obj d :=
-  Quot.mk (LanRel f F d) ⟨c, (h, x)⟩
-
-theorem lmk_step {C D : SmallCat.{u}} (f : CatFunctor C D) (F : Psh C) {d : D.Obj}
-    {c₁ c₂ : C.Obj} (u : C.Hom c₁ c₂) (h : D.Hom d (f.obj c₁)) (x : F.obj c₂) :
-    lmk f F c₁ h (F.map u x) = lmk f F c₂ (D.comp (f.map u) h) x :=
-  Quot.sound (LanRel.step u h x)
-
-/-! ### Part 1: adjunctions -/
-
-def lanAdj {C D : SmallCat.{u}} (f : CatFunctor C D) :
+private def pshAdjunction_lan_pullback {C D : SmallCat.{u}} (f : CatFunctor C D) :
     PshAdjunction (pshLan f) (pshPullback f) where
   homEquivTo {F G} α :=
-    { app := fun c x => α.app (f.obj c) (lmk f F c (D.id (f.obj c)) x)
+    { app := fun c x => α.app (f.obj c) (Quot.mk (LanRel f F (f.obj c)) ⟨c, (D.id (f.obj c), x)⟩)
       naturality := fun {c₁ c₂} u x => by
-        show α.app (f.obj c₁) (lmk f F c₁ (D.id (f.obj c₁)) (F.map u x)) =
-          G.map (f.map u) (α.app (f.obj c₂) (lmk f F c₂ (D.id (f.obj c₂)) x))
-        (erw [← α.naturality, lmk_step] <;> try rfl)
-        show α.app (f.obj c₁) (lmk f F c₂ (D.comp (f.map u) (D.id (f.obj c₁))) x) =
-          α.app (f.obj c₁) (lmk f F c₂ (D.comp (D.id (f.obj c₂)) (f.map u)) x)
-        (erw [D.comp_id, D.id_comp] <;> try rfl) }
+        have hq : Quot.mk (LanRel f F (f.obj c₁)) ⟨c₁, (D.id (f.obj c₁), F.map u x)⟩ =
+            ((pshLan f).obj F).map (f.map u)
+              (Quot.mk (LanRel f F (f.obj c₂)) ⟨c₂, (D.id (f.obj c₂), x)⟩) := by
+          have h1 : Quot.mk (LanRel f F (f.obj c₁)) ⟨c₁, (D.id (f.obj c₁), F.map u x)⟩ =
+              Quot.mk (LanRel f F (f.obj c₁)) ⟨c₂, (D.comp (f.map u) (D.id (f.obj c₁)), x)⟩ :=
+            Quot.sound (LanRel.step u (D.id (f.obj c₁)) x)
+          rw [h1, D.comp_id]
+          change Quot.mk (LanRel f F (f.obj c₁)) ⟨c₂, (f.map u, x)⟩ =
+            Quot.mk (LanRel f F (f.obj c₁)) ⟨c₂, (D.comp (D.id (f.obj c₂)) (f.map u), x)⟩
+          rw [D.id_comp]
+        exact (congrArg (α.app (f.obj c₁)) hq).trans
+          (α.naturality (f.map u) (Quot.mk (LanRel f F (f.obj c₂)) ⟨c₂, (D.id (f.obj c₂), x)⟩)) }
   homEquivInv {F G} β :=
-    { app := fun d => Quot.lift (fun (r : LanRaw f F d) => G.map r.2.1 (β.app r.1 r.2.2)) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step u h x =>
-          show G.map h (β.app _ (F.map u x)) = G.map (D.comp (f.map u) h) (β.app _ x)
-          exact (congrArg (G.map h) (β.naturality u x)).trans (G.map_comp _ _ _).symm)
-      naturality := fun {d₁ d₂} w => qind _ fun r => by
-        show G.map (D.comp r.2.1 w) (β.app r.1 r.2.2) = G.map w (G.map r.2.1 (β.app r.1 r.2.2))
-        (erw [G.map_comp] <;> try rfl) }
-  left_inv {F G} α := hom_ext fun d => qind _ fun r => by
-    obtain ⟨c, h, x⟩ := r
-    show G.map h (α.app (f.obj c) (lmk f F c (D.id (f.obj c)) x)) = α.app d (lmk f F c h x)
-    (erw [← α.naturality] <;> try rfl)
-    show α.app d (lmk f F c (D.comp (D.id (f.obj c)) h) x) = _
-    (erw [D.id_comp] <;> try rfl)
-  right_inv {F G} β := hom_ext fun c x => by
-    show G.map (D.id (f.obj c)) (β.app c x) = β.app c x
-    (erw [G.map_id] <;> try rfl)
-  naturality_left {F₁ F₂ G} u α := hom_ext fun c x => rfl
-  naturality_right {F G₁ G₂} v α := hom_ext fun c x => rfl
+    { app := fun d =>
+        Quot.lift (fun r => G.map r.2.1 (β.app r.1 r.2.2))
+          (by
+            intro a b hab
+            cases hab with
+            | step u h x =>
+              have hnat := β.naturality u x
+              dsimp [pshPullback] at hnat
+              rw [hnat, ← G.map_comp])
+      naturality := fun {d₁ d₂} w q => by
+        induction q using Quot.ind with
+        | _ r =>
+          change G.map (D.comp r.2.1 w) (β.app r.1 r.2.2) =
+            G.map w (G.map r.2.1 (β.app r.1 r.2.2))
+          exact G.map_comp r.2.1 w (β.app r.1 r.2.2) }
+  left_inv {F G} α := by
+    apply pshHom_ext
+    intro d q
+    induction q using Quot.ind with
+    | _ r =>
+      cases r with
+      | mk c p =>
+        cases p with
+        | mk h x =>
+          change G.map h (α.app (f.obj c)
+            (Quot.mk (LanRel f F (f.obj c)) ⟨c, (D.id (f.obj c), x)⟩)) =
+            α.app d (Quot.mk (LanRel f F d) ⟨c, (h, x)⟩)
+          refine (α.naturality h
+            (Quot.mk (LanRel f F (f.obj c)) ⟨c, (D.id (f.obj c), x)⟩)).symm.trans ?_
+          change α.app d (Quot.mk (LanRel f F d) ⟨c, (D.comp (D.id (f.obj c)) h, x)⟩) =
+            α.app d (Quot.mk (LanRel f F d) ⟨c, (h, x)⟩)
+          rw [D.id_comp]
+  right_inv {F G} β := by
+    apply pshHom_ext
+    intro c x
+    exact G.map_id (f.obj c) (β.app c x)
+  naturality_left _ _ := rfl
+  naturality_right _ _ := rfl
 
-def ranAdj {C D : SmallCat.{u}} (f : CatFunctor C D) :
+private def pshAdjunction_pullback_ran {C D : SmallCat.{u}} (f : CatFunctor C D) :
     PshAdjunction (pshPullback f) (pshRan f) where
   homEquivTo {G F} α :=
     { app := fun d y =>
         { app := fun c h => α.app c (G.map h y)
           naturality := fun {c₁ c₂} u h => by
-            show α.app c₁ (G.map (D.comp h (f.map u)) y) = F.map u (α.app c₂ (G.map h y))
-            (erw [G.map_comp] <;> try rfl)
-            exact α.naturality u (G.map h y) }
-      naturality := fun {d₁ d₂} w y => hom_ext fun c h => by
-        show α.app c (G.map h (G.map w y)) = α.app c (G.map (D.comp w h) y)
-        (erw [G.map_comp] <;> try rfl) }
+            exact (congrArg (α.app c₁) (G.map_comp h (f.map u) y)).trans
+              (α.naturality u (G.map h y)) }
+      naturality := fun {d₁ d₂} w y => by
+        apply pshHom_ext
+        intro c h
+        dsimp [pshRan, PshHom.comp, pshPullback, yonedaMap]
+        exact congrArg (α.app c) (G.map_comp w h y).symm }
   homEquivInv {G F} β :=
     { app := fun c y => (β.app (f.obj c) y).app c (D.id (f.obj c))
       naturality := fun {c₁ c₂} u y => by
-        show (β.app (f.obj c₁) (G.map (f.map u) y)).app c₁ (D.id (f.obj c₁)) =
-          F.map u ((β.app (f.obj c₂) y).app c₂ (D.id (f.obj c₂)))
-        (erw [← (β.app (f.obj c₂) y).naturality u (D.id (f.obj c₂))] <;> try rfl)
-        refine (app_eq (β.naturality (f.map u) y) c₁ (D.id (f.obj c₁))).trans ?_
-        show (β.app (f.obj c₂) y).app c₁ (D.comp (f.map u) (D.id (f.obj c₁))) =
-          (β.app (f.obj c₂) y).app c₁ (D.comp (D.id (f.obj c₂)) (f.map u))
-        (erw [D.comp_id, D.id_comp] <;> try rfl) }
-  left_inv {G F} α := hom_ext fun c y => by
-    show α.app c (G.map (D.id (f.obj c)) y) = α.app c y
-    (erw [G.map_id] <;> try rfl)
-  right_inv {G F} β := hom_ext fun d y => hom_ext fun c h => by
-    refine (app_eq (β.naturality h y) c (D.id (f.obj c))).trans ?_
-    show (β.app d y).app c (D.comp h (D.id (f.obj c))) = _
-    (erw [D.comp_id] <;> try rfl)
-  naturality_left {G₁ G₂ F} u α := hom_ext fun d y => hom_ext fun c h => by
-    show α.app c (u.app (f.obj c) (G₁.map h y)) = α.app c (G₂.map h (u.app d y))
-    (erw [u.naturality] <;> try rfl)
-  naturality_right {G F₁ F₂} v α := hom_ext fun d y => hom_ext fun c h => rfl
+        have hnat1 := congrFun (congrFun (congrArg PshHom.app (β.naturality (f.map u) y)) c₁)
+          (D.id (f.obj c₁))
+        have hnat2 := (β.app (f.obj c₂) y).naturality u (D.id (f.obj c₂))
+        dsimp [pshRan, PshHom.comp, pshPullback, yonedaMap, yoneda] at hnat1 hnat2 ⊢
+        rw [hnat1, D.comp_id, ← D.id_comp (f.map u), ← hnat2] }
+  left_inv {G F} α := by
+    apply pshHom_ext
+    intro c y
+    exact congrArg (α.app c) (G.map_id (f.obj c) y)
+  right_inv {G F} β := by
+    apply pshHom_ext
+    intro d y
+    apply pshHom_ext
+    intro c h
+    have hnat := congrFun (congrFun (congrArg PshHom.app (β.naturality h y)) c) (D.id (f.obj c))
+    dsimp [pshRan, PshHom.comp, pshPullback, yonedaMap] at hnat ⊢
+    exact hnat.trans (congrArg ((β.app d y).app c) (D.comp_id h))
+  naturality_left {G₁ G₂ F} u α := by
+    apply pshHom_ext
+    intro d y
+    apply pshHom_ext
+    intro c h
+    dsimp [PshHom.comp, pshPullback]
+    rw [u.naturality h y]
+  naturality_right _ _ := rfl
 
-/-! ### Part 1: functoriality -/
+private def pshAdjunction_id (C : SmallCat.{u}) :
+    PshAdjunction (PshFunctor.id C) (PshFunctor.id C) where
+  homEquivTo α := α
+  homEquivInv β := β
+  left_inv _ := rfl
+  right_inv _ := rfl
+  naturality_left _ _ := rfl
+  naturality_right _ _ := rfl
 
-def lanIdIso {C : SmallCat.{u}} (F : Psh C) : PshIso ((pshLan (CatFunctor.id C)).obj F) F :=
-  mkIso
-    { app := fun d => Quot.lift (fun (r : LanRaw (CatFunctor.id C) F d) => F.map r.2.1 r.2.2) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step u h x =>
-          show F.map h (F.map u x) = F.map (C.comp u h) x
-          (erw [F.map_comp] <;> try rfl))
-      naturality := fun {d₁ d₂} w => qind _ fun r => by
-        show F.map (C.comp r.2.1 w) r.2.2 = F.map w (F.map r.2.1 r.2.2)
-        (erw [F.map_comp] <;> try rfl) }
-    { app := fun d x => lmk (CatFunctor.id C) F d (C.id d) x
-      naturality := fun {d₁ d₂} w x => by
-        show lmk (CatFunctor.id C) F d₁ (C.id d₁) (F.map w x) =
-          lmk (CatFunctor.id C) F d₂ (C.comp (C.id d₂) w) x
-        (erw [lmk_step, C.id_comp] <;> try rfl)
-        show lmk (CatFunctor.id C) F d₂ (C.comp w (C.id d₁)) x = _
-        (erw [C.comp_id] <;> try rfl) }
-    (fun d => qind _ fun r => by
-      obtain ⟨c, h, x⟩ := r
-      show lmk (CatFunctor.id C) F d (C.id d) (F.map h x) = lmk (CatFunctor.id C) F c h x
-      (erw [lmk_step] <;> try rfl)
-      show lmk (CatFunctor.id C) F c (C.comp h (C.id d)) x = _
-      (erw [C.comp_id] <;> try rfl))
-    (fun d x => F.map_id d x)
+private def pshAdjunction_comp {C D E : SmallCat.{u}}
+    {L₁ : PshFunctor C D} {R₁ : PshFunctor D C}
+    {L₂ : PshFunctor D E} {R₂ : PshFunctor E D}
+    (adj₂ : PshAdjunction L₂ R₂) (adj₁ : PshAdjunction L₁ R₁) :
+    PshAdjunction (PshFunctor.comp L₂ L₁) (PshFunctor.comp R₁ R₂) where
+  homEquivTo α := adj₁.homEquivTo (adj₂.homEquivTo α)
+  homEquivInv β := adj₂.homEquivInv (adj₁.homEquivInv β)
+  left_inv α := by
+    change adj₂.homEquivInv (adj₁.homEquivInv (adj₁.homEquivTo (adj₂.homEquivTo α))) = α
+    rw [adj₁.left_inv]
+    exact adj₂.left_inv α
+  right_inv β := by
+    change adj₁.homEquivTo (adj₂.homEquivTo (adj₂.homEquivInv (adj₁.homEquivInv β))) = β
+    rw [adj₂.right_inv]
+    exact adj₁.right_inv β
+  naturality_left u α := by
+    exact (congrArg adj₁.homEquivTo (adj₂.naturality_left (L₁.map u) α)).trans
+      (adj₁.naturality_left u (adj₂.homEquivTo α))
+  naturality_right v α := by
+    change adj₁.homEquivTo (adj₂.homEquivTo (PshHom.comp v α)) =
+      PshHom.comp (R₁.map (R₂.map v)) (adj₁.homEquivTo (adj₂.homEquivTo α))
+    rw [adj₂.naturality_right v α]
+    exact adj₁.naturality_right (R₂.map v) (adj₂.homEquivTo α)
 
-def lanIdNat (C : SmallCat.{u}) : PshNatIso (pshLan (CatFunctor.id C)) (PshFunctor.id C) :=
-  mkNatIso (fun F => lanIdIso F) (fun α X => qind _ fun r => (α.naturality r.2.1 r.2.2).symm)
+private def pshAdjunction_transportRight {C D : SmallCat.{u}}
+    {L : PshFunctor C D} {R₁ R₂ : PshFunctor D C}
+    (adj : PshAdjunction L R₁) (e : PshNatIso R₁ R₂) :
+    PshAdjunction L R₂ where
+  homEquivTo {F G} α := PshHom.comp (e.app G).toHom (adj.homEquivTo α)
+  homEquivInv {F G} β := adj.homEquivInv (PshHom.comp (e.app G).invHom β)
+  left_inv {F G} α := by
+    have h : PshHom.comp (e.app G).invHom (PshHom.comp (e.app G).toHom (adj.homEquivTo α)) =
+        adj.homEquivTo α := by
+      apply pshHom_ext
+      intro X x
+      have hL := congrFun (congrFun (congrArg PshHom.app (e.app G).left_inv) X)
+        ((adj.homEquivTo α).app X x)
+      exact hL
+    rw [h, adj.left_inv]
+  right_inv {F G} β := by
+    rw [adj.right_inv]
+    apply pshHom_ext
+    intro X x
+    exact congrFun (congrFun (congrArg PshHom.app (e.app G).right_inv) X) (β.app X x)
+  naturality_left u α := by
+    rw [adj.naturality_left]
+    rfl
+  naturality_right {F G₁ G₂} v α := by
+    rw [adj.naturality_right]
+    apply pshHom_ext
+    intro X x
+    have hnat := congrFun (congrFun (congrArg PshHom.app (e.naturality v)) X)
+      ((adj.homEquivTo α).app X x)
+    exact hnat
 
-def ranIdIso {C : SmallCat.{u}} (F : Psh C) : PshIso ((pshRan (CatFunctor.id C)).obj F) F :=
-  mkIso
-    { app := fun d η => η.app d (C.id d)
-      naturality := fun {d₁ d₂} w η => by
-        show η.app d₁ (C.comp w (C.id d₁)) = F.map w (η.app d₂ (C.id d₂))
-        (erw [← η.naturality] <;> try rfl)
-        show _ = η.app d₁ (C.comp (C.id d₂) w)
-        (erw [C.comp_id, C.id_comp] <;> try rfl) }
-    { app := fun d x =>
-        { app := fun c h => F.map h x
-          naturality := fun u h => by
-            show F.map (C.comp h u) x = F.map u (F.map h x)
-            (erw [F.map_comp] <;> try rfl) }
-      naturality := fun w x => hom_ext fun c h => by
-        show F.map h (F.map w x) = F.map (C.comp w h) x
-        (erw [F.map_comp] <;> try rfl) }
-    (fun d η => hom_ext fun c h => by
-      show F.map h (η.app d (C.id d)) = η.app c h
-      (erw [← η.naturality] <;> try rfl)
-      show η.app c (C.comp (C.id d) h) = _
-      (erw [C.id_comp] <;> try rfl))
-    (fun d x => F.map_id d x)
+private def uniqueLeftAdjoint {C D : SmallCat.{u}}
+    {L₁ L₂ : PshFunctor C D} {R : PshFunctor D C}
+    (adj₁ : PshAdjunction L₁ R) (adj₂ : PshAdjunction L₂ R) :
+    PshNatIso L₁ L₂ where
+  app F :=
+    { toHom := adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F)))
+      invHom := adj₂.homEquivInv (adj₁.homEquivTo (PshHom.id (L₁.obj F)))
+      left_inv := by
+        have h1 : adj₁.homEquivTo
+            (PshHom.comp (adj₂.homEquivInv (adj₁.homEquivTo (PshHom.id (L₁.obj F))))
+              (adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F))))) =
+            adj₁.homEquivTo (PshHom.id (L₁.obj F)) := by
+          rw [adj₁.naturality_right, adj₁.right_inv]
+          have h2 : PshHom.comp (R.map (adj₂.homEquivInv (adj₁.homEquivTo (PshHom.id (L₁.obj F)))))
+              (adj₂.homEquivTo (PshHom.id (L₂.obj F))) =
+              adj₂.homEquivTo (PshHom.comp (adj₂.homEquivInv (adj₁.homEquivTo (PshHom.id (L₁.obj F))))
+                (PshHom.id (L₂.obj F))) :=
+            (adj₂.naturality_right _ _).symm
+          rw [h2]
+          have hid : PshHom.comp (adj₂.homEquivInv (adj₁.homEquivTo (PshHom.id (L₁.obj F))))
+              (PshHom.id (L₂.obj F)) =
+              adj₂.homEquivInv (adj₁.homEquivTo (PshHom.id (L₁.obj F))) := rfl
+          rw [hid, adj₂.right_inv]
+        have h3 := congrArg adj₁.homEquivInv h1
+        rw [adj₁.left_inv, adj₁.left_inv] at h3
+        exact h3
+      right_inv := by
+        have h1 : adj₂.homEquivTo
+            (PshHom.comp (adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F))))
+              (adj₂.homEquivInv (adj₁.homEquivTo (PshHom.id (L₁.obj F))))) =
+            adj₂.homEquivTo (PshHom.id (L₂.obj F)) := by
+          rw [adj₂.naturality_right, adj₂.right_inv]
+          have h2 : PshHom.comp (R.map (adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F)))))
+              (adj₁.homEquivTo (PshHom.id (L₁.obj F))) =
+              adj₁.homEquivTo (PshHom.comp (adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F))))
+                (PshHom.id (L₁.obj F))) :=
+            (adj₁.naturality_right _ _).symm
+          rw [h2]
+          have hid : PshHom.comp (adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F))))
+              (PshHom.id (L₁.obj F)) =
+              adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F))) := rfl
+          rw [hid, adj₁.right_inv]
+        have h3 := congrArg adj₂.homEquivInv h1
+        rw [adj₂.left_inv, adj₂.left_inv] at h3
+        exact h3 }
+  naturality {F G} α := by
+    have h1 : adj₁.homEquivTo
+        (PshHom.comp (adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj G)))) (L₁.map α)) =
+        adj₁.homEquivTo
+        (PshHom.comp (L₂.map α) (adj₁.homEquivInv (adj₂.homEquivTo (PshHom.id (L₂.obj F))))) := by
+      rw [adj₁.naturality_left, adj₁.right_inv, adj₁.naturality_right, adj₁.right_inv]
+      have hL : PshHom.comp (adj₂.homEquivTo (PshHom.id (L₂.obj G))) α =
+          adj₂.homEquivTo (PshHom.comp (PshHom.id (L₂.obj G)) (L₂.map α)) :=
+        (adj₂.naturality_left α _).symm
+      have hR : PshHom.comp (R.map (L₂.map α)) (adj₂.homEquivTo (PshHom.id (L₂.obj F))) =
+          adj₂.homEquivTo (PshHom.comp (L₂.map α) (PshHom.id (L₂.obj F))) :=
+        (adj₂.naturality_right (L₂.map α) _).symm
+      rw [hL, hR]
+      rfl
+    have h2 := congrArg adj₁.homEquivInv h1
+    rw [adj₁.left_inv, adj₁.left_inv] at h2
+    exact h2
 
-def ranIdNat (C : SmallCat.{u}) : PshNatIso (pshRan (CatFunctor.id C)) (PshFunctor.id C) :=
-  mkNatIso (fun F => ranIdIso F) (fun α X x => rfl)
+private def uniqueRightAdjoint {C D : SmallCat.{u}}
+    {L : PshFunctor C D} {R₁ R₂ : PshFunctor D C}
+    (adj₁ : PshAdjunction L R₁) (adj₂ : PshAdjunction L R₂) :
+    PshNatIso R₁ R₂ where
+  app G :=
+    { toHom := adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G)))
+      invHom := adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G)))
+      left_inv := by
+        have h1 : adj₁.homEquivInv
+            (PshHom.comp (adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G))))
+              (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G))))) =
+            adj₁.homEquivInv (PshHom.id (R₁.obj G)) := by
+          have h2 : PshHom.comp (adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G))))
+              (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G)))) =
+              adj₁.homEquivTo (PshHom.comp (adj₂.homEquivInv (PshHom.id (R₂.obj G)))
+                (L.map (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G)))))) :=
+            (adj₁.naturality_left _ _).symm
+          rw [h2, adj₁.left_inv]
+          have h3 : adj₂.homEquivTo
+              (PshHom.comp (adj₂.homEquivInv (PshHom.id (R₂.obj G)))
+                (L.map (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G)))))) =
+              adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G))) := by
+            rw [adj₂.naturality_left, adj₂.right_inv]
+            rfl
+          have h4 := congrArg adj₂.homEquivInv h3
+          rw [adj₂.left_inv, adj₂.left_inv] at h4
+          exact h4
+        have h5 := congrArg adj₁.homEquivTo h1
+        rw [adj₁.right_inv, adj₁.right_inv] at h5
+        exact h5
+      right_inv := by
+        have h1 : adj₂.homEquivInv
+            (PshHom.comp (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G))))
+              (adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G))))) =
+            adj₂.homEquivInv (PshHom.id (R₂.obj G)) := by
+          have h2 : PshHom.comp (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G))))
+              (adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G)))) =
+              adj₂.homEquivTo (PshHom.comp (adj₁.homEquivInv (PshHom.id (R₁.obj G)))
+                (L.map (adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G)))))) :=
+            (adj₂.naturality_left _ _).symm
+          rw [h2, adj₂.left_inv]
+          have h3 : adj₁.homEquivTo
+              (PshHom.comp (adj₁.homEquivInv (PshHom.id (R₁.obj G)))
+                (L.map (adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G)))))) =
+              adj₁.homEquivTo (adj₂.homEquivInv (PshHom.id (R₂.obj G))) := by
+            rw [adj₁.naturality_left, adj₁.right_inv]
+            rfl
+          have h4 := congrArg adj₁.homEquivInv h3
+          rw [adj₁.left_inv, adj₁.left_inv] at h4
+          exact h4
+        have h5 := congrArg adj₂.homEquivTo h1
+        rw [adj₂.right_inv, adj₂.right_inv] at h5
+        exact h5 }
+  naturality {G₁ G₂} β := by
+    have hL : PshHom.comp (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G₂)))) (R₁.map β) =
+        adj₂.homEquivTo (PshHom.comp (adj₁.homEquivInv (PshHom.id (R₁.obj G₂))) (L.map (R₁.map β))) :=
+      (adj₂.naturality_left (R₁.map β) _).symm
+    have hR : PshHom.comp (R₂.map β) (adj₂.homEquivTo (adj₁.homEquivInv (PshHom.id (R₁.obj G₁)))) =
+        adj₂.homEquivTo (PshHom.comp β (adj₁.homEquivInv (PshHom.id (R₁.obj G₁)))) :=
+      (adj₂.naturality_right β _).symm
+    rw [hL, hR]
+    apply congrArg adj₂.homEquivTo
+    have hEq : adj₁.homEquivTo
+        (PshHom.comp (adj₁.homEquivInv (PshHom.id (R₁.obj G₂))) (L.map (R₁.map β))) =
+        adj₁.homEquivTo (PshHom.comp β (adj₁.homEquivInv (PshHom.id (R₁.obj G₁)))) := by
+      rw [adj₁.naturality_left, adj₁.right_inv, adj₁.naturality_right, adj₁.right_inv]
+      rfl
+    have hEq2 := congrArg adj₁.homEquivInv hEq
+    rw [adj₁.left_inv, adj₁.left_inv] at hEq2
+    exact hEq2
 
-def lanCompIso {C D E : SmallCat.{u}} (g : CatFunctor D E) (f : CatFunctor C D) (F : Psh C) :
-    PshIso ((pshLan (CatFunctor.comp g f)).obj F) ((pshLan g).obj ((pshLan f).obj F)) :=
-  mkIso
-    { app := fun e => Quot.lift (fun (r : LanRaw (CatFunctor.comp g f) F e) =>
-          lmk g ((pshLan f).obj F) (f.obj r.1) r.2.1 (lmk f F r.1 (D.id (f.obj r.1)) r.2.2)) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step u h x =>
-          show lmk g ((pshLan f).obj F) (f.obj _) h (lmk f F _ (D.id _) (F.map u x)) =
-            lmk g ((pshLan f).obj F) (f.obj _) (E.comp (g.map (f.map u)) h)
-              (lmk f F _ (D.id _) x)
-          (erw [lmk_step f F u, ← lmk_step g ((pshLan f).obj F) (f.map u)] <;> try rfl)
-          show lmk g _ _ h (lmk f F _ (D.comp (f.map u) (D.id _)) x) =
-            lmk g _ _ h (lmk f F _ (D.comp (D.id _) (f.map u)) x)
-          (erw [D.comp_id, D.id_comp] <;> try rfl))
-      naturality := fun {e₁ e₂} w => qind _ fun r => rfl }
-    { app := fun e => Quot.lift (fun (r : LanRaw g ((pshLan f).obj F) e) =>
-          Quot.lift (fun (s : LanRaw f F r.1) =>
-            lmk (CatFunctor.comp g f) F s.1 (E.comp (g.map s.2.1) r.2.1) s.2.2) (by
-            intro s₁ s₂ hab
+/-! ### Part 2: Universal property of `Psh (C × D) ≃ Psh C ⊗ Psh D` in `Pr^L` -/
+
+private abbrev LanYRaw {C E : SmallCat.{u}} (B : CatToPshFunctor C E) (F : Psh C) (e : E.Obj) :
+    Type u :=
+  Σ c : C.Obj, F.obj c × (B.obj c).obj e
+
+private inductive LanYRel {C E : SmallCat.{u}} (B : CatToPshFunctor C E) (F : Psh C) (e : E.Obj) :
+    LanYRaw B F e → LanYRaw B F e → Prop where
+  | step : ∀ {c₁ c₂ : C.Obj} (u : C.Hom c₁ c₂) (x : F.obj c₂) (y : (B.obj c₁).obj e),
+      LanYRel B F e ⟨c₁, (F.map u x, y)⟩ ⟨c₂, (x, (B.map u).app e y)⟩
+
+private def lanYoneda {C E : SmallCat.{u}} (B : CatToPshFunctor C E) : PshFunctor C E where
+  obj F :=
+    { obj := fun e => Quot (LanYRel B F e)
+      map := fun {e₁ e₂} w =>
+        Quot.lift (fun r => Quot.mk (LanYRel B F e₁) ⟨r.1, (r.2.1, (B.obj r.1).map w r.2.2)⟩)
+          (by
+            intro a b hab
             cases hab with
-            | step u h x =>
-              show lmk (CatFunctor.comp g f) F _ (E.comp (g.map h) r.2.1) (F.map u x) =
-                lmk (CatFunctor.comp g f) F _ (E.comp (g.map (D.comp (f.map u) h)) r.2.1) x
-              (erw [lmk_step, g.map_comp, E.comp_assoc] <;> try rfl)
-              all_goals rfl) r.2.2) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step v k q =>
-          revert q
-          refine qind _ fun s => ?_
-          show lmk (CatFunctor.comp g f) F s.1 (E.comp (g.map (D.comp s.2.1 v)) k) s.2.2 =
-            lmk (CatFunctor.comp g f) F s.1 (E.comp (g.map s.2.1) (E.comp (g.map v) k)) s.2.2
-          (erw [g.map_comp, E.comp_assoc] <;> try rfl))
-      naturality := fun {e₁ e₂} w => qind _ fun r => by
-        obtain ⟨d, k, q⟩ := r
-        revert q
-        refine qind _ fun s => ?_
-        show lmk (CatFunctor.comp g f) F s.1 (E.comp (g.map s.2.1) (E.comp k w)) s.2.2 =
-          lmk (CatFunctor.comp g f) F s.1 (E.comp (E.comp (g.map s.2.1) k) w) s.2.2
-        (erw [E.comp_assoc] <;> try rfl) }
-    (fun e => qind _ fun r => by
-      obtain ⟨c, h, x⟩ := r
-      show lmk (CatFunctor.comp g f) F c (E.comp (g.map (D.id (f.obj c))) h) x =
-        lmk (CatFunctor.comp g f) F c h x
-      (erw [g.map_id, E.id_comp] <;> try rfl))
-    (fun e => qind _ fun r => by
-      obtain ⟨d, k, q⟩ := r
-      revert q
-      refine qind _ fun s => ?_
-      obtain ⟨c, h, x⟩ := s
-      show lmk g ((pshLan f).obj F) (f.obj c) (E.comp (g.map h) k) (lmk f F c (D.id (f.obj c)) x) =
-        lmk g ((pshLan f).obj F) d k (lmk f F c h x)
-      (erw [← lmk_step g ((pshLan f).obj F) h k] <;> try rfl)
-      show lmk g ((pshLan f).obj F) d k (lmk f F c (D.comp (D.id (f.obj c)) h) x) = _
-      (erw [D.id_comp] <;> try rfl))
+            | step u x y =>
+              rw [← (B.map u).naturality w y]
+              exact Quot.sound (LanYRel.step u x ((B.obj _).map w y)))
+      map_id := fun e q => by
+        induction q using Quot.ind with
+        | _ r =>
+          cases r with
+          | mk c p =>
+            cases p with
+            | mk x y =>
+              change Quot.mk (LanYRel B F e) ⟨c, (x, (B.obj c).map (E.id e) y)⟩ =
+                Quot.mk (LanYRel B F e) ⟨c, (x, y)⟩
+              rw [(B.obj c).map_id]
+      map_comp := fun g₁ g₂ q => by
+        induction q using Quot.ind with
+        | _ r =>
+          cases r with
+          | mk c p =>
+            cases p with
+            | mk x y =>
+              change Quot.mk (LanYRel B F _) ⟨c, (x, (B.obj c).map (E.comp g₁ g₂) y)⟩ =
+                Quot.mk (LanYRel B F _) ⟨c, (x, (B.obj c).map g₂ ((B.obj c).map g₁ y))⟩
+              rw [(B.obj c).map_comp] }
+  map {F G} α :=
+    { app := fun e =>
+        Quot.lift (fun r => Quot.mk (LanYRel B G e) ⟨r.1, (α.app r.1 r.2.1, r.2.2)⟩)
+          (by
+            intro a b hab
+            cases hab with
+            | step u x y =>
+              rw [α.naturality u x]
+              exact Quot.sound (LanYRel.step u (α.app _ x) y))
+      naturality := fun _ q => by
+        induction q using Quot.ind with
+        | _ r => rfl }
+  map_id F := by
+    apply pshHom_ext
+    intro e q
+    induction q using Quot.ind with
+    | _ r => rfl
+  map_comp β α := by
+    apply pshHom_ext
+    intro e q
+    induction q using Quot.ind with
+    | _ r => rfl
 
-def lanCompNat {C D E : SmallCat.{u}} (g : CatFunctor D E) (f : CatFunctor C D) :
-    PshNatIso (pshLan (CatFunctor.comp g f)) (PshFunctor.comp (pshLan g) (pshLan f)) :=
-  mkNatIso (fun F => lanCompIso g f F) (fun α X => qind _ fun r => rfl)
+private def nerveYoneda {C E : SmallCat.{u}} (B : CatToPshFunctor C E) : PshFunctor E C where
+  obj X :=
+    { obj := fun c => PshHom (B.obj c) X
+      map := fun u η => PshHom.comp η (B.map u)
+      map_id := fun c η => by
+        rw [B.map_id]
+        rfl
+      map_comp := fun g f η => by
+        rw [B.map_comp]
+        rfl }
+  map α :=
+    { app := fun _ η => PshHom.comp α η
+      naturality := fun _ _ => rfl }
+  map_id _ := rfl
+  map_comp _ _ := rfl
 
-def ranCompIso {C D E : SmallCat.{u}} (g : CatFunctor D E) (f : CatFunctor C D) (F : Psh C) :
-    PshIso ((pshRan (CatFunctor.comp g f)).obj F) ((pshRan g).obj ((pshRan f).obj F)) :=
-  mkIso
-    { app := fun e η =>
-        { app := fun d k =>
-            { app := fun c h => η.app c (E.comp k (g.map h))
-              naturality := fun {c₁ c₂} u h => by
-                show η.app c₁ (E.comp k (g.map (D.comp h (f.map u)))) =
-                  F.map u (η.app c₂ (E.comp k (g.map h)))
-                (erw [← η.naturality] <;> try rfl)
-                show η.app c₁ (E.comp k (g.map (D.comp h (f.map u)))) =
-                  η.app c₁ (E.comp (E.comp k (g.map h)) (g.map (f.map u)))
-                (erw [g.map_comp, E.comp_assoc] <;> try rfl) }
-          naturality := fun {d₁ d₂} v k => hom_ext fun c h => by
-            show η.app c (E.comp (E.comp k (g.map v)) (g.map h)) =
-              η.app c (E.comp k (g.map (D.comp v h)))
-            (erw [g.map_comp, E.comp_assoc] <;> try rfl) }
-      naturality := fun {e₁ e₂} w η => hom_ext fun d k => hom_ext fun c h => by
-        show η.app c (E.comp w (E.comp k (g.map h))) = η.app c (E.comp (E.comp w k) (g.map h))
-        (erw [E.comp_assoc] <;> try rfl) }
-    { app := fun e θ =>
-        { app := fun c k => (θ.app (f.obj c) k).app c (D.id (f.obj c))
-          naturality := fun {c₁ c₂} u k => by
-            show (θ.app (f.obj c₁) (E.comp k (g.map (f.map u)))).app c₁ (D.id (f.obj c₁)) =
-              F.map u ((θ.app (f.obj c₂) k).app c₂ (D.id (f.obj c₂)))
-            (erw [← (θ.app (f.obj c₂) k).naturality u (D.id (f.obj c₂))] <;> try rfl)
-            refine (app_eq (θ.naturality (f.map u) k) c₁ (D.id (f.obj c₁))).trans ?_
-            show (θ.app (f.obj c₂) k).app c₁ (D.comp (f.map u) (D.id (f.obj c₁))) =
-              (θ.app (f.obj c₂) k).app c₁ (D.comp (D.id (f.obj c₂)) (f.map u))
-            (erw [D.comp_id, D.id_comp] <;> try rfl) }
-      naturality := fun {e₁ e₂} w θ => hom_ext fun c k => rfl }
-    (fun e η => hom_ext fun c k => by
-      show η.app c (E.comp k (g.map (D.id (f.obj c)))) = η.app c k
-      (erw [g.map_id, E.comp_id] <;> try rfl))
-    (fun e θ => hom_ext fun d k => hom_ext fun c h => by
-      refine (app_eq (θ.naturality h k) c (D.id (f.obj c))).trans ?_
-      show (θ.app d k).app c (D.comp h (D.id (f.obj c))) = _
-      (erw [D.comp_id] <;> try rfl))
+private def lanYoneda_adj {C E : SmallCat.{u}} (B : CatToPshFunctor C E) :
+    PshAdjunction (lanYoneda B) (nerveYoneda B) where
+  homEquivTo {F X} α :=
+    { app := fun c x =>
+        { app := fun e y => α.app e (Quot.mk (LanYRel B F e) ⟨c, (x, y)⟩)
+          naturality := fun w y =>
+            α.naturality w (Quot.mk (LanYRel B F _) ⟨c, (x, y)⟩) }
+      naturality := fun u x => by
+        apply pshHom_ext
+        intro e y
+        dsimp [nerveYoneda, PshHom.comp]
+        exact congrArg (α.app e) (Quot.sound (LanYRel.step u x y)) }
+  homEquivInv {F X} β :=
+    { app := fun e =>
+        Quot.lift (fun r => (β.app r.1 r.2.1).app e r.2.2)
+          (by
+            intro a b hab
+            cases hab with
+            | step u x y =>
+              have hnat := congrFun (congrFun (congrArg PshHom.app (β.naturality u x)) e) y
+              exact hnat)
+      naturality := fun w q => by
+        induction q using Quot.ind with
+        | _ r => exact (β.app r.1 r.2.1).naturality w r.2.2 }
+  left_inv α := by
+    apply pshHom_ext
+    intro e q
+    induction q using Quot.ind with
+    | _ r => rfl
+  right_inv β := by
+    apply pshHom_ext
+    intro c x
+    apply pshHom_ext
+    intro e y
+    rfl
+  naturality_left _ _ := rfl
+  naturality_right _ _ := rfl
 
-def ranCompNat {C D E : SmallCat.{u}} (g : CatFunctor D E) (f : CatFunctor C D) :
-    PshNatIso (pshRan (CatFunctor.comp g f)) (PshFunctor.comp (pshRan g) (pshRan f)) :=
-  mkNatIso (fun F => ranCompIso g f F) (fun α X x => hom_ext fun d k => hom_ext fun c h => rfl)
+private def lanYoneda_evalIso {C D E : SmallCat.{u}} (B : CatToPshFunctor (ProdCat C D) E)
+    (p : (ProdCat C D).Obj) :
+    PshIso ((lanYoneda B).obj (extProd (yoneda C p.1) (yoneda D p.2))) (B.obj p) where
+  toHom :=
+    { app := fun e =>
+        Quot.lift (fun r => (B.map r.2.1).app e r.2.2)
+          (by
+            intro a b hab
+            cases hab with
+            | step u h y =>
+              change (B.map (C.comp h.1 u.1, D.comp h.2 u.2)).app e y =
+                (B.map h).app e ((B.map u).app e y)
+              have hc := B.map_comp h u
+              exact congrFun (congrFun (congrArg PshHom.app hc) e) y)
+      naturality := fun w q => by
+        induction q using Quot.ind with
+        | _ r => exact (B.map r.2.1).naturality w r.2.2 }
+  invHom :=
+    { app := fun e y =>
+        Quot.mk (LanYRel B (extProd (yoneda C p.1) (yoneda D p.2)) e)
+          ⟨p, ((C.id p.1, D.id p.2), y)⟩
+      naturality := fun _ _ => rfl }
+  left_inv := by
+    apply pshHom_ext
+    intro e q
+    induction q using Quot.ind with
+    | _ r =>
+      cases r with
+      | mk q' pr =>
+        cases pr with
+        | mk h y =>
+          change Quot.mk (LanYRel B (extProd (yoneda C p.1) (yoneda D p.2)) e)
+            ⟨p, ((C.id p.1, D.id p.2), (B.map h).app e y)⟩ =
+            Quot.mk (LanYRel B (extProd (yoneda C p.1) (yoneda D p.2)) e) ⟨q', (h, y)⟩
+          have hstep := Quot.sound (LanYRel.step (B := B)
+            (F := extProd (yoneda C p.1) (yoneda D p.2)) (e := e)
+            h (C.id p.1, D.id p.2) y)
+          have hid : (extProd (yoneda C p.1) (yoneda D p.2)).map h (C.id p.1, D.id p.2) = h :=
+            Prod.ext (C.id_comp h.1) (D.id_comp h.2)
+          rw [hid] at hstep
+          exact hstep.symm
+  right_inv := by
+    apply pshHom_ext
+    intro e y
+    change (B.map ((ProdCat C D).id p)).app e y = y
+    rw [B.map_id]
+    rfl
 
-/-! ### Realization (left Kan extension along Yoneda) -/
+private def nerveOfRestrictIso {C D E : SmallCat.{u}} (M : PrLMor (ProdCat C D) E) :
+    PshNatIso (nerveYoneda (restrictExtYoneda M.leftFun)) M.rightAdj where
+  app X :=
+    { toHom :=
+        { app := fun p η => (M.adj.homEquivTo η).app p (C.id p.1, D.id p.2)
+          naturality := fun {p₁ p₂} m η => by
+            have h1 := congrFun (congrFun (congrArg PshHom.app
+              (M.adj.naturality_left (extProdMap (yonedaMap m.1) (yonedaMap m.2)) η)) p₁)
+              (C.id p₁.1, D.id p₁.2)
+            have h2 := (M.adj.homEquivTo η).naturality m (C.id p₂.1, D.id p₂.2)
+            dsimp [nerveYoneda, restrictExtYoneda, PshHom.comp, extProdMap, yonedaMap,
+              extProd, yoneda] at h1 h2 ⊢
+            rw [h1, C.comp_id, D.comp_id, ← C.id_comp m.1, ← D.id_comp m.2]
+            exact h2 }
+      invHom :=
+        { app := fun p x =>
+            M.adj.homEquivInv
+              { app := fun q h => (M.rightAdj.obj X).map h x
+                naturality := fun m h => by
+                  dsimp [extProd, yoneda]
+                  exact (M.rightAdj.obj X).map_comp h m x }
+          naturality := fun {p₁ p₂} m x => by
+            apply pshHom_ext
+            intro e y
+            have h1 : PshHom.comp
+                (M.adj.homEquivInv
+                  { app := fun q h => (M.rightAdj.obj X).map h x
+                    naturality := fun u h => (M.rightAdj.obj X).map_comp h u x })
+                (M.leftFun.map (extProdMap (yonedaMap m.1) (yonedaMap m.2))) =
+                M.adj.homEquivInv
+                  { app := fun q h => (M.rightAdj.obj X).map h ((M.rightAdj.obj X).map m x)
+                    naturality := fun u h => (M.rightAdj.obj X).map_comp h u _ } := by
+              have hto : M.adj.homEquivTo
+                  (PshHom.comp
+                    (M.adj.homEquivInv
+                      { app := fun q h => (M.rightAdj.obj X).map h x
+                        naturality := fun u h => (M.rightAdj.obj X).map_comp h u x })
+                    (M.leftFun.map (extProdMap (yonedaMap m.1) (yonedaMap m.2)))) =
+                  { app := fun q h => (M.rightAdj.obj X).map h ((M.rightAdj.obj X).map m x)
+                    naturality := fun u h => (M.rightAdj.obj X).map_comp h u _ } := by
+                rw [M.adj.naturality_left, M.adj.right_inv]
+                apply pshHom_ext
+                intro q h
+                dsimp [PshHom.comp, extProdMap, yonedaMap]
+                exact (M.rightAdj.obj X).map_comp m h x
+              have hinv := congrArg M.adj.homEquivInv hto
+              rw [M.adj.left_inv] at hinv
+              exact hinv
+            exact (congrFun (congrFun (congrArg PshHom.app h1) e) y).symm }
+      left_inv := by
+        apply pshHom_ext
+        intro p η
+        have hto : M.adj.homEquivTo
+            (M.adj.homEquivInv
+              { app := fun q h => (M.rightAdj.obj X).map h ((M.adj.homEquivTo η).app p (C.id p.1, D.id p.2))
+                naturality := fun u h => (M.rightAdj.obj X).map_comp h u _ }) =
+            M.adj.homEquivTo η := by
+          rw [M.adj.right_inv]
+          apply pshHom_ext
+          intro q h
+          have hnat := (M.adj.homEquivTo η).naturality h (C.id p.1, D.id p.2)
+          dsimp [extProd, yoneda] at hnat ⊢
+          rw [← hnat]
+          exact congrArg ((M.adj.homEquivTo η).app q) (Prod.ext (C.id_comp h.1) (D.id_comp h.2))
+        have hinv := congrArg M.adj.homEquivInv hto
+        exact (M.adj.left_inv _).symm.trans (hinv.trans (M.adj.left_inv η))
+      right_inv := by
+        apply pshHom_ext
+        intro p x
+        dsimp [PshHom.comp, PshHom.id]
+        rw [M.adj.right_inv]
+        exact (M.rightAdj.obj X).map_id p x }
+  naturality {X Y} α := by
+    apply pshHom_ext
+    intro p η
+    dsimp [PshHom.comp, nerveYoneda]
+    have hnat := M.adj.naturality_right α η
+    exact congrFun (congrFun (congrArg PshHom.app hnat) p) (C.id p.1, D.id p.2)
 
-abbrev RRaw {P E : SmallCat.{u}} (B : CatToPshFunctor P E) (F : Psh P) (e : E.Obj) : Type u :=
-  Σ p : P.Obj, F.obj p × (B.obj p).obj e
+private def nerveIsoOfNatIso {C D E : SmallCat.{u}}
+    {B₁ B₂ : CatToPshFunctor (ProdCat C D) E}
+    (e : ∀ p : (ProdCat C D).Obj, PshIso (B₁.obj p) (B₂.obj p))
+    (hnat : ∀ {p q : (ProdCat C D).Obj} (m : (ProdCat C D).Hom p q),
+      PshHom.comp (e q).toHom (B₁.map m) = PshHom.comp (B₂.map m) (e p).toHom) :
+    PshNatIso (nerveYoneda B₁) (nerveYoneda B₂) where
+  app X :=
+    { toHom :=
+        { app := fun p η => PshHom.comp η (e p).invHom
+          naturality := fun {p q} m η => by
+            apply pshHom_ext
+            intro x y
+            have hm := congrFun (congrFun (congrArg PshHom.app (hnat m)) x)
+              ((e p).invHom.app x y)
+            have hRp := congrFun (congrFun (congrArg PshHom.app (e p).right_inv) x) y
+            have hLq := congrFun (congrFun (congrArg PshHom.app (e q).left_inv) x)
+              ((B₁.map m).app x ((e p).invHom.app x y))
+            dsimp [nerveYoneda, PshHom.comp, PshHom.id] at hm hRp hLq ⊢
+            rw [hRp] at hm
+            rw [← hm, hLq] }
+      invHom :=
+        { app := fun p η => PshHom.comp η (e p).toHom
+          naturality := fun {p q} m η => by
+            apply pshHom_ext
+            intro x y
+            have hm := congrFun (congrFun (congrArg PshHom.app (hnat m)) x) y
+            dsimp [nerveYoneda, PshHom.comp] at hm ⊢
+            rw [hm] }
+      left_inv := by
+        apply pshHom_ext
+        intro p η
+        apply pshHom_ext
+        intro x y
+        have hL := congrFun (congrFun (congrArg PshHom.app (e p).left_inv) x) y
+        dsimp [PshHom.comp, PshHom.id] at hL ⊢
+        rw [hL]
+      right_inv := by
+        apply pshHom_ext
+        intro p η
+        apply pshHom_ext
+        intro x y
+        have hR := congrFun (congrFun (congrArg PshHom.app (e p).right_inv) x) y
+        dsimp [PshHom.comp, PshHom.id] at hR ⊢
+        rw [hR] }
+  naturality _ := rfl
 
-inductive RRel {P E : SmallCat.{u}} (B : CatToPshFunctor P E) (F : Psh P) (e : E.Obj) :
-    RRaw B F e → RRaw B F e → Prop
-  | step : ∀ {p₁ p₂ : P.Obj} (m : P.Hom p₁ p₂) (x : F.obj p₂) (b : (B.obj p₁).obj e),
-      RRel B F e ⟨p₁, (F.map m x, b)⟩ ⟨p₂, (x, (B.map m).app e b)⟩
+private theorem pshTensorUniversal_proof (C D E : SmallCat.{u}) : PshTensorUniversal C D E := by
+  constructor
+  · intro B
+    refine ⟨⟨lanYoneda B, nerveYoneda B, lanYoneda_adj B⟩, lanYoneda_evalIso B, ?_⟩
+    intro p q m
+    apply pshHom_ext
+    intro e z
+    induction z using Quot.ind with
+    | _ r =>
+      cases r with
+      | mk s pr =>
+        cases pr with
+        | mk h y =>
+          change (B.map (C.comp m.1 h.1, D.comp m.2 h.2)).app e y =
+            (B.map m).app e ((B.map h).app e y)
+          exact congrFun (congrFun (congrArg PshHom.app (B.map_comp m h)) e) y
+  · intro M₁ M₂ _ h
+    rcases h with ⟨e, hnat⟩
+    have hR : PshNatIso M₁.rightAdj M₂.rightAdj :=
+      pshNatIsoComp (nerveOfRestrictIso M₂)
+        (pshNatIsoComp (nerveIsoOfNatIso e hnat) (pshNatIsoSymm (nerveOfRestrictIso M₁)))
+    have adj₁' : PshAdjunction M₁.leftFun M₂.rightAdj :=
+      pshAdjunction_transportRight M₁.adj hR
+    exact ⟨uniqueLeftAdjoint adj₁' M₂.adj⟩
 
-abbrev rmk {P E : SmallCat.{u}} (B : CatToPshFunctor P E) (F : Psh P) {e : E.Obj} (p : P.Obj)
-    (x : F.obj p) (b : (B.obj p).obj e) : Quot (RRel B F e) :=
-  Quot.mk _ ⟨p, (x, b)⟩
+/-! ### Part 4: Strong symmetric monoidal structure on `P_(!) : Cat → Pr^L` -/
 
-theorem rmk_step {P E : SmallCat.{u}} (B : CatToPshFunctor P E) (F : Psh P) {e : E.Obj}
-    {p₁ p₂ : P.Obj} (m : P.Hom p₁ p₂) (x : F.obj p₂) (b : (B.obj p₁).obj e) :
-    rmk B F p₁ (F.map m x) b = rmk B F p₂ x ((B.map m).app e b) :=
-  Quot.sound (RRel.step m x b)
-
-def realObj {P E : SmallCat.{u}} (B : CatToPshFunctor P E) (F : Psh P) : Psh E where
-  obj e := Quot (RRel B F e)
-  map {e₁ e₂} w := Quot.lift (fun (r : RRaw B F e₂) =>
-      rmk B F r.1 r.2.1 ((B.obj r.1).map w r.2.2)) (by
-    intro r₁ r₂ hab
-    cases hab with
-    | step m x b =>
-      show rmk B F _ (F.map m x) ((B.obj _).map w b) =
-        rmk B F _ x ((B.obj _).map w ((B.map m).app e₂ b))
-      (erw [rmk_step, (B.map m).naturality] <;> try rfl))
-  map_id e := qind _ fun r => by
-    obtain ⟨p, x, b⟩ := r
-    show rmk B F p x ((B.obj p).map (E.id e) b) = rmk B F p x b
-    (erw [(B.obj p).map_id] <;> try rfl)
-  map_comp {e₁ e₂ e₃} g f := qind _ fun r => by
-    obtain ⟨p, x, b⟩ := r
-    show rmk B F p x ((B.obj p).map (E.comp g f) b) = rmk B F p x ((B.obj p).map f ((B.obj p).map g b))
-    (erw [(B.obj p).map_comp] <;> try rfl)
-
-def realMap {P E : SmallCat.{u}} (B : CatToPshFunctor P E) {F G : Psh P} (α : PshHom F G) :
-    PshHom (realObj B F) (realObj B G) where
-  app e := Quot.lift (fun (r : RRaw B F e) => rmk B G r.1 (α.app r.1 r.2.1) r.2.2) (by
-    intro r₁ r₂ hab
-    cases hab with
-    | step m x b =>
-      show rmk B G _ (α.app _ (F.map m x)) b = rmk B G _ (α.app _ x) ((B.map m).app e b)
-      (erw [α.naturality, rmk_step] <;> try rfl))
-  naturality w := qind _ fun r => rfl
-
-def real {P E : SmallCat.{u}} (B : CatToPshFunctor P E) : PshFunctor P E where
-  obj := realObj B
-  map := realMap B
-  map_id F := hom_ext fun e => qind _ fun r => rfl
-  map_comp β α := hom_ext fun e => qind _ fun r => rfl
-
-def realRight {P E : SmallCat.{u}} (B : CatToPshFunctor P E) : PshFunctor E P where
-  obj G :=
-    { obj := fun p => PshHom (B.obj p) G
-      map := fun m η => PshHom.comp η (B.map m)
-      map_id := fun p η => (congrArg (PshHom.comp η) (B.map_id p)).trans rfl
-      map_comp := fun g f η => (congrArg (PshHom.comp η) (B.map_comp g f)).trans rfl }
-  map β :=
-    { app := fun p η => PshHom.comp β η
-      naturality := fun m η => rfl }
-  map_id G := rfl
-  map_comp β α := rfl
-
-def realAdj {P E : SmallCat.{u}} (B : CatToPshFunctor P E) :
-    PshAdjunction (real B) (realRight B) where
-  homEquivTo {F G} α :=
-    { app := fun p x =>
-        { app := fun e b => α.app e (rmk B F p x b)
-          naturality := fun {e₁ e₂} w b => α.naturality w (rmk B F p x b) }
-      naturality := fun {p₁ p₂} m x => hom_ext fun e b => by
-        show α.app e (rmk B F p₁ (F.map m x) b) = α.app e (rmk B F p₂ x ((B.map m).app e b))
-        (erw [rmk_step] <;> try rfl) }
-  homEquivInv {F G} β :=
-    { app := fun e => Quot.lift (fun (r : RRaw B F e) => (β.app r.1 r.2.1).app e r.2.2) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step m x b => exact app_eq (β.naturality m x) e b)
-      naturality := fun {e₁ e₂} w => qind _ fun r => by
-        exact (β.app r.1 r.2.1).naturality w r.2.2 }
-  left_inv {F G} α := hom_ext fun e => qind _ fun r => rfl
-  right_inv {F G} β := rfl
-  naturality_left {F₁ F₂ G} u α := rfl
-  naturality_right {F G₁ G₂} v α := rfl
-
-def realYon {P E : SmallCat.{u}} (B : CatToPshFunctor P E) (p : P.Obj) :
-    PshHom ((real B).obj (yoneda P p)) (B.obj p) where
-  app e := Quot.lift (fun (r : RRaw B (yoneda P p) e) => (B.map r.2.1).app e r.2.2) (by
-    intro r₁ r₂ hab
-    cases hab with
-    | step m x b => exact app_eq (B.map_comp x m) e b)
-  naturality w := qind _ fun r => by
-    exact (B.map r.2.1).naturality w r.2.2
-
-def realYonIso {P E : SmallCat.{u}} (B : CatToPshFunctor P E) (p : P.Obj) :
-    PshIso ((real B).obj (yoneda P p)) (B.obj p) :=
-  mkIso (realYon B p)
-    { app := fun e b => rmk B (yoneda P p) p (P.id p) b
-      naturality := fun w b => rfl }
-    (fun e => qind _ fun r => by
-      obtain ⟨q, h, b⟩ := r
-      show rmk B (yoneda P p) p (P.id p) ((B.map h).app e b) = rmk B (yoneda P p) q h b
-      (erw [← rmk_step] <;> try rfl)
-      show rmk B (yoneda P p) q (P.comp (P.id p) h) b = _
-      (erw [P.id_comp] <;> try rfl))
-    (fun e b => app_eq (B.map_id p) e b)
-
-theorem tensor1 {C D E : SmallCat.{u}} (B : CatToPshFunctor (ProdCat C D) E) :
-    ∃ M : PrLMor (ProdCat C D) E,
-      ∃ e : ∀ p : (ProdCat C D).Obj,
-        PshIso (M.leftFun.obj (extProd (yoneda C p.1) (yoneda D p.2))) (B.obj p),
-      ∀ {p q : (ProdCat C D).Obj} (m : (ProdCat C D).Hom p q),
-        PshHom.comp (e q).toHom (M.leftFun.map (extProdMap (yonedaMap m.1) (yonedaMap m.2))) =
-        PshHom.comp (B.map m) (e p).toHom :=
-  ⟨⟨real B, realRight B, realAdj B⟩, fun p => realYonIso B p, fun {p q} m =>
-    hom_ext fun e => qind _ fun r => by
-      exact app_eq (B.map_comp m r.2.1) e r.2.2⟩
-
-/-! ### Comparison of a left adjoint with the realization of its restriction -/
-
-def yhat {P : SmallCat.{u}} (F : Psh P) {p : P.Obj} (x : F.obj p) : PshHom (yoneda P p) F where
-  app q h := F.map h x
-  naturality m h := F.map_comp h m x
-
-def restr {P E : SmallCat.{u}} (L : PshFunctor P E) : CatToPshFunctor P E where
-  obj p := L.obj (yoneda P p)
-  map m := L.map (yonedaMap m)
-  map_id p := by
-    have h : yonedaMap (P.id p) = PshHom.id (yoneda P p) := hom_ext fun q h => P.id_comp h
-    (erw [h, L.map_id] <;> try rfl)
-  map_comp g f := by
-    have h : yonedaMap (P.comp g f) = PshHom.comp (yonedaMap g) (yonedaMap f) :=
-      hom_ext fun q h => P.comp_assoc g f h
-    (erw [h, L.map_comp] <;> try rfl)
-
-def phi {P E : SmallCat.{u}} (L : PshFunctor P E) (F : Psh P) :
-    PshHom ((real (restr L)).obj F) (L.obj F) where
-  app e := Quot.lift (fun (r : RRaw (restr L) F e) => (L.map (yhat F r.2.1)).app e r.2.2) (by
-    intro r₁ r₂ hab
-    cases hab with
-    | step m x b =>
-      have h : yhat F (F.map m x) = PshHom.comp (yhat F x) (yonedaMap m) :=
-        hom_ext fun q h => (F.map_comp m h x).symm
-      show (L.map (yhat F (F.map m x))).app e b =
-        (L.map (yhat F x)).app e ((L.map (yonedaMap m)).app e b)
-      (erw [h] <;> try rfl)
-      exact app_eq (L.map_comp _ _) e b)
-  naturality w := qind _ fun r => by
-    exact (L.map (yhat F r.2.1)).naturality w r.2.2
-
-theorem phi_nat {P E : SmallCat.{u}} (L : PshFunctor P E) {F G : Psh P} (α : PshHom F G)
-    (e : E.Obj) (z : ((real (restr L)).obj F).obj e) :
-    (phi L G).app e ((realMap (restr L) α).app e z) = (L.map α).app e ((phi L F).app e z) := by
-  revert z
-  refine qind _ fun r => ?_
-  obtain ⟨p, x, b⟩ := r
-  show (L.map (yhat G (α.app p x))).app e b = (L.map α).app e ((L.map (yhat F x)).app e b)
-  have h : yhat G (α.app p x) = PshHom.comp α (yhat F x) :=
-    hom_ext fun q h => (α.naturality h x).symm
-  (erw [h] <;> try rfl)
-  exact app_eq (L.map_comp _ _) e b
-
-def jx {P E : SmallCat.{u}} (L : PshFunctor P E) (F : Psh P) {p : P.Obj} (x : F.obj p) :
-    PshHom (L.obj (yoneda P p)) ((real (restr L)).obj F) where
-  app e b := rmk (restr L) F p x b
-  naturality w b := rfl
-
-theorem jx_map {P E : SmallCat.{u}} (L : PshFunctor P E) (F : Psh P) {p₁ p₂ : P.Obj}
-    (m : P.Hom p₁ p₂) (x : F.obj p₂) :
-    jx L F (F.map m x) = PshHom.comp (jx L F x) (L.map (yonedaMap m)) :=
-  hom_ext fun e b => rmk_step (restr L) F m x b
-
-def beta {P E : SmallCat.{u}} {L : PshFunctor P E} {R : PshFunctor E P}
-    (adj : PshAdjunction L R) (F : Psh P) : PshHom F (R.obj ((real (restr L)).obj F)) where
-  app p x := (adj.homEquivTo (jx L F x)).app p (P.id p)
-  naturality {p₁ p₂} m x := by
-    show (adj.homEquivTo (jx L F (F.map m x))).app p₁ (P.id p₁) =
-      (R.obj ((real (restr L)).obj F)).map m ((adj.homEquivTo (jx L F x)).app p₂ (P.id p₂))
-    (erw [← (adj.homEquivTo (jx L F x)).naturality m (P.id p₂), jx_map, adj.naturality_left] <;> try rfl)
-    show (adj.homEquivTo (jx L F x)).app p₁ (P.comp m (P.id p₁)) =
-      (adj.homEquivTo (jx L F x)).app p₁ (P.comp (P.id p₂) m)
-    (erw [P.comp_id, P.id_comp] <;> try rfl)
-
-theorem beta_eq {P E : SmallCat.{u}} {L : PshFunctor P E} {R : PshFunctor E P}
-    (adj : PshAdjunction L R) (F : Psh P) {q p : P.Obj} (m : P.Hom q p) (x : F.obj p) :
-    (beta adj F).app q (F.map m x) = (adj.homEquivTo (jx L F x)).app q m := by
-  show (adj.homEquivTo (jx L F (F.map m x))).app q (P.id q) = _
-  (erw [jx_map, adj.naturality_left] <;> try rfl)
-  show (adj.homEquivTo (jx L F x)).app q (P.comp m (P.id q)) = _
-  (erw [P.comp_id] <;> try rfl)
-
-theorem psi_phi {P E : SmallCat.{u}} {L : PshFunctor P E} {R : PshFunctor E P}
-    (adj : PshAdjunction L R) (F : Psh P) (e : E.Obj) (z : ((real (restr L)).obj F).obj e) :
-    (adj.homEquivInv (beta adj F)).app e ((phi L F).app e z) = z := by
-  revert z
-  refine qind _ fun r => ?_
-  obtain ⟨p, x, b⟩ := r
-  have h1 : adj.homEquivTo (PshHom.comp (adj.homEquivInv (beta adj F)) (L.map (yhat F x))) =
-      adj.homEquivTo (jx L F x) := by
-    (erw [adj.naturality_left, adj.right_inv] <;> try rfl)
-    exact hom_ext fun q m => beta_eq adj F m x
-  have key : PshHom.comp (adj.homEquivInv (beta adj F)) (L.map (yhat F x)) = jx L F x :=
-    (adj.left_inv _).symm.trans ((congrArg (fun γ => adj.homEquivInv γ) h1).trans (adj.left_inv _))
-  exact app_eq key e b
-
-theorem phi_psi {P E : SmallCat.{u}} {L : PshFunctor P E} {R : PshFunctor E P}
-    (adj : PshAdjunction L R) (F : Psh P) (e : E.Obj) (y : (L.obj F).obj e) :
-    (phi L F).app e ((adj.homEquivInv (beta adj F)).app e y) = y := by
-  have h1 : adj.homEquivTo (PshHom.comp (phi L F) (adj.homEquivInv (beta adj F))) =
-      adj.homEquivTo (PshHom.id (L.obj F)) := by
-    (erw [adj.naturality_right, adj.right_inv] <;> try rfl)
-    refine hom_ext fun p x => ?_
-    show (R.map (phi L F)).app p ((adj.homEquivTo (jx L F x)).app p (P.id p)) =
-      (adj.homEquivTo (PshHom.id (L.obj F))).app p x
-    have h2 := adj.naturality_right (phi L F) (jx L F x)
-    have h3 := adj.naturality_left (yhat F x) (PshHom.id (L.obj F))
-    refine (app_eq h2 p (P.id p)).symm.trans ?_
-    refine (app_eq h3 p (P.id p)).trans ?_
-    show (adj.homEquivTo (PshHom.id (L.obj F))).app p (F.map (P.id p) x) = _
-    (erw [F.map_id] <;> try rfl)
-  have key : PshHom.comp (phi L F) (adj.homEquivInv (beta adj F)) = PshHom.id (L.obj F) :=
-    (adj.left_inv _).symm.trans ((congrArg (fun γ => adj.homEquivInv γ) h1).trans (adj.left_inv _))
-  exact app_eq key e y
-
-def cmpIso {P E : SmallCat.{u}} {L : PshFunctor P E} {R : PshFunctor E P}
-    (adj : PshAdjunction L R) (F : Psh P) : PshIso ((real (restr L)).obj F) (L.obj F) :=
-  mkIso (phi L F) (adj.homEquivInv (beta adj F)) (psi_phi adj F) (phi_psi adj F)
-
-theorem psi_nat {P E : SmallCat.{u}} {L : PshFunctor P E} {R : PshFunctor E P}
-    (adj : PshAdjunction L R) {F G : Psh P} (α : PshHom F G) (X : E.Obj) (y : (L.obj F).obj X) :
-    (adj.homEquivInv (beta adj G)).app X ((L.map α).app X y) =
-      (realMap (restr L) α).app X ((adj.homEquivInv (beta adj F)).app X y) := by
-  exact (congrArg (fun w => (adj.homEquivInv (beta adj G)).app X ((L.map α).app X w))
-    (phi_psi adj F X y).symm).trans ((congrArg (fun w => (adj.homEquivInv (beta adj G)).app X w)
-    (phi_nat L α X _).symm).trans (psi_phi adj G X _))
-
-def realTrans {P E : SmallCat.{u}} {B₁ B₂ : CatToPshFunctor P E}
-    (τ : ∀ p, PshHom (B₁.obj p) (B₂.obj p))
-    (hτ : ∀ {p q : P.Obj} (m : P.Hom p q),
-      PshHom.comp (τ q) (B₁.map m) = PshHom.comp (B₂.map m) (τ p))
-    (F : Psh P) : PshHom ((real B₁).obj F) ((real B₂).obj F) where
-  app e := Quot.lift (fun (r : RRaw B₁ F e) => rmk B₂ F r.1 r.2.1 ((τ r.1).app e r.2.2)) (by
-    intro r₁ r₂ hab
-    cases hab with
-    | step m x b =>
-      show rmk B₂ F _ (F.map m x) ((τ _).app e b) = rmk B₂ F _ x ((τ _).app e ((B₁.map m).app e b))
-      (erw [rmk_step] <;> try rfl)
-      exact congrArg (fun y => rmk B₂ F (e := e) _ x y) (app_eq (hτ m) e b).symm)
-  naturality w := qind _ fun r => by
-    obtain ⟨p, x, b⟩ := r
-    show rmk B₂ F p x ((τ p).app _ ((B₁.obj p).map w b)) =
-      rmk B₂ F p x ((B₂.obj p).map w ((τ p).app _ b))
-    (erw [(τ p).naturality] <;> try rfl)
-
-theorem realTrans_nat {P E : SmallCat.{u}} {B₁ B₂ : CatToPshFunctor P E}
-    (τ : ∀ p, PshHom (B₁.obj p) (B₂.obj p))
-    (hτ : ∀ {p q : P.Obj} (m : P.Hom p q),
-      PshHom.comp (τ q) (B₁.map m) = PshHom.comp (B₂.map m) (τ p))
-    {F G : Psh P} (α : PshHom F G) (X : E.Obj) (z : ((real B₁).obj F).obj X) :
-    (realTrans τ hτ G).app X ((realMap B₁ α).app X z) =
-      (realMap B₂ α).app X ((realTrans τ hτ F).app X z) := by
-  revert z
-  exact qind _ fun r => rfl
-
-theorem inv_nat {P E : SmallCat.{u}} {B₁ B₂ : CatToPshFunctor P E}
-    (e : ∀ p, PshIso (B₁.obj p) (B₂.obj p))
-    (hτ : ∀ {p q : P.Obj} (m : P.Hom p q),
-      PshHom.comp (e q).toHom (B₁.map m) = PshHom.comp (B₂.map m) (e p).toHom)
-    {p q : P.Obj} (m : P.Hom p q) :
-    PshHom.comp (e q).invHom (B₂.map m) = PshHom.comp (B₁.map m) (e p).invHom :=
-  hom_ext fun X b => by
-    calc (e q).invHom.app X ((B₂.map m).app X b)
-        = (e q).invHom.app X ((B₂.map m).app X ((e p).toHom.app X ((e p).invHom.app X b))) := by
-          (erw [iso_right (e p) X b] <;> try rfl)
-      _ = (e q).invHom.app X ((e q).toHom.app X ((B₁.map m).app X ((e p).invHom.app X b))) :=
-          congrArg ((e q).invHom.app X) (app_eq (hτ m) X ((e p).invHom.app X b)).symm
-      _ = (B₁.map m).app X ((e p).invHom.app X b) := iso_left (e q) X _
-
-def realIso {P E : SmallCat.{u}} {B₁ B₂ : CatToPshFunctor P E}
-    (e : ∀ p, PshIso (B₁.obj p) (B₂.obj p))
-    (hτ : ∀ {p q : P.Obj} (m : P.Hom p q),
-      PshHom.comp (e q).toHom (B₁.map m) = PshHom.comp (B₂.map m) (e p).toHom)
-    (F : Psh P) : PshIso ((real B₁).obj F) ((real B₂).obj F) :=
-  mkIso (realTrans (fun p => (e p).toHom) hτ F) (realTrans (fun p => (e p).invHom) (inv_nat e hτ) F)
-    (fun X => qind _ fun r => by
-      obtain ⟨p, x, b⟩ := r
-      show rmk B₁ F p x ((e p).invHom.app X ((e p).toHom.app X b)) = rmk B₁ F p x b
-      (erw [iso_left] <;> try rfl))
-    (fun X => qind _ fun r => by
-      obtain ⟨p, x, b⟩ := r
-      show rmk B₂ F p x ((e p).toHom.app X ((e p).invHom.app X b)) = rmk B₂ F p x b
-      (erw [iso_right] <;> try rfl))
-
-theorem tensor2 {C D E : SmallCat.{u}} (M₁ M₂ : PrLMor (ProdCat C D) E)
-    (e : ∀ p : (ProdCat C D).Obj,
-      PshIso ((restrictExtYoneda M₁.leftFun).obj p) ((restrictExtYoneda M₂.leftFun).obj p))
-    (he : ∀ {p q : (ProdCat C D).Obj} (m : (ProdCat C D).Hom p q),
-      PshHom.comp (e q).toHom ((restrictExtYoneda M₁.leftFun).map m) =
-      PshHom.comp ((restrictExtYoneda M₂.leftFun).map m) (e p).toHom) :
-    Nonempty (PshNatIso M₁.leftFun M₂.leftFun) :=
-  ⟨mkNatIso
-    (fun F => isoTrans (isoSymm (cmpIso M₁.adj F)) (isoTrans (realIso e he F) (cmpIso M₂.adj F)))
-    (fun {F G} α X y => by
-      refine (congrArg (fun w => (phi M₂.leftFun G).app X
-        ((realTrans (fun p => (e p).toHom) he G).app X w)) (psi_nat M₁.adj α X y)).trans ?_
-      refine (congrArg (fun w => (phi M₂.leftFun G).app X w)
-        (realTrans_nat (fun p => (e p).toHom) he α X _)).trans ?_
-      exact phi_nat M₂.leftFun α X _)⟩
-
-/-! ### Part 4 -/
-
-theorem lmk_prod_right {C C' D D' : SmallCat.{u}} (f : CatFunctor C C') (g : CatFunctor D D')
-    (F : Psh C) (G : Psh D) (p : (ProdCat C' D').Obj) (c : C.Obj) {d₁ d₂ : D.Obj}
-    (h1 : C'.Hom p.1 (f.obj c)) (x1 : F.obj c)
-    (u : D.Hom d₁ d₂) (h : D'.Hom p.2 (g.obj d₁)) (x : G.obj d₂) :
-    lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c, d₁) (h1, h) (x1, G.map u x) =
-    lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c, d₂) (h1, D'.comp (g.map u) h) (x1, x) := by
-  have e1 : lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c, d₁) (h1, h)
-      (F.map (C.id c) x1, G.map u x) =
-      lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c, d₂)
-        (C'.comp (f.map (C.id c)) h1, D'.comp (g.map u) h) (x1, x) :=
-    lmk_step (CatFunctor.prod f g) (extProd F G) (c₁ := (c, d₁)) (c₂ := (c, d₂))
-      (C.id c, u) (h1, h) (x1, x)
-  have e2 : C'.comp (f.map (C.id c)) h1 = h1 := by (erw [f.map_id, C'.id_comp] <;> try rfl)
-  erw [e2, F.map_id] at e1
-  exact e1
-
-theorem lmk_prod_left {C C' D D' : SmallCat.{u}} (f : CatFunctor C C') (g : CatFunctor D D')
-    (F : Psh C) (G : Psh D) (p : (ProdCat C' D').Obj) (d : D.Obj) {c₁ c₂ : C.Obj}
-    (u : C.Hom c₁ c₂) (h : C'.Hom p.1 (f.obj c₁)) (x : F.obj c₂)
-    (h2 : D'.Hom p.2 (g.obj d)) (x2 : G.obj d) :
-    lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c₁, d) (h, h2) (F.map u x, x2) =
-    lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c₂, d) (C'.comp (f.map u) h, h2) (x, x2) := by
-  have e1 : lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c₁, d) (h, h2)
-      (F.map u x, G.map (D.id d) x2) =
-      lmk (CatFunctor.prod f g) (extProd F G) (d := p) (c₂, d)
-        (C'.comp (f.map u) h, D'.comp (g.map (D.id d)) h2) (x, x2) :=
-    lmk_step (CatFunctor.prod f g) (extProd F G) (c₁ := (c₁, d)) (c₂ := (c₂, d))
-      (u, D.id d) (h, h2) (x, x2)
-  have e2 : D'.comp (g.map (D.id d)) h2 = h2 := by (erw [g.map_id, D'.id_comp] <;> try rfl)
-  erw [e2, G.map_id] at e1
-  exact e1
-
-def lanProdIso {C C' D D' : SmallCat.{u}} (f : CatFunctor C C') (g : CatFunctor D D')
-    (F : Psh C) (G : Psh D) :
+private def lanProdIso {C C' D D' : SmallCat.{u}}
+    (f : CatFunctor C C') (g : CatFunctor D D') (F : Psh C) (G : Psh D) :
     PshIso ((pshLan (CatFunctor.prod f g)).obj (extProd F G))
-      (extProd ((pshLan f).obj F) ((pshLan g).obj G)) :=
-  mkIso
-    { app := fun p => Quot.lift (fun (r : LanRaw (CatFunctor.prod f g) (extProd F G) p) =>
-          ((lmk f F r.1.1 r.2.1.1 r.2.2.1, lmk g G r.1.2 r.2.1.2 r.2.2.2) :
-            (extProd ((pshLan f).obj F) ((pshLan g).obj G)).obj p)) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step u h x =>
-          show (lmk f F _ h.1 (F.map u.1 x.1), lmk g G _ h.2 (G.map u.2 x.2)) =
-            (lmk f F _ (C'.comp (f.map u.1) h.1) x.1, lmk g G _ (D'.comp (g.map u.2) h.2) x.2)
-          (erw [lmk_step, lmk_step] <;> try rfl))
-      naturality := fun w => qind _ fun r => rfl }
-    { app := fun p z => qlift2 (r := LanRel f F p.1) (s := LanRel g G p.2)
-          (fun a b => lmk (CatFunctor.prod f g) (extProd F G) (d := p) (a.1, b.1)
-            (a.2.1, b.2.1) (a.2.2, b.2.2))
-          (fun a b₁ b₂ hb => by
-            cases hb with
-            | step u h x => exact lmk_prod_right f g F G p a.1 a.2.1 a.2.2 u h x)
-          (fun a₁ a₂ b ha => by
-            cases ha with
-            | step u h x => exact lmk_prod_left f g F G p b.1 u h x b.2.1 b.2.2)
-          z.1 z.2
-      naturality := fun {p₁ p₂} w z => by
-        obtain ⟨z1, z2⟩ := z
-        revert z1 z2
-        exact qind _ fun a => qind _ fun b => rfl }
-    (fun X => qind _ fun r => rfl)
-    (fun X z => by
-      obtain ⟨z1, z2⟩ := z
-      revert z1 z2
-      exact qind _ fun a => qind _ fun b => rfl)
+      (extProd ((pshLan f).obj F) ((pshLan g).obj G)) where
+  toHom :=
+    { app := fun p =>
+        Quot.lift
+          (fun r =>
+            (Quot.mk (LanRel f F p.1) ⟨r.1.1, (r.2.1.1, r.2.2.1)⟩,
+             Quot.mk (LanRel g G p.2) ⟨r.1.2, (r.2.1.2, r.2.2.2)⟩))
+          (by
+            intro a b hab
+            cases hab with
+            | step u h xy =>
+              exact Prod.ext
+                (Quot.sound (LanRel.step u.1 h.1 xy.1))
+                (Quot.sound (LanRel.step u.2 h.2 xy.2)))
+      naturality := fun _ q => by
+        induction q using Quot.ind with
+        | _ r => rfl }
+  invHom :=
+    { app := fun p pr =>
+        Quot.lift
+          (fun r₁ =>
+            Quot.lift
+              (fun r₂ =>
+                Quot.mk (LanRel (CatFunctor.prod f g) (extProd F G) p)
+                  ⟨(r₁.1, r₂.1), ((r₁.2.1, r₂.2.1), (r₁.2.2, r₂.2.2))⟩)
+              (by
+                intro a₂ b₂ h₂
+                cases h₂ with
+                | @step d₁ d₂ v h₂ y =>
+                  have hstep := Quot.sound (LanRel.step
+                    (f := CatFunctor.prod f g) (F := extProd F G) (d := p)
+                    (c₁ := (r₁.1, d₁)) (c₂ := (r₁.1, d₂))
+                    (C.id r₁.1, v) (r₁.2.1, h₂) (r₁.2.2, y))
+                  dsimp [extProd, CatFunctor.prod, ProdCat] at hstep ⊢
+                  rw [F.map_id, f.map_id, C'.id_comp] at hstep
+                  exact hstep)
+              pr.2)
+          (by
+            intro a₁ b₁ h₁
+            cases h₁ with
+            | @step c₁ c₂ u h₁ x =>
+              induction pr.2 using Quot.ind with
+              | _ r₂ =>
+                have hstep := Quot.sound (LanRel.step
+                  (f := CatFunctor.prod f g) (F := extProd F G) (d := p)
+                  (c₁ := (c₁, r₂.1)) (c₂ := (c₂, r₂.1))
+                  (u, D.id r₂.1) (h₁, r₂.2.1) (x, r₂.2.2))
+                dsimp [extProd, CatFunctor.prod, ProdCat] at hstep ⊢
+                rw [G.map_id, g.map_id, D'.id_comp] at hstep
+                exact hstep)
+          pr.1
+      naturality := fun w pr => by
+        cases pr with
+        | mk q₁ q₂ =>
+          induction q₁ using Quot.ind with
+          | _ r₁ =>
+            induction q₂ using Quot.ind with
+            | _ r₂ => rfl }
+  left_inv := by
+    apply pshHom_ext
+    intro p q
+    induction q using Quot.ind with
+    | _ r =>
+      cases r with
+      | mk cd pr =>
+        cases cd
+        cases pr with
+        | mk h xy =>
+          cases h
+          cases xy
+          rfl
+  right_inv := by
+    apply pshHom_ext
+    intro p pr
+    cases pr with
+    | mk q₁ q₂ =>
+      induction q₁ using Quot.ind with
+      | _ r₁ =>
+        induction q₂ using Quot.ind with
+        | _ r₂ =>
+          cases r₁ with
+          | mk c p₁ =>
+            cases p₁
+            cases r₂ with
+            | mk d p₂ =>
+              cases p₂
+              rfl
 
-def lanLUIso {C : SmallCat.{u}} (F : Psh C) :
-    PshIso ((pshLan (prodLeftUnitor C)).obj (extProd (yoneda UnitCat.{u} PUnit.unit) F)) F :=
-  mkIso
-    { app := fun d => Quot.lift (fun (r : LanRaw (prodLeftUnitor C)
-          (extProd (yoneda UnitCat.{u} PUnit.unit) F) d) => F.map r.2.1 r.2.2.2) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step u h x =>
-          show F.map h (F.map u.2 x.2) = F.map (C.comp u.2 h) x.2
-          (erw [F.map_comp] <;> try rfl))
-      naturality := fun w => qind _ fun r => by
-        show F.map (C.comp r.2.1 w) r.2.2.2 = F.map w (F.map r.2.1 r.2.2.2)
-        (erw [F.map_comp] <;> try rfl) }
-    { app := fun d x => lmk (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F)
-          (d := d) (PUnit.unit, d) (C.id d) (PUnit.unit, x)
-      naturality := fun {d₁ d₂} w x => by
-        have e1 : lmk (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) (d := d₁)
-            (PUnit.unit, d₁) (C.id d₁) (PUnit.unit, F.map w x) =
-            lmk (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) (d := d₁)
-            (PUnit.unit, d₂) (C.comp w (C.id d₁)) (PUnit.unit, x) :=
-          lmk_step (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F)
-            (c₁ := (PUnit.unit, d₁)) (c₂ := (PUnit.unit, d₂)) (PUnit.unit, w) (C.id d₁)
-            (PUnit.unit, x)
-        refine e1.trans ?_
-        show _ = lmk (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) (d := d₁)
-            (PUnit.unit, d₂) (C.comp (C.id d₂) w) (PUnit.unit, x)
-        (erw [C.comp_id, C.id_comp] <;> try rfl) }
-    (fun d => qind _ fun r => by
-      obtain ⟨⟨⟨⟩, c⟩, h, ⟨⟨⟩, x⟩⟩ := r
-      have e1 : lmk (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) (d := d)
-          (PUnit.unit, d) (C.id d) (PUnit.unit, F.map h x) =
-          lmk (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) (d := d)
-          (PUnit.unit, c) (C.comp h (C.id d)) (PUnit.unit, x) :=
-        lmk_step (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F)
-          (c₁ := (PUnit.unit, d)) (c₂ := (PUnit.unit, c)) (PUnit.unit, h) (C.id d)
-          (PUnit.unit, x)
-      erw [C.comp_id] at e1
-      exact e1)
-    (fun d x => F.map_id d x)
+private def lanLeftUnitorIso {C : SmallCat.{u}} (F : Psh C) :
+    PshIso ((pshLan (prodLeftUnitor C)).obj (extProd (yoneda UnitCat.{u} PUnit.unit) F)) F where
+  toHom :=
+    { app := fun c =>
+        Quot.lift (fun r => F.map r.2.1 r.2.2.2)
+          (by
+            intro a b hab
+            cases hab with
+            | step u h xy =>
+              dsimp [extProd, prodLeftUnitor] at *
+              exact (F.map_comp u.2 h xy.2).symm)
+      naturality := fun w q => by
+        induction q using Quot.ind with
+        | _ r => exact F.map_comp r.2.1 w r.2.2.2 }
+  invHom :=
+    { app := fun c x =>
+        Quot.mk (LanRel (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) c)
+          ⟨(PUnit.unit, c), (C.id c, (PUnit.unit, x))⟩
+      naturality := fun {c₁ c₂} w x => by
+        have hstep := Quot.sound (LanRel.step
+          (f := prodLeftUnitor C) (F := extProd (yoneda UnitCat.{u} PUnit.unit) F) (d := c₁)
+          (c₁ := (PUnit.unit, c₁)) (c₂ := (PUnit.unit, c₂))
+          (PUnit.unit, w) (C.id c₁) (PUnit.unit, x))
+        have hEq : C.comp w (C.id c₁) = C.comp (C.id c₂) w :=
+          (C.comp_id w).trans (C.id_comp w).symm
+        exact hstep.trans (congrArg
+          (fun k : C.Hom c₁ c₂ =>
+            Quot.mk (LanRel (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) c₁)
+              ⟨(PUnit.unit, c₂), (k, (PUnit.unit, x))⟩) hEq) }
+  left_inv := by
+    apply pshHom_ext
+    intro c q
+    induction q using Quot.ind with
+    | _ r =>
+      cases r with
+      | mk uc pr =>
+        cases uc with
+        | mk u c' =>
+          cases u
+          cases pr with
+          | mk h ux =>
+            cases ux with
+            | mk u' x =>
+              cases u'
+              have hstep := Quot.sound (LanRel.step
+                (f := prodLeftUnitor C) (F := extProd (yoneda UnitCat.{u} PUnit.unit) F) (d := c)
+                (c₁ := (PUnit.unit, c)) (c₂ := (PUnit.unit, c'))
+                (PUnit.unit, h) (C.id c) (PUnit.unit, x))
+              exact hstep.trans (congrArg
+                (fun k : C.Hom c c' =>
+                  Quot.mk (LanRel (prodLeftUnitor C) (extProd (yoneda UnitCat.{u} PUnit.unit) F) c)
+                    ⟨(PUnit.unit, c'), (k, (PUnit.unit, x))⟩) (C.comp_id h))
+  right_inv := by
+    apply pshHom_ext
+    intro c x
+    exact F.map_id c x
 
-def lanSwapIso {C D : SmallCat.{u}} (F : Psh C) (G : Psh D) :
-    PshIso ((pshLan (prodSwap C D)).obj (extProd F G)) (extProd G F) :=
-  mkIso
-    { app := fun p => Quot.lift (fun (r : LanRaw (prodSwap C D) (extProd F G) p) =>
-          ((G.map r.2.1.1 r.2.2.2, F.map r.2.1.2 r.2.2.1) : (extProd G F).obj p)) (by
-        intro r₁ r₂ hab
-        cases hab with
-        | step u h x =>
-          show (G.map h.1 (G.map u.2 x.2), F.map h.2 (F.map u.1 x.1)) =
-            (G.map (D.comp u.2 h.1) x.2, F.map (C.comp u.1 h.2) x.1)
-          (erw [G.map_comp, F.map_comp] <;> try rfl))
-      naturality := fun w => qind _ fun r => by
-        show (G.map (D.comp r.2.1.1 w.1) r.2.2.2, F.map (C.comp r.2.1.2 w.2) r.2.2.1) =
-          (G.map w.1 (G.map r.2.1.1 r.2.2.2), F.map w.2 (F.map r.2.1.2 r.2.2.1))
-        (erw [G.map_comp, F.map_comp] <;> try rfl) }
-    { app := fun p z => lmk (prodSwap C D) (extProd F G) (d := p) (p.2, p.1)
-          (D.id p.1, C.id p.2) (z.2, z.1)
-      naturality := fun {p₁ p₂} (w : D.Hom p₁.1 p₂.1 × C.Hom p₁.2 p₂.2)
-          (z : G.obj p₂.1 × F.obj p₂.2) => by
-        have e1 : lmk (prodSwap C D) (extProd F G) (d := p₁) (p₁.2, p₁.1) (D.id p₁.1, C.id p₁.2)
-            (F.map w.2 z.2, G.map w.1 z.1) =
-            lmk (prodSwap C D) (extProd F G) (d := p₁) (p₂.2, p₂.1)
-            (D.comp w.1 (D.id p₁.1), C.comp w.2 (C.id p₁.2)) (z.2, z.1) :=
-          lmk_step (prodSwap C D) (extProd F G) (c₁ := (p₁.2, p₁.1)) (c₂ := (p₂.2, p₂.1))
-            (w.2, w.1) (D.id p₁.1, C.id p₁.2) (z.2, z.1)
-        refine e1.trans ?_
-        show _ = lmk (prodSwap C D) (extProd F G) (d := p₁) (p₂.2, p₂.1)
-            (D.comp (D.id p₂.1) w.1, C.comp (C.id p₂.2) w.2) (z.2, z.1)
-        (erw [D.comp_id, C.comp_id, D.id_comp, C.id_comp] <;> try rfl) }
-    (fun p => qind _ fun r => by
-      obtain ⟨⟨c, d⟩, ⟨h1, h2⟩, ⟨x, y⟩⟩ := r
-      have e1 : lmk (prodSwap C D) (extProd F G) (d := p) (p.2, p.1) (D.id p.1, C.id p.2)
-          (F.map h2 x, G.map h1 y) =
-          lmk (prodSwap C D) (extProd F G) (d := p) (c, d)
-          (D.comp h1 (D.id p.1), C.comp h2 (C.id p.2)) (x, y) :=
-        lmk_step (prodSwap C D) (extProd F G) (c₁ := (p.2, p.1)) (c₂ := (c, d))
-          (h2, h1) (D.id p.1, C.id p.2) (x, y)
-      erw [D.comp_id, C.comp_id] at e1
-      exact e1)
-    (fun p z => by
-      obtain ⟨z1, z2⟩ := z
-      show (G.map (D.id p.1) z1, F.map (C.id p.2) z2) = (z1, z2)
-      (erw [G.map_id, F.map_id] <;> try rfl))
+private def lanSwapIso {C D : SmallCat.{u}} (F : Psh C) (G : Psh D) :
+    PshIso ((pshLan (prodSwap C D)).obj (extProd F G)) (extProd G F) where
+  toHom :=
+    { app := fun p =>
+        Quot.lift (fun r => (G.map r.2.1.1 r.2.2.2, F.map r.2.1.2 r.2.2.1))
+          (by
+            intro a b hab
+            cases hab with
+            | step u h xy =>
+              dsimp [extProd, prodSwap] at *
+              exact Prod.ext (G.map_comp u.2 h.1 xy.2).symm (F.map_comp u.1 h.2 xy.1).symm)
+      naturality := fun w q => by
+        induction q using Quot.ind with
+        | _ r =>
+          exact Prod.ext (G.map_comp r.2.1.1 w.1 r.2.2.2) (F.map_comp r.2.1.2 w.2 r.2.2.1) }
+  invHom :=
+    { app := fun p yx =>
+        Quot.mk (LanRel (prodSwap C D) (extProd F G) p)
+          ⟨(p.2, p.1), ((D.id p.1, C.id p.2), (yx.2, yx.1))⟩
+      naturality := fun {p₁ p₂} w yx => by
+        have hstep := Quot.sound (LanRel.step
+          (f := prodSwap C D) (F := extProd F G) (d := p₁)
+          (c₁ := (p₁.2, p₁.1)) (c₂ := (p₂.2, p₂.1))
+          (w.2, w.1) (D.id p₁.1, C.id p₁.2) (yx.2, yx.1))
+        have hEq : (D.comp w.1 (D.id p₁.1), C.comp w.2 (C.id p₁.2)) =
+            (D.comp (D.id p₂.1) w.1, C.comp (C.id p₂.2) w.2) :=
+          Prod.ext ((D.comp_id w.1).trans (D.id_comp w.1).symm)
+            ((C.comp_id w.2).trans (C.id_comp w.2).symm)
+        exact hstep.trans (congrArg
+          (fun k : D.Hom p₁.1 p₂.1 × C.Hom p₁.2 p₂.2 =>
+            Quot.mk (LanRel (prodSwap C D) (extProd F G) p₁)
+              ⟨(p₂.2, p₂.1), (k, (yx.2, yx.1))⟩) hEq) }
+  left_inv := by
+    apply pshHom_ext
+    intro p q
+    induction q using Quot.ind with
+    | _ r =>
+      cases r with
+      | mk cd pr =>
+        cases cd with
+        | mk c d =>
+          cases pr with
+          | mk h xy =>
+            cases h with
+            | mk h₁ h₂ =>
+              cases xy with
+              | mk x y =>
+                have hstep := Quot.sound (LanRel.step
+                  (f := prodSwap C D) (F := extProd F G) (d := p)
+                  (c₁ := (p.2, p.1)) (c₂ := (c, d))
+                  (h₂, h₁) (D.id p.1, C.id p.2) (x, y))
+                exact hstep.trans (congrArg
+                  (fun k : D.Hom p.1 d × C.Hom p.2 c =>
+                    Quot.mk (LanRel (prodSwap C D) (extProd F G) p)
+                      ⟨(c, d), (k, (x, y))⟩)
+                  (Prod.ext (D.comp_id h₁) (C.comp_id h₂)))
+  right_inv := by
+    apply pshHom_ext
+    intro p yx
+    exact Prod.ext (G.map_id p.1 yx.1) (F.map_id p.2 yx.2)
 
-/-! ### Part 5 -/
+/-! ### Part 5: Lax comparison for `P_(*)` and explicit non-strongness counterexample -/
 
-def ranProdHom {C C' D D' : SmallCat.{u}} (f : CatFunctor C C') (g : CatFunctor D D')
-    (F : Psh C) (G : Psh D) :
+private def ranLaxComp {C C' D D' : SmallCat.{u}}
+    (f : CatFunctor C C') (g : CatFunctor D D') (F : Psh C) (G : Psh D) :
     PshHom (extProd ((pshRan f).obj F) ((pshRan g).obj G))
       ((pshRan (CatFunctor.prod f g)).obj (extProd F G)) where
-  app p z :=
-    { app := fun q h => (z.1.app q.1 h.1, z.2.app q.2 h.2)
-      naturality := fun m h => Prod.ext (z.1.naturality m.1 h.1) (z.2.naturality m.2 h.2) }
-  naturality w z := rfl
+  app _ pr :=
+    { app := fun q h => (pr.1.app q.1 h.1, pr.2.app q.2 h.2)
+      naturality := fun u h =>
+        Prod.ext (pr.1.naturality u.1 h.1) (pr.2.naturality u.2 h.2) }
+  naturality _ _ := rfl
 
-theorem notIso : ¬ Nonempty (PshIso
-    (extProd ((pshRan emptyToUnit.{u}).obj (emptyPsh EmptyCat.{u}))
-      ((pshRan (CatFunctor.id UnitCat.{u})).obj (emptyPsh UnitCat.{u})))
-    ((pshRan (CatFunctor.prod emptyToUnit.{u} (CatFunctor.id UnitCat.{u}))).obj
-      (extProd (emptyPsh EmptyCat.{u}) (emptyPsh UnitCat.{u})))) := by
+private theorem ran_not_pointwise_strong :
+    ¬ Nonempty (PshIso
+      (extProd ((pshRan emptyToUnit.{u}).obj (emptyPsh EmptyCat.{u}))
+        ((pshRan (CatFunctor.id UnitCat.{u})).obj (emptyPsh UnitCat.{u})))
+      ((pshRan (CatFunctor.prod emptyToUnit.{u} (CatFunctor.id UnitCat.{u}))).obj
+        (extProd (emptyPsh EmptyCat.{u}) (emptyPsh UnitCat.{u})))) := by
   intro h
-  obtain ⟨i⟩ := h
-  let y : ((pshRan (CatFunctor.prod emptyToUnit.{u} (CatFunctor.id UnitCat.{u}))).obj
-      (extProd (emptyPsh EmptyCat.{u}) (emptyPsh UnitCat.{u}))).obj (PUnit.unit, PUnit.unit) :=
-    { app := fun p _ => PEmpty.elim p.1
-      naturality := fun {X} _ _ => PEmpty.elim X.1 }
-  exact PEmpty.elim ((i.invHom.app (PUnit.unit, PUnit.unit) y).2.app PUnit.unit PUnit.unit)
+  rcases h with ⟨iso⟩
+  let witness :
+      ((pshRan (CatFunctor.prod emptyToUnit.{u} (CatFunctor.id UnitCat.{u}))).obj
+        (extProd (emptyPsh EmptyCat.{u}) (emptyPsh UnitCat.{u}))).obj (PUnit.unit, PUnit.unit) :=
+    { app := fun q _ => PEmpty.elim q.1
+      naturality := fun {q₁ _} _ _ => PEmpty.elim q₁.1 }
+  let pair := iso.invHom.app (PUnit.unit, PUnit.unit) witness
+  exact PEmpty.elim (pair.2.app PUnit.unit PUnit.unit)
 
-end OMA.P_mo_445166
+end OMA.S_mo_445166
 
-open OMA.P_mo_445166
+/-! ### Final assembly of `OMA.solution` -/
 
+open OMA.S_mo_445166 in
 theorem OMA.solution : type_of% @OMA.S_mo_445166.main := by
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_⟩, ⟨?_, ?_, ?_⟩⟩
-  · exact fun f => ⟨⟨lanAdj f⟩, ⟨ranAdj f⟩⟩
-  · exact fun C => ⟨rfl, ⟨lanIdNat C⟩, ⟨ranIdNat C⟩⟩
-  · exact fun g f => ⟨rfl, ⟨lanCompNat g f⟩, ⟨ranCompNat g f⟩⟩
-  · intro C D E
-    unfold PshTensorUniversal
-    refine ⟨fun B => tensor1 B, fun M₁ M₂ _ h => ?_⟩
-    obtain ⟨e, he⟩ := h
-    exact tensor2 M₁ M₂ e he
-  · exact fun f g F' G' => rfl
-  · intros; rfl
-  · exact fun F G H K a b c d x => rfl
-  · exact fun F G a b x => rfl
-  · exact fun F G a b x => rfl
-  · exact fun F G H a b c x => rfl
-  · exact fun f g => ⟨fun F G => lanProdIso f g F G, fun α β => hom_ext fun X => qind _ fun r => rfl⟩
-  · exact fun F => ⟨lanLUIso F⟩
-  · exact fun F G => ⟨lanSwapIso F G⟩
-  · exact fun f g => ⟨fun F G => ranProdHom f g F G, fun α β => rfl⟩
-  · exact fun f => ⟨⟨pshRan f, pshPullback f, ranAdj f⟩, rfl, rfl⟩
-  · exact notIso
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · -- Part 1: Triple adjunction f_! ⊣ f^* ⊣ f_* and functoriality
+    refine ⟨?_, ?_, ?_⟩
+    · intro C D f
+      exact ⟨⟨pshAdjunction_lan_pullback f⟩, ⟨pshAdjunction_pullback_ran f⟩⟩
+    · intro C
+      refine ⟨rfl, ?_, ?_⟩
+      · exact ⟨uniqueLeftAdjoint (pshAdjunction_lan_pullback (CatFunctor.id C))
+          (pshAdjunction_id C)⟩
+      · exact ⟨uniqueRightAdjoint (pshAdjunction_pullback_ran (CatFunctor.id C))
+          (pshAdjunction_id C)⟩
+    · intro C D E g f
+      refine ⟨rfl, ?_, ?_⟩
+      · exact ⟨uniqueLeftAdjoint (pshAdjunction_lan_pullback (CatFunctor.comp g f))
+          (pshAdjunction_comp (pshAdjunction_lan_pullback g) (pshAdjunction_lan_pullback f))⟩
+      · exact ⟨uniqueRightAdjoint (pshAdjunction_pullback_ran (CatFunctor.comp g f))
+          (pshAdjunction_comp (pshAdjunction_pullback_ran f) (pshAdjunction_pullback_ran g))⟩
+  · -- Part 2: Universal property of Psh (C × D) as Psh C ⊗ Psh D in Pr^L
+    exact pshTensorUniversal_proof
+  · -- Part 3: Question 1 — Strong symmetric monoidal structure on P^* : Cat^op → Pr^L
+    exact ⟨fun _ _ _ _ => rfl,
+      by intro _ _ _ _ _ _ _ _ _ _ _ _; rfl,
+      fun _ _ _ _ _ _ _ _ _ => rfl,
+      fun _ _ _ _ _ => rfl,
+      fun _ _ _ _ _ => rfl,
+      fun _ _ _ _ _ _ _ => rfl⟩
+  · -- Part 4: Question 2a — Strong symmetric monoidal structure on P_(!) : Cat → Pr^L
+    refine ⟨?_, fun F => ⟨lanLeftUnitorIso F⟩, fun F G => ⟨lanSwapIso F G⟩⟩
+    intro C C' D D' f g
+    refine ⟨fun F G => lanProdIso f g F G, ?_⟩
+    intro F₁ F₂ G₁ G₂ α β
+    apply pshHom_ext
+    intro p q
+    induction q using Quot.ind with
+    | _ r => rfl
+  · -- Part 5: Question 2b — P_(*) : Cat → Pr^R, lax comparison, and counterexample
+    refine ⟨?_, ?_, ran_not_pointwise_strong⟩
+    · intro C C' D D' f g
+      exact ⟨fun F G => ranLaxComp f g F G, fun _ _ => rfl⟩
+    · intro C D f
+      exact ⟨⟨pshRan f, pshPullback f, pshAdjunction_pullback_ran f⟩, rfl, rfl⟩

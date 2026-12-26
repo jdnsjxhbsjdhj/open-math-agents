@@ -37,28 +37,19 @@ end OMAProof.Erdos1029LLL
 
 theorem OMA.solution : OMA.R_Erdos1029_erdos_1029_R1_H1_R1_H2_R1.H1 := by
   intro D p hp hcond
-  have he : (1 : ℝ) < Real.exp 1 := by
-    have := Real.add_one_le_exp (1 : ℝ)
-    linarith
   rcases Nat.eq_zero_or_pos D with hD | hD
-  · subst hD
+  · subst D
     refine ⟨p, hp, ?_, by simp⟩
     simp at hcond
-    nlinarith
-  · have hD' : (0 : ℝ) < D := by exact_mod_cast hD
+    nlinarith [Real.add_one_le_exp (1 : ℝ)]
+  · have h : (0 : ℝ) < D := by exact_mod_cast hD
     refine ⟨1 / ((D : ℝ) + 1), by positivity, ?_, ?_⟩
     · rw [div_lt_one (by positivity)]
       linarith
-    · have hx : 1 - 1 / ((D : ℝ) + 1) = (D : ℝ) / ((D : ℝ) + 1) := by
+    · have hx : 1 - 1 / ((D : ℝ) + 1) = D / ((D : ℝ) + 1) := by
         field_simp
         ring
-      rw [hx]
-      have hpow := OMAProof.Erdos1029LLL.pow_ge_inv_exp D hD
-      have hep : 0 < Real.exp 1 := Real.exp_pos 1
-      have hp' : p ≤ (Real.exp 1)⁻¹ * (1 / ((D : ℝ) + 1)) := by
-        rw [inv_mul_eq_div, div_div, le_div_iff₀ (by positivity)]
-        nlinarith
-      calc p ≤ (Real.exp 1)⁻¹ * (1 / ((D : ℝ) + 1)) := hp'
-        _ ≤ ((D : ℝ) / ((D : ℝ) + 1)) ^ D * (1 / ((D : ℝ) + 1)) :=
-            mul_le_mul_of_nonneg_right hpow (by positivity)
-        _ = 1 / ((D : ℝ) + 1) * ((D : ℝ) / ((D : ℝ) + 1)) ^ D := by ring
+      rw [hx, div_mul_eq_mul_div, one_mul, le_div_iff₀ (by positivity)]
+      apply le_trans _ (OMAProof.Erdos1029LLL.pow_ge_inv_exp D hD)
+      rw [← one_div, le_div_iff₀ (Real.exp_pos _)]
+      linarith

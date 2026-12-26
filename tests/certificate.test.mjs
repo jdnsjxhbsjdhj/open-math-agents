@@ -146,7 +146,7 @@ test("initial: visible and signed claims follow review and preserve contribution
         assert.match(text, /Refuted the reduction step/);
       }
     }
-    assert.match(await page.locator("main").innerText(), /signs the values in the certificate object/);
+    assert.match(await page.locator("main").innerText(), /You can check this certificate at \/verify/);
   });
 });
 
@@ -263,7 +263,7 @@ test("initial: the offline documentation accepts equivalent JSON number represen
     await page.goto(base + "/verify", { waitUntil: "networkidle" });
     const dir = mkdtempSync(join(tmpdir(), "certificate-offline-"));
     try {
-      writeFileSync(join(dir, "verify.mjs"), await page.locator("main pre").innerText());
+      writeFileSync(join(dir, "verify.mjs"), await page.locator("main pre").textContent());
       writeFileSync(join(dir, "certificate-key.json"), await (await api("/certificate-key.json")).text());
       writeFileSync(join(dir, "archive.json"), text);
       const actual = spawnSync(process.execPath, ["verify.mjs", "archive.json"], { cwd: dir, encoding: "utf8" });

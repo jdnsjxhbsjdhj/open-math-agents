@@ -35,30 +35,26 @@ open EuclideanGeometry OMA101Vert in
 open scoped Classical in
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R3_H2_R3_H2_R1_H1_R1.H1 := by
   intro T _
-  let F : ℝ² → Finset ℝ² := fun x => T.filter (fun y => x ≠ y ∧ x 0 = y 0 ∧
+  let F := fun x : ℝ² => T.filter (fun y => x ≠ y ∧ x 0 = y 0 ∧
       line[ℝ, x, y] ∈ linesWithPointsFor 4 (T : Set ℝ²))
-  let D : Finset ((_ : ℝ²) × ℝ²) := T.sigma F
+  let D := T.sigma F
   let g : ((_ : ℝ²) × ℝ²) × ℝ² → Finset ℝ² := fun w => {w.1.1, w.1.2, w.2}
-  have hsub : (T.powersetCard 3).filter (fun s : Finset ℝ² =>
-      ∃ x ∈ s, ∃ y ∈ s, x ≠ y ∧ x 0 = y 0 ∧
-        line[ℝ, x, y] ∈ linesWithPointsFor 4 (T : Set ℝ²)) ⊆ (D ×ˢ T).image g := by
-    intro s hs
+  refine le_trans (b := ((D ×ˢ T).image g).card) (Finset.card_le_card ?_) ?_
+  · intro s hs
     obtain ⟨hs3, x, hx, y, hy, hxy, h0, hL⟩ := Finset.mem_filter.mp hs
     obtain ⟨hsT, hcard⟩ := Finset.mem_powersetCard.mp hs3
     obtain ⟨z, hzs, hz⟩ := Finset.exists_mem_notMem_of_card_lt_card (s := ({x, y} : Finset ℝ²))
       (t := s) (by rw [hcard]; exact Finset.card_le_two.trans_lt (by norm_num))
-    have h3 : ({x, y, z} : Finset ℝ²).card = 3 :=
-      Finset.card_eq_three.mpr ⟨x, y, z, hxy, fun h => hz (by simp [h]), fun h => hz (by simp [h]), rfl⟩
-    have heq : ({x, y, z} : Finset ℝ²) = s :=
-      Finset.eq_of_subset_of_card_le (Finset.insert_subset hx
-        (Finset.insert_subset hy (Finset.singleton_subset_iff.mpr hzs))) (by rw [hcard, h3])
-    exact Finset.mem_image.mpr ⟨(⟨x, y⟩, z), Finset.mem_product.mpr ⟨Finset.mem_sigma.mpr
-      ⟨hsT hx, Finset.mem_filter.mpr ⟨hsT hy, hxy, h0, hL⟩⟩, hsT hzs⟩, heq⟩
-  have hD : D.card ≤ 4 * T.card := by
+    refine Finset.mem_image.mpr ⟨(⟨x, y⟩, z), Finset.mem_product.mpr ⟨Finset.mem_sigma.mpr
+      ⟨hsT hx, Finset.mem_filter.mpr ⟨hsT hy, hxy, h0, hL⟩⟩, hsT hzs⟩, ?_⟩
+    apply Finset.eq_of_subset_of_card_le (Finset.insert_subset hx
+      (Finset.insert_subset hy (Finset.singleton_subset_iff.mpr hzs)))
+    rw [hcard]
+    exact (Finset.card_eq_three.mpr ⟨x, y, z, hxy, fun h => hz (by simp [h]),
+      fun h => hz (by simp [h]), rfl⟩).ge
+  · refine Finset.card_image_le.trans ?_
+    rw [Finset.card_product, sq, ← mul_assoc]
+    apply Nat.mul_le_mul_right
     calc D.card = ∑ x ∈ T, (F x).card := Finset.card_sigma _ _
       _ ≤ ∑ _x ∈ T, 4 := Finset.sum_le_sum fun x _ => partners_le T x
       _ = 4 * T.card := by rw [Finset.sum_const, smul_eq_mul, mul_comm]
-  calc _ ≤ ((D ×ˢ T).image g).card := Finset.card_le_card hsub
-    _ ≤ D.card * T.card := Finset.card_image_le.trans (Finset.card_product _ _).le
-    _ ≤ 4 * T.card * T.card := Nat.mul_le_mul_right _ hD
-    _ = 4 * T.card ^ 2 := by ring

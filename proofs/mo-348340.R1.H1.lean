@@ -1,77 +1,64 @@
 import OMAReductions.R_mo_348340_R1
 
--- MO 348340, reduction R1.H1: bounded dimension over a finite field gives
--- finitely many algebra isomorphism classes.
--- Proof copied verbatim from the reduction file (boundedFiniteField).
 -- Credit: @jeonbik
 
-open OMA.S_mo_348340 (QuiverConnected HasQuiver RepFinite GlDimLE)
+-- Credit: @bigdegenenergy
 
+namespace OMA.BoundedFiniteField
+
+private abbrev Tables (K X : Type) :=
+  (X → X → X) × (X → X → X) × (K → X)
+
+/-- Record the two binary operations and the scalar embedding in carrier coordinates. -/
+private def tables (K : Type) [Field K] {A X : Type} [Ring A] [Algebra K A]
+    (e : A ≃ X) : Tables K X :=
+  (fun x y => e (e.symm x + e.symm y),
+   fun x y => e (e.symm x * e.symm y),
+   fun c => e (algebraMap K A c))
+
+private def algEquivOfTables (K : Type) [Field K] {A B X : Type}
+    [Ring A] [Algebra K A] [Ring B] [Algebra K B]
+    (e : A ≃ X) (f : B ≃ X) (h : tables K e = tables K f) : A ≃ₐ[K] B where
+  toEquiv := e.trans f.symm
+  map_add' x y := by
+    apply f.injective
+    have he := congrArg (fun t : Tables K X => t.1 (e x) (e y)) h
+    simpa [tables, Equiv.trans_apply] using he
+  map_mul' x y := by
+    apply f.injective
+    have he := congrArg (fun t : Tables K X => t.2.1 (e x) (e y)) h
+    simpa [tables, Equiv.trans_apply] using he
+  commutes' c := by
+    apply f.injective
+    have he := congrArg (fun t : Tables K X => t.2.2 c) h
+    simpa [tables, Equiv.trans_apply] using he
+
+private abbrev Codes (K : Type) (D : ℕ) :=
+  Σ d : Fin (D + 1), Tables K (Fin d.val → K)
+
+private def Realized (K : Type) [Field K] (D : ℕ) (t : Codes K D) : Prop :=
+  ∃ B : AlgCat.{0} K, ∃ e : B ≃ (Fin t.1.val → K), tables K e = t.2
+
+end OMA.BoundedFiniteField
+
+open OMA.BoundedFiniteField in
 theorem OMA.solution : OMA.R_mo_348340_R1.H1 := by
   classical
   intro K _ _ D
-  letI : Fintype K := Fintype.ofFinite K
-  let M := Fintype.card K ^ D
-  let Code := Σ m : Fin (M + 1),
-    (Fin m.val → Fin m.val → Fin m.val) × (Fin m.val → Fin m.val → Fin m.val) ×
-      (K → Fin m.val)
-  letI : Fintype Code := by
-    dsimp [Code]
-    infer_instance
-  let realizes (B : AlgCat.{0} K) (c : Code) : Prop :=
-    ∃ e : B ≃ Fin c.1.val,
-      (∀ x y, e (x + y) = c.2.1 (e x) (e y)) ∧
-      (∀ x y, e (x * y) = c.2.2.1 (e x) (e y)) ∧
-      (∀ r, e (algebraMap K B r) = c.2.2.2 r)
-  have same (B C : AlgCat.{0} K) (c : Code) (hB : realizes B c) (hC : realizes C c) :
-      Nonempty (B ≃ₐ[K] C) := by
-    obtain ⟨e, heAdd, heMul, heMap⟩ := hB
-    obtain ⟨f, hfAdd, hfMul, hfMap⟩ := hC
-    refine ⟨{ toEquiv := e.trans f.symm
-              map_mul' := ?_
-              map_add' := ?_
-              commutes' := ?_ }⟩
-    · intro x y
-      apply f.injective
-      change f (f.symm (e (x * y))) = f (f.symm (e x) * f.symm (e y))
-      simp only [Equiv.apply_symm_apply, heMul, hfMul]
-    · intro x y
-      apply f.injective
-      change f (f.symm (e (x + y))) = f (f.symm (e x) + f.symm (e y))
-      simp only [Equiv.apply_symm_apply, heAdd, hfAdd]
-    · intro r
-      apply f.injective
-      change f (f.symm (e (algebraMap K B r))) = f (algebraMap K C r)
-      simp only [Equiv.apply_symm_apply, heMap, hfMap]
-  let T := {c : Code // ∃ B : AlgCat.{0} K, realizes B c}
+  let T := {t : Codes K D // Realized K D t}
+  letI : Finite (Codes K D) := inferInstance
   letI : Fintype T := Fintype.ofFinite T
-  let pick (c : T) : AlgCat.{0} K := Classical.choose c.property
-  have hpick (c : T) : realizes (pick c) c.val := Classical.choose_spec c.property
-  let enum := (Fintype.equivFin T).symm
-  refine ⟨Fintype.card T, fun i => pick (enum i), ?_⟩
+  let q := Fintype.equivFin T
+  let B : T → AlgCat.{0} K := fun t => t.property.choose
+  refine ⟨Fintype.card T, fun k => B (q.symm k), ?_⟩
   intro A _ _ _ hA
-  letI : Finite A := Module.finite_iff_finite.mp (inferInstance : Module.Finite K A)
-  letI : Fintype A := Fintype.ofFinite A
-  have hcard : Fintype.card A ≤ M := by
-    rw [Module.card_eq_pow_finrank (K := K) (V := A)]
-    exact pow_right_mono₀ (Fintype.card_pos : 1 ≤ Fintype.card K) hA
-  let m : Fin (M + 1) := ⟨Fintype.card A, Nat.lt_succ_of_le hcard⟩
-  let e : A ≃ Fin m.val := Fintype.equivFin A
-  let c : Code := ⟨m, (fun x y => e (e.symm x + e.symm y)),
-    (fun x y => e (e.symm x * e.symm y)), (fun r => e (algebraMap K A r))⟩
-  have hc : realizes (AlgCat.of K A) c := by
-    refine ⟨e, ?_, ?_, ?_⟩
-    · intro x y
-      change e (x + y) = e (e.symm (e x) + e.symm (e y))
-      simp only [Equiv.symm_apply_apply]
-    · intro x y
-      change e (x * y) = e (e.symm (e x) * e.symm (e y))
-      simp only [Equiv.symm_apply_apply]
-    · intro r
-      rfl
-  let t : T := ⟨c, ⟨AlgCat.of K A, hc⟩⟩
-  obtain ⟨i, hi⟩ := enum.surjective t
-  refine ⟨i, ?_⟩
-  change Nonempty (A ≃ₐ[K] pick (enum i))
-  rw [hi]
-  exact same (AlgCat.of K A) (pick t) c hc (hpick t)
+  let d : Fin (D + 1) := ⟨Module.finrank K A, Nat.lt_succ_of_le hA⟩
+  let e : A ≃ (Fin d.val → K) := (Module.finBasis K A).equivFun.toEquiv
+  let t : T := ⟨⟨d, tables K e⟩, ⟨AlgCat.of K A, e, rfl⟩⟩
+  have ht : ∃ f : B t ≃ (Fin d.val → K), tables K f = tables K e :=
+    t.property.choose_spec
+  obtain ⟨f, hf⟩ := ht
+  refine ⟨q t, ?_⟩
+  change Nonempty (A ≃ₐ[K] B (q.symm (q t)))
+  rw [q.symm_apply_apply]
+  exact ⟨algEquivOfTables K e f hf.symm⟩

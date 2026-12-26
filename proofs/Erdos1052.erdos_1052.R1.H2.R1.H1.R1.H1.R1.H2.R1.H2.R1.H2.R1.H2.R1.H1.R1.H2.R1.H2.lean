@@ -11,58 +11,36 @@ open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1 hiding H1 H2 H3 main
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1 hiding H1 H2 H3 main
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H1_R1_H2_R1_H2_R1 hiding H1 H2 H3 main
 
--- Section 1. Lucas certificates (base, prime factors of p - 1 with multiplicity).
+-- Section 1. Lucas certificates for the 122-digit prime factor of 2^424 + 1.
+-- 2^424 + 1 = 257 * 1697 * P122.  The certificate pattern is the one of the theorems prime_<p> in
+-- reductions/Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H1.R1.H2.R1.H2.R1.lean (lucas_primality and reduce_mod_char);
+-- the prime factorizations of p - 1 were computed for this file.
 
-theorem lcert {p : ℕ} (a : ZMod p) (L : List ℕ) (h : p - 1 = L.prod) (h1 : a ^ (p - 1) = 1)
-    (hL : ∀ q ∈ L, q.Prime) (h2 : ∀ q ∈ L, a ^ ((p - 1) / q) ≠ 1) : p.Prime := by
-  refine lucas_primality p a h1 fun q hq hd => ?_
-  obtain ⟨x, hx, hqx⟩ := (Prime.dvd_prod_iff hq.prime).mp (h ▸ hd)
-  rw [(Nat.prime_dvd_prime_iff_eq hq (hL x hx)).mp hqx]
-  exact h2 x hx
+theorem L (p a : ℕ) (l : List ℕ) (h : p - 1 = l.prod ∧ (∀ x ∈ l, x.Prime) ∧ (a : ZMod p) ^ (p - 1) = 1 ∧ ∀ x ∈ l, (a : ZMod p) ^ ((p - 1) / x) ≠ 1 := by simp; norm_num; reduce_mod_char; decide) : p.Prime :=
+  lucas_primality p a h.2.2.1 fun q hq hd => by
+    obtain ⟨x, hx, hqx⟩ := (Prime.dvd_prod_iff hq.prime).1 (h.1 ▸ hd)
+    exact (Nat.prime_dvd_prime_iff_eq hq (h.2.1 x hx)).1 hqx ▸ h.2.2.2 x hx
 
-theorem pr424_212312431 : Nat.Prime 212312431 :=
-  lcert 3 [2, 3, 3, 5, 11, 214457] (by norm_num) (by reduce_mod_char) (by norm_num) (by simp; reduce_mod_char; decide)
+@[simp] theorem c3 : Nat.Prime 20597041 := L _ 7 [2, 2, 2, 2, 3, 3, 5, 28607]
+@[simp] theorem c2 : Nat.Prime 7070469846317 := L _ 2 [2, 2, 85819, 20597041]
+@[simp] theorem c6 : Nat.Prime 2371351 := L _ 3 [2, 3, 5, 5, 15809]
+@[simp] theorem c5 : Nat.Prime 205719441953 := L _ 3 [2, 2, 2, 2, 2, 2711, 2371351]
+@[simp] theorem c8 : Nat.Prime 30237091 := L _ 2 [2, 3, 5, 13, 31, 41, 61]
+@[simp] theorem c7 : Nat.Prime 195748758767437 := L _ 5 [2, 2, 3, 7, 77069, 30237091]
+@[simp] theorem c4 : Nat.Prime 248411481702484405280107514962673 := L _ 3 [2, 2, 2, 2, 31, 12437, 205719441953, 195748758767437]
+@[simp] theorem c12 : Nat.Prime 2054113 := L _ 5 [2, 2, 2, 2, 2, 3, 21397]
+@[simp] theorem c11 : Nat.Prime 24649357 := L _ 2 [2, 2, 3, 2054113]
+@[simp] theorem c10 : Nat.Prime 601209015715120237651 := L _ 3 [2, 3, 3, 5, 5, 127, 659, 647617, 24649357]
+@[simp] theorem c9 : Nat.Prime 4664179543917902803696459 := L _ 3 [2, 3, 3, 431, 601209015715120237651]
+@[simp] theorem c16 : Nat.Prime 59593691 := L _ 2 [2, 5, 13, 19, 23, 1049]
+@[simp] theorem c15 : Nat.Prime 4382485688481880477 := L _ 5 [2, 2, 3, 7, 7, 7, 47, 97, 3919, 59593691]
+@[simp] theorem c14 : Nat.Prime 6542463879821190980177083 := L _ 2 [2, 3, 3, 197, 421, 4382485688481880477]
+@[simp] theorem c13 : Nat.Prime 143934205356066201563895827 := L _ 2 [2, 11, 6542463879821190980177083]
+@[simp] theorem c1 : Nat.Prime 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 := L _ 3 [2, 2, 2, 7, 5527, 7070469846317, 4664179543917902803696459, 143934205356066201563895827, 248411481702484405280107514962673]
+@[simp] theorem c17 : Nat.Prime 212312431 := L _ 3 [2, 3, 3, 5, 11, 214457]
+@[simp] theorem c18 : Nat.Prime 2690041 := L _ 11 [2, 2, 2, 3, 5, 29, 773]
+@[simp] theorem pr424_99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 : Nat.Prime 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 := L _ 3 [2, 2, 2, 2, 2, 53, 281, 2690041, 212312431, 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057]
 
-theorem pr424_7070469846317 : Nat.Prime 7070469846317 :=
-  lcert 2 [2, 2, 85819, 20597041] (by norm_num) (by reduce_mod_char) (by norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_601209015715120237651 : Nat.Prime 601209015715120237651 :=
-  lcert 3 [2, 3, 3, 5, 5, 127, 659, 647617, 24649357] (by norm_num) (by reduce_mod_char) (by norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_4664179543917902803696459 : Nat.Prime 4664179543917902803696459 :=
-  lcert 3 [2, 3, 3, 431, 601209015715120237651] (by norm_num) (by reduce_mod_char) (by simp [pr424_601209015715120237651] <;> norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_59593691 : Nat.Prime 59593691 :=
-  lcert 2 [2, 5, 13, 19, 23, 1049] (by norm_num) (by reduce_mod_char) (by norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_4382485688481880477 : Nat.Prime 4382485688481880477 :=
-  lcert 5 [2, 2, 3, 7, 7, 7, 47, 97, 3919, 59593691] (by norm_num) (by reduce_mod_char) (by simp [pr424_59593691] <;> norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_6542463879821190980177083 : Nat.Prime 6542463879821190980177083 :=
-  lcert 2 [2, 3, 3, 197, 421, 4382485688481880477] (by norm_num) (by reduce_mod_char) (by simp [pr424_4382485688481880477] <;> norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_143934205356066201563895827 : Nat.Prime 143934205356066201563895827 :=
-  lcert 2 [2, 11, 6542463879821190980177083] (by norm_num) (by reduce_mod_char) (by simp [pr424_6542463879821190980177083] <;> norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_205719441953 : Nat.Prime 205719441953 :=
-  lcert 3 [2, 2, 2, 2, 2, 2711, 2371351] (by norm_num) (by reduce_mod_char) (by norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_195748758767437 : Nat.Prime 195748758767437 :=
-  lcert 5 [2, 2, 3, 7, 77069, 30237091] (by norm_num) (by reduce_mod_char) (by norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_248411481702484405280107514962673 : Nat.Prime 248411481702484405280107514962673 :=
-  lcert 3 [2, 2, 2, 2, 31, 12437, 205719441953, 195748758767437] (by norm_num) (by reduce_mod_char) (by simp [pr424_205719441953, pr424_195748758767437] <;> norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 : Nat.Prime 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057 :=
-  lcert 3 [2, 2, 2, 7, 5527, 7070469846317, 4664179543917902803696459, 143934205356066201563895827, 248411481702484405280107514962673] (by norm_num) (by reduce_mod_char) (by simp [pr424_7070469846317, pr424_4664179543917902803696459, pr424_143934205356066201563895827, pr424_248411481702484405280107514962673] <;> norm_num) (by simp; reduce_mod_char; decide)
-
-theorem pr424_99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 : Nat.Prime 99335205800663868215396640964567095667094665346141013294320587365443384719802857319737050495099341955640963272958071602273 :=
-  lcert 3 [2, 2, 2, 2, 2, 53, 281, 2690041, 212312431, 364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057] (by norm_num) (by reduce_mod_char) (by simp [pr424_212312431, pr424_364952804762350789652056388335706085906866537730605804378200398905343501574125893607188953728622142057] <;> norm_num) (by simp; reduce_mod_char; decide)
-
--- Section 2. The class a = 424 mod 848 is impossible.
--- If a is an odd multiple of 424 then 2^424 + 1 divides 2^a + 1, so its prime factor P122 is a simple prime
--- of n; 1129 divides P122 + 1, so 1129 is a simple prime of n; and 5 divides both 1129 + 1 and 19 + 1, where
--- 19 is forced by 3^13 + 1 = 4 * 398581 and 398581 + 1 = 2 * 17 * 19 * 617.  The prime 5 has two sources.
 theorem not_odd_mul_424 {m : ℕ} {P : Finset ℕ} (hP : ∀ p ∈ P, p.Prime ∧ p ≠ 2)
     (E : (2 ^ m + 1) * (1 + 3 ^ 13) * ∏ p ∈ P, (p + 1) = 2 ^ (m + 1) * 3 ^ 13 * ∏ p ∈ P, p) :
     m % (2 * 424) ≠ 424 := by

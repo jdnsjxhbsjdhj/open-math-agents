@@ -1,0 +1,4 @@
+import OMAReductions.R_Erdos364_erdos_364_variants_strong_R3_H1_R2
+
+theorem OMA.solution : OMA.R_Erdos364_erdos_364_variants_strong_R3_H1_R2.H1 := by
+  exact OMA.R_Erdos364_erdos_364_variants_strong_R3_H1_R2.normalization

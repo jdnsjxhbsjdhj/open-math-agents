@@ -19,25 +19,30 @@ private lemma gap_cert :
 theorem OMA.solution : OMA.R_Erdos1135_erdos_1135_R2_H2_R3.H1 := by
   intro k n S _hn _hS h136 h187 hne hlt hle _heq
   have hi : S.card - 136 ∈ List.range 52 := List.mem_range.mpr (by omega)
-  have hcert := of_decide_eq_true (List.all_eq_true.mp gap_cert (S.card - 136) hi)
-  have hsc : S.card - 136 + 136 = S.card := by omega
-  rw [hsc] at hcert
-  rcases hcert with h147 | ⟨hk151, hpow', hgap'⟩
-  · exact hne h147
-  · have hpow : 2 ^ (k0List.getD (S.card - 136) 0 - 1) ≤ 3 ^ S.card := by
-      rw [← pow_add, show 150 + (k0List.getD (S.card - 136) 0 - 151) = k0List.getD (S.card - 136) 0 - 1 by omega] at hpow'
-      exact hpow'
-    have hgap : 6145 ^ S.card < 2 ^ (k0List.getD (S.card - 136) 0) * 2048 ^ S.card := by
-      rw [← pow_add, show 150 + (k0List.getD (S.card - 136) 0 - 150) = k0List.getD (S.card - 136) 0 by omega] at hgap'
-      exact hgap'
-    have hlt2 : 2 ^ (k0List.getD (S.card - 136) 0 - 1) < 2 ^ k := Nat.lt_of_le_of_lt hpow hlt
-    have hk0_gt : k0List.getD (S.card - 136) 0 - 1 < k := by
-      by_contra hk
-      have hcontra : 2 ^ k ≤ 2 ^ (k0List.getD (S.card - 136) 0 - 1) :=
+  have hc := of_decide_eq_true (List.all_eq_true.mp gap_cert _ hi)
+  have hs : S.card - 136 + 136 = S.card := by omega
+  rw [hs] at hc
+  rcases hc with h147 | ⟨_, hp, hg⟩
+  · exact False.elim (hne h147)
+  · have hp' : 2 ^ (k0List.getD (S.card - 136) 0 - 1) ≤ 3 ^ S.card := by
+      rw [← pow_add, show 150 + (k0List.getD (S.card - 136) 0 - 151) =
+        k0List.getD (S.card - 136) 0 - 1 by omega] at hp
+      exact hp
+    have hg' : 6145 ^ S.card <
+        2 ^ k0List.getD (S.card - 136) 0 * 2048 ^ S.card := by
+      rw [← pow_add, show 150 + (k0List.getD (S.card - 136) 0 - 150) =
+        k0List.getD (S.card - 136) 0 by omega] at hg
+      exact hg
+    have hk : k0List.getD (S.card - 136) 0 ≤ k := by
+      have hlt' : 2 ^ (k0List.getD (S.card - 136) 0 - 1) < 2 ^ k :=
+        lt_of_le_of_lt hp' hlt
+      by_contra h
+      have : 2 ^ k ≤ 2 ^ (k0List.getD (S.card - 136) 0 - 1) :=
         Nat.pow_le_pow_right (by decide) (by omega)
       omega
-    have hk0_le : k0List.getD (S.card - 136) 0 ≤ k := by omega
-    have hpow2 : 2 ^ (k0List.getD (S.card - 136) 0) ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk0_le
-    have hmul : 2 ^ (k0List.getD (S.card - 136) 0) * 2048 ^ S.card ≤ 2 ^ k * 2048 ^ S.card :=
-      Nat.mul_le_mul_right _ hpow2
-    exact lt_irrefl _ (lt_of_le_of_lt (le_trans hmul hle) hgap)
+    have hm : 2 ^ k0List.getD (S.card - 136) 0 * 2048 ^ S.card ≤
+        2 ^ k * 2048 ^ S.card :=
+      Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) hk)
+    have hfalse : 6145 ^ S.card < 6145 ^ S.card :=
+      lt_of_lt_of_le hg' (le_trans hm hle)
+    exact False.elim (Nat.lt_irrefl _ hfalse)

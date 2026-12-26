@@ -21,11 +21,12 @@ theorem OMA.natLog3_le_realLog (n : ℕ) : ((Nat.log 3 n : ℕ) : ℝ) ≤ Real.
 
 theorem OMA.solution : OMA.R_oeis_a287238_R1.H1 := by
   rintro ⟨k, hk, C, N, h⟩
-  refine ⟨(k : ℝ), by exact_mod_cast hk, (C : ℝ), N, fun n he hN => ?_⟩
+  refine ⟨k, by exact_mod_cast hk, C, N, fun n he hN => ?_⟩
   rw [Real.rpow_natCast]
-  calc (OMA.S_oeis_a287238.preimageCount n : ℝ)
-        ≤ ((C * Nat.log 3 n ^ k : ℕ) : ℝ) := by exact_mod_cast h n he hN
-    _ = (C : ℝ) * ((Nat.log 3 n : ℕ) : ℝ) ^ k := by push_cast; ring
+  calc
+    (OMA.S_oeis_a287238.preimageCount n : ℝ) ≤ ((C * Nat.log 3 n ^ k : ℕ) : ℝ) := by
+      exact_mod_cast h n he hN
+    _ = (C : ℝ) * ((Nat.log 3 n : ℕ) : ℝ) ^ k := by norm_cast
     _ ≤ (C : ℝ) * (Real.log (n : ℝ)) ^ k := by
-      apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
-      exact pow_le_pow_left₀ (Nat.cast_nonneg _) (OMA.natLog3_le_realLog n) k
+      gcongr
+      exact OMA.natLog3_le_realLog n

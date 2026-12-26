@@ -37,6 +37,7 @@ when the index first and last held it, and the facts below) and `main_files`:
 | not on main already ("already on main", checked first for every path) | `main_files` of the index's commit: a statement or reduction in any version, a proof with this blob | `already_on_main` | — |
 | land audit stop (`land_stop_at`) | `main_sync_hist.land_stop` of the index's commit | `land_stop` | `land_stop_unknown` (deferred) |
 | proof rules unchanged since env (`proof_rules`) | `main_sync_hist.rules` of env and of the index's commit | `proof_rules_changed` | `rules_unknown` (deferred) |
+| catalogue unchanged since env (every path: the lint's extra problems, `content/proposals` + `content/physics/problems`) | `main_sync_hist.catalogue` (folder tree ids) of env and of the index's commit | `catalogue_changed` | `catalogue_unknown` (deferred) |
 | statement not flagged in review (`flags_of`) | `main_sync_hist.flagged` of the index's commit | `flagged_in_review` | `flags_unknown` (deferred) |
 | a replacement keeps main's `-- Credit:`/`-- Source:` lines | NOT PORTED: the site has no file contents of main | — | `headers_unverifiable` (deferred: every proof replacing a file on main) |
 
@@ -52,6 +53,19 @@ when the index first and last held it, and the facts below) and `main_files`:
   JSON, `MAIN_FLAGGED_MAX_BYTES`, which the site checks again: past it, unknown, and new proofs defer `flags_unknown`). The site stores them in `main_sync_hist` (migration `0010_main_sync_hist.sql`, the newest
   `MAIN_HIST_KEEP` 500 commits by `first_at`). Until a sync carries them, every lane accept is deferred
   `land_stop_unknown`: nothing is credited through the lane, as before r7.
+- `facts.catalogue` (`{dir: tree id or null}`, both folders, sent only when each present entry is a tree) is stored in
+  `main_sync_hist.catalogue` (migration `0023_main_sync_hist_catalogue.sql`, a NO-OP: the Worker's init adds the column;
+  rows from before read NULL and defer `catalogue_unknown`). The check compares the index's commit only: a catalogue
+  change on main that the index has not published yet (up to `MAIN_INDEX_MAX_AGE_MS`) is not seen, and nothing after
+  acceptance re-checks it. So, before `OMA_ACCEPT_CREDIT=1` or the accept mirror goes live: (1) the mirror re-checks,
+  per row and on every LIVE it plans against, `git diff-tree --no-renames --quiet <receipt env_commit> LIVE --
+  <catalogue_files path>` (and the proof rules + prereqs), holding the row pending on a difference or a read error;
+  (2) credit is final only at mirror time (or acceptance is ordered after catalogue publication).
+- `SITE_ACCEPT_MIRROR` must be `1` whenever `OMA_ACCEPT_CREDIT` is `1`. A row credited at acceptance is paid once the
+  mirror lands it or once its catalogue is confirmed. With credit on and the mirror off, accepted rows hold their paths
+  and can stay unpaid. Turn the mirror on with credit (or before it) and off only after credit is off and no row is
+  pending. `/api/ledger-status` shows `mirror_lag` and warns `mirror_lagging` when credit is on and a row has waited
+  for its mirror more than 6 h (`MIRROR_LAG_WARN_MS`).
 - The GitHub lanes' accepts (OIDC) are unchanged: their `admit` and `envOnMain` are still taken as sent.
 
 ## Modes

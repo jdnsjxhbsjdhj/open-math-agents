@@ -13,12 +13,10 @@ theorem OMA.solution : OMA.R_mo_373083_R1.H2 := by
   rw [← Finset.card_sdiff_of_subset hst', ← Finset.sum_pow_mul_eq_add_pow a b (t \ s)]
   apply Finset.sum_nbij' (fun z => z \ s) (fun u => s ∪ u)
   · intro z hz
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset] at hz
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset]
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset] at hz ⊢
     exact Finset.sdiff_subset_sdiff hz.2 le_rfl
   · intro u hu
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset] at hu
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset]
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset] at hu ⊢
     exact ⟨Finset.subset_union_left, Finset.union_subset hst' (hu.trans Finset.sdiff_subset)⟩
   · intro z hz
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset] at hz
@@ -30,10 +28,8 @@ theorem OMA.solution : OMA.R_mo_373083_R1.H2 := by
     exact Finset.disjoint_of_subset_left hu Finset.sdiff_disjoint
   · intro z hz
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hz
-    have h1 : s ⊆ z := hz.1
-    have h2 : z ⊆ t := hz.2
-    have c1 := Finset.card_le_card h1
-    have c2 := Finset.card_le_card h2
-    rw [Finset.card_sdiff_of_subset h1, Finset.card_sdiff_of_subset hst']
+    have c1 := Finset.card_le_card hz.1
+    have c2 := Finset.card_le_card hz.2
+    rw [Finset.card_sdiff_of_subset hz.1, Finset.card_sdiff_of_subset hst']
     congr 2
     omega

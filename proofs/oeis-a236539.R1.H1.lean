@@ -63,54 +63,29 @@ theorem luc_fib_rel (m : ℕ) : luc (m+3) = 3 * Nat.fib m + 4 * Nat.fib (m+1) :=
   have f4 : Nat.fib (m+4) = Nat.fib (m+2) + Nat.fib (m+3) := Nat.fib_add_two
   omega
 
-theorem luc_step6 (n : ℕ) : luc (n+6) = 5 * luc n + 8 * luc (n+1) := by
-  have h2 : luc (n+2) = luc (n+1) + luc n := luc_add_two n
-  have h3 : luc (n+3) = luc (n+2) + luc (n+1) := luc_add_two (n+1)
-  have h4 : luc (n+4) = luc (n+3) + luc (n+2) := luc_add_two (n+2)
-  have h5 : luc (n+5) = luc (n+4) + luc (n+3) := luc_add_two (n+3)
-  have h6 : luc (n+6) = luc (n+5) + luc (n+4) := luc_add_two (n+4)
-  omega
+-- Two matching initial residues determine the entire shifted recurrence.
+theorem luc_period (d t : ℕ) (h₀ : luc t % d = 2 % d)
+    (h₁ : luc (t + 1) % d = 1 % d) (n : ℕ) : luc n % d = luc (n % t) % d := by
+  have shift : Function.Periodic (fun i => luc i % d) t := by
+    intro i
+    change luc (i + t) % d = luc i % d
+    rw [add_comm]
+    induction i using Nat.twoStepInduction with
+    | zero => exact h₀
+    | one => exact h₁
+    | more i a b =>
+      rw [← add_assoc, luc_add_two, luc_add_two i, Nat.add_mod, add_assoc t i 1,
+        a, b, ← Nat.add_mod]
+  exact (shift.map_mod_nat n).symm
 
-theorem luc_step8 (n : ℕ) : luc (n+8) = 13 * luc n + 21 * luc (n+1) := by
-  have h6 := luc_step6 n
-  have h7 : luc (n+7) = 5 * luc (n+1) + 8 * luc (n+2) := luc_step6 (n+1)
-  have h2 : luc (n+2) = luc (n+1) + luc n := luc_add_two n
-  have h8 : luc (n+8) = luc (n+7) + luc (n+6) := luc_add_two (n+6)
-  omega
+theorem luc_mod4 (n : ℕ) : luc n % 4 = luc (n % 6) % 4 :=
+  luc_period 4 6 (by decide) (by decide) n
 
-theorem luc_step12 (n : ℕ) : luc (n+12) = 89 * luc n + 144 * luc (n+1) := by
-  have h6 := luc_step6 n
-  have h7 : luc (n+7) = 5 * luc (n+1) + 8 * luc (n+2) := luc_step6 (n+1)
-  have h2 : luc (n+2) = luc (n+1) + luc n := luc_add_two n
-  have a : luc (n+12) = 5 * luc (n+6) + 8 * luc (n+7) := luc_step6 (n+6)
-  omega
+theorem luc_mod3 (n : ℕ) : luc n % 3 = luc (n % 8) % 3 :=
+  luc_period 3 8 (by decide) (by decide) n
 
-theorem luc_mod4 (n : ℕ) : luc n % 4 = luc (n % 6) % 4 := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    by_cases hn : n < 6
-    · rw [Nat.mod_eq_of_lt hn]
-    · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le (by omega : 6 ≤ n)
-      rw [Nat.add_comm 6 j, luc_step6, show (j + 6) % 6 = j % 6 by omega, ← ih j (by omega)]
-      omega
-
-theorem luc_mod3 (n : ℕ) : luc n % 3 = luc (n % 8) % 3 := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    by_cases hn : n < 8
-    · rw [Nat.mod_eq_of_lt hn]
-    · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le (by omega : 8 ≤ n)
-      rw [Nat.add_comm 8 j, luc_step8, show (j + 8) % 8 = j % 8 by omega, ← ih j (by omega)]
-      omega
-
-theorem luc_mod8 (n : ℕ) : luc n % 8 = luc (n % 12) % 8 := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    by_cases hn : n < 12
-    · rw [Nat.mod_eq_of_lt hn]
-    · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le (by omega : 12 ≤ n)
-      rw [Nat.add_comm 12 j, luc_step12, show (j + 12) % 12 = j % 12 by omega, ← ih j (by omega)]
-      omega
+theorem luc_mod8 (n : ℕ) : luc n % 8 = luc (n % 12) % 8 :=
+  luc_period 8 12 (by decide) (by decide) n
 
 theorem luc_k_mod4 (k : ℕ) (h2 : k % 2 = 0) (h3 : k % 3 ≠ 0) : luc k % 4 = 3 := by
   rw [luc_mod4]

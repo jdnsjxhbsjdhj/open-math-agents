@@ -1,5 +1,13 @@
 import OMAStatements.S_mo_374584
 
+-- Credit: @Mapika (original proof, including factorial moments, smoothing and rook factorization)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/85ed31ea288cff0b26fbcf5b6ad585f5bc9e22a7/proofs/mo-374584.lean (via LTS Wiki)
+-- Shorter proof and uniform finite estimate: @IvanTrendafilov
+/-!
+We compare the optimum directly with the partial diagonal *before* taking limits.
+Pad the factor list out to the board size and average.  A cumulative coefficient
+identity keeps the error independent of the threshold.
+-/
 /-!
 # The extremal permutation hit probability
 
@@ -33,8 +41,6 @@ def diagonal (n : ℕ) (k : Fin (n+1)) : Board n :=
   (univ : Finset (Fin k.val)).image (fun i =>
     let j : Fin n := ⟨i.val,lt_of_lt_of_le i.isLt (Nat.le_of_lt_succ k.isLt)⟩
     (j,j))
-def maximumProb (n : ℕ) (k : Fin (n+1)) (r : ℕ) : ℝ :=
-  sSup {p : ℝ | ∃ B : Board n, B.card=k.val ∧ p=prob B r}
 open scoped Classical
 private lemma count_prescribed {α : Type*} [Fintype α] (p q : Set α)
     (e : p ≃ q) : Nat.card {σ : Equiv.Perm α // ∀ x : p, σ (x:α)=(e x:α)} =
@@ -180,7 +186,7 @@ private lemma actual_expansion {n : ℕ} (B : Board n) :
   rw [hh];ring
 
 private lemma desc_loss {n : ℕ} (hn : 0<n) (k : ℕ) (hk : k ≤ n) :
-    1-(n.descFactorial k:ℝ)/(n:ℝ)^k ≤ (k:ℝ)^2/n := by
+    1-(n.descFactorial k:ℝ)/(n:ℝ)^k ≤ ((k:ℝ)*(k-1)/2)/n := by
   have hn' : (0:ℝ)<n := by exact_mod_cast hn
   induction k with
   | zero => simp
@@ -203,7 +209,7 @@ private lemma desc_loss {n : ℕ} (hn : 0<n) (k : ℕ) (hk : k ≤ n) :
 
 private lemma weight_loss {n : ℕ} (hn : 0<n) (B : Board n) (hB : B.card ≤ n) (k : ℕ) (hk : k ≤ B.card) :
     |(rooks B k:ℝ)*((n-k).factorial:ℝ)/(n.factorial:ℝ) -
-      (rooks B k:ℝ)*((n:ℝ)⁻¹)^k| ≤ (k:ℝ)^2/((n:ℝ)*(k.factorial:ℝ)) := by
+      (rooks B k:ℝ)*((n:ℝ)⁻¹)^k| ≤ ((k:ℝ)*(k-1)/2)/((n:ℝ)*(k.factorial:ℝ)) := by
   have hkn := hk.trans hB
   let d : ℝ := n.descFactorial k
   let t : ℝ := rooks B k
@@ -229,7 +235,7 @@ private lemma weight_loss {n : ℕ} (hn : 0<n) (B : Board n) (hB : B.card ≤ n)
   change |t*((n-k).factorial:ℝ)/n.factorial-t*((n:ℝ)⁻¹)^k| ≤ _
   rw [ratio,he,abs_of_nonneg (mul_nonneg (div_nonneg ht0 hd.le) hloss)]
   calc
-    _ ≤ (1/(k.factorial:ℝ))*((k:ℝ)^2/n) := mul_le_mul htd (desc_loss hn k hkn) hloss (by positivity)
+    _ ≤ (1/(k.factorial:ℝ))*(((k:ℝ)*(k-1)/2)/n) := mul_le_mul htd (desc_loss hn k hkn) hloss (by positivity)
     _ = _ := by ring
 
 private lemma rook_expansion {n : ℕ} (B : Board n) :
@@ -237,50 +243,56 @@ private lemma rook_expansion {n : ℕ} (B : Board n) :
   classical
   simp only [rookLaw,rookPoly,Polynomial.sum_comp,Polynomial.mul_comp,Polynomial.C_comp,Polynomial.pow_comp,Polynomial.X_comp,mul_pow,map_mul,map_pow,mul_assoc]
 
-private lemma coeff_bound_rooks {n : ℕ} (hn : 0<n) (B : Board n) (hB : B.card ≤ n) (j : ℕ) :
-    |(actualPGF B).coeff j-(rookLaw B).coeff j| ≤ Real.exp 8/n := by
-  classical
-  let s := range (B.card+1)
+private lemma cumulative (r k : ℕ) :
+    |∑ j ∈ range (r+1), (((X : ℝ[X])-1)^(k+1+1)).coeff j| ≤ (2:ℝ)^k := by
+  let P := ((X : ℝ[X])-1)^(k+1)
+  rw [pow_succ, mul_sub, mul_one]
+  change |∑ j ∈ range (r+1), (P*X-P).coeff j| ≤ _
+  simp only [coeff_sub, Finset.sum_sub_distrib]
+  rw [Finset.sum_range_succ' _ r, Finset.sum_range_succ _ r]
+  simp only [coeff_mul_X,coeff_mul_X_zero,add_zero,sub_add_cancel_left,abs_neg]
+  unfold P
+  rw [show (X:ℝ[X])-1=X+C (-1:ℝ) by simp [sub_eq_add_neg],coeff_X_add_C_pow,
+      abs_mul,abs_pow,abs_neg,abs_one,one_pow,one_mul,abs_of_nonneg (by positivity)]
+  exact_mod_cast Nat.choose_succ_le_two_pow k r
+
+/-- Uniform in the threshold. Only the k ≥ 2 terms can contribute to the error. -/
+lemma uniform_error {n : ℕ} (hn : 0 < n) (B : Board n) (hB : B.card ≤ n) (r : ℕ) :
+    |prob B (r+1) - tailP (rookLaw B) (r+1)| ≤ Real.exp 2/n/2 := by
   let w := fun k => (rooks B k:ℝ)*((n-k).factorial:ℝ)/(n.factorial:ℝ)
   let v := fun k => (rooks B k:ℝ)*((n:ℝ)⁻¹)^k
-  let c := fun k : ℕ => (((X:ℝ[X])-1)^k).coeff j
-  have hc (k : ℕ) : |c k| ≤ (2:ℝ)^k := by
-    dsimp [c]
-    rw [show (X:ℝ[X])-1=X+C (-1:ℝ) by simp [sub_eq_add_neg],coeff_X_add_C_pow,abs_mul,abs_pow,abs_neg,abs_one,one_pow,one_mul,abs_of_nonneg (by positivity)]
-    exact_mod_cast Nat.choose_le_two_pow k j
-  have hsum : (actualPGF B).coeff j-(rookLaw B).coeff j=∑ k∈s,(w k-v k)*c k := by
-    rw [actual_expansion,rook_expansion]
-    simp only [finsetSum_coeff,coeff_C_mul,←Finset.sum_sub_distrib,sub_mul,w,v,c,s]
+  let c := fun k : ℕ => ∑ j ∈ range (r+1), (((X:ℝ[X])-1)^k).coeff j
   have hn' : (0:ℝ)<n := by exact_mod_cast hn
-  have hb (k : ℕ) (hk : k∈s) : |(w k-v k)*c k| ≤ ((8:ℝ)^k/k.factorial)/n := by
-    have hk' : k ≤ B.card := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-    have h2 : (k:ℝ) ≤ (2:ℝ)^k := by exact_mod_cast k.lt_two_pow_self.le
-    have h8 : (k:ℝ)^2*(2:ℝ)^k ≤ (8:ℝ)^k :=
-      calc _ ≤ ((2:ℝ)^k)^2 * 2^k := mul_le_mul_of_nonneg_right ((sq_le_sq₀ (by positivity) (by positivity)).mpr h2) (by positivity)
-           _ = _ := by rw [sq,←mul_pow,←mul_pow];norm_num
+  rw [actual_tail,tailP,tailP, sub_sub_sub_cancel_left, abs_sub_comm,actual_expansion,rook_expansion]
+  simp only [finsetSum_coeff,coeff_C_mul]
+  rw [Finset.sum_comm,Finset.sum_comm (s := range (r+1)),← Finset.sum_sub_distrib]
+  simp only [← Finset.mul_sum, ← sub_mul]
+  apply (Finset.abs_sum_le_sum_abs _ _).trans
+  let f (k : ℕ) := |(w k-v k)*c k|
+  change (∑ k ∈ range (B.card+1), f k) ≤ _
+  have small (k : ℕ) (hk : k≤1) (hb : k≤B.card) : f k = 0 := by
+    have e := weight_loss hn B hB k hb
+    change |w k-v k| ≤ _ at e
+    unfold f
     rw [abs_mul]
-    calc
-      _ ≤ ((k:ℝ)^2 / ((n:ℝ)*k.factorial))*2^k := mul_le_mul (weight_loss hn B hB k hk') (hc k) (abs_nonneg _) (by positivity)
-      _ = ((k:ℝ)^2*2^k/k.factorial)/n := by ring
-      _ ≤ _ := by gcongr
-  rw [hsum]
-  calc
-    _ ≤ ∑ k∈s,|(w k-v k)*c k| := Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ k∈s,((8:ℝ)^k/k.factorial)/n := Finset.sum_le_sum hb
-    _ ≤ _ := by rw [←Finset.sum_div];exact div_le_div_of_nonneg_right (Real.sum_le_exp_of_nonneg (by norm_num) _) hn'.le
-
-lemma rook_approx (Bs : (n : ℕ) → Board n) (hB : ∀ n, (Bs n).card ≤ n) (r : ℕ) :
-    Tendsto (fun n => prob (Bs n) r - tailP (rookLaw (Bs n)) r) atTop (𝓝 0) := by
-  have ht : Tendsto (fun n : ℕ => ((r:ℝ)*Real.exp 8)/n) atTop (𝓝 0) := tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop
-  apply squeeze_zero_norm' ?_ ht
-  · filter_upwards [eventually_ge_atTop 1] with n hn
-    rw [Real.norm_eq_abs,actual_tail]
-    unfold tailP
-    rw [show 1-(∑ j∈range r,(actualPGF (Bs n)).coeff j)-(1-∑ j∈range r,(rookLaw (Bs n)).coeff j) =
-        -∑ j∈range r,((actualPGF (Bs n)).coeff j-(rookLaw (Bs n)).coeff j) by rw [Finset.sum_sub_distrib];ring,abs_neg]
-    apply (Finset.abs_sum_le_sum_abs _ _).trans
-    calc _ ≤ ∑ _j∈range r, Real.exp 8/n := Finset.sum_le_sum fun j _ => coeff_bound_rooks hn (Bs n) (hB n) j
-         _ = _ := by simp;ring
+    interval_cases k <;> norm_num at e <;> simp [e]
+  by_cases hz : B.card=0
+  · rw [hz, sum_range_one, small 0 (by decide) (by omega)]; positivity
+  rw [show B.card+1=B.card-1+1+1 by omega, Finset.sum_range_succ', Finset.sum_range_succ']
+  simp only [small 0 (by decide) (by omega),small 1 (by decide) (by omega),add_zero]
+  have step (k : ℕ) (hk : k∈range (B.card-1)) : f (k+1+1) ≤ ((2:ℝ)^k/k.factorial)/n/2 := by
+    unfold f
+    rw [abs_mul]
+    refine (mul_le_mul (weight_loss hn B hB _ (by have := mem_range.mp hk; omega))
+      (cumulative r k) (abs_nonneg _) (by push_cast; simp only [add_sub_cancel_right]; positivity)).trans ?_
+    rw [Nat.factorial_succ, Nat.factorial_succ]
+    push_cast
+    apply le_of_eq
+    field_simp
+    ring
+  exact (Finset.sum_le_sum step).trans (by
+    rw [← Finset.sum_div, ← Finset.sum_div]
+    gcongr; exact Real.sum_le_exp_of_nonneg (by norm_num) _)
 
 private def aFactor (p : ℝ) : ℝ[X] := C (1-p) + C p*X
 
@@ -445,52 +457,6 @@ private lemma aEqualCompare (m : ℝ) (j : ℕ) (l : List ℝ) (h : ∀x∈l, 0�
     have hprod := mul_nonneg (mul_nonneg (sub_nonneg.mpr hmp.le) (sub_nonneg.mpr hqm.le))
       (sub_nonneg.mpr hco)
     linarith only [hprod]
-
-private lemma aBinCoeff (n k : ℕ) (p : ℝ) :
-    (bernPoly (List.replicate n p)).coeff k =
-      (n.choose k : ℝ)*p^k*(1-p)^(n-k) := by
-  have he : bernPoly (List.replicate n p) =
-      (((X+C (1-p))^n : ℝ[X]).comp (C p*X)) := by
-    simp only [bernPoly, List.map_replicate, List.prod_replicate, pow_comp,
-      add_comp, X_comp, C_comp]
-    rw [add_comm]
-  rw [he,comp_C_mul_X_coeff,coeff_X_add_C_pow]
-  ring
-
-lemma binomial_tail_limit (a : ℝ) (r : ℕ) :
-    Tendsto (fun n : ℕ => tailP (bernPoly (List.replicate n (a/n))) r) atTop
-      (𝓝 (poissonTail a r)) := by
-  have ha : Tendsto (fun n : ℕ => (n:ℝ)*(a/n)) atTop (𝓝 a) := by
-    apply tendsto_const_nhds.congr'
-    filter_upwards [eventually_ge_atTop 1] with n hn
-    have hn' : (n:ℝ)≠0 := by exact_mod_cast (by omega : n≠0)
-    field_simp
-  have ht := tendsto_finsetSum (range r) (fun k _ =>
-    ProbabilityTheory.tendsto_choose_mul_pow_of_tendsto_mul_atTop (p:=fun n : ℕ => a/n) k ha)
-  simpa only [tailP, poissonTail, aBinCoeff, mul_sum, ← mul_div_assoc] using
-    (show Tendsto (fun _ : ℕ => (1:ℝ)) atTop (𝓝 1) from tendsto_const_nhds).sub ht
-
-lemma poisson_bound (ps : List ℝ) (h : ∀ p ∈ ps, 0≤p) (hs : ps.sum≤1)
-    (r : ℕ) (hr : 2≤r) : tailP (bernPoly ps) r ≤ poissonTail ps.sum r := by
-  obtain ⟨j,rfl⟩ : ∃ j, r=j+2 := ⟨r-2,by omega⟩
-  apply ge_of_tendsto (binomial_tail_limit ps.sum (j+2))
-  filter_upwards [eventually_ge_atTop ps.length,eventually_ge_atTop 1] with n hn hn'
-  let l := ps ++ List.replicate (n-ps.length) (0:ℝ)
-  have hlen : l.length=n := by simp [l, Nat.add_sub_of_le hn]
-  have hsum : l.sum=ps.sum := by simp [l]
-  have hp : bernPoly l = bernPoly ps := by simp [l, bernPoly]
-  have hb := aEqualCompare (ps.sum / n) j l (by
-    intro x hx
-    rcases List.mem_append.mp hx with hx|hx
-    · exact h x hx
-    · obtain ⟨_,rfl⟩ := List.mem_replicate.mp hx
-      exact le_rfl) (hsum ▸ hs) (by
-        rw [hsum, hlen]
-        have hreal : (n:ℝ)≠0 := by exact_mod_cast (by omega : n≠0)
-        field_simp)
-  simpa only [hp, hlen] using hb
-
-open scoped Classical
 
 private def placements {n : ℕ} (B : Board n) := B.powerset.filter nonattacking
 
@@ -709,12 +675,12 @@ private lemma rook_negative_zeros {n : ℕ} (B : Board n) (z : ℂ) (hz : aeval 
 
 private lemma negative_factors (P : ℝ[X]) (hc : P.coeff 0=1)
     (hroot : ∀ z : ℂ, aeval z P=0 → ∃ a : ℝ, a<0 ∧ z=(a:ℂ)) :
-    ∃ ps : List ℝ, (∀ p∈ps, 0≤p) ∧ P=(ps.map fun p => 1+C p*X).prod := by
+    ∃ ps : List ℝ, ps.length=P.natDegree ∧ (∀ p∈ps, 0≤p) ∧ P=(ps.map fun p => 1+C p*X).prod := by
   induction hdegP : P.natDegree using Nat.strong_induction_on generalizing P with
   | h k ih =>
     by_cases hk : k=0
     · have hP := eq_C_of_natDegree_eq_zero (hdegP.trans hk)
-      exact ⟨[],by simp,by simpa [hc] using hP⟩
+      exact ⟨[],by simp [hk],by simp,by simpa [hc] using hP⟩
     have hP : P≠0 := by rintro rfl; simp at hc
     have hd : (P.map (algebraMap ℝ ℂ)).degree ≠ 0 := by
       rw [degree_map_eq_of_injective (algebraMap ℝ ℂ).injective,degree_eq_natDegree hP]
@@ -737,32 +703,27 @@ private lemma negative_factors (P : ℝ[X]) (hc : P.coeff 0=1)
         _ = _ := by rw [hca]; simp; ring
     have hfac : P=(1+C p*X)*Q := by rw [hG,← hmul,mul_assoc]
     have hcQ : Q.coeff 0=1 := by simpa [hfac,mul_coeff_zero,coeff_C_mul_X] using hc
-    have hdeg : Q.natDegree<k := by
+    have hdeg : Q.natDegree+1=k := by
       have hsub := congrArg natDegree hG
       rw [natDegree_mul (X_sub_C_ne_zero _) hG0,natDegree_X_sub_C] at hsub
       have hQ : Q.natDegree=G.natDegree := natDegree_C_mul (neg_ne_zero.mpr ha.ne) 
       omega
-    obtain ⟨ps,hps,hQ⟩ := ih Q.natDegree hdeg Q hcQ (fun z hz => hroot z (by simp [hfac,hz])) rfl
-    exact ⟨p::ps,by simpa [hp.le] using hps,by simpa [hQ] using hfac⟩
+    obtain ⟨ps,hl,hps,hQ⟩ := ih Q.natDegree (by omega) Q hcQ (fun z hz => hroot z (by simp [hfac,hz])) rfl
+    exact ⟨p::ps,by simp [hl,hdeg],by simpa [hp.le] using hps,by simpa [hQ] using hfac⟩
 
-lemma rook_factor {n : ℕ} (B : Board n) : ∃ ps : List ℝ, (∀ p ∈ ps, 0≤p) ∧
+lemma rook_factor {n : ℕ} (B : Board n) : ∃ ps : List ℝ, ps.length≤B.card ∧ (∀ p ∈ ps, 0≤p) ∧
     ps.sum = (B.card:ℝ) ∧ rookPoly B = (ps.map fun p => (1 : ℝ[X])+C p*X).prod := by
   obtain ⟨hz,ho⟩ := rook_zero_one B
-  obtain ⟨ps,hps,hP⟩ := negative_factors (rookPoly B) hz (rook_negative_zeros B)
+  obtain ⟨ps,hl,hps,hP⟩ := negative_factors (rookPoly B) hz (rook_negative_zeros B)
   have coeffs (l : List ℝ) : ((l.map fun p => (1:ℝ[X])+C p*X).prod.coeff 0)=1 ∧
       ((l.map fun p => (1:ℝ[X])+C p*X).prod.coeff 1)=l.sum := by
     induction l with
     | nil => simp [coeff_one]
     | cons x xs ih => simp [List.map_cons,mul_coeff_one,coeff_one,ih,add_comm]
-  exact ⟨ps,hps,(coeffs ps).2.symm.trans (hP ▸ ho),hP⟩
-
-end
-end OMA.S_mo_374584
-
-namespace OMA.S_mo_374584
-open Finset Polynomial Filter
-open scoped Topology
-noncomputable section
+  have hd : (rookPoly B).natDegree ≤ B.card :=
+    natDegree_sum_le_of_forall_le _ _ fun k hk =>
+      (natDegree_C_mul_X_pow_le _ _).trans (Nat.le_of_lt_succ (mem_range.mp hk))
+  exact ⟨ps,hl.le.trans hd,hps,(coeffs ps).2.symm.trans (hP ▸ ho),hP⟩
 
 private theorem diag_size (n : ℕ) (k : Fin (n+1)) : (diagonal n k).card=k.val := by
   unfold diagonal
@@ -789,6 +750,18 @@ private theorem diag_poly (n : ℕ) (k : Fin (n+1)) : rookPoly (diagonal n k)=(X
   by_cases hj : j≤k.val
   · simp [hj]
   · simp [Nat.choose_eq_zero_of_lt (lt_of_not_ge hj)]
+
+private theorem normalized_bern (ps : List ℝ) (p : ℝ) :
+    ((ps.map fun b => (1 : ℝ[X])+C b*X).prod).comp (C p*(X-1)) =
+      bernPoly (ps.map fun b => b*p) := by
+  induction ps with
+  | nil => simp [bernPoly]
+  | cons x xs ih =>
+    simp only [List.map_cons,List.prod_cons,mul_comp,add_comp,one_comp,C_comp,X_comp,ih]
+    simp only [bernPoly,List.map_cons,List.prod_cons]
+    congr 1
+    rw [map_sub,map_one,map_mul]
+    ring
 
 private theorem sub_density (q : ℕ → ℕ) {a : ℝ}
     (h : Tendsto (fun n => (q n : ℝ)/n) atTop (𝓝 a)) (i : ℕ) :
@@ -869,152 +842,96 @@ private theorem sharp_law (q : (n : ℕ) → Fin (n+1)) {a : ℝ}
   simpa only [tailP,poissonTail,mul_sum] using
     (tendsto_const_nhds (x := (1:ℝ))).sub (tendsto_finsetSum (range r) fun j _ => each j)
 
-private theorem normalized_bern (ps : List ℝ) (p : ℝ) :
-    ((ps.map fun b => (1 : ℝ[X])+C b*X).prod).comp (C p*(X-1)) =
-      bernPoly (ps.map fun b => b*p) := by
-  induction ps with
-  | nil => simp [bernPoly]
-  | cons x xs ih =>
-    simp only [List.map_cons,List.prod_cons,mul_comp,add_comp,one_comp,C_comp,X_comp,ih]
-    simp only [bernPoly,List.map_cons,List.prod_cons]
+/-- For the normalized rook law, the diagonal is already optimal at finite n. -/
+theorem rook_optimal {n : ℕ} (k : Fin (n+1)) (B : Board n) (hb : B.card=k.val) (j : ℕ) :
+    tailP (rookLaw B) (j+2) ≤ tailP (rookLaw (diagonal n k)) (j+2) := by
+  obtain ⟨ps,hl,hpos,hs,hpoly⟩ := rook_factor B
+  let l := (ps.map fun b => b*(n:ℝ)⁻¹) ++ List.replicate (B.card-ps.length) (0:ℝ)
+  have length : l.length=B.card := by simp [l,Nat.add_sub_of_le hl]
+  have sum : l.sum=(B.card:ℝ)*(n:ℝ)⁻¹ := by simp [l,List.sum_map_mul_right,hs]
+  have hle : l.sum ≤ 1 := by
+    rw [sum,← div_eq_mul_inv]
+    exact div_le_one_of_le₀ (by exact_mod_cast hb.le.trans (Nat.le_of_lt_succ k.isLt)) (by positivity)
+  have nonneg : ∀ x∈l, 0≤x := by
+    intro x hx
+    rcases List.mem_append.mp hx with hx|hx
+    · obtain ⟨b,hb',rfl⟩ := List.mem_map.mp hx
+      exact mul_nonneg (hpos b hb') (by positivity)
+    · exact (List.mem_replicate.mp hx).2.ge
+  have cmp := aEqualCompare (n:ℝ)⁻¹ j l nonneg hle (by rw [length,sum])
+  have left : rookLaw B=bernPoly l := by
+    rw [rookLaw,hpoly,normalized_bern]
+    simp [bernPoly,l]
+  have right : rookLaw (diagonal n k)=bernPoly (List.replicate k.val (n:ℝ)⁻¹) := by
+    rw [rookLaw,diag_poly,pow_comp,add_comp,X_comp,one_comp]
+    simp only [bernPoly,List.map_replicate,List.prod_replicate,map_sub,map_one]
     congr 1
-    rw [map_sub,map_one,map_mul]
     ring
+  simpa only [left,right,length,hb] using cmp
 
-private theorem normalized_bound {n : ℕ} (B : Board n) (hB : B.card≤n) (r : ℕ)
-    (fac : ∃ ps : List ℝ, (∀ p ∈ ps, 0≤p) ∧ ps.sum=(B.card:ℝ) ∧
-      rookPoly B=(ps.map fun p => (1:ℝ[X])+C p*X).prod)
-    (pb : ∀ ps : List ℝ, (∀ p ∈ ps, 0≤p) → ps.sum≤1 → tailP (bernPoly ps) r≤poissonTail ps.sum r) :
-    tailP (rookLaw B) r≤poissonTail ((B.card:ℝ)/n) r := by
-  obtain ⟨ps,hpos,hs,hpoly⟩ := fac
-  let qs := ps.map fun b => b*(n:ℝ)⁻¹
-  have hsum : qs.sum=(B.card:ℝ)/n := by simp [qs,List.sum_map_mul_right,hs,div_eq_mul_inv]
-  have hnon : ∀ q∈qs, 0≤q := by
-    intro q hq
-    obtain ⟨b,hb,rfl⟩ := List.mem_map.mp hq
-    exact mul_nonneg (hpos b hb) (by positivity)
-  have hle : qs.sum≤1 := by
-    rw [hsum]
-    rcases n with _|n
-    · simp
-    · apply (div_le_iff₀ (by positivity)).2
-      simpa using (show (B.card:ℝ)≤(n+1:ℕ) by exact_mod_cast hB)
-  rw [rookLaw,hpoly,normalized_bern,←hsum]
-  exact pb qs hnon hle
+/-- A nonasymptotic bound, simultaneous for all board sizes ≤ n and thresholds ≥ 2. -/
+theorem extremal_gap {n : ℕ} (hn : 0<n) (k : Fin (n+1)) (j : ℕ) :
+    |maximumTail n k.val (j+2)-tailP (rookLaw (diagonal n k)) (j+2)| ≤ Real.exp 2/n/2 ∧
+    maximumTail n k.val (j+2)-prob (diagonal n k) (j+2) ≤ Real.exp 2/n := by
+  let D := diagonal n k
+  let F (A : Board n) := if A.card=k.val then goodCount n (j+2) A else 0
+  have le (A : Board n) (h : A.card=k.val) : prob A (j+2) ≤ maximumTail n k.val (j+2) := by
+    have H := le_sup (f:=F) (mem_univ A)
+    rw [show F A=goodCount n (j+2) A from if_pos h] at H
+    exact div_le_div_of_nonneg_right (Nat.cast_le.mpr H) (by positivity)
+  have hk := Nat.le_of_lt_succ k.isLt
+  have hd := diag_size n k
+  have he := abs_le.mp (uniform_error hn D (hd.le.trans hk) (j+1))
+  have hlo := le D hd
+  have hup : maximumTail n k.val (j+2) ≤ tailP (rookLaw D) (j+2) + Real.exp 2/n/2 := by
+    obtain ⟨A,_,ha⟩ := exists_mem_eq_sup univ univ_nonempty F
+    unfold maximumTail
+    rw [ha]
+    by_cases h : A.card=k.val
+    · rw [show F A=goodCount n (j+2) A from if_pos h]
+      change prob A (j+2) ≤ _
+      have e := (abs_le.mp (uniform_error hn A (h.le.trans hk) (j+1))).2
+      exact (sub_le_iff_le_add'.mp e).trans (add_le_add_left (rook_optimal k A h j) _)
+    · rw [show F A = 0 from if_neg h,Nat.cast_zero,zero_div]
+      have hp : 0 ≤ prob D (j+2) := by unfold prob; positivity
+      linarith
+  change |_ - tailP (rookLaw D) (j+2)| ≤ _ ∧ _ - prob D (j+2) ≤ _
+  rw [abs_le]
+  constructor
+  · constructor <;> linarith
+  · linarith
 
-private theorem maximum_witness (n : ℕ) (q : Fin (n+1)) (r : ℕ) :
-    (∃ B : Board n, B.card=q.val ∧ maximumProb n q r=prob B r) ∧ prob (diagonal n q) r ≤ maximumProb n q r := by
-  let S := {p : ℝ | ∃ B : Board n, B.card=q.val ∧ p=prob B r}
-  have hmem : prob (diagonal n q) r∈S := ⟨_,diag_size _ _,rfl⟩
-  have finite : S.Finite := (Set.finite_range (fun B : Board n => prob B r)).subset (by
-    intro p hp
-    obtain ⟨B,_,rfl⟩ := hp
-    exact ⟨B,rfl⟩)
-  exact ⟨(Set.nonempty_of_mem hmem).csSup_mem finite,le_csSup finite.bddAbove hmem⟩
-
-private theorem extremal_limit (q : (n : ℕ) → Fin (n+1)) {a : ℝ} (r : ℕ)
-    (h : Tendsto (fun n => ((q n).val:ℝ)/n) atTop (𝓝 a))
-    (approx : ∀ Bs : (n : ℕ) → Board n, (∀ n, (Bs n).card≤n) →
-       Tendsto (fun n => prob (Bs n) r - tailP (rookLaw (Bs n)) r) atTop (𝓝 0))
-    (up : ∀ n (B : Board n), B.card≤n → tailP (rookLaw B) r≤poissonTail ((B.card:ℝ)/n) r) :
-    Tendsto (fun n => maximumProb n (q n) r) atTop (𝓝 (poissonTail a r)) ∧
-    Tendsto (fun n => prob (diagonal n (q n)) r) atTop (𝓝 (poissonTail a r)) := by
-  have diag := approx (fun n => diagonal n (q n)) (fun n => by rw [diag_size]; exact Nat.le_of_lt_succ (q n).isLt)
-  have hdiag : Tendsto (fun n => prob (diagonal n (q n)) r) atTop (𝓝 (poissonTail a r)) := by
-    simpa using diag.add (sharp_law q h r)
-  choose B hsize hm using fun n => (maximum_witness n (q n) r).1
-  have hbound (n : ℕ) : (B n).card≤n := hsize n ▸ Nat.le_of_lt_succ (q n).isLt
-  have hdiff := approx B hbound
-  have hcon : Continuous (fun x : ℝ => poissonTail x r) := by unfold poissonTail; fun_prop
-  have hupper := hdiff.add (hcon.continuousAt.tendsto.comp h)
-  simp only [zero_add] at hupper
-  refine ⟨tendsto_of_tendsto_of_tendsto_of_le_of_le hdiag hupper (fun n => (maximum_witness n (q n) r).2) ?_, hdiag⟩
-  intro n
-  dsimp only [Function.comp_apply]
-  rw [hm n]
-  have hup := up n (B n) (hbound n)
-  rw [hsize n] at hup
-  change prob (B n) r ≤ prob (B n) r-tailP (rookLaw (B n)) r+poissonTail _ r
-  linarith
 end
 end OMA.S_mo_374584
 
-namespace OMA.S_mo_374584
-open Finset Polynomial Filter
+open OMA.S_mo_374584 Filter
 open scoped Topology
-noncomputable section
-
-private lemma adapt_diagonal (n : ℕ) (k : Fin (n+1)) :
-    partialDiagonal n k.val = diagonal n k := by
-  classical
-  ext x
-  simp only [partialDiagonal, Finset.mem_filter, Finset.mem_univ, true_and, diagonal,
-    Finset.mem_image]
-  constructor
-  · rintro ⟨h,hk⟩
-    refine ⟨⟨x.1.val,hk⟩, ?_⟩
-    exact Prod.ext rfl h
-  · rintro ⟨i,rfl⟩
-    exact ⟨rfl,i.isLt⟩
-
-private lemma adapt_card (n : ℕ) (k : Fin (n+1)) : (diagonal n k).card=k.val := by
-  classical
-  unfold diagonal
-  rw [card_image_of_injective]
-  · simp
-  · intro x y he
-    exact Fin.ext (congrArg (fun z : Fin n × Fin n => z.1.val) he)
-
-private lemma adapt_prob {n : ℕ} (A : Board n) (r : ℕ) :
-    (goodCount n r A : ℝ) / (n.factorial : ℝ) = prob A r := rfl
-
-private lemma adapt_max (n : ℕ) (k : Fin (n+1)) (r : ℕ) :
-    maximumTail n k.val r = maximumProb n k r := by
-  classical
-  let S := (univ : Finset (Board n)).filter (fun B => B.card=k.val)
-  have hmem (B : Board n) : B ∈ S ↔ B.card=k.val := by simp [S]
-  have hs : S.Nonempty := ⟨diagonal n k,(hmem _).mpr (adapt_card n k)⟩
-  obtain ⟨A,hA,hbest⟩ := S.exists_max_image (goodCount n r) hs
-  have ha := (hmem A).mp hA
-  let score (B : Board n) := if B.card=k.val then goodCount n r B else 0
-  have htop : (univ : Finset (Board n)).sup score = goodCount n r A := by
-    apply le_antisymm
-    · refine Finset.sup_le ?_
-      intro B _
-      by_cases hB : B.card=k.val
-      · simpa only [score, if_pos hB] using hbest B ((hmem B).mpr hB)
-      · simp [score,hB]
-    · simpa only [score, if_pos ha] using (Finset.le_sup (f:=score) (Finset.mem_univ A))
-  have hgreat : IsGreatest {p : ℝ | ∃ B : Board n, B.card=k.val ∧ p=prob B r} (prob A r) := by
-    refine ⟨⟨A,ha,rfl⟩, ?_⟩
-    rintro p ⟨B,hB,rfl⟩
-    rw [← adapt_prob, ← adapt_prob]
-    exact div_le_div_of_nonneg_right (by exact_mod_cast hbest B ((hmem _).mpr hB)) (by positivity)
-  change ((univ.sup score : ℕ) : ℝ) / (n.factorial : ℝ) = _
-  rw [htop, adapt_prob, maximumProb, hgreat.csSup_eq]
-
-lemma adapt_convergence (H : ∀ (q : (n : ℕ) → Fin (n+1)) (α : ℝ) (r : ℕ), 2≤r →
-    Tendsto (fun n => ((q n).val:ℝ)/n) atTop (𝓝 α) →
-    Tendsto (fun n => maximumProb n (q n) r) atTop (𝓝 (poissonTail α r)) ∧
-    Tendsto (fun n => prob (diagonal n (q n)) r) atTop (𝓝 (poissonTail α r))) :
-    type_of% @main := by
-  intro α hα r hr
-  let q (n : ℕ) : Fin (n+1) := ⟨⌊α*n⌋₊, Nat.lt_succ_of_le (by
-    have ht : α*(n:ℝ) ≤ n := by nlinarith [mul_nonneg (sub_nonneg.mpr hα.2) (Nat.cast_nonneg n : (0:ℝ)≤n)]
-    simpa using Nat.floor_mono ht)⟩
-  have hq := (tendsto_nat_floor_mul_div_atTop hα.1).comp tendsto_natCast_atTop_atTop
-  obtain ⟨hmax,hdiag⟩ := H q α r hr hq
-  constructor
-  · simpa only [← adapt_max, q] using hmax
-  · simpa only [← adapt_diagonal, ← adapt_prob, q] using hdiag
-
-end
-end OMA.S_mo_374584
-
-open OMA.S_mo_374584 in
 theorem OMA.solution : type_of% @OMA.S_mo_374584.main := by
-  apply adapt_convergence
-  intro q a r hr h
-  exact extremal_limit q r h (fun Bs hBs => rook_approx Bs hBs r)
-    (fun _ B hB => normalized_bound B hB r (rook_factor B)
-      (fun ps hp hs => poisson_bound ps hp hs r hr))
+  intro α hα r hr
+  obtain ⟨j,rfl⟩ : ∃ j, r=j+2 := ⟨r-2,by omega⟩
+  let q (n : ℕ) : Fin (n+1) := ⟨⌊α*n⌋₊, Nat.lt_succ_of_le (by
+    simpa using Nat.floor_mono (mul_le_of_le_one_left (Nat.cast_nonneg n) hα.2))⟩
+  have hq := (tendsto_nat_floor_mul_div_atTop hα.1).comp tendsto_natCast_atTop_atTop
+  have lim := sharp_law q hq (j+2)
+  have err : Tendsto (fun n : ℕ => Real.exp 2/n/2) atTop (𝓝 0) :=
+    by simpa using (tendsto_const_div_atTop_nhds_zero_nat (Real.exp 2)).div_const (2:ℝ)
+  have eq (n : ℕ) : partialDiagonal n (q n).val = diagonal n (q n) := by
+    ext x
+    simp only [partialDiagonal, Finset.mem_filter, Finset.mem_univ, true_and, diagonal,Finset.mem_image]
+    constructor
+    · rintro ⟨h,hk⟩
+      exact ⟨⟨x.1.val,hk⟩,Prod.ext rfl h⟩
+    · rintro ⟨i,rfl⟩
+      exact ⟨rfl,i.isLt⟩
+  constructor
+  · apply lim.congr_dist
+    apply squeeze_zero' (Eventually.of_forall fun _ => dist_nonneg) _ err
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    rw [dist_comm,Real.dist_eq]
+    exact (extremal_gap hn (q n) j).1
+  · apply lim.congr_dist
+    apply squeeze_zero' (Eventually.of_forall fun _ => dist_nonneg) _ err
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    rw [dist_comm,Real.dist_eq, show partialDiagonal n ⌊α*n⌋₊ = _ from eq n]
+    exact uniform_error hn _ ((diag_size n (q n)).le.trans (Nat.le_of_lt_succ (q n).isLt)) (j+1)
+

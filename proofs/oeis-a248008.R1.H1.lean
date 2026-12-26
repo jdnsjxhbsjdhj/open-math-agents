@@ -9,8 +9,7 @@ open ArithmeticFunction in
 theorem OMA.solution : OMA.R_oeis_a248008_R1.H1 := by
   intro n D hnD hco hdvd
   refine ⟨D - n, by omega, ?_⟩
-  have hc : Nat.Coprime (D - n) n := by
-    have h : Nat.Coprime ((D - n) + n) n := by rwa [Nat.sub_add_cancel hnD.le]
-    exact Nat.coprime_add_self_left.1 h
+  have hc : Nat.Coprime (D - n) n :=
+    Nat.coprime_add_self_left.1 (by rwa [Nat.sub_add_cancel hnD.le])
   rw [Nat.sub_add_cancel hnD.le, isMultiplicative_sigma.map_mul_of_coprime hc]
   exact Dvd.dvd.mul_left hdvd _

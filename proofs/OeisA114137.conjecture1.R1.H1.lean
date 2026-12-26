@@ -14,23 +14,13 @@ theorem OMA.solution : OMA.R_OeisA114137_conjecture1_R1.H1 := by
     rw [show 67280421310721 - 1 = 2 ^ 8 * 5 * 47 * 373 * 2998279 by decide] at hd
     simp only [hr.dvd_mul, or_assoc] at hd
     rcases hd with h | h | h | h | h
-    · have he := (Nat.prime_dvd_prime_iff_eq hr Nat.prime_two).mp (hr.dvd_of_dvd_pow h)
-      subst r
-      reduce_mod_char
-      decide
-    · have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 5)).mp h
-      subst r
-      reduce_mod_char
-      decide
-    · have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 47)).mp h
-      subst r
-      reduce_mod_char
-      decide
-    · have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 373)).mp h
-      subst r
-      reduce_mod_char
-      decide
-    · have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 2998279)).mp h
+    all_goals
+      first
+      | have he := (Nat.prime_dvd_prime_iff_eq hr Nat.prime_two).mp (hr.dvd_of_dvd_pow h)
+      | have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 5)).mp h
+      | have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 47)).mp h
+      | have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 373)).mp h
+      | have he := (Nat.prime_dvd_prime_iff_eq hr (by norm_num : Nat.Prime 2998279)).mp h
       subst r
       reduce_mod_char
       decide

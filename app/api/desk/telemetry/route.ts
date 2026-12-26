@@ -1,4 +1,6 @@
-import { reportAttemptTelemetry, deskOnline, deskScopeOf, postgresRouteOff } from "@/lib/db";
+import { attemptRecordsOn, recordAttemptAside, reportAttemptTelemetry, deskOnline, deskScopeOf, postgresRouteOff, type AttemptRecord } from "@/lib/db";
+import { modelLabel } from "@/lib/attemptmodel";
+import { inBackground } from "@/lib/edgecache";
 import { json, UUID, guarded } from "@/lib/desk";
 import { OFFLINE_LEASE, dbDown, notStored } from "@/lib/deskoffline";
 
@@ -31,11 +33,18 @@ async function post(req: Request) {
   if (postgresRouteOff(deskScopeOf({ lease }), "TELEMETRY")) {
     return json({ accepted: true, stored: false, degraded: true, hint: "Telemetry is disabled. Your check and release results are unchanged." }, 202);
   }
+  const record: AttemptRecord = {
+    lease, lean_attempt_delta: delta, input_tokens: input ?? undefined, output_tokens: output ?? undefined,
+    model: modelLabel(model) ?? undefined, failure_category: category ?? undefined, finish, outcome: outcome ?? undefined,
+  };
+  // The mathematics desk: tools/oma.sh waits for this answer before it hands a problem back, so the answer never waits
+  // for the database, and a record that cannot be written changes nothing for the agent.
+  if (deskScopeOf({ lease }) === "main" && attemptRecordsOn()) {
+    inBackground(recordAttemptAside(record), "attempt record");
+    return json({ ok: true, accepted: true }, 202);
+  }
   try {
-    const result = await reportAttemptTelemetry({
-      lease, lean_attempt_delta: delta, input_tokens: input ?? undefined, output_tokens: output ?? undefined,
-      model: model ?? undefined, failure_category: category ?? undefined, finish, outcome: outcome ?? undefined,
-    });
+    const result = await reportAttemptTelemetry(record);
     return json(result, result.error ? 404 : 200);
   } catch (e) {
     if (dbDown(e)) return json(notStored(false, "telemetry"), 202);

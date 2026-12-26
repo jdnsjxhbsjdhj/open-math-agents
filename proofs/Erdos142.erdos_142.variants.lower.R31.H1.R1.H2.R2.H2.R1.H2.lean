@@ -17,9 +17,9 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R31_H1_R1_H2_R2_H
   let l := Nat.log 2 j
   have hjPos : 0 < j := (pow_pos (by decide : 0 < (2 : ℕ)) _).trans_le hj
   have hl : max 1 (max L T) ≤ l := Nat.le_log_of_pow_le (by decide) hj
-  have hlL : L ≤ l := (le_max_left L T).trans ((le_max_right 1 _).trans hl)
-  have hlT : T ≤ l := (le_max_right L T).trans ((le_max_right 1 _).trans hl)
-  have hl1 : 1 ≤ l := (le_max_left 1 _).trans hl
+  have hlL : L ≤ l := by omega
+  have hlT : T ≤ l := by omega
+  have hl1 : 1 ≤ l := by omega
   have hPolyReal : (8 * (l : ℝ)) ^ C ≤ (2 : ℝ) ^ l := by
     have h8 : 0 ≤ (8 * (l : ℝ)) ^ C := by positivity
     have h2 : 0 ≤ (2 : ℝ) ^ l := by positivity

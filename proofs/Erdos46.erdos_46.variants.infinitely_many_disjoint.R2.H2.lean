@@ -12,9 +12,9 @@ theorem OMA.solution : OMA.R_Erdos46_erdos_46_variants_infinitely_many_disjoint_
   have disj {i j : ℕ} (hij : i < j) : Disjoint (block (bound i)) (block (bound j)) := by
     apply Finset.disjoint_left.mpr
     intro n hi hj
-    have hs : n ≤ (block (bound i)).sup id := Finset.le_sup (f := id) hi
+    have hs := Finset.le_sup (f := id) hi
     have hbefore : n < bound (i + 1) := by
       dsimp [bound] at hs ⊢; omega
-    exact (Nat.not_lt_of_ge ((hbefore.le).trans (inc.monotone hij))) (above _ _ hj)
-  exact ⟨fun i => block (bound i), fun i j h => (lt_or_gt_of_ne h).elim
-    (fun hij => disj hij) (fun hji => (disj hji).symm), fun i => good _⟩
+    exact (Nat.not_lt_of_ge (hbefore.le.trans (inc.monotone hij))) (above _ _ hj)
+  exact ⟨fun i => block (bound i), fun i j h =>
+    (lt_or_gt_of_ne h).elim disj (fun h => (disj h).symm), fun i => good _⟩

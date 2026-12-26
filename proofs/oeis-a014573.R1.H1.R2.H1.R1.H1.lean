@@ -16,22 +16,20 @@ theorem OMA.solution : OMA.R_oeis_a014573_R1_H1_R2_H1_R1.H1 := by
     exact hno y hy hne hphi
   have hx4 : 4 ∣ x := (show 4 ∣ 1806 ^ 2 by norm_num).trans h1806
   have hx9 : 9 ∣ x := (show 9 ∣ 1806 ^ 2 by norm_num).trans h1806
+  have h36 : 36 ∣ x :=
+    Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) hx4 hx9
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl
-  · -- a = 30
-    have h900 : 900 ∣ x := by
-      have h36 : 4 * 9 ∣ x := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) hx4 hx9
-      exact Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h36 h25
+  · have h900 : 900 ∣ x :=
+      Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h36 h25
     obtain ⟨c, hc⟩ := h900
     have he : x = 30 * (30 * c) := by rw [hc]; ring
     apply hsq
     exact OMA.R_oeis_a014573_R1_H1_R2_H1_R1.force_square (a := 30) (b := 30) (c := 30 * c) hx U
       (by norm_num) he (by norm_num) (he ▸ dvd_mul_right _ _)
       (by rw [he, OMA.R_oeis_a014573_R1_H1_R2_H1_R1.phi_mul_dvd (by norm_num) (dvd_mul_right _ _)])
-  · -- a = 78
-    have h6084 : 6084 ∣ x := by
-      have h36 : 4 * 9 ∣ x := Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) hx4 hx9
-      exact Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h36 h169
+  · have h6084 : 6084 ∣ x :=
+      Nat.Coprime.mul_dvd_of_dvd_of_dvd (by norm_num) h36 h169
     obtain ⟨c, hc⟩ := h6084
     have he : x = 78 * (78 * c) := by rw [hc]; ring
     apply hsq

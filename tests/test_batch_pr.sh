@@ -626,6 +626,26 @@ grep -q 'blockers: 1 listed by the site cannot land (no head, or unrelated to ma
 grep -q 'blockers first: 1 open batches hold site receipts (1 listed by the site; at most 4 a pass)' "$fx/err" || fail "dead blocker: $(grep -m2 'blockers first' "$fx/err")"
 l8=$(grep -n '#8 checked' "$fx/err" | head -1 | cut -d: -f1); l9=$(grep -n 'cannot read pull request #9' "$fx/err" | head -1 | cut -d: -f1)
 [[ -n $l8 && -n $l9 ]] && (( l8 < l9 )) || fail "dead blocker: taken before the one that can land: #8 ${l8:-none}, #9 ${l9:-none}"
+# BATCH_SKIP_DEAD=1: the batch the pass's map found dead (#9, no head on GitHub) is passed over, not tried, and the
+# others are still checked (#8, #7); off (the default, above): it is tried as before
+setup; git -C "$fx/seed" checkout -q -B batch8d main
+echo "eight" > "$fx/seed/statements/eight.lean"
+git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm batch8d && git -C "$fx/seed" push -q -f "file://$fx/origin.git" "HEAD:refs/pull/8/head"
+jq -n --arg h "$(git -C "$fx/seed" rev-parse HEAD)" '{number: 8, state: "open", title: "[batch] eight", user: {login: "Alice"}, base: {ref: "main"}, head: {sha: $h}, html_url: "https://github.com/o/r/pull/8", created_at: "2026-12-01T00:00:00Z", body: ""}' > "$fx/pr8.json"
+printf '7 Alice\n8 Alice\n9 Bob\n' > "$fx/search.txt"
+echo '{"blockers": [{"pr": 9, "files": 40, "authors": 9}, {"pr": 8, "files": 12, "authors": 3}]}' > "$fx/blockers.dead.json"
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=20 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FILE="$fx/blockers.dead.json" BATCH_SKIP_DEAD=1 \
+  bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "skip dead loop: $(tail -5 "$fx/err")"
+grep -q 'dead batches (no head on GitHub, or no history with main) passed over this pass (BATCH_SKIP_DEAD=1)' "$fx/err" || fail "skip dead: not logged: $(grep -m3 dead "$fx/err")"
+! grep -q 'cannot read pull request #9\|#9: cannot fetch' "$fx/err" || fail "skip dead: #9 tried: $(grep -m2 '#9' "$fx/err")"
+grep -q '#8 checked' "$fx/err" && grep -q '#7 checked' "$fx/err" || fail "skip dead: #8 and #7 not both checked: $(tail -5 "$fx/err")"
+# ... and a dead batch does not take its author's turn of the pass: #9 (dead) and #7 both from Alice, #9 first in the
+# order; #7 is checked in the first pass (before the second pass's map), not one pass later
+setup; printf '9 Alice\n7 Alice\n' > "$fx/search.txt"
+WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=20 BATCH_PASS_MIN_LEFT=2 BATCH_IDLE_SLEEP=1 BATCH_PUSH_GAP=0 BATCH_PASS_SECONDS=600 BATCH_BLOCKERS_FIRST=0 BATCH_SKIP_DEAD=1 \
+  bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || fail "skip dead turn loop: $(tail -5 "$fx/err")"
+l7=$(grep -n '#7 checked' "$fx/err" | head -1 | cut -d: -f1 || :); m2=$(grep -n 'open batches with no head on GitHub' "$fx/err" | sed -n 2p | cut -d: -f1 || :)
+[[ -n $l7 ]] && { [[ -z $m2 ]] || (( l7 < m2 )); } || fail "skip dead: #7 waited for the next pass behind dead #9 (#7 at ${l7:-none}, second map at ${m2:-none})"
 rm -f "$fx/blockers.dead.json"
 # a blocker that runs past the whole pass does not end it before one batch in the order as before is taken (#9, Bob)
 setup; git -C "$fx/seed" checkout -q -B batch8d main
@@ -693,6 +713,68 @@ run || fail "a missing head blocked the map: $(tail -5 "$fx/err")"
 rm -f "$fx/search.txt"
 [[ $(git --git-dir="$fx/origin.git" rev-parse main) != "$main0" ]] || fail "nothing landed with a missing open head"
 grep -q 'open batches with no head on GitHub' "$fx/err" || fail "the missing head was not reported"
+# 12e2b. An earlier open batch whose head GitHub refuses to give (HTTP 429): #5, Bob's, has proofs/s2.lean too, and its
+# description does not say so. While it is not read, #7 (Alice's, later) waits: nothing lands, nothing is written. It
+# went on until 22 Dec, and took #5's file.
+realgit=$(command -v git); mkdir -p "$fx/refuse.bin"; cat > "$fx/refuse.bin/git" <<EOF
+#!/usr/bin/env bash
+if [[ -e "$fx/refuse" && " \$* " == *" fetch "*"refs/batch/open/"* ]]; then
+  echo x >> "$fx/refused"; echo "fatal: unable to access 'https://github.com/o/r/': The requested URL returned error: 429" >&2; exit 128
+fi
+exec $realgit "\$@"
+EOF
+chmod +x "$fx/refuse.bin/git"
+earlier() {  # main and #7 as in the other cases, and #5
+  setup; main0=$(git --git-dir="$fx/origin.git" rev-parse main)
+  git -C "$fx/seed" checkout -q -b five main; mkdir -p "$fx/seed/proofs"; echo "Bob's proof of s2" > "$fx/seed/proofs/s2.lean"
+  git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm five && git -C "$fx/seed" push -q "file://$fx/origin.git" "HEAD:refs/pull/5/head"
+  printf '%s\n' "5 ${1:-Bob} 2026-11-30T00:00:00Z" '7 Alice 2026-12-01T00:00:00Z' > "$fx/search.txt"
+  rm -f "$fx/refused"; : > "$fx/refuse"
+}
+refusing() { local rc=0; PATH="$fx/refuse.bin:$PATH" run || rc=$?; echo "$rc"; }
+main_now() { git --git-dir="$fx/origin.git" rev-parse main; }
+earlier
+rc=$(refusing); [[ $rc == 4 && $(main_now) == "$main0" && ! -e $fx/comment.json && ! -e $fx/closed ]] || fail "#7 landed or was answered while #5's head was refused: rc $rc"
+grep -q '#7: an earlier open batch from another author (#5) could not be read yet' "$fx/err" || fail "why #7 waits: $(tail -3 "$fx/err")"
+# (GitHub answers again, the pause still on: nothing asked, #7 still waits)
+rm -f "$fx/refuse"; n=$(wc -l < "$fx/refused"); rc=$(refusing)
+[[ $rc == 4 && $(main_now) == "$main0" && ! -e $fx/comment.json ]] || fail "#7 went on during the pause: rc $rc"
+# (the pause over: #5 is read, its file stays its own, the rest of #7 lands)
+rc=$(BATCH_MAP_THROTTLE_SECONDS=0 refusing)
+[[ $rc == 0 && $(main_now) != "$main0" ]] || fail "#7 did not land once #5 was read: rc $rc $(tail -3 "$fx/err")"
+jq -r .body "$fx/comment.json" | grep -qF '`proofs/s2.lean` | rejected | an earlier open batch from another author (#5) has this file' || fail "#5's file: $(jq -r .body "$fx/comment.json")"
+# (one's own earlier batch never holds; BATCH_MISSING_HOLD=0: as before, said in the log)
+earlier alice; rc=$(refusing); [[ $rc == 0 && $(main_now) != "$main0" ]] || fail "an own earlier batch not read held #7: rc $rc"
+earlier; rc=$(BATCH_MISSING_HOLD=0 refusing); [[ $rc == 0 && $(main_now) != "$main0" ]] || fail "BATCH_MISSING_HOLD=0: rc $rc"
+grep -q 'error: #7 goes on although an earlier open batch from another author (#5) is still not read' "$fx/err" || fail "BATCH_MISSING_HOLD=0 is not said"
+# (the open batches not readable at all: #7 waits too)
+earlier; rc=$(BATCH_OPEN_PATHS=unavailable refusing); [[ $rc == 4 && $(main_now) == "$main0" ]] || fail "#7 went on with no map of the open batches: rc $rc"
+# (the loop: #7 is not taken while #5 is not read, and not counted as tried; the same loop lands it once GitHub answers)
+earlier
+PATH="$fx/refuse.bin:$PATH" WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=4 BATCH_PASS_MIN_LEFT=1 BATCH_IDLE_SLEEP=1 HOLD_HOURS=0 \
+  bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || true
+[[ $(main_now) == "$main0" && ! -e $fx/comment.json ]] || fail "the loop landed #7 while #5's head was refused"
+grep -q '1 batches wait for the next pass: an earlier open batch from another author (#5) could not be read yet' "$fx/err" || fail "the loop does not say what waits: $(tail -5 "$fx/err")"
+earlier
+( sleep 6; rm -f "$fx/refuse" ) & sw=$!
+PATH="$fx/refuse.bin:$PATH" WS="$fx/ws" BC="$fx/bc" BATCH_LOOP_SECONDS=20 BATCH_PASS_MIN_LEFT=1 BATCH_IDLE_SLEEP=1 HOLD_HOURS=0 BATCH_PUSH_GAP=0 BATCH_MAP_THROTTLE_SECONDS=2 \
+  bash "$fx/repo/tools/batch_pr.sh" --loop > "$fx/out" 2> "$fx/err" || true
+wait "$sw"
+[[ $(main_now) != "$main0" ]] || fail "the loop did not take #7 once GitHub answered: $(tail -5 "$fx/err")"
+jq -r .body "$fx/comment.json" | grep -qF '`proofs/s2.lean` | rejected | an earlier open batch from another author (#5) has this file' || fail "the loop: #5's file"
+# (the bound: every head asked for, one never readable, the map not partial: held under 120 h, not past it)
+(
+  source "$here/tools/batch_lib.sh"; m="$fx/m"; printf '5\n6\n' > "$m.missing"; : > "$m"; rm -f "$m.partial"
+  printf '%s\n' "5 Bob x" "6 Zoe x" "7 Alice x" > "$fx/mq"; f=$(open_unread_firsts "$m" "$fx/mq"); now=$(date +%s)
+  [[ $f == "5 bob 6" ]] || fail "the unread ones: $f"
+  ask() { rc=0; open_unread_before "$f" "$m" "$@" || rc=$?; echo "$rc $OPEN_UNREAD_BY"; }
+  [[ $(ask 7 alice $now) == "0 5" && $(ask 7 BOB $now) == "0 6" && $(ask 6 Bob $now) == "1 " && $(ask 6 zoe $now) == "0 5" && $(ask 4 alice $now) == "1 " ]] || fail "who waits behind whom"
+  [[ $(ask 7 alice $(( now - 119 * 3600 ))) == "0 5" && $(ask 7 alice $(( now - 121 * 3600 ))) == "2 5" ]] || fail "the bound"
+  : > "$m.partial"; [[ $(ask 7 alice $(( now - 121 * 3600 ))) == "0 5" ]] || fail "no bound while the map is partial"
+  printf '8 bob x\n' > "$fx/mq"; [[ $(open_unread_firsts "$m" "$fx/mq") == "5 - 6" ]] || fail "an unread batch not in the list"
+  ! open_unread_firsts "$m" "$fx/none" 2>/dev/null || fail "no list: an answer"
+) || exit 1
+rm -f "$fx/search.txt" "$fx/refuse"
 # 12e3. Filing order with the site's receipts: an earlier receipt from another author keeps its file out of the batch.
 setup
 echo '{"earliest": {"proofs/s2.lean": {"seq": 9, "handle": "zoe", "receivedAt": "2026-11-30T00:00:00.000Z"}, "statements/new.lean": {"seq": 10, "handle": "zoe", "receivedAt": "2026-12-02T00:00:00.000Z"}}}' > "$fx/receipts.json"

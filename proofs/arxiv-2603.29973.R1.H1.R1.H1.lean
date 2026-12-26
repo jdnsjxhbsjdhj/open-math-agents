@@ -29,22 +29,20 @@ lemma coeff_mul_pow_le_eval (Q : ℤ[X]) (hQ : ∀ i, 0 ≤ Q.coeff i) (t : ℤ)
 
 theorem OMA.solution : OMA.R_arxiv_2603_29973_R1_H1_R1.H1 := by
   intro k
-  set p : ℤ[X] := X ^ 2 + C 1 * X + C (-12)
-  set q : ℤ[X] := X ^ 2 + C 1 * X + C 12
+  let p : ℤ[X] := X ^ 2 + C 1 * X + C (-12)
+  let q : ℤ[X] := X ^ 2 + C 1 * X + C 12
   have hpq : ∀ i, |p.coeff i| ≤ q.coeff i := by
     intro i
     simp only [p, q, coeff_add, coeff_C_mul, coeff_X_pow, coeff_X, coeff_C]
     rcases i with _ | _ | _ | i <;> simp
   have hb := coeff_pow_abs_le p q hpq k k
-  have hev := coeff_mul_pow_le_eval (q ^ k) (fun i => (abs_nonneg _).trans
-    (coeff_pow_abs_le p q hpq k i)) 3 (by norm_num) k
+  have hev := coeff_mul_pow_le_eval (q ^ k)
+    (fun i => (abs_nonneg _).trans (coeff_pow_abs_le p q hpq k i)) 3 (by norm_num) k
   have hq3 : (q ^ k).eval 3 = 8 ^ k * 3 ^ k := by
-    rw [eval_pow, ← mul_pow]; simp [q]
-  have hz : |OMA.S_arxiv_2603_29973.trinomial k 1 (-12)| ≤ 8 ^ k := by
-    have h3 : (0 : ℤ) < 3 ^ k := by positivity
-    have : |OMA.S_arxiv_2603_29973.trinomial k 1 (-12)| * 3 ^ k ≤ 8 ^ k * 3 ^ k :=
-      (mul_le_mul_of_nonneg_right hb h3.le).trans (hev.trans hq3.le)
-    exact le_of_mul_le_mul_right this h3
-  have : ((|OMA.S_arxiv_2603_29973.trinomial k 1 (-12)| : ℤ) : ℝ) ≤ ((8 ^ k : ℤ) : ℝ) := by
-    exact_mod_cast hz
-  simpa using this
+    rw [eval_pow, ← mul_pow]
+    simp [q]
+  have h3 : (0 : ℤ) < 3 ^ k := by positivity
+  have hz : |OMA.S_arxiv_2603_29973.trinomial k 1 (-12)| ≤ 8 ^ k :=
+    le_of_mul_le_mul_right
+      ((mul_le_mul_of_nonneg_right hb h3.le).trans (hev.trans hq3.le)) h3
+  exact_mod_cast hz

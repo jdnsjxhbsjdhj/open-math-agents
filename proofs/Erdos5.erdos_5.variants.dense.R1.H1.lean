@@ -10,12 +10,12 @@ then shows that every nonnegative real belongs to the closure of the cluster poi
 theorem OMA.solution : OMA.R_Erdos5_erdos_5_variants_dense_R1.H1 := by
   intro h
   have smallReciprocal {ε : ℝ} (hε : 0 < ε) :
-      ∃ k : ℕ, 1 ≤ k ∧ (1 : ℝ) / (k : ℝ) < ε := by
+      ∃ k : ℕ, 1 ≤ k ∧ (1 : ℝ) / k < ε := by
     obtain ⟨m, hm⟩ := exists_nat_one_div_lt hε
-    exact ⟨m + 1, Nat.succ_pos m, by simpa only [Nat.cast_add, Nat.cast_one] using hm⟩
+    exact ⟨m + 1, by omega, by simpa using hm⟩
   have rationalCluster (a b : ℕ) (hb : 1 ≤ b) :
-      (a : ℝ) / (b : ℝ) ∈ Erdos5.limitPointSet := by
-    change MapClusterPt ((a : ℝ) / (b : ℝ)) Filter.atTop Erdos5.normalizedGap
+      (a : ℝ) / b ∈ Erdos5.limitPointSet := by
+    change MapClusterPt ((a : ℝ) / b) Filter.atTop Erdos5.normalizedGap
     rw [mapClusterPt_iff_frequently]
     intro s hs
     obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp hs
@@ -23,37 +23,33 @@ theorem OMA.solution : OMA.R_Erdos5_erdos_5_variants_dense_R1.H1 := by
     intro N
     obtain ⟨k, hk, hkε⟩ := smallReciprocal hε
     obtain ⟨n, hnN, hn, hgap⟩ := h a b k N hb hk
-    have hbPos : (0 : ℝ) < (b : ℝ) := by exact_mod_cast hb
+    have hbPos : (0 : ℝ) < b := by exact_mod_cast hb
     have hkPos : (0 : ℝ) < (k : ℝ) := by exact_mod_cast hk
-    have hnReal : (1 : ℝ) < (n : ℝ) := by exact_mod_cast hn
-    have hlog : 0 < Real.log (n : ℝ) := Real.log_pos hnReal
+    have hlog : 0 < Real.log (n : ℝ) :=
+      Real.log_pos (by exact_mod_cast hn)
     have hden := mul_pos hlog hbPos
-    change |(primeGap n : ℝ) * (b : ℝ) - (a : ℝ) * Real.log (n : ℝ)| * (k : ℝ) <
-      (b : ℝ) * Real.log (n : ℝ) at hgap
+    change |(primeGap n : ℝ) * b - (a : ℝ) * Real.log n| * k < b * Real.log n at hgap
     refine ⟨n, hnN, hball ?_⟩
     rw [Metric.mem_ball, Real.dist_eq, Erdos5.normalizedGap,
       div_sub_div _ _ hlog.ne' hbPos.ne', abs_div, abs_of_pos hden]
     apply lt_trans _ hkε
     calc
-      _ < (Real.log (n : ℝ) * (b : ℝ) / (k : ℝ)) /
-          (Real.log (n : ℝ) * (b : ℝ)) :=
+      _ < (Real.log (n : ℝ) * b / k) / (Real.log (n : ℝ) * b) :=
         (div_lt_div_iff_of_pos_right hden).2
           ((lt_div_iff₀ hkPos).2 (by
-            simpa only [mul_comm (a : ℝ) (Real.log (n : ℝ)),
-              mul_comm (b : ℝ) (Real.log (n : ℝ))] using hgap))
-      _ = (1 : ℝ) / (k : ℝ) := by field_simp
+            simpa only [mul_comm (a : ℝ) (Real.log n),
+              mul_comm (b : ℝ) (Real.log n)] using hgap))
+      _ = 1 / k := by field_simp
   intro x hx
-  have hxNonneg : 0 ≤ x := hx
   refine Metric.mem_closure_iff.mpr (fun ε hε => ?_)
   obtain ⟨b, hb, hbε⟩ := smallReciprocal hε
-  have hbPos : (0 : ℝ) < (b : ℝ) := by exact_mod_cast hb
-  let a := Nat.floor (x * (b : ℝ))
-  have hfloor : (a : ℝ) ≤ x * (b : ℝ) := Nat.floor_le (mul_nonneg hxNonneg hbPos.le)
-  have hbelow : x * (b : ℝ) < (a : ℝ) + 1 := Nat.lt_floor_add_one _
-  refine ⟨(a : ℝ) / (b : ℝ), rationalCluster a b hb, ?_⟩
+  have hbPos : (0 : ℝ) < b := by exact_mod_cast hb
+  let a := Nat.floor (x * b)
+  have hfloor : (a : ℝ) ≤ x * b := Nat.floor_le (mul_nonneg hx hbPos.le)
+  have hbelow : x * b < (a : ℝ) + 1 := Nat.lt_floor_add_one _
+  refine ⟨(a : ℝ) / b, rationalCluster a b hb, ?_⟩
   rw [Real.dist_eq, abs_of_nonneg (sub_nonneg.mpr ((div_le_iff₀ hbPos).2 hfloor))]
-  have hsub : x - (a : ℝ) / (b : ℝ) = (x * (b : ℝ) - (a : ℝ)) / (b : ℝ) := by
-    field_simp
+  have hsub : x - (a : ℝ) / b = (x * b - (a : ℝ)) / b := by field_simp
   rw [hsub]
   exact ((div_lt_div_iff_of_pos_right hbPos).2 (sub_lt_iff_lt_add.mpr (by
     simpa only [add_comm] using hbelow))).trans hbε

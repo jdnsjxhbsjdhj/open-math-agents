@@ -17,8 +17,8 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R1_H1
   letI : NeZero p := ⟨hp.ne_zero⟩
   haveI : Fact p.Prime := ⟨hp⟩
   intro A hcard
-  obtain ⟨u, hu, v, hv, huv⟩ := Finset.one_lt_card.mp (by omega : 1 < A.card)
-  have hvu : v - u ≠ 0 := sub_ne_zero.mpr huv.symm
+  obtain ⟨u, hu, v, hv, huv⟩ := one_lt_card.1 (by omega : 1 < A.card)
+  have hvu : v - u ≠ 0 := sub_ne_zero.2 huv.symm
   let inv : ZMod p := (v - u)⁻¹
   let f : ZMod p → ZMod p := fun x => (x - u) * inv
   have hf_inj : Function.Injective f := by
@@ -26,15 +26,15 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R1_H1
     have hmul : (x - u) * inv * (v - u) = (y - u) * inv * (v - u) := congrArg (· * (v - u)) hxy
     dsimp only [inv] at hmul
     rw [inv_mul_cancel_right₀ hvu, inv_mul_cancel_right₀ hvu] at hmul
-    exact sub_left_inj.mp hmul
-  refine ⟨A.image f, Finset.card_image_of_injective A hf_inj,
-    Finset.mem_image.mpr ⟨u, hu, by simp [f]⟩,
-    Finset.mem_image.mpr ⟨v, hv, by simp [f, inv, mul_inv_cancel₀ hvu]⟩, ?_⟩
-  refine Finset.card_bij (fun (w : ZMod p × ZMod p) _ => (u + w.1 * (v - u), w.2 * (v - u)))
+    exact sub_left_inj.1 hmul
+  refine ⟨A.image f, card_image_of_injective A hf_inj,
+    mem_image.2 ⟨u, hu, by simp [f]⟩,
+    mem_image.2 ⟨v, hv, by simp [f, inv, mul_inv_cancel₀ hvu]⟩, ?_⟩
+  refine card_bij (fun (w : ZMod p × ZMod p) _ => (u + w.1 * (v - u), w.2 * (v - u)))
     ?_ ?_ ?_
   · intro w hw
-    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun i => ?_⟩
-    obtain ⟨x, hxA, hfx⟩ := Finset.mem_image.mp ((Finset.mem_filter.mp hw).2 i)
+    refine mem_filter.2 ⟨mem_univ _, fun i => ?_⟩
+    obtain ⟨x, hxA, hfx⟩ := mem_image.1 ((mem_filter.1 hw).2 i)
     have hxe : x = u + (w.1 + (i.val : ZMod p) * w.2) * (v - u) := by
       have h1 : (x - u) * inv * (v - u) = (w.1 + (i.val : ZMod p) * w.2) * (v - u) :=
         congrArg (· * (v - u)) hfx
@@ -49,8 +49,8 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R1_H1
     rcases Prod.mk.inj heq with ⟨ha, hd⟩
     exact Prod.ext (mul_right_cancel₀ hvu (add_left_cancel ha)) (mul_right_cancel₀ hvu hd)
   · rintro ⟨a, d⟩ hw
-    refine ⟨(f a, d * inv), Finset.mem_filter.mpr ⟨Finset.mem_univ _, fun i => ?_⟩, ?_⟩
-    · refine Finset.mem_image.mpr ⟨a + (i.val : ZMod p) * d, (Finset.mem_filter.mp hw).2 i, ?_⟩
+    refine ⟨(f a, d * inv), mem_filter.2 ⟨mem_univ _, fun i => ?_⟩, ?_⟩
+    · refine mem_image.2 ⟨a + (i.val : ZMod p) * d, (mem_filter.1 hw).2 i, ?_⟩
       dsimp only [f]
       ring
     · apply Prod.ext

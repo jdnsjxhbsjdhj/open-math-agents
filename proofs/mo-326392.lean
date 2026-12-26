@@ -1,56 +1,49 @@
 import OMAStatements.S_mo_326392
-import Mathlib
 
-open Filter Topology in
+open Filter Topology
+
 theorem OMA.solution : type_of% @OMA.S_mo_326392.main := by
-  intro 𝕜 E ι _ _ _ T b eig hsa heig hne q hq
-  have hpow : ∀ n : ℕ, ∀ x y, inner 𝕜 ((T ^ n) x) y = inner 𝕜 x ((T ^ n) y) := by
-    intro n
+  intro 𝕜 E ι _ _ _ T b eig hT hb hne q hq
+  have key : ∀ i n, inner 𝕜 (b i) ((T ^ n) q) = (starRingEnd 𝕜 (eig i)) ^ n * inner 𝕜 (b i) q := by
+    intro i n
     induction n with
-    | zero => intro x y; simp
+    | zero => simp
     | succ n ih =>
-      intro x y
-      rw [pow_succ, ContinuousLinearMap.mul_apply, ih, hsa, ← ContinuousLinearMap.mul_apply,
-        ← pow_succ, pow_succ', ContinuousLinearMap.mul_apply]
-  have hb : ∀ n : ℕ, ∀ i, (T ^ n) (b i) = eig i ^ n • b i := by
-    intro n
-    induction n with
-    | zero => intro i; simp
-    | succ n ih =>
-      intro i
-      rw [pow_succ, ContinuousLinearMap.mul_apply, heig, map_smul, ih, smul_smul, pow_succ, mul_comm]
+      rw [pow_succ', ContinuousLinearMap.mul_apply, ← hT, hb, inner_smul_left, ih, pow_succ]
+      ring
   have hc : ∀ i, inner 𝕜 (b i) q = 0 := by
     intro i
     by_contra hci
-    set c : ℝ := ‖inner 𝕜 (b i) q‖ with hcdef
-    have hc0 : 0 < c := norm_pos_iff.mpr hci
-    set e : ℝ := ‖eig i‖ with hedef
-    have he0 : 0 < e := norm_pos_iff.mpr (hne i)
-    have hle : ∀ n : ℕ, e ^ n * c ≤ ‖(T ^ n) q‖ := by
-      intro n
-      have h1 : inner 𝕜 (b i) ((T ^ n) q) = (starRingEnd 𝕜) (eig i ^ n) * inner 𝕜 (b i) q := by
-        rw [← hpow, hb, inner_smul_left]
-      have h2 : ‖inner 𝕜 (b i) ((T ^ n) q)‖ ≤ ‖(T ^ n) q‖ := by
-        have := norm_inner_le_norm (𝕜 := 𝕜) (b i) ((T ^ n) q)
-        rwa [b.orthonormal.1 i, one_mul] at this
-      rw [h1, norm_mul, RCLike.norm_conj, norm_pow] at h2
-      exact h2
-    have hlow : Tendsto (fun n : ℕ => e * c ^ (1 / (n : ℝ))) atTop (𝓝 (e * 1)) := by
-      apply Tendsto.const_mul
-      have h3 := ((continuous_const.rpow continuous_id (fun _ => Or.inl hc0.ne')).tendsto 0).comp
-        tendsto_one_div_atTop_nhds_zero_nat
-      simpa [Function.comp_def] using h3
-    have hev : ∀ᶠ n : ℕ in atTop, e * c ^ (1 / (n : ℝ)) ≤ ‖(T ^ n) q‖ ^ (1 / (n : ℝ)) := by
+    set c : ℝ := ‖inner 𝕜 (b i) q‖
+    have cpos : 0 < c := norm_pos_iff.mpr hci
+    have epos : 0 < ‖eig i‖ := norm_pos_iff.mpr (hne i)
+    set δ : ℝ := ‖eig i‖ * min 1 c
+    have δpos : 0 < δ := mul_pos epos (lt_min one_pos cpos)
+    have hev : ∀ᶠ n : ℕ in atTop, δ ≤ ‖(T ^ n) q‖ ^ (1 / (n : ℝ)) := by
       filter_upwards [eventually_ge_atTop 1] with n hn
-      have h4 := Real.rpow_le_rpow (by positivity) (hle n) (by positivity : (0:ℝ) ≤ 1 / (n:ℝ))
-      rw [Real.mul_rpow (by positivity) hc0.le, one_div,
-        Real.pow_rpow_inv_natCast he0.le (by omega)] at h4
-      rw [one_div]
-      exact h4
-    have := le_of_tendsto_of_tendsto hlow hq hev
+      have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn
+      have hnpos : (0 : ℝ) < n := by linarith
+      have h1 : ‖eig i‖ ^ n * c ≤ ‖(T ^ n) q‖ := by
+        have := norm_inner_le_norm (𝕜 := 𝕜) (b i) ((T ^ n) q)
+        rw [key, norm_mul, norm_pow, RCLike.norm_conj, b.orthonormal.1 i, one_mul] at this
+        exact this
+      have h2 : (‖eig i‖ ^ n * c) ^ (1 / (n : ℝ)) = ‖eig i‖ * c ^ (1 / (n : ℝ)) := by
+        rw [Real.mul_rpow (by positivity) cpos.le, ← Real.rpow_natCast, ← Real.rpow_mul epos.le,
+          mul_one_div_cancel hnpos.ne', Real.rpow_one]
+      have h3 : min 1 c ≤ c ^ (1 / (n : ℝ)) := by
+        rcases le_total 1 c with h | h
+        · exact (min_le_left _ _).trans (Real.one_le_rpow h (by positivity))
+        · refine (min_le_right _ _).trans ?_
+          calc c = c ^ (1 : ℝ) := (Real.rpow_one c).symm
+            _ ≤ c ^ (1 / (n : ℝ)) := Real.rpow_le_rpow_of_exponent_ge cpos h
+                (by rw [div_le_one hnpos]; exact hnR)
+      calc δ ≤ ‖eig i‖ * c ^ (1 / (n : ℝ)) := mul_le_mul_of_nonneg_left h3 epos.le
+        _ = (‖eig i‖ ^ n * c) ^ (1 / (n : ℝ)) := h2.symm
+        _ ≤ ‖(T ^ n) q‖ ^ (1 / (n : ℝ)) :=
+            Real.rpow_le_rpow (by positivity) h1 (by positivity)
+    have := ge_of_tendsto hq hev
     linarith
-  apply b.repr.injective
-  rw [map_zero]
-  ext i
-  rw [b.repr_apply_apply, hc i]
-  rfl
+  have : b.repr q = 0 := by
+    ext i
+    simp [HilbertBasis.repr_apply_apply, hc i]
+  simpa using this

@@ -14,25 +14,18 @@ theorem OMA.solution : OMA.R_Erdos1029_erdos_1029_R1_H2_R3.H1 := by
     | zero =>
       intro R B hR hB hd hn hc
       refine ⟨R, hR, ?_⟩
-      have hEq : E \ R = B := by
-        have eq : E = R ∪ B := Finset.Subset.antisymm
-          (Finset.sdiff_eq_empty_iff_subset.mp (Finset.card_eq_zero.mp hn))
-          (Finset.union_subset hR hB)
-        rw [eq, Finset.union_sdiff_cancel_left hd]
-      rw [hEq]; exact hc
+      have eq := Finset.Subset.antisymm
+        (Finset.sdiff_eq_empty_iff_subset.mp (Finset.card_eq_zero.mp hn))
+        (Finset.union_subset hR hB)
+      rwa [eq, Finset.union_sdiff_cancel_left hd]
     | succ n ih =>
       intro R B hR hB hd hn hc
-      have hne : R ∪ B ≠ E := by
+      obtain ⟨e, he, hm⟩ := hstep R B hR hB hd (by
         intro h
-        rw [h, Finset.sdiff_self, Finset.card_empty] at hn
-        omega
-      obtain ⟨e, he, hmin⟩ := hstep R B hR hB hd hne
-      have heE : e ∈ E := (Finset.mem_sdiff.mp he).1
-      have heRB : e ∉ R ∪ B := (Finset.mem_sdiff.mp he).2
-      have heR : e ∉ R := fun h => heRB (Finset.mem_union_left _ h)
-      have heB : e ∉ B := fun h => heRB (Finset.mem_union_right _ h)
-      have hlt : min (Φ (insert e R) B) (Φ R (insert e B)) < c := lt_of_le_of_lt hmin hc
-      rcases min_lt_iff.mp hlt with h | h
+        simp [h] at hn)
+      simp only [Finset.mem_sdiff, Finset.mem_union, not_or] at he
+      obtain ⟨heE, heR, heB⟩ := he
+      rcases min_lt_iff.mp (hm.trans_lt hc) with h | h
       · apply ih (insert e R) B (Finset.insert_subset heE hR) hB
           (Finset.disjoint_insert_left.mpr ⟨heB, hd⟩) _ h
         have : E \ (R ∪ B) = insert e (E \ (insert e R ∪ B)) := by
@@ -45,5 +38,4 @@ theorem OMA.solution : OMA.R_Erdos1029_erdos_1029_R1_H2_R3.H1 := by
           ext x; by_cases hx : x = e <;> simp [hx, heE, heR, heB]
         rw [this, Finset.card_insert_of_notMem (by simp)] at hn
         omega
-  exact key _ ∅ ∅ (Finset.empty_subset _) (Finset.empty_subset _) (Finset.disjoint_empty_left _)
-    rfl h0
+  exact key _ ∅ ∅ (by simp) (by simp) (by simp) rfl h0

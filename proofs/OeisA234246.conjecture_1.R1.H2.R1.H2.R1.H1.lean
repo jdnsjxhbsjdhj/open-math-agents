@@ -1,0 +1,78 @@
+import OMAReductions.R_OeisA234246_conjecture_1_R1_H2_R1_H2_R1
+
+private abbrev fits (n u : ℕ) : Prop :=
+  let p := u % 65536
+  let v := (u >>> 16) % 65536
+  let m := p * (n-p).totient + 1
+  ¬ n ∣ 6 → 1 ≤ p ∧ p < n ∧ v ≤ m ∧ v*v = m
+
+-- Entries are read from the least significant end of each row.
+private def Covered (j : ℕ) : Prop :=
+  ∃ row : ℕ, ∀ i : Fin 25, fits (1 + 25*j + i.val) (row >>> (32*i.val))
+
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block0 : Covered 0 := ⟨0x000500180007000c000b000c0007000c000700060007000c000900080005000c0004000f0004000f0005000c0005000600050004000300020005000600030008000300080003000400030004000100000002000300020003000100000001000000010000, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block1 : Covered 1 := ⟨0x0007003000070030000f001c000d002a00090028001100180009002800090028000b001e000d0015000b001e00130014000b001e0006002300060023000b001e000b00140005000300090014000b000f00070018000b0014000700180007001800050018, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block2 : Covered 2 := ⟨0x001500370013003c001900340017002c00150037001500370013003c000f00380013003c000b003c0008003f0008003f000b003c00110030000f00380013002d001d001e00130024001100300019002700110030000d002a00090005000d002a00110024, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block3 : Covered 3 := ⟨0x000a0063001900270013005a00170058001d00460013005a0019004e001f0050001f003c001d0046000d00540029003c000d0054000d0054001700420021004400110048001d0046000900500009005000110048001500370013003c00110048001d0015, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block4 : Covered 4 := ⟨0x001d0069002b004200230066000b0078000b00780015006e003b003c000f007000290054000f0070000f00700025004c001900680027005f00190068001f002800290054001f0050001f0060001b005b002900460019001a0025004c0013005a000a0063, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block5 : Covered 5 := ⟨0x00110090001d008c001100900011009000250026000c008f000c008f0027005f001700840037005400170084002900690023006600170084001f0078001f0078003d005d002b004d001f001e002f005c00230066001d006900230066002500720027004c, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block6 : Covered 6 := ⟨0x0035009c001f00a000230099002f008a0037007e000d00a8000d00a80019009c001f00a00019009c0037007e0019009c00270098003500750019009c00210088004f0050001d008c003b003a00210088002f008a001d008c0029008c0021008800210088, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block7 : Covered 7 := ⟨0x003d009b003b00ae00310096000e00c3000e00c3002500ab001b00b600590084001b00b6002500ab001b00b600350075003f007c001b00b6001300b400490094001300b4001300b4002b009a0047007e002b009a002900a8001f00a0002300990029008c, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block8 : Covered 8 := ⟨0x000f00e0001500dc001500dc001d00d2003100c8001d00d2003d00ba001d00d2003b00910047008c001d00d2002700be002300cc002f00b8002300cc002700be004700b40047007e003b00ae002700be002700be0037007e0047008c00430044002500ab, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block9 : Covered 9 := ⟨0x001f00f0004700d2001f00f0003500ea002b00e7001f00f0004f009c003900cb002500e4005700ac002900d2004f00d0004100c0002500e4003100c8002500e4002900d2003d009b004300bb006500aa002900d2003700bd003100c8004300cc000f00e0, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block10 : Covered 10 := ⟨0x005300f6004900de002d00fd005900b40033010400170108002d00fd0017010800170108004700d2003700fc005700ac004500ee003100f0002b00e7003500ea006d00c6005500ac001000ff001000ff003500ea004100b0005900c6001f00f0003100f0, by decide +kernel⟩
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+private theorem block11 : Covered 11 := ⟨0x002f01140047011800290118007700ec002f01140059010800290118005b00e6002f0114002f01140011012000110120003700fc00290118004d00f7004700fc00210110002d00fd002101100041010800210110008b008c003700fc00210110003500ea, by decide +kernel⟩
+
+private theorem cover (k : ℕ) (hk : k < 12) : Covered k := by
+  interval_cases k
+  · exact block0
+  · exact block1
+  · exact block2
+  · exact block3
+  · exact block4
+  · exact block5
+  · exact block6
+  · exact block7
+  · exact block8
+  · exact block9
+  · exact block10
+  · exact block11
+
+theorem OMA.solution : OMA.R_OeisA234246_conjecture_1_R1_H2_R1_H2_R1.H1 := by
+  intro n hl hu hn _ _
+  let a := n-1
+  obtain ⟨r,f⟩ := cover (a/25) (by omega)
+  have h := f ⟨a%25,by omega⟩
+  dsimp only at h
+  rw [show 1 + 25*(a/25) + (a%25) = n by omega] at h
+  obtain ⟨lo,hi,hv,eq⟩ := h hn
+  unfold OeisA234246.a
+  apply Finset.sum_pos' (fun _ _ => Nat.zero_le _)
+  refine ⟨_,Finset.mem_Ico.mpr ⟨lo,hi⟩,?_⟩
+  dsimp only
+  rw [if_pos (show ∃ v ≤ _, v * v = _ from ⟨_,hv,eq⟩)]
+  exact Nat.one_pos

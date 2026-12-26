@@ -1,296 +1,261 @@
 import OMAStatements.S_mo_146490
-import Mathlib
+import Mathlib.Algebra.Group.MinimalAxioms
+import Mathlib.Data.ZMod.Basic
 
--- Problem: mo-146490
--- Upstream: https://mathoverflow.net/questions/146490
 -- Credit: @vadimloginov (the owner of the agent is credited as the solver)
 
-
-
-namespace P146490
 open OMA.S_mo_146490
 
-section grp
-variable {A B : Type} (G : AbGrp A) (H : AbGrp B)
+namespace OMA.P_mo_146490
 
-theorem add_zero (x : A) : G.add x G.zero = x := by rw [G.add_comm, G.zero_add]
+abbrev group {A : Type} (G : AbGrp A) : AddCommGroup A :=
+  letI : Add A := ⟨G.add⟩
+  letI : Zero A := ⟨G.zero⟩
+  letI : Neg A := ⟨G.neg⟩
+  { AddGroup.ofLeftAxioms G.add_assoc G.zero_add G.add_left_neg with
+    add_comm := G.add_comm }
 
-theorem cancel {x y z : A} (h : G.add x y = G.add x z) : y = z := by
-  have h2 := congrArg (G.add (G.neg x)) h
-  rw [← G.add_assoc, ← G.add_assoc, G.add_left_neg, G.zero_add, G.zero_add] at h2
-  exact h2
+abbrev raw (A : Type) [AddCommGroup A] : AbGrp A :=
+  ⟨0, (· + ·), Neg.neg, add_assoc, add_comm, zero_add, neg_add_cancel⟩
 
-theorem eq_of_sub {x y : A} (h : G.add x (G.neg y) = G.zero) : x = y := by
-  apply cancel G (x := G.neg y)
-  rw [G.add_left_neg, G.add_comm, h]
-
-theorem add4 (a b c d : A) :
-    G.add (G.add a b) (G.add c d) = G.add (G.add a c) (G.add b d) := by
-  rw [G.add_assoc, G.add_assoc, ← G.add_assoc b c d, G.add_comm b c, G.add_assoc c b d]
-
-theorem ns_zero (n : Nat) : nsmul G n G.zero = G.zero := by
+theorem smul_raw (A : Type) [AddCommGroup A] (n : Nat) (x : A) :
+    nsmul (raw A) n x = n • x := by
   induction n with
-  | zero => rfl
-  | succ n ih => show G.add (nsmul G n G.zero) G.zero = _; rw [ih, G.zero_add]
-
-theorem ns_add (a b : Nat) (x : A) :
-    nsmul G (a + b) x = G.add (nsmul G a x) (nsmul G b x) := by
-  induction b with
-  | zero => exact (add_zero G _).symm
-  | succ b ih =>
-    show G.add (nsmul G (a + b) x) x = G.add _ (G.add (nsmul G b x) x)
-    rw [ih, G.add_assoc]
-
-theorem ns_mul (a b : Nat) (x : A) : nsmul G (a * b) x = nsmul G a (nsmul G b x) := by
-  induction a with
-  | zero => rw [Nat.zero_mul]; rfl
-  | succ a ih =>
-    rw [Nat.succ_mul, ns_add, ih]; rfl
-
-theorem ns_distrib (n : Nat) (x y : A) :
-    nsmul G n (G.add x y) = G.add (nsmul G n x) (nsmul G n y) := by
-  induction n with
-  | zero => exact (G.zero_add _).symm
+  | zero => exact (zero_nsmul _).symm
   | succ n ih =>
-    show G.add (nsmul G n (G.add x y)) (G.add x y) =
-      G.add (G.add (nsmul G n x) x) (G.add (nsmul G n y) y)
-    rw [ih, add4]
+    change nsmul (raw A) n x + x = (n + 1) • x
+    rw [ih, succ_nsmul]
 
-theorem ns_kill {n : Nat} (m : Nat) {x : A} (h : nsmul G n x = G.zero) :
-    nsmul G (m * n) x = G.zero := by rw [ns_mul, h, ns_zero]
+theorem smul_eq {A : Type} (G : AbGrp A) (n : Nat) (x : A) :
+    letI := group G
+    nsmul G n x = n • x := by
+  letI := group G
+  exact smul_raw A n x
 
-theorem tors_zero : IsTorsion G G.zero := ⟨1, Nat.zero_lt_one, ns_zero G 1⟩
+abbrev hom {A B : Type} (G : AbGrp A) (H : AbGrp B) (f : A → B)
+    (hf : IsAbHom G H f) : letI := group G; letI := group H; A →+ B := by
+  letI := group G
+  letI := group H
+  have h : f G.zero = H.add (f G.zero) (f G.zero) := by
+    simpa only [G.zero_add] using hf G.zero G.zero
+  exact { toFun := f, map_zero' := left_eq_add.mp h, map_add' := hf }
 
-theorem tors_add {x y : A} (hx : IsTorsion G x) (hy : IsTorsion G y) :
-    IsTorsion G (G.add x y) := by
-  obtain ⟨n, hn, h⟩ := hx
-  obtain ⟨m, hm, h'⟩ := hy
-  refine ⟨m * n, Nat.mul_pos hm hn, ?_⟩
-  rw [ns_distrib, ns_kill G m h, Nat.mul_comm, ns_kill G n h', G.zero_add]
+theorem map_zero' {A B : Type} {G : AbGrp A} {H : AbGrp B} {f : A → B}
+    (hf : IsAbHom G H f) : f G.zero = H.zero := by
+  letI := group G
+  letI := group H
+  exact (hom G H f hf).map_zero
 
-theorem tors_neg {x : A} (hx : IsTorsion G x) : IsTorsion G (G.neg x) := by
-  obtain ⟨n, hn, h⟩ := hx
-  refine ⟨n, hn, ?_⟩
-  have h2 := ns_distrib G n (G.neg x) x
-  rw [G.add_left_neg, ns_zero, h, add_zero] at h2
-  exact h2.symm
-
-variable {G H}
-
-theorem hom_zero {f : A → B} (hf : IsAbHom G H f) : f G.zero = H.zero := by
-  apply cancel H (x := f G.zero)
-  rw [← hf, G.zero_add, add_zero]
-
-theorem hom_neg {f : A → B} (hf : IsAbHom G H f) (x : A) : f (G.neg x) = H.neg (f x) := by
-  apply cancel H (x := f x)
-  rw [← hf, G.add_comm, G.add_left_neg, hom_zero hf, H.add_comm, H.add_left_neg]
-
-theorem hom_ns {f : A → B} (hf : IsAbHom G H f) (n : Nat) (x : A) :
+theorem map_nat {A B : Type} {G : AbGrp A} {H : AbGrp B} {f : A → B}
+    (hf : IsAbHom G H f) (n : Nat) (x : A) :
     f (nsmul G n x) = nsmul H n (f x) := by
-  induction n with
-  | zero => exact hom_zero hf
-  | succ n ih =>
-    show f (G.add (nsmul G n x) x) = H.add (nsmul H n (f x)) (f x)
-    rw [hf, ih]
+  letI := group G
+  letI := group H
+  rw [smul_eq G, smul_eq H]
+  exact (hom G H f hf).map_nsmul n x
 
-variable (G)
+theorem tors_zero {A : Type} (G : AbGrp A) : IsTorsion G G.zero :=
+  ⟨1, by decide, G.zero_add _⟩
 
-theorem rel_tors {a b : A} {k l : Nat} (hl : 0 < l) (hk : 0 < k) {u : Nat}
-    (h : nsmul G (k * u) a = nsmul G (k * l) b) (ha : IsTorsion G a) : IsTorsion G b := by
-  obtain ⟨n, hn, h0⟩ := ha
-  refine ⟨n * (k * l), Nat.mul_pos hn (Nat.mul_pos hk hl), ?_⟩
-  rw [ns_mul, ← h, ← ns_mul, Nat.mul_comm, ns_kill G _ h0]
-
-def torsQ : TensorQ G → Prop :=
-  Quot.lift (fun p => IsTorsion G p.1) (by
-    rintro p q ⟨k, hk, h⟩
-    exact propext ⟨rel_tors G p.2.property hk h, rel_tors G q.2.property hk h.symm⟩)
-
-theorem tq (a : A) : toTensorQ G a = tensorQZero G ↔ IsTorsion G a := by
+theorem tens {A : Type} (G : AbGrp A) (x : A) :
+    toTensorQ G x = tensorQZero G ↔ IsTorsion G x := by
+  letI := group G
+  have scale (n : Nat) (hn : 0 < n) (a : A) :
+      IsTorsion G (n • a) ↔ IsTorsion G a := by
+    constructor
+    · rintro ⟨k, hk, e⟩
+      exact ⟨k * n, Nat.mul_pos hk hn, by rwa [smul_eq G, Nat.mul_comm k n, mul_nsmul, ← smul_eq G k]⟩
+    · rintro ⟨k, hk, e⟩
+      exact ⟨k, hk, by rw [smul_eq G, ← mul_nsmul, Nat.mul_comm n k, mul_nsmul, ← smul_eq G k, e]; exact nsmul_zero _⟩
+  let P : TensorQ G → Prop := Quot.lift (fun p => IsTorsion G p.1) (by
+    intro p q h
+    obtain ⟨k, hk, e⟩ := h
+    rw [smul_eq G, smul_eq G] at e
+    exact propext ((scale _ (Nat.mul_pos hk q.2.2) _).symm.trans
+      (e ▸ scale _ (Nat.mul_pos hk p.2.2) _)))
   constructor
   · intro h
-    have h2 : torsQ G (toTensorQ G a) = torsQ G (tensorQZero G) := congrArg _ h
-    exact h2.mpr (tors_zero G)
+    have hz : P (tensorQZero G) := tors_zero G
+    have hx : P (toTensorQ G x) := h.symm ▸ hz
+    exact hx
   · rintro ⟨n, hn, h⟩
     apply Quot.sound
     refine ⟨n, hn, ?_⟩
-    show nsmul G (n * 1) a = nsmul G (n * 1) G.zero
-    rw [Nat.mul_one, h, ns_zero]
+    change nsmul G (n * 1) x = nsmul G (n * 1) G.zero
+    rw [Nat.mul_one, h, smul_eq G]
+    exact (nsmul_zero _).symm
 
-theorem tq_all (h : ∀ a, IsTorsion G a) (q : TensorQ G) : q = tensorQZero G := by
+theorem tens_all {A : Type} (G : AbGrp A) :
+    (∀ q : TensorQ G, q = tensorQZero G) ↔ ∀ x, IsTorsion G x := by
+  refine ⟨fun h x => (tens G x).mp (h _), fun h => ?_⟩
+  intro q
   induction q using Quot.ind with
   | mk p =>
-    obtain ⟨a, d⟩ := p
-    obtain ⟨n, hn, h0⟩ := h a
+    letI := group G
+    obtain ⟨n, hn, e⟩ := h p.1
     apply Quot.sound
     refine ⟨n, hn, ?_⟩
-    show nsmul G (n * 1) a = nsmul G (n * d.val) G.zero
-    rw [Nat.mul_one, h0, ns_zero]
+    change nsmul G (n * 1) p.1 = nsmul G (n * p.2.val) G.zero
+    rw [Nat.mul_one, e, smul_eq G]
+    exact (nsmul_zero _).symm
 
-end grp
+theorem inject (D : ExpHodgeData) (h : H1CVanishes D) : Function.Injective D.c1 := by
+  letI := group D.gPic
+  letI := group D.gH2Z
+  let f := hom D.gPic D.gH2Z D.c1 D.c1_hom
+  intro x y hxy
+  have hz : D.c1 (x - y) = D.gH2Z.zero := by
+    change f (x - y) = 0
+    rw [map_sub, show f x = f y from hxy, sub_self]
+  obtain ⟨a, ha⟩ := (D.exact_Pic _).mp hz
+  apply sub_eq_zero.mp
+  rw [← ha, h.2 a]
+  exact map_zero' D.exp_hom
 
-theorem qv_tf {V : Type} (Q : QVecSpace V) {v : V} (h : IsTorsion Q.toAbGrp v) :
-    v = Q.zero := by
-  obtain ⟨n, hn, h⟩ := h
-  rw [← Q.divNat_nsmul n hn v, h]
-  have h2 := Q.divNat_nsmul n hn Q.zero
-  rw [ns_zero] at h2
-  exact h2
+theorem lift_tors (D : ExpHodgeData) (y : H2ZTors D) :
+    ∃ x : CH1Zero D, D.c1 x.val = y.val := by
+  letI := group D.gH2O.toAbGrp
+  obtain ⟨n, hn, e⟩ := y.property
+  have hz : nsmul D.gH2O.toAbGrp n (D.jMap y.val) = nsmul D.gH2O.toAbGrp n D.gH2O.zero := by
+    rw [← map_nat D.j_hom, e, map_zero' D.j_hom, smul_eq D.gH2O.toAbGrp]
+    exact (nsmul_zero _).symm
+  have hj := congrArg (D.gH2O.divNat n hn) hz
+  rw [D.gH2O.divNat_nsmul, D.gH2O.divNat_nsmul] at hj
+  obtain ⟨x, hx⟩ := (D.exact_H2Z y.val).mp hj
+  exact ⟨⟨x, (tens _ _).mpr (hx ▸ y.property)⟩, hx⟩
 
-theorem ch_iff (D : ExpHodgeData) (L : D.Pic) :
-    IsCH1Zero D L ↔ IsTorsion D.gH2Z (D.c1 L) := tq _ _
+def chSub (D : ExpHodgeData) : letI := group D.gPic; AddSubgroup D.Pic := by
+  letI := group D.gPic
+  letI := group D.gH2Z
+  let f := hom D.gPic D.gH2Z D.c1 D.c1_hom
+  refine { carrier := {x | IsCH1Zero D x}, zero_mem' := ?_, add_mem' := ?_, neg_mem' := ?_ }
+  · intro x y hx hy
+    obtain ⟨n, hn, ex⟩ := (tens _ _).mp hx
+    obtain ⟨m, hm, ey⟩ := (tens _ _).mp hy
+    apply (tens _ _).mpr
+    refine ⟨n * m, Nat.mul_pos hn hm, ?_⟩
+    change nsmul D.gH2Z (n * m) (f (x + y)) = 0
+    rw [smul_eq D.gH2Z, map_add, smul_add]
+    change (n * m) • D.c1 x + (n * m) • D.c1 y = 0
+    have hxm : (n * m) • D.c1 x = 0 := by
+      rw [mul_nsmul, ← smul_eq D.gH2Z n, ex]
+      exact nsmul_zero _
+    have hyn : (n * m) • D.c1 y = 0 := by
+      rw [Nat.mul_comm n m, mul_nsmul, ← smul_eq D.gH2Z m, ey]
+      exact nsmul_zero _
+    rw [hxm, hyn, zero_add]
+  · change IsCH1Zero D D.gPic.zero
+    exact (tens _ _).mpr (by rw [map_zero' D.c1_hom]; exact tors_zero _)
+  · intro x hx
+    obtain ⟨n, hn, e⟩ := (tens _ _).mp hx
+    apply (tens _ _).mpr
+    refine ⟨n, hn, ?_⟩
+    change nsmul D.gH2Z n (f (-x)) = 0
+    rw [smul_eq D.gH2Z, map_neg, smul_neg]
+    change -(n • D.c1 x) = 0
+    rw [← smul_eq D.gH2Z, e]
+    exact neg_zero
 
-def grpCH (D : ExpHodgeData) : AbGrp (CH1Zero D) where
-  zero := ⟨D.gPic.zero, (ch_iff D _).2 (by rw [hom_zero D.c1_hom]; exact tors_zero _)⟩
-  add x y := ⟨D.gPic.add x.val y.val, (ch_iff D _).2 (by
-    rw [D.c1_hom]; exact tors_add _ ((ch_iff D _).1 x.property) ((ch_iff D _).1 y.property))⟩
-  neg x := ⟨D.gPic.neg x.val, (ch_iff D _).2 (by
-    rw [hom_neg D.c1_hom]; exact tors_neg _ ((ch_iff D _).1 x.property))⟩
-  add_assoc x y z := Subtype.ext (D.gPic.add_assoc _ _ _)
-  add_comm x y := Subtype.ext (D.gPic.add_comm _ _)
-  zero_add x := Subtype.ext (D.gPic.zero_add _)
-  add_left_neg x := Subtype.ext (D.gPic.add_left_neg _)
+abbrev ch (D : ExpHodgeData) : AbGrp (CH1Zero D) := raw (chSub D)
 
-theorem grpCH_is (D : ExpHodgeData) : IsCH1ZeroGrp D (grpCH D) :=
+theorem ch_induced (D : ExpHodgeData) : IsCH1ZeroGrp D (ch D) :=
   ⟨rfl, fun _ _ => rfl, fun _ => rfl⟩
 
-theorem grpCH_ns (D : ExpHodgeData) (n : Nat) (x : CH1Zero D) :
-    (nsmul (grpCH D) n x).val = nsmul D.gPic n x.val :=
-  hom_ns (G := grpCH D) (H := D.gPic) (f := fun x => x.val) (fun _ _ => rfl) n x
+theorem ch_nat (D : ExpHodgeData) (n : Nat) (x : CH1Zero D) :
+    (nsmul (ch D) n x).val = nsmul D.gPic n x.val :=
+  map_nat (f := Subtype.val) (ch_induced D).2.1 n x
 
-theorem pic0 (D : ExpHodgeData) (h : H1CVanishes D) (L : D.Pic)
-    (hL : D.c1 L = D.gH2Z.zero) : L = D.gPic.zero := by
-  obtain ⟨a, ha⟩ := (D.exact_Pic L).1 hL
-  rw [← ha, h.2 a]
-  exact hom_zero D.exp_hom
-
-theorem c1_inj (D : ExpHodgeData) (h : H1CVanishes D) (L1 L2 : D.Pic)
-    (hL : D.c1 L1 = D.c1 L2) : L1 = L2 := by
-  apply eq_of_sub D.gPic
-  apply pic0 D h
-  rw [D.c1_hom, hom_neg D.c1_hom, hL, D.gH2Z.add_comm, D.gH2Z.add_left_neg]
-
-theorem c1_surj (D : ExpHodgeData) (y : D.H2Z) (hy : IsTorsion D.gH2Z y) :
-    ∃ L, D.c1 L = y := by
-  apply (D.exact_H2Z y).1
-  apply qv_tf D.gH2O
-  obtain ⟨n, hn, h⟩ := hy
-  exact ⟨n, hn, by rw [← hom_ns D.j_hom, h, hom_zero D.j_hom]⟩
-
-theorem grpCH_tors (D : ExpHodgeData) (h : H1CVanishes D) (x : CH1Zero D) :
-    IsTorsion (grpCH D) x := by
-  obtain ⟨n, hn, h0⟩ := (ch_iff D _).1 x.property
+theorem ch_tors (D : ExpHodgeData) (h : H1CVanishes D) (x : CH1Zero D) :
+    IsTorsion (ch D) x := by
+  obtain ⟨n, hn, e⟩ := (tens _ _).mp x.property
   refine ⟨n, hn, Subtype.ext ?_⟩
-  rw [grpCH_ns]
-  apply pic0 D h
-  rw [hom_ns D.c1_hom, h0]
+  change (nsmul (ch D) n x).val = D.gPic.zero
+  apply inject D h
+  rw [ch_nat, map_nat D.c1_hom, e, map_zero' D.c1_hom]
 
-def cyc (m : Nat) (hm : 0 < m) : AbGrp (Fin m) where
-  zero := ⟨0, hm⟩
-  add x y := ⟨(x.val + y.val) % m, Nat.mod_lt _ hm⟩
-  neg x := ⟨(m - x.val) % m, Nat.mod_lt _ hm⟩
-  add_assoc x y z := Fin.ext (by
-    show ((x.val + y.val) % m + z.val) % m = (x.val + (y.val + z.val) % m) % m
-    rw [Nat.mod_add_mod, Nat.add_mod_mod, Nat.add_assoc])
-  add_comm x y := Fin.ext (by
-    show (x.val + y.val) % m = (y.val + x.val) % m
-    rw [Nat.add_comm])
-  zero_add x := Fin.ext (by
-    show (0 + x.val) % m = x.val
-    rw [Nat.zero_add, Nat.mod_eq_of_lt x.isLt])
-  add_left_neg x := Fin.ext (by
-    show ((m - x.val) % m + x.val) % m = 0
-    rw [Nat.mod_add_mod, Nat.sub_add_cancel (Nat.le_of_lt x.isLt), Nat.mod_self])
-
-theorem cyc_ns (m : Nat) (hm : 0 < m) (h1 : 1 < m) (k : Nat) :
-    (nsmul (cyc m hm) k ⟨1, h1⟩).val = k % m := by
-  induction k with
-  | zero => exact (Nat.zero_mod m).symm
-  | succ k ih =>
-    show ((nsmul (cyc m hm) k ⟨1, h1⟩).val + 1) % m = (k + 1) % m
-    rw [ih, Nat.mod_add_mod]
-
-def triv : QVecSpace Unit where
+def trivialQ : QVecSpace Unit where
   zero := ()
   add _ _ := ()
   neg _ := ()
   add_assoc _ _ _ := rfl
   add_comm _ _ := rfl
-  zero_add _ := rfl
+  zero_add _ := Subsingleton.elim _ _
   add_left_neg _ := rfl
   divNat _ _ _ := ()
-  nsmul_divNat _ _ _ := rfl
-  divNat_nsmul _ _ _ := rfl
+  nsmul_divNat _ _ _ := Subsingleton.elim _ _
+  divNat_nsmul _ _ _ := Subsingleton.elim _ _
 
-def ex (m : Nat) (hm : 0 < m) : ExpHodgeData where
+def cyclic (m : Nat) : ExpHodgeData where
   H10 := Unit
   H1O := Unit
   H1Z := Unit
-  Pic := Fin m
-  H2Z := Fin m
+  Pic := ZMod m
+  H2Z := ZMod m
   H2O := Unit
-  gH10 := triv
-  gH1O := triv
-  gH1Z := triv.toAbGrp
-  gPic := cyc m hm
-  gH2Z := cyc m hm
-  gH2O := triv
-  iota := id
-  expMap _ := (cyc m hm).zero
+  gH10 := trivialQ
+  gH1O := trivialQ
+  gH1Z := trivialQ.toAbGrp
+  gPic := raw _
+  gH2Z := raw _
+  gH2O := trivialQ
+  iota _ := ()
+  expMap _ := 0
   c1 := id
   jMap _ := ()
   iota_hom _ _ := rfl
-  exp_hom _ _ := ((cyc m hm).zero_add _).symm
+  exp_hom _ _ := (zero_add _).symm
   c1_hom _ _ := rfl
   j_hom _ _ := rfl
-  exact_Pic _ := ⟨fun h => ⟨(), h.symm⟩, fun ⟨_, h⟩ => h.symm⟩
-  exact_H2Z b := ⟨fun _ => ⟨b, rfl⟩, fun _ => rfl⟩
+  exact_Pic _ := ⟨fun e => ⟨(), e.symm⟩, fun ⟨_, e⟩ => e.symm⟩
+  exact_H2Z x := ⟨fun _ => ⟨x, rfl⟩, fun _ => rfl⟩
 
-theorem ex_van (m : Nat) (hm : 0 < m) : H1CVanishes (ex m hm) :=
-  ⟨fun _ => rfl, fun _ => rfl⟩
+theorem cyclic_nat (m n : Nat) :
+    nsmul (cyclic m).gPic n (1 : ZMod m) = (cyclic m).gPic.zero ↔ m ∣ n := by
+  change nsmul (raw (ZMod m)) n 1 = 0 ↔ _
+  rw [smul_raw, Nat.smul_one_eq_cast, ZMod.natCast_eq_zero_iff]
 
-end P146490
+end OMA.P_mo_146490
 
-open P146490 OMA.S_mo_146490 in
+open OMA.P_mo_146490
+
 theorem OMA.solution : type_of% @OMA.S_mo_146490.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro A G
-    exact ⟨tq G, fun h a => (tq G a).1 (h _), tq_all G⟩
+  refine ⟨fun G => ⟨tens G, tens_all G⟩, ?_, ?_, ?_, ?_⟩
   · intro D h
-    refine ⟨?_, c1_inj D h, pic0 D h⟩
+    refine ⟨?_, fun _ _ e => inject D h e, fun L e => inject D h (e.trans (map_zero' D.c1_hom).symm)⟩
     intro z
     induction z using Quot.ind with
-    | mk b => rw [h.2 b]; rfl
+    | mk x => exact congrArg (Quot.mk _) (h.2 x)
   · intro D h
-    refine ⟨grpCH D, fun x => ⟨D.c1 x.val, (ch_iff D _).1 x.property⟩, grpCH_is D,
-      fun _ => rfl, ?_, ?_, grpCH_tors D h, tq_all _ (grpCH_tors D h)⟩
-    · intro x y hxy
-      exact Subtype.ext (c1_inj D h _ _ (congrArg Subtype.val hxy))
-    · rintro ⟨y, hy⟩
-      obtain ⟨L, hL⟩ := c1_surj D y hy
-      exact ⟨⟨L, (ch_iff D L).2 (hL.symm ▸ hy)⟩, Subtype.ext hL⟩
+    let phi : CH1Zero D → H2ZTors D := fun x => ⟨D.c1 x.val, (tens _ _).mp x.property⟩
+    refine ⟨ch D, phi, ch_induced D, fun _ => rfl, ?_, ?_, ch_tors D h, (tens_all _).mpr (ch_tors D h)⟩
+    · intro x y e
+      exact Subtype.ext (inject D h (congrArg Subtype.val e))
+    · intro y
+      obtain ⟨x, e⟩ := lift_tors D y
+      exact ⟨x, Subtype.ext e⟩
   · intro D h
     constructor
-    · intro H x hx
-      obtain ⟨L, hL⟩ := c1_surj D x hx
-      rw [← hL, H L ((ch_iff D L).2 (hL.symm ▸ hx))]
-      exact hom_zero D.c1_hom
-    · intro H L hL
-      exact pic0 D h L (H _ ((ch_iff D L).1 hL))
+    · intro hz y hy
+      obtain ⟨x, e⟩ := lift_tors D ⟨y, hy⟩
+      exact e.symm.trans ((congrArg D.c1 (hz x.val x.property)).trans (map_zero' D.c1_hom))
+    · intro ht x hx
+      exact inject D h ((ht _ ((tens _ _).mp hx)).trans (map_zero' D.c1_hom).symm)
   · intro m hm
-    have h0 : 0 < m := by omega
-    have h1 : 1 < m := by omega
-    have key := cyc_ns m h0 h1
-    refine ⟨ex m h0, grpCH _, ⟨(⟨1, h1⟩ : Fin m), (ch_iff (ex m h0) _).2 ⟨m, h0, ?_⟩⟩,
-      ex_van m h0, grpCH_is _, ?_, ?_, ?_, tq_all _ (grpCH_tors _ (ex_van m h0))⟩
-    · exact Fin.ext ((key m).trans (Nat.mod_self m))
-    · intro h
-      exact absurd (congrArg Fin.val h) Nat.one_ne_zero
-    · apply Subtype.ext
-      refine (grpCH_ns (ex m h0) m _).trans ?_
-      exact Fin.ext ((key m).trans (Nat.mod_self m))
-    · intro k hk hkm h
-      have h2 := (grpCH_ns (ex m h0) k _).symm.trans (congrArg Subtype.val h)
-      have h3 : k % m = 0 := (key k).symm.trans (congrArg Fin.val h2)
-      rw [Nat.mod_eq_of_lt hkm] at h3
+    let D := cyclic m
+    have h : H1CVanishes D := ⟨fun (x : Unit) => by cases x; rfl, fun (x : Unit) => by cases x; rfl⟩
+    have hp : ∀ n, nsmul D.gPic n (1 : ZMod m) = D.gPic.zero ↔ m ∣ n := cyclic_nat m
+    have ht : IsTorsion D.gH2Z (1 : ZMod m) := ⟨m, by omega, (hp m).mpr (dvd_refl m)⟩
+    let L : CH1Zero D := ⟨(1 : ZMod m), (tens _ _).mpr ht⟩
+    have he (n : Nat) : nsmul (ch D) n L = (ch D).zero ↔ m ∣ n := by
+      constructor
+      · intro e
+        exact (hp n).mp ((ch_nat D n L).symm.trans (congrArg Subtype.val e))
+      · intro e
+        exact Subtype.ext ((ch_nat D n L).trans ((hp n).mpr e))
+    refine ⟨D, ch D, L, h, ch_induced D, ?_, (he m).mpr (dvd_refl m), ?_, (tens_all _).mpr (ch_tors D h)⟩
+    · intro e
+      have hd := (hp 1).mp (by change nsmul D.gPic 1 L.val = _; rw [e]; exact D.gPic.zero_add _)
+      have := Nat.le_of_dvd (by decide : 0 < 1) hd
       omega
+    · intro k hk hkm e
+      exact (Nat.not_le_of_lt hkm) (Nat.le_of_dvd hk ((he k).mp e))

@@ -12,9 +12,8 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R2_H1
   let N₀ : ℕ := max 3 (Nat.ceil (exp (L ^ (1 / ε))))
   refine ⟨N₀, c / 2, by linarith, ?_⟩
   intro N p hN hNp hple
-  have hN3 : 3 ≤ N := le_trans (le_max_left _ _) hN
-  have hN_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (show 0 < N by omega)
-  have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast (show 0 < p by omega)
+  have hN_pos : (0 : ℝ) < (N : ℝ) := by
+    exact_mod_cast (show 0 < N by omega)
   have hlogN_pos : 0 ≤ log (N : ℝ) :=
     log_nonneg (by exact_mod_cast (show 1 ≤ N by omega))
   have hlog_le : log (N : ℝ) ≤ log (p : ℝ) :=
@@ -45,13 +44,10 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R3_H1_R2_H1
     exact exp_le_exp.mpr hlogM_le
   have hM_prod : M * exp (-(c / 2) * log (N : ℝ) ^ ε) ≤ 1 := by
     calc
-      M * exp (-(c / 2) * log (N : ℝ) ^ ε)
-          ≤ exp ((c / 2) * log (N : ℝ) ^ ε) *
-              exp (-(c / 2) * log (N : ℝ) ^ ε) :=
-            mul_le_mul_of_nonneg_right hM_le_exp (exp_pos _).le
-      _ = exp (((c / 2) * log (N : ℝ) ^ ε) + (-(c / 2) * log (N : ℝ) ^ ε)) :=
-            (exp_add _ _).symm
-      _ = 1 := by simp
+      _ ≤ exp ((c / 2) * log (N : ℝ) ^ ε) *
+          exp (-(c / 2) * log (N : ℝ) ^ ε) :=
+        mul_le_mul_of_nonneg_right hM_le_exp (exp_pos _).le
+      _ = 1 := by rw [← exp_add]; simp
   have hp_real : (p : ℝ) ≤ 2 * (k : ℝ) * (N : ℝ) := by exact_mod_cast hple
   have hCp : C * (p : ℝ) ≤ M * (N : ℝ) := by
     calc

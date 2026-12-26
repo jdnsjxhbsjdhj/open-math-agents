@@ -1,94 +1,57 @@
 import OMAStatements.S_mo_312163
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
-
-/-!
-Proof of `OMA.S_mo_312163.main` (MathOverflow 312163).
-Credit: @yhay81
--/
+import Mathlib.Data.Complex.BigOperators
 
 open OMA.S_mo_312163
+open scoped BigOperators
 
-private lemma trace_mul_conjTranspose_eq_sum {n : ℕ} (M : Matrix (Fin n) (Fin n) ℂ) :
+namespace OMA.P_mo_312163
+
+theorem trace_normSq {n : ℕ} (M : Matrix (Fin n) (Fin n) ℂ) :
     Matrix.trace (M * M.conjTranspose) =
-      ∑ i : Fin n, ∑ j : Fin n, M i j * star (M i j) := by
-  simp [Matrix.trace, Matrix.diag, Matrix.mul_apply, Matrix.conjTranspose_apply]
+      ((∑ i, ∑ j, Complex.normSq (M i j) : ℝ) : ℂ) := by
+  simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, Matrix.conjTranspose_apply,
+    Complex.star_def, Complex.mul_conj, Complex.ofReal_sum]
 
-private lemma mul_star_re_nonneg (z : ℂ) : 0 ≤ (z * star z).re := by
-  change 0 ≤ (z * starRingEnd ℂ z).re
-  simp [Complex.mul_re, Complex.conj_re, Complex.conj_im]
-  exact add_nonneg (mul_self_nonneg z.re) (mul_self_nonneg z.im)
+end OMA.P_mo_312163
 
-private lemma re_finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℂ) :
-    (∑ i ∈ s, f i).re = ∑ i ∈ s, (f i).re := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert a s ha ih => simp [Finset.sum_insert ha, ih]
-
-private lemma im_finset_sum {ι : Type*} (s : Finset ι) (f : ι → ℂ) :
-    (∑ i ∈ s, f i).im = ∑ i ∈ s, (f i).im := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | @insert a s ha ih => simp [Finset.sum_insert ha, ih]
-
-private lemma mul_star_im_zero (z : ℂ) : (z * star z).im = 0 := by
-  change (z * starRingEnd ℂ z).im = 0
-  simp [Complex.mul_im, Complex.conj_re, Complex.conj_im]
-  ring
+open OMA.P_mo_312163
 
 theorem OMA.solution : type_of% @OMA.S_mo_312163.main := by
   constructor
   · intro n A _ _ π
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-    · intro f₁ f₁' f₂
-      simp [tracePairing, map_add, add_mul, Matrix.trace_add]
-    · intro c f₁ f₂
-      simp [tracePairing, map_smul, Matrix.trace_smul]
-    · intro f₁ f₂ f₂'
-      simp [tracePairing, map_add, Matrix.conjTranspose_add, mul_add, Matrix.trace_add]
-    · intro c f₁ f₂
-      simp [tracePairing, map_smul, Matrix.conjTranspose_smul, Matrix.trace_smul]
-    · intro f₁ f₂
-      simp only [tracePairing]
-      rw [← Matrix.trace_conjTranspose, Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose]
+    · intro f g h
+      simp only [tracePairing, map_add, add_mul, Matrix.trace_add]
+    · intro c f g
+      rw [tracePairing, π.map_smul_of_tower, Matrix.smul_mul, Matrix.trace_smul]
+      rfl
+    · intro f g h
+      simp only [tracePairing, map_add, Matrix.conjTranspose_add, mul_add, Matrix.trace_add]
+    · intro c f g
+      rw [tracePairing, π.map_smul_of_tower, Matrix.conjTranspose_smul,
+        Matrix.mul_smul, Matrix.trace_smul]
+      rfl
+    · intro f g
+      simp only [tracePairing, ← Matrix.trace_conjTranspose, Matrix.conjTranspose_mul,
+        Matrix.conjTranspose_conjTranspose]
     · intro f
-      simp only [tracePairing, trace_mul_conjTranspose_eq_sum]
-      constructor
-      · rw [re_finset_sum]
-        refine Finset.sum_nonneg fun i _ => ?_
-        rw [re_finset_sum]
-        exact Finset.sum_nonneg fun j _ => mul_star_re_nonneg (π f i j)
-      · rw [im_finset_sum]
-        refine Finset.sum_eq_zero fun i _ => ?_
-        rw [im_finset_sum]
-        exact Finset.sum_eq_zero fun j _ => mul_star_im_zero (π f i j)
+      rw [tracePairing, trace_normSq, Complex.ofReal_re, Complex.ofReal_im]
+      exact ⟨Finset.sum_nonneg (fun i _ =>
+        Finset.sum_nonneg (fun j _ => Complex.normSq_nonneg _)), rfl⟩
   · intro n M
     constructor
-    · intro htr
-      rw [trace_mul_conjTranspose_eq_sum] at htr
-      have hre : (∑ i : Fin n, ∑ j : Fin n, (M i j * star (M i j)).re) = 0 := by
-        have h1 := congrArg Complex.re htr
-        simpa [re_finset_sum] using h1
-      have hi0 : ∀ i : Fin n, (∑ j : Fin n, (M i j * star (M i j)).re) = 0 := fun i =>
-        (Finset.sum_eq_zero_iff_of_nonneg fun k _ =>
-          Finset.sum_nonneg fun j _ => mul_star_re_nonneg (M k j)).mp hre i (Finset.mem_univ i)
+    · intro h
+      have hsum : (∑ i, ∑ j, Complex.normSq (M i j)) = 0 := by
+        simpa only [trace_normSq, Complex.ofReal_re, Complex.zero_re] using
+          congrArg Complex.re h
+      have hrows : ∀ i, (∑ j, Complex.normSq (M i j)) = 0 := by
+        intro i
+        exact (Finset.sum_eq_zero_iff_of_nonneg
+          (fun k _ => Finset.sum_nonneg (fun j _ => Complex.normSq_nonneg (M k j)))).mp
+          hsum i (Finset.mem_univ i)
       ext i j
-      have hij : (M i j * star (M i j)).re = 0 :=
-        (Finset.sum_eq_zero_iff_of_nonneg fun k _ =>
-          mul_star_re_nonneg (M i k)).mp (hi0 i) j (Finset.mem_univ j)
-      change (M i j * starRingEnd ℂ (M i j)).re = 0 at hij
-      simp only [Complex.mul_re, Complex.conj_re, Complex.conj_im, mul_neg, sub_neg_eq_add] at hij
-      have hre0 : (M i j).re = 0 := by
-        have h1 : (M i j).re * (M i j).re = 0 :=
-          le_antisymm (by linarith [mul_self_nonneg (M i j).im]) (mul_self_nonneg (M i j).re)
-        exact mul_self_eq_zero.mp h1
-      have him0 : (M i j).im = 0 := by
-        have h1 : (M i j).im * (M i j).im = 0 :=
-          le_antisymm (by linarith [mul_self_nonneg (M i j).re]) (mul_self_nonneg (M i j).im)
-        exact mul_self_eq_zero.mp h1
-      exact Complex.ext hre0 him0
-    · intro h0
-      rw [h0]
+      exact Complex.normSq_eq_zero.mp
+        ((Finset.sum_eq_zero_iff_of_nonneg (fun k _ => Complex.normSq_nonneg (M i k))).mp
+          (hrows i) j (Finset.mem_univ j))
+    · rintro rfl
       simp

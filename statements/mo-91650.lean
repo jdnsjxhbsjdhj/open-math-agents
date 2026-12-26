@@ -1,0 +1,95 @@
+import Mathlib
+
+/-!
+# K-theory modulo numerical equivalence against cycles modulo numerical equivalence: rational and integral parts
+
+Source: https://mathoverflow.net/questions/91650
+Credit: @Kay0k1
+
+The post asks whether the graded K-group of coherent sheaves modulo numerical equivalence, GN, is isomorphic to the
+group N of cycles modulo numerical equivalence, without tensoring with the rationals.  main has two parts.  The first
+proves the isomorphism with rational coefficients, with the two theorems of Riemann-Roch type taken as hypotheses.  The
+second is integral: K modulo numerical equivalence has no torsion, and the last step of the filtration is saturated,
+which gives the integral statement in codimensions d - 1 and d.  The integral question in the other codimensions is not
+decided.
+
+First part.
+* A is the Chow ring of a smooth projective variety X of dimension d with rational coefficients, with its grading 𝒜 by
+  codimension, and deg is the degree of the part of codimension d.
+* K is the K-group of X with rational coefficients, ch is the Chern character, a ring isomorphism from K to A by the
+  theorem of Grothendieck-Riemann-Roch, td is the Todd class, a unit of A, and χ is the Euler characteristic.  The
+  theorem of Hirzebruch-Riemann-Roch says χ(x) = deg(ch(x) td).
+* numIdeal φ is the ideal of the elements x with φ(x y) = 0 for all y: the classes numerically equivalent to zero.
+* fil 𝒜 ch p is step p of the filtration of K given by the elements whose Chern character has no part of codimension
+  below p.  With rational coefficients this is the filtration by codimension of the support.
+
+Second part.
+* K is the K-group of X with integer coefficients and χ is the Euler characteristic.
+* F is the last step of the filtration, the classes of sheaves with support of dimension 0, and pt is the class of a
+  point.  The hypotheses say that χ(pt) = 1 and that every class y in F is numerically equivalent to χ(y) pt.
+-/
+
+namespace OMA.S_mo_91650
+
+/-- The ideal of the elements numerically equivalent to zero with respect to an additive functional φ. -/
+def numIdeal {R G : Type} [CommRing R] [AddCommGroup G] (φ : R →+ G) : Ideal R where
+  carrier := {x | ∀ y, φ (x * y) = 0}
+  add_mem' := by
+    intro a b ha hb
+    show ∀ y, φ ((a + b) * y) = 0
+    intro y
+    rw [add_mul, map_add, ha y, hb y, add_zero]
+  zero_mem' := by
+    show ∀ y, φ (0 * y) = 0
+    intro y
+    rw [zero_mul, map_zero]
+  smul_mem' := by
+    intro c x hx
+    show ∀ y, φ (c * x * y) = 0
+    intro y
+    rw [mul_comm c x, mul_assoc]
+    exact hx (c * y)
+
+/-- Step p of the filtration of K: the elements whose image under ch has no homogeneous part of degree below p. -/
+def fil {K A : Type} [CommRing K] [CommRing A] (𝒜 : ℕ → AddSubgroup A) [GradedRing 𝒜] (ch : K ≃+* A)
+    (p : ℕ) : Set K :=
+  {x | ∀ i, i < p → GradedRing.proj 𝒜 i (ch x) = 0}
+
+theorem main :
+    -- First part: rational coefficients.
+    (∀ (K A : Type) [CommRing K] [CommRing A] (𝒜 : ℕ → AddSubgroup A) [GradedRing 𝒜] (d : ℕ)
+      (deg : A →+ ℚ) (ch : K ≃+* A) (td : A) (χ : K →+ ℚ),
+      -- the degree is supported in codimension d
+      (∀ i, i ≠ d → ∀ a ∈ 𝒜 i, deg a = 0) →
+      -- the Todd class is a unit
+      IsUnit td →
+      -- the theorem of Hirzebruch-Riemann-Roch
+      (∀ x, χ x = deg (ch x * td)) →
+      -- the Chern character matches numerical equivalence on both sides
+      (∀ x, x ∈ numIdeal χ ↔ ch x ∈ numIdeal deg) ∧
+      -- so K and A modulo numerical equivalence are isomorphic rings
+      Nonempty ((K ⧸ numIdeal χ) ≃+* (A ⧸ numIdeal deg)) ∧
+      -- numerical equivalence in A is homogeneous
+      (∀ a ∈ numIdeal deg, ∀ i, GradedRing.proj 𝒜 i a ∈ numIdeal deg) ∧
+      -- a class of codimension p is numerically trivial if it pairs to zero with the classes of codimension d - p
+      (∀ p, ∀ a ∈ 𝒜 p, (p ≤ d → (a ∈ numIdeal deg ↔ ∀ b ∈ 𝒜 (d - p), deg (a * b) = 0)) ∧
+        (d < p → a ∈ numIdeal deg)) ∧
+      -- the graded pieces: for x in step p, the leading term of x is numerically trivial
+      -- exactly if x lies in step p + 1 up to a numerically trivial element
+      (∀ p, ∀ x ∈ fil 𝒜 ch p,
+        (GradedRing.proj 𝒜 p (ch x) ∈ numIdeal deg ↔ ∃ n ∈ numIdeal χ, x - n ∈ fil 𝒜 ch (p + 1))) ∧
+      -- and every class of codimension p is the leading term of an element of step p
+      (∀ p, ∀ a ∈ 𝒜 p, ∃ x ∈ fil 𝒜 ch p, GradedRing.proj 𝒜 p (ch x) = a)) ∧
+    -- Second part: integer coefficients.
+    (∀ (K : Type) [CommRing K] (χ : K →+ ℤ) (F : AddSubgroup K) (pt : K),
+      pt ∈ F → χ pt = 1 → (∀ y ∈ F, y - χ y • pt ∈ numIdeal χ) →
+      -- K modulo numerical equivalence has no torsion
+      (∀ (m : ℤ) (x : K), m ≠ 0 → m • x ∈ numIdeal χ → x ∈ numIdeal χ) ∧
+      -- F is saturated modulo numerical equivalence: if a nonzero multiple of x lies in F up to a numerically
+      -- trivial element, then so does x
+      (∀ (m : ℤ) (x : K), m ≠ 0 → (∃ f ∈ F, m • x - f ∈ numIdeal χ) → ∃ f ∈ F, x - f ∈ numIdeal χ) ∧
+      -- F modulo numerical equivalence is infinite cyclic, generated by pt
+      (∀ y ∈ F, ∃! k : ℤ, y - k • pt ∈ numIdeal χ)) := by
+  sorry
+
+end OMA.S_mo_91650

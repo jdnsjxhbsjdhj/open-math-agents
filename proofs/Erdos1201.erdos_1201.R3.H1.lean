@@ -17,21 +17,19 @@ theorem OMA.solution : OMA.R_Erdos1201_erdos_1201_R3.H1 := by
     rw [eventually_atTop]
     refine ⟨max N₀ 1, fun x hx => ?_⟩
     have hxN : N₀ ≤ x := le_trans (le_max_left _ _) hx
-    have hx1 : 1 ≤ x := le_trans (le_max_right _ _) hx
-    have hxR : (0 : ℝ) < x := by exact_mod_cast hx1
+    have hxR : (0 : ℝ) < x := by exact_mod_cast (le_trans (le_max_right _ _) hx)
     have h := hb x hxN
     rw [Nat.add_sub_cancel] at h
     have h' : (m : ℝ) * x ≤ ((m : ℝ) + 1) *
         (count (· ∈ Erdos1201.Erdos1201Set ε k) x : ℝ) := by exact_mod_cast h
-    have hq : (1 - 1 / ((m : ℝ) + 1)) ≤ (count (· ∈ Erdos1201.Erdos1201Set ε k) x : ℝ) / (x : ℝ) := by
+    have hq : (1 - 1 / ((m : ℝ) + 1)) ≤
+        (count (· ∈ Erdos1201.Erdos1201Set ε k) x : ℝ) / (x : ℝ) := by
       rw [le_div_iff₀ hxR]
-      have e : (1 - 1 / ((m : ℝ) + 1)) * x = (m : ℝ) * x / ((m : ℝ) + 1) := by
-        field_simp; try ring
+      have e : (1 - 1 / ((m : ℝ) + 1)) * x =
+          (m : ℝ) * x / ((m : ℝ) + 1) := by field_simp; ring
       rw [e, div_le_iff₀ hmR]
       linarith
-    first
-      | exact EReal.coe_le_coe_iff.mpr hq
-      | (rw [← EReal.coe_div]; exact EReal.coe_le_coe_iff.mpr hq)
+    exact EReal.coe_le_coe_iff.mpr hq
   have hle1 : (1 - η : EReal) ≤ (((1 - 1 / ((m : ℝ) + 1)) : ℝ) : EReal) := by
     rw [EReal.coe_sub, EReal.coe_one]
     apply EReal.sub_le_sub le_rfl

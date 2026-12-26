@@ -1682,15 +1682,6 @@ lemma conjunct4c :
 
 end OMA.P_mo_177018
 
-theorem OMA.root_main : type_of% @OMA.S_mo_177018.main :=
-  ⟨OMA.P_mo_177018.conjunct1,
-   OMA.P_mo_177018.conjunct2,
-   OMA.P_mo_177018.conjunct3,
-   ⟨OMA.P_mo_177018.meetsSpeedAndAngleConditions_exampleVelocity,
-    OMA.P_mo_177018.conjunct4b,
-    OMA.P_mo_177018.conjunct4c⟩⟩
-
 theorem OMA.solution : OMA.R_mo_177018_R1.H1 := by
-  unfold OMA.R_mo_177018_R1.H1
   intro n d x v hx hv
-  exact (OMA.root_main.1 n d x v hx).mpr hv
+  exact OMA.P_mo_177018.visitsEveryConfiguration_of_noIntegerRelation x v hv

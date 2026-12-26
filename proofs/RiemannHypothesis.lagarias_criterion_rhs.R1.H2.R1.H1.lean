@@ -43,11 +43,11 @@ private theorem blocks (block : Fin 45) : bounds (1 + 112 * block.val) 112 = tru
   fin_cases block <;> decide +kernel
 
 theorem OMA.solution : OMA.R_RiemannHypothesis_lagarias_criterion_rhs_R1_H2_R1.H1 := by
-  intro n positive upper
-  let block : Fin 45 := ⟨(n-1)/112, by omega⟩
-  have member : n ∈ List.range' (1 + 112 * block.val) 112 := by
+  intro n hn hu
+  let i : Fin 45 := ⟨(n - 1) / 112, by omega⟩
+  have h : n ∈ List.range' (1 + 112 * i.val) 112 := by
     apply List.mem_range'_1.mpr
-    dsimp [block]
-    constructor <;> omega
-  have comparison := of_decide_eq_true (List.all_eq_true.mp (blocks block) n member)
-  simpa only [sigmaFast_eq, refSigma] using comparison
+    dsimp [i]
+    omega
+  simpa only [sigmaFast_eq, refSigma] using
+    of_decide_eq_true ((List.all_eq_true.mp (blocks i)) n h)

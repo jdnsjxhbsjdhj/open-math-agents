@@ -5,9 +5,11 @@ open Filter Set
 
 theorem OMA.solution : OMA.R_Erdos158_erdos_158_R2.H1 := by
   intro hcore A hI hB
-  set u : ℕ → ℝ := fun N => ((A ∩ Iio N).ncard : ℝ) * (N : ℝ) ^ (- 1 / 2 : ℝ) with hu
-  have hu0 : ∀ N, 0 ≤ u N := fun N =>
-    mul_nonneg (Nat.cast_nonneg _) (Real.rpow_nonneg (Nat.cast_nonneg _) _)
+  set u : ℕ → ℝ := fun N => ((A ∩ Iio N).ncard : ℝ) * (N : ℝ) ^ (- 1 / 2 : ℝ)
+  have hu0 : ∀ N, 0 ≤ u N := by
+    intro N
+    simp only [u]
+    positivity
   have hbdd : IsBoundedUnder (· ≥ ·) atTop u :=
     ⟨0, eventually_map.mpr (Eventually.of_forall hu0)⟩
   have hfreq : ∀ k : ℕ, ∃ᶠ N in atTop, u N ≤ 1 / ((k : ℝ) + 1) := by
@@ -34,9 +36,7 @@ theorem OMA.solution : OMA.R_Erdos158_erdos_158_R2.H1 := by
     refine ⟨1, fun a ha => ?_⟩
     have ha' : ∀ᶠ N in atTop, a ≤ u N := ha
     obtain ⟨N, h1, h2⟩ := (ha'.and_frequently (hfreq 0)).exists
-    have e : (1 : ℝ) / (((0 : ℕ) : ℝ) + 1) = 1 := by norm_num
-    rw [e] at h2
-    show a ≤ 1
+    norm_num at h2
     linarith
   apply le_antisymm
   · apply le_of_forall_pos_le_add

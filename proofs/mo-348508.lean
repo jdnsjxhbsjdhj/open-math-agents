@@ -1,575 +1,551 @@
 import OMAStatements.S_mo_348508
-import Mathlib.Algebra.Polynomial.FieldDivision
-import Mathlib.Data.Matrix.Composition
-import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
-import Mathlib.LinearAlgebra.Matrix.Notation
-import Mathlib.RingTheory.Congruence.Hom
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Ring
 
-open scoped BigOperators Polynomial
+/-!
+# Disproof of `mo-348508`
+
+We refute `OMA.S_mo_348508.main` by showing that neither equivalence relation (`Kind.localization`
+nor `Kind.automorphism`) satisfies `GivesKTheory.{0} t r` for either tower (`Tower.consecutive`
+or `Tower.doubling`):
+
+1. For `Kind.localization`: for any ring `A`, `n`, `k > 0`, and idempotent `e : Idem A n`, the
+   complement `1 - (pad e k).1` contains a full diagonal unit in the padded block, so the
+   two-sided ideal it generates is the whole matrix ring `Mat A (n + k)`. Hence
+   `InvertIdempotent (pad e k).1` is a zero ring (`Subsingleton`), making every element of
+   `Stable A t .localization` equal to the zero class. Thus `Stable A t .localization` is a
+   `Subsingleton`, and its `GrothendieckGroup` cannot be `Nontrivial`.
+
+2. For `Kind.automorphism`: take the 4-element ring `A = F2 × F2`. The corner-ring cardinality
+   `x ↦ Fintype.card { m : Mat A n // e * m = m ∧ m * e = m }` is invariant under ring
+   automorphisms of `Mat A n` and under zero-padding `pad e k`, so it descends to a well-defined
+   invariant on `Stable A t .automorphism`. The 1×1 idempotents `e₁ = (1, 0)` and `e₂ = (0, 1)`
+   are related by the coordinate-swap automorphism, hence have the same stable class; if a
+   `BlockSumLaw` existed, then `sumIdem e₁ e₁` and `sumIdem e₁ e₂` would have the same stable
+   class, contradicting `16 ≠ 4` for their corner-ring cardinalities.
+-/
+
+namespace OMA.P_mo_348508
+
 open OMA.S_mo_348508
 
-namespace OMA.S_mo_348508
+/-! ### Part 1: `Kind.localization` collapses `Stable` to a `Subsingleton` -/
 
-private theorem map_blockSum {A B : Type*} [Ring A] [Ring B] (g : A →+* B)
-    {n m : ℕ} (e : Mat A n) (f : Mat A m) :
-    g.mapMatrix (blockSum e f) = blockSum (g.mapMatrix e) (g.mapMatrix f) := by
+private lemma tower_allows_one (t : Tower) : t.Allows 1 := by
+  cases t with
+  | consecutive => exact Nat.zero_lt_one
+  | doubling => exact ⟨0, by norm_num⟩
+
+private lemma pad_entry_right {A : Type} [Ring A] {n k : ℕ} (e : Idem A n)
+    (i : Fin k) (j : Fin (n + k)) :
+    (pad e k).1 (finSumFinEquiv (Sum.inr i)) j = 0 := by
+  change Matrix.reindex finSumFinEquiv finSumFinEquiv
+    (Matrix.fromBlocks e.1 (0 : Matrix (Fin n) (Fin k) A)
+      (0 : Matrix (Fin k) (Fin n) A) (0 : Matrix (Fin k) (Fin k) A))
+    (finSumFinEquiv (Sum.inr i)) j = 0
+  rw [Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_apply_apply]
+  cases finSumFinEquiv.symm j <;> rfl
+
+private lemma single_mul_one_sub_pad {A : Type} [Ring A] {n k : ℕ} (hk : 0 < k) (e : Idem A n) :
+    let idx : Fin (n + k) := finSumFinEquiv (Sum.inr ⟨0, hk⟩)
+    Matrix.single idx idx (1 : A) * (1 - (pad e k).1) = Matrix.single idx idx (1 : A) := by
+  intro idx
+  have hpad0 : ∀ j : Fin (n + k), (pad e k).1 idx j = 0 :=
+    fun j => pad_entry_right e ⟨0, hk⟩ j
   ext i j
-  obtain ⟨i, rfl⟩ := finSumFinEquiv.surjective i
-  obtain ⟨j, rfl⟩ := finSumFinEquiv.surjective j
-  change g (blockSum e f (finSumFinEquiv i) (finSumFinEquiv j)) =
-    blockSum (g.mapMatrix e) (g.mapMatrix f) (finSumFinEquiv i) (finSumFinEquiv j)
-  simp only [blockSum, Matrix.coe_reindexRingEquiv, Matrix.reindex_apply,
-    Matrix.submatrix_apply, Equiv.symm_apply_apply]
-  cases i <;> cases j <;> simp
+  rw [Matrix.mul_apply, Finset.sum_eq_single idx]
+  · by_cases hi : i = idx
+    · subst hi
+      rw [Matrix.single_apply_same, one_mul, Matrix.sub_apply, hpad0 j, sub_zero,
+        Matrix.one_apply]
+      by_cases hj : idx = j
+      · subst hj; simp
+      · simp [hj]
+    · have hne : idx ≠ i := Ne.symm hi
+      simp [hne]
+  · intro b _ hb
+    simp [Ne.symm hb]
+  · intro h
+    exact absurd (Finset.mem_univ idx) h
 
-private theorem blockSum_mul {A : Type*} [Ring A] {n m : ℕ}
-    (a c : Mat A n) (b d : Mat A m) :
-    blockSum a b * blockSum c d = blockSum (a * c) (b * d) := by
-  simp [blockSum, Matrix.fromBlocks_multiply]
+private lemma twoSidedIdeal_sum_mem {R : Type} [Ring R] {ι : Type} [DecidableEq ι]
+    (I : TwoSidedIdeal R) (s : Finset ι) (f : ι → R) (hf : ∀ i ∈ s, f i ∈ I) :
+    ∑ i ∈ s, f i ∈ I := by
+  induction s using Finset.induction_on with
+  | empty =>
+    rw [Finset.sum_empty]
+    exact I.zero_mem
+  | insert a s ha ih =>
+    rw [Finset.sum_insert ha]
+    exact I.add_mem (hf a (Finset.mem_insert_self a s))
+      (ih (fun i hi => hf i (Finset.mem_insert_of_mem hi)))
 
-private theorem blockSum_one {A : Type*} [Ring A] {n m : ℕ} :
-    blockSum (1 : Mat A n) (1 : Mat A m) = 1 := by
-  simp [blockSum, Matrix.fromBlocks_one]
+private lemma one_mem_span_one_sub_pad {A : Type} [Ring A] {n k : ℕ} (hk : 0 < k) (e : Idem A n) :
+    (1 : Mat A (n + k)) ∈ TwoSidedIdeal.span ({1 - (pad e k).1} : Set (Mat A (n + k))) := by
+  let I := TwoSidedIdeal.span ({1 - (pad e k).1} : Set (Mat A (n + k)))
+  let idx : Fin (n + k) := finSumFinEquiv (Sum.inr ⟨0, hk⟩)
+  have hgen : 1 - (pad e k).1 ∈ I := TwoSidedIdeal.subset_span rfl
+  have hidx : Matrix.single idx idx (1 : A) ∈ I := by
+    rw [← single_mul_one_sub_pad hk e]
+    exact I.mul_mem_left _ _ hgen
+  have hdiag : ∀ i : Fin (n + k), Matrix.single i i (1 : A) ∈ I := by
+    intro i
+    have hmul : Matrix.single i idx (1 : A) * Matrix.single idx idx (1 : A) *
+        Matrix.single idx i (1 : A) = Matrix.single i i (1 : A) := by
+      rw [Matrix.single_mul_single_same, Matrix.single_mul_single_same, mul_one, mul_one]
+    rw [← hmul]
+    exact I.mul_mem_right _ _ (I.mul_mem_left _ _ hidx)
+  have hone : (1 : Mat A (n + k)) = ∑ i : Fin (n + k), Matrix.single i i (1 : A) := by
+    ext i j
+    rw [Matrix.sum_apply, Finset.sum_eq_single i]
+    · by_cases hij : i = j
+      · subst hij; simp
+      · simp [hij]
+    · intro b _ hb
+      simp [hb]
+    · intro h
+      exact absurd (Finset.mem_univ i) h
+  have hsum : (∑ i : Fin (n + k), Matrix.single i i (1 : A)) ∈ I :=
+    twoSidedIdeal_sum_mem I Finset.univ (fun i => Matrix.single i i (1 : A)) (fun i _ => hdiag i)
+  rwa [← hone] at hsum
 
-private theorem blockSum_single_zero {A : Type*} [Ring A] {n m : ℕ} (i j : Fin n) (a : A) :
-    blockSum (Matrix.single i j a) (0 : Mat A m) =
-      Matrix.single (Fin.castAdd m i) (Fin.castAdd m j) a := by
-  ext x y
-  obtain ⟨x, rfl⟩ := finSumFinEquiv.surjective x
-  obtain ⟨y, rfl⟩ := finSumFinEquiv.surjective y
-  rw [← finSumFinEquiv_apply_left, ← finSumFinEquiv_apply_left]
-  simp only [blockSum, Matrix.coe_reindexRingEquiv, Matrix.reindex_apply,
-    Matrix.submatrix_apply, Equiv.symm_apply_apply, Matrix.single, Matrix.of_apply,
-    EmbeddingLike.apply_eq_iff_eq]
-  cases x <;> cases y <;> simp
+private lemma subsingleton_quotient_of_one_mem {R : Type} [Ring R] (I : TwoSidedIdeal R)
+    (h1 : (1 : R) ∈ I) : Subsingleton I.ringCon.Quotient := by
+  refine ⟨fun x y => ?_⟩
+  refine Quotient.inductionOn₂ x y fun a b => ?_
+  apply Quotient.sound
+  change I.ringCon a b
+  rw [TwoSidedIdeal.rel_iff]
+  have hmem : (a - b) * 1 ∈ I := I.mul_mem_left _ _ h1
+  simpa using hmem
 
-private theorem localization_pad_subsingleton {A : Type*} [Ring A] {n k : ℕ}
-    (e : Idem A n) (hk : 0 < k) :
-    Subsingleton (InvertIdempotent (pad e k).1) := by
-  let I : TwoSidedIdeal (Mat A (n + k)) := TwoSidedIdeal.span {1 - (pad e k).1}
-  let j : Fin (n + k) := finSumFinEquiv (Sum.inr ⟨0, hk⟩)
-  have hj : (1 - (pad e k).1) j j = 1 := by
-    have hz : (pad e k).1 j j = 0 := by
-      simp only [j, pad, sumIdem, zeroIdem, blockSum, Matrix.coe_reindexRingEquiv,
-        Matrix.reindex_apply, Matrix.submatrix_apply, Equiv.symm_apply_apply,
-        Matrix.fromBlocks_apply₂₂, Matrix.zero_apply]
-    simp [hz]
-  have hm : 1 - (pad e k).1 ∈ I := TwoSidedIdeal.subset_span (Set.mem_singleton _)
-  have hs (i : Fin (n + k)) : Matrix.single i i 1 ∈ I := by
-    have h := I.mul_mem_right _ (Matrix.single j i 1)
-      (I.mul_mem_left (Matrix.single i j 1) _ hm)
-    simpa only [Matrix.single_mul_mul_single, hj, mul_one] using h
-  have hOne : (1 : Mat A (n + k)) ∈ I := by
-    rw [← Matrix.sum_single_one]
-    exact sum_mem fun i _ => hs i
-  have hRel : I.ringCon 1 0 := (I.mem_iff _).mp hOne
-  have hQuot : (1 : InvertIdempotent (pad e k).1) = 0 :=
-    Quotient.sound hRel
-  exact subsingleton_of_zero_eq_one hQuot.symm
-
-private theorem padded_localizations_iso {A : Type*} [Ring A] {n m k l : ℕ}
-    (e : Idem A n) (f : Idem A m) (hk : 0 < k) (hl : 0 < l) :
-    Nonempty (InvertIdempotent (pad e k).1 ≃+* InvertIdempotent (pad f l).1) := by
-  let := localization_pad_subsingleton e hk
-  let := localization_pad_subsingleton f hl
+private lemma same_localization_pad_zero {A : Type} [Ring A] {n k : ℕ} (hk : 0 < k)
+    (e : Idem A n) : Same .localization (pad e k) (zeroIdem A (n + k)) := by
+  have _ : Subsingleton (InvertIdempotent (pad e k).1) :=
+    subsingleton_quotient_of_one_mem _ (one_mem_span_one_sub_pad hk e)
+  have _ : Subsingleton (InvertIdempotent (zeroIdem A (n + k)).1) := by
+    refine subsingleton_quotient_of_one_mem _ ?_
+    have hgen : 1 - (zeroIdem A (n + k)).1 ∈
+        TwoSidedIdeal.span ({1 - (zeroIdem A (n + k)).1} : Set (Mat A (n + k))) :=
+      TwoSidedIdeal.subset_span (Set.mem_singleton _)
+    simpa [zeroIdem] using hgen
   exact ⟨{
     toFun := fun _ => 0
     invFun := fun _ => 0
     left_inv := fun _ => Subsingleton.elim _ _
     right_inv := fun _ => Subsingleton.elim _ _
     map_mul' := fun _ _ => Subsingleton.elim _ _
-    map_add' := fun _ _ => Subsingleton.elim _ _ }⟩
+    map_add' := fun _ _ => Subsingleton.elim _ _
+  }⟩
 
-theorem localization_preserved : Preserved.{0} .localization := by
-  intro A _ n _ e f _
-  exact padded_localizations_iso e f (by decide) (by decide)
+private lemma pad_zeroIdem {A : Type} [Ring A] (n k : ℕ) :
+    pad (zeroIdem A n) k = zeroIdem A (n + k) := by
+  apply Subtype.ext
+  change Matrix.reindexRingEquiv A finSumFinEquiv
+    (Matrix.fromBlocks (0 : Matrix (Fin n) (Fin n) A) 0 0 0) = 0
+  have hfb : Matrix.fromBlocks (0 : Matrix (Fin n) (Fin n) A)
+      (0 : Matrix (Fin n) (Fin k) A) (0 : Matrix (Fin k) (Fin n) A)
+      (0 : Matrix (Fin k) (Fin k) A) = 0 := by
+    ext i j; cases i <;> cases j <;> rfl
+  rw [hfb, map_zero]
 
-private theorem allows_pos {t : Tower} {n : ℕ} (h : t.Allows n) : 0 < n := by
-  cases t with
-  | consecutive => exact h
-  | doubling =>
-    obtain ⟨k, rfl⟩ := h
-    exact pow_pos (by decide) _
+private lemma stableClass_zero_consecutive {A : Type} [Ring A] (n : ℕ)
+    (hn : Tower.consecutive.Allows n) :
+    stableClass .localization hn (zeroIdem A n) =
+      stableClass .localization (tower_allows_one .consecutive) (zeroIdem A 1) := by
+  induction n with
+  | zero => exact absurd hn (Nat.lt_irrefl 0)
+  | succ m ih =>
+    cases m with
+    | zero => rfl
+    | succ k =>
+      have hm : Tower.consecutive.Allows (k + 1) := Nat.succ_pos k
+      have hstep : Step A .consecutive .localization
+          (atStage hm (zeroIdem A (k + 1)))
+          (atStage hn (pad (zeroIdem A (k + 1)) 1)) :=
+        Step.pad hm hn (zeroIdem A (k + 1))
+      have hq : stableClass .localization hm (zeroIdem A (k + 1)) =
+          stableClass .localization hn (zeroIdem A (k + 2)) := by
+        unfold stableClass
+        simpa [pad_zeroIdem] using Quot.sound hstep
+      exact hq.symm.trans (ih hm)
 
-private theorem allows_one (t : Tower) : t.Allows 1 := by
-  cases t
-  · exact Nat.zero_lt_succ _
-  · exact ⟨0, rfl⟩
+private lemma stableClass_zero_doubling_pow {A : Type} [Ring A] (a : ℕ) :
+    ∀ (n : ℕ), n = 2 ^ a → ∀ (hn : Tower.doubling.Allows n),
+      stableClass .localization hn (zeroIdem A n) =
+        stableClass .localization (tower_allows_one .doubling) (zeroIdem A 1) := by
+  induction a with
+  | zero =>
+    intro n heq hn
+    subst heq
+    rfl
+  | succ b ih =>
+    intro n heq hn
+    have hpow : 2 ^ (b + 1) = 2 ^ b + 2 ^ b := by ring
+    have heq' : n = 2 ^ b + 2 ^ b := heq.trans hpow
+    subst heq'
+    have hb : Tower.doubling.Allows (2 ^ b) := ⟨b, rfl⟩
+    have hstep : Step A .doubling .localization
+        (atStage hb (zeroIdem A (2 ^ b)))
+        (atStage hn (pad (zeroIdem A (2 ^ b)) (2 ^ b))) :=
+      Step.pad hb hn (zeroIdem A (2 ^ b))
+    have hq : stableClass .localization hb (zeroIdem A (2 ^ b)) =
+        stableClass .localization hn (zeroIdem A (2 ^ b + 2 ^ b)) := by
+      unfold stableClass
+      simpa [pad_zeroIdem] using Quot.sound hstep
+    exact hq.symm.trans (ih (2 ^ b) rfl hb)
 
-private theorem allows_two (t : Tower) : t.Allows 2 := by
-  cases t
-  · exact Nat.zero_lt_succ _
-  · exact ⟨1, rfl⟩
-
-private theorem allows_larger {t : Tower} {n m : ℕ}
-    (hn : t.Allows n) (hm : t.Allows m) :
-    ∃ N, t.Allows N ∧ n < N ∧ m < N := by
-  cases t with
-  | consecutive => exact ⟨n + m + 1, Nat.zero_lt_succ _, by omega, by omega⟩
-  | doubling =>
-    obtain ⟨i, rfl⟩ := hn
-    obtain ⟨j, rfl⟩ := hm
-    exact ⟨2 ^ (max i j + 1), ⟨_, rfl⟩,
-      pow_lt_pow_right₀ (by decide) (Nat.lt_succ_of_le (le_max_left i j)),
-      pow_lt_pow_right₀ (by decide) (Nat.lt_succ_of_le (le_max_right i j))⟩
-
-theorem localization_stable_subsingleton (A : Type*) [Ring A] (t : Tower) :
+private lemma subsingleton_stable_localization (A : Type) [Ring A] (t : Tower) :
     Subsingleton (Stable A t .localization) := by
-  constructor
-  intro x y
-  induction x using Quot.ind with
-  | _ x =>
-    induction y using Quot.ind with
+  have hbase : ∀ x : Stable A t .localization,
+      x = stableClass .localization (tower_allows_one t) (zeroIdem A 1) := by
+    intro x
+    induction x using Quot.ind with
     | _ y =>
-      obtain ⟨⟨n, e⟩, hn⟩ := x
-      obtain ⟨⟨m, f⟩, hm⟩ := y
-      obtain ⟨N, hN, hnN, hmN⟩ := allows_larger hn hm
-      obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hnN.le
-      obtain ⟨l, hml⟩ := Nat.exists_eq_add_of_le hmN.le
-      have hk : 0 < k := by omega
-      have hl : 0 < l := by omega
-      have he : Quot.mk (Step A t .localization) (atStage hn e) =
-          Quot.mk _ (atStage hN (pad e k)) := Quot.sound (Step.pad hn hN e)
-      have hf (hm' : t.Allows (m + l)) :
-          Quot.mk (Step A t .localization) (atStage hm f) =
-            Quot.mk _ (atStage hm' (pad f l)) := Quot.sound (Step.pad hm hm' f)
-      have hSame {s : ℕ} (p q : Idem A s)
-          (h : Nonempty (InvertIdempotent p.1 ≃+* InvertIdempotent q.1))
-          (hh : t.Allows s) :
-          Quot.mk (Step A t .localization) (atStage hh p) = Quot.mk _ (atStage hh q) :=
-        Quot.sound (Step.same hh h)
-      have hMatch {s s' : ℕ} (hs : s = s') (p : Idem A s) (q : Idem A s')
-          (h : Nonempty (InvertIdempotent p.1 ≃+* InvertIdempotent q.1))
-          (hp : t.Allows s) (hq : t.Allows s') :
-          Quot.mk (Step A t .localization) (atStage hp p) =
-            Quot.mk _ (atStage hq q) := by
-        subst s'
-        exact hSame p q h hp
-      exact he.trans ((hMatch hml (pad e k) (pad f l) (padded_localizations_iso e f hk hl) hN (hml ▸ hN)).trans
-        (hf (hml ▸ hN)).symm)
+      rcases y with ⟨⟨n, e⟩, hn⟩
+      cases t with
+      | consecutive =>
+        have hn1 : Tower.consecutive.Allows (n + 1) := Nat.succ_pos n
+        have h1 : stableClass .localization hn e =
+            stableClass .localization hn1 (pad e 1) :=
+          Quot.sound (Step.pad hn hn1 e)
+        have h2 : stableClass .localization hn1 (pad e 1) =
+            stableClass .localization hn1 (zeroIdem A (n + 1)) :=
+          Quot.sound (Step.same hn1 (same_localization_pad_zero Nat.zero_lt_one e))
+        exact h1.trans (h2.trans (stableClass_zero_consecutive (n + 1) hn1))
+      | doubling =>
+        have hn' : Tower.doubling.Allows n := hn
+        rcases hn' with ⟨a, ha⟩
+        have ha_pos : 0 < n := by rw [ha]; exact Nat.two_pow_pos a
+        have hn1 : Tower.doubling.Allows (n + n) := ⟨a + 1, by rw [ha]; ring⟩
+        have h1 : stableClass .localization hn e =
+            stableClass .localization hn1 (pad e n) :=
+          Quot.sound (Step.pad hn hn1 e)
+        have h2 : stableClass .localization hn1 (pad e n) =
+            stableClass .localization hn1 (zeroIdem A (n + n)) :=
+          Quot.sound (Step.same hn1 (same_localization_pad_zero ha_pos e))
+        exact h1.trans
+          (h2.trans (stableClass_zero_doubling_pow (a + 1) (n + n) (by rw [ha]; ring) hn1))
+  exact ⟨fun x y => (hbase x).trans (hbase y).symm⟩
 
-theorem localization_no_kTheory (t : Tower) : ¬ GivesKTheory.{0} t .localization := by
-  rintro ⟨_, A, ring, monoid, _, hNontrivial⟩
-  let := ring
-  let := monoid
-  let := localization_stable_subsingleton A t
-  exact not_nontrivial _ hNontrivial
+private lemma not_givesKTheory_localization (t : Tower) : ¬ GivesKTheory.{0} t .localization := by
+  rintro ⟨_, A, ring, monoid, _, hnt⟩
+  let _ : Ring A := ring
+  let _ : AddCommMonoid (Stable A t .localization) := monoid
+  have _ : Subsingleton (Stable A t .localization) := subsingleton_stable_localization A t
+  have _ : Subsingleton (Multiplicative (Stable A t .localization)) :=
+    Equiv.subsingleton Multiplicative.toAdd
+  have _ : Subsingleton (Algebra.GrothendieckGroup (Multiplicative (Stable A t .localization))) := by
+    refine ⟨fun x y => ?_⟩
+    refine Localization.induction_on₂ x y fun p q => ?_
+    have hp : p = q := Subsingleton.elim p q
+    rw [hp]
+  exact not_nontrivial _ hnt
 
-private def HasCentralAnnihilator {A : Type*} [Ring A] {n : ℕ} (e : Mat A n) : Prop :=
-  ∃ z ∈ Set.center (Mat A n), z ≠ 0 ∧ z * e = 0
+/-! ### Part 2: `Kind.automorphism` violates `BlockSumLaw` on `F2 × F2` -/
 
-private theorem annihilator_map {A : Type*} [Ring A] {n : ℕ}
-    (φ : Mat A n ≃+* Mat A n) {e : Mat A n} :
-    HasCentralAnnihilator e → HasCentralAnnihilator (φ e) := by
-  rintro ⟨z, hz, hnz, hze⟩
-  have hz' := Semigroup.mem_center_iff.mp hz
-  refine ⟨φ z, Semigroup.mem_center_iff.mpr ?_, ?_, by rw [← map_mul, hze, map_zero]⟩
-  · intro y
-    obtain ⟨x, rfl⟩ := φ.surjective y
-    rw [← map_mul, ← map_mul, hz' x]
-  · exact fun h => hnz (φ.injective (h.trans (map_zero φ).symm))
+private inductive F2 : Type
+  | zero
+  | one
+  deriving DecidableEq
 
-private theorem scalar_mul_entries {A : Type*} [Ring A] {n : ℕ} (a : A) (M : Mat A n) :
-    (Matrix.scalar (Fin n) a) * M = M.map (a * ·) := by
-  ext i j
-  simp [Matrix.scalar, Matrix.diagonal_mul, Matrix.map_apply]
+private instance : Fintype F2 where
+  elems := {F2.zero, F2.one}
+  complete := fun x => by cases x <;> simp
 
-private theorem scalar_pad_zero {A : Type*} [Ring A] {n k : ℕ} (a : A) (e : Mat A n) :
-    Matrix.scalar (Fin (n + k)) a * blockSum e (0 : Mat A k) = 0 ↔
-      Matrix.scalar (Fin n) a * e = 0 := by
-  simp only [scalar_mul_entries]
-  constructor
-  · intro h
-    ext i j
-    have hh := congrArg (fun M : Mat A (n + k) => M (Fin.castAdd k i) (Fin.castAdd k j)) h
-    simpa [blockSum, Matrix.reindex_apply, Matrix.submatrix_apply,
-      ← finSumFinEquiv_apply_left] using hh
-  · intro h
-    ext i j
-    obtain ⟨i, rfl⟩ := finSumFinEquiv.surjective i
-    obtain ⟨j, rfl⟩ := finSumFinEquiv.surjective j
-    cases i <;> cases j <;>
-      simp [blockSum, Matrix.reindex_apply, Matrix.submatrix_apply,
-        show ∀ i j, a * e i j = 0 from fun i j => congrArg (fun M : Mat A n => M i j) h]
+private lemma card_F2 : Fintype.card F2 = 2 := by
+  decide
 
-private theorem scalar_ne_zero {A : Type*} [Ring A] {n : ℕ} (hn : 0 < n) (a : A) :
-    Matrix.scalar (Fin n) a ≠ 0 ↔ a ≠ 0 := by
-  constructor
-  · rintro h rfl
-    simp at h
-  · intro h he
-    have hh := congrArg (fun M : Mat A n => M ⟨0, hn⟩ ⟨0, hn⟩) he
-    exact h (by simpa using hh)
+private instance : Zero F2 := ⟨F2.zero⟩
+private instance : One F2 := ⟨F2.one⟩
 
-private theorem annihilator_pad {A : Type*} [CommRing A] {n k : ℕ} (hn : 0 < n)
-    (e : Idem A n) :
-    HasCentralAnnihilator (pad e k).1 ↔ HasCentralAnnihilator e.1 := by
-  have hnk : 0 < n + k := by omega
-  simp only [HasCentralAnnihilator, Matrix.center_eq_range, Set.mem_range]
-  constructor
-  · rintro ⟨_, ⟨a, rfl⟩, hne, he⟩
-    exact ⟨_, ⟨a, rfl⟩, (scalar_ne_zero hn a).mpr ((scalar_ne_zero hnk a).mp hne),
-      (scalar_pad_zero a e.1).mp he⟩
-  · rintro ⟨_, ⟨a, rfl⟩, hne, he⟩
-    exact ⟨_, ⟨a, rfl⟩, (scalar_ne_zero hnk a).mpr ((scalar_ne_zero hn a).mp hne),
-      (scalar_pad_zero a e.1).mpr he⟩
+private instance : Add F2 where
+  add a b := match a, b with
+    | .zero, x => x
+    | x, .zero => x
+    | .one, .one => .zero
 
-private theorem annihilator_stable {A : Type*} [CommRing A] {t : Tower} {n m : ℕ}
-    (hn : t.Allows n) (hm : t.Allows m) (e : Idem A n) (f : Idem A m)
-    (h : stableClass .automorphism hn e = stableClass .automorphism hm f) :
-    HasCentralAnnihilator e.1 ↔ HasCentralAnnihilator f.1 := by
-  let P (x : TowerIdem A t) := HasCentralAnnihilator x.1.2.1
-  have hStep (x y : TowerIdem A t) (hxy : Step A t .automorphism x y) : P x = P y := by
-    apply propext
-    cases hxy with
-    | @same k h p q hpq =>
-      obtain ⟨φ, hφ⟩ := hpq
-      have hInv := φ.symm_apply_eq.mpr hφ.symm
-      change HasCentralAnnihilator p.1 ↔ HasCentralAnnihilator q.1
-      exact ⟨fun hz => hφ ▸ annihilator_map φ hz,
-        fun hz => hInv ▸ annihilator_map φ.symm hz⟩
-    | pad h _ e => exact (annihilator_pad (allows_pos h) e).symm
-  exact Iff.of_eq (congrArg (Quot.lift P hStep) h)
+private instance : Mul F2 where
+  mul a b := match a, b with
+    | .one, .one => .one
+    | _, _ => .zero
 
-private def swapRat : ℚ × ℚ ≃+* ℚ × ℚ where
-  toFun p := (p.2, p.1)
-  invFun p := (p.2, p.1)
-  left_inv _ := rfl
-  right_inv _ := rfl
-  map_mul' _ _ := rfl
-  map_add' _ _ := rfl
+private instance : Neg F2 where
+  neg a := a
 
-private def leftIdem : Idem (ℚ × ℚ) 1 :=
-  ⟨Matrix.single 0 0 (1, 0), by simp [IsIdempotentElem, Prod.mk_mul_mk]⟩
+private instance : CommRing F2 where
+  nsmul := nsmulRec
+  zsmul := zsmulRec
+  add_assoc a b c := by cases a <;> cases b <;> cases c <;> rfl
+  zero_add a := by cases a <;> rfl
+  add_zero a := by cases a <;> rfl
+  add_comm a b := by cases a <;> cases b <;> rfl
+  neg_add_cancel a := by cases a <;> rfl
+  mul_assoc a b c := by cases a <;> cases b <;> cases c <;> rfl
+  one_mul a := by cases a <;> rfl
+  mul_one a := by cases a <;> rfl
+  left_distrib a b c := by cases a <;> cases b <;> cases c <;> rfl
+  right_distrib a b c := by cases a <;> cases b <;> cases c <;> rfl
+  zero_mul a := by cases a <;> rfl
+  mul_zero a := by cases a <;> rfl
+  mul_comm a b := by cases a <;> cases b <;> rfl
 
-private def rightIdem : Idem (ℚ × ℚ) 1 :=
-  ⟨swapRat.mapMatrix leftIdem.1, by
-    unfold IsIdempotentElem
-    rw [← map_mul, leftIdem.2.eq]⟩
+private lemma f2_one_mul (a : F2) : F2.one * a = a := by cases a <;> rfl
+private lemma f2_mul_one (a : F2) : a * F2.one = a := by cases a <;> rfl
+private lemma f2_zero_mul (a : F2) : F2.zero * a = F2.zero := by cases a <;> rfl
+private lemma f2_mul_zero (a : F2) : a * F2.zero = F2.zero := by cases a <;> rfl
+private lemma f2_zero_add (a : F2) : F2.zero + a = a := by cases a <;> rfl
+private lemma f2_add_zero (a : F2) : a + F2.zero = a := by cases a <;> rfl
 
-private theorem left_sum_annihilator :
-    HasCentralAnnihilator (sumIdem leftIdem leftIdem).1 := by
-  refine ⟨Matrix.scalar _ (0, 1), ?_, (scalar_ne_zero (by decide) _).mpr (by simp), ?_⟩
-  · rw [Matrix.center_eq_range]
-    exact Set.mem_range_self _
-  · rw [scalar_mul_entries]
-    apply Matrix.ext
-    intro i j
-    obtain ⟨i, rfl⟩ := finSumFinEquiv.surjective i
-    obtain ⟨j, rfl⟩ := finSumFinEquiv.surjective j
-    change (0, 1) * (blockSum leftIdem.1 leftIdem.1 (finSumFinEquiv i) (finSumFinEquiv j)) = 0
-    simp only [blockSum, Matrix.coe_reindexRingEquiv, Matrix.reindex_apply,
-      Matrix.submatrix_apply, Equiv.symm_apply_apply]
-    cases i <;> cases j <;> simp [leftIdem, Matrix.single, apply_ite, Prod.mk_mul_mk]
+private abbrev PairRing := F2 × F2
 
-private theorem mixed_sum_no_annihilator :
-    ¬ HasCentralAnnihilator (sumIdem rightIdem leftIdem).1 := by
-  rintro ⟨z, hz, hnz, hze⟩
-  rw [Matrix.center_eq_range] at hz
-  obtain ⟨a, rfl⟩ := hz
-  rw [scalar_mul_entries] at hze
-  have h1 := congrArg (fun M : Mat (ℚ × ℚ) 2 => (M 0 0).2) hze
-  have h2 := congrArg (fun M : Mat (ℚ × ℚ) 2 => (M 1 1).1) hze
-  change a.2 * 1 = 0 at h1
-  change a.1 * 1 = 0 at h2
-  rw [mul_one] at h1 h2
-  exact (scalar_ne_zero (by decide) a).mp hnz (show a = (0, 0) from Prod.ext h2 h1)
+private abbrev Corner {n : ℕ} (e : Mat PairRing n) : Type :=
+  { x : Mat PairRing n // e * x = x ∧ x * e = x }
 
-theorem automorphism_no_block_sum (t : Tower) :
-    ¬ ∃ add, BlockSumLaw (ℚ × ℚ) t .automorphism add := by
-  rintro ⟨add, hadd⟩
-  have h01 := allows_one t
-  have h02 := allows_two t
-  have heq : stableClass .automorphism h01 leftIdem = stableClass .automorphism h01 rightIdem :=
-    Quot.sound (Step.same h01 ⟨swapRat.mapMatrix, rfl⟩)
-  have hsum : stableClass .automorphism h02 (sumIdem leftIdem leftIdem) =
-      stableClass .automorphism h02 (sumIdem rightIdem leftIdem) :=
-    (hadd h01 h01 h02 _ _).symm.trans
-      ((congrArg (fun z => add z (stableClass .automorphism h01 leftIdem)) heq).trans
-        (hadd h01 h01 h02 _ _))
-  exact mixed_sum_no_annihilator
-    ((annihilator_stable h02 h02 _ _ hsum).mp left_sum_annihilator)
+private def cornerCard {n : ℕ} (e : Mat PairRing n) : ℕ :=
+  Fintype.card (Corner e)
 
-theorem automorphism_no_kTheory (t : Tower) : ¬ GivesKTheory.{0} t .automorphism := by
-  intro h
-  obtain ⟨m, hm⟩ := h.1 (ℚ × ℚ)
-  exact automorphism_no_block_sum t ⟨m.add, hm⟩
+private lemma cornerCard_eq_of_ringEquiv {n : ℕ} {e f : Mat PairRing n}
+    (φ : Mat PairRing n ≃+* Mat PairRing n) (hφ : φ e = f) :
+    cornerCard e = cornerCard f := by
+  unfold cornerCard
+  refine Fintype.card_congr
+    { toFun := fun x => ⟨φ x.1, by
+        constructor
+        · rw [← hφ, ← map_mul, x.2.1]
+        · rw [← hφ, ← map_mul, x.2.2]⟩
+      invFun := fun y => ⟨φ.symm y.1, by
+        have hsymm : φ.symm f = e := by rw [← hφ, RingEquiv.symm_apply_apply]
+        constructor
+        · rw [← hsymm, ← map_mul, y.2.1]
+        · rw [← hsymm, ← map_mul, y.2.2]⟩
+      left_inv := fun x => Subtype.ext (φ.symm_apply_apply x.1)
+      right_inv := fun y => Subtype.ext (φ.apply_symm_apply y.1) }
 
-noncomputable section
+private lemma cornerCard_pad {n k : ℕ} (e : Idem PairRing n) :
+    cornerCard e.1 = cornerCard (pad e k).1 := by
+  unfold cornerCard
+  let R := Matrix.reindexRingEquiv PairRing (finSumFinEquiv (m := n) (n := k))
+  have hpad : (pad e k).1 = R (Matrix.fromBlocks e.1 0 0 0) := rfl
+  refine Fintype.card_congr
+    { toFun := fun x => ⟨R (Matrix.fromBlocks x.1 0 0 0), by
+        rw [hpad]
+        constructor
+        · rw [← map_mul, Matrix.fromBlocks_multiply]
+          simp [x.2.1]
+        · rw [← map_mul, Matrix.fromBlocks_multiply]
+          simp [x.2.2]⟩
+      invFun := fun y => ⟨(R.symm y.1).toBlocks₁₁, by
+        let Y : Mat PairRing (n + k) := y.1
+        have hyL : (pad e k).1 * Y = Y := y.2.1
+        have hyR : Y * (pad e k).1 = Y := y.2.2
+        have hL : Matrix.fromBlocks e.1 (0 : Matrix (Fin n) (Fin k) PairRing)
+            (0 : Matrix (Fin k) (Fin n) PairRing) (0 : Matrix (Fin k) (Fin k) PairRing) *
+            R.symm Y = R.symm Y := by
+          have := congrArg R.symm hyL
+          rw [hpad, map_mul, RingEquiv.symm_apply_apply] at this
+          exact this
+        have hR : R.symm Y *
+            Matrix.fromBlocks e.1 (0 : Matrix (Fin n) (Fin k) PairRing)
+              (0 : Matrix (Fin k) (Fin n) PairRing) (0 : Matrix (Fin k) (Fin k) PairRing) =
+            R.symm Y := by
+          have := congrArg R.symm hyR
+          rw [hpad, map_mul, RingEquiv.symm_apply_apply] at this
+          exact this
+        rw [← Matrix.fromBlocks_toBlocks (R.symm Y)] at hL hR
+        rw [Matrix.fromBlocks_multiply] at hL hR
+        simp only [Matrix.zero_mul, Matrix.mul_zero, add_zero] at hL hR
+        exact ⟨(Matrix.fromBlocks_inj.mp hL).1, (Matrix.fromBlocks_inj.mp hR).1⟩⟩
+      left_inv := fun x => by
+        apply Subtype.ext
+        dsimp only
+        rw [RingEquiv.symm_apply_apply]
+        ext i j <;> rfl
+      right_inv := fun y => by
+        apply Subtype.ext
+        let Y : Mat PairRing (n + k) := y.1
+        have hyL : (pad e k).1 * Y = Y := y.2.1
+        have hyR : Y * (pad e k).1 = Y := y.2.2
+        have hL : Matrix.fromBlocks e.1 (0 : Matrix (Fin n) (Fin k) PairRing)
+            (0 : Matrix (Fin k) (Fin n) PairRing) (0 : Matrix (Fin k) (Fin k) PairRing) *
+            R.symm Y = R.symm Y := by
+          have := congrArg R.symm hyL
+          rw [hpad, map_mul, RingEquiv.symm_apply_apply] at this
+          exact this
+        have hR : R.symm Y *
+            Matrix.fromBlocks e.1 (0 : Matrix (Fin n) (Fin k) PairRing)
+              (0 : Matrix (Fin k) (Fin n) PairRing) (0 : Matrix (Fin k) (Fin k) PairRing) =
+            R.symm Y := by
+          have := congrArg R.symm hyR
+          rw [hpad, map_mul, RingEquiv.symm_apply_apply] at this
+          exact this
+        rw [← Matrix.fromBlocks_toBlocks (R.symm Y)] at hL hR
+        rw [Matrix.fromBlocks_multiply] at hL hR
+        simp only [Matrix.zero_mul, Matrix.mul_zero, add_zero] at hL hR
+        have h12 : (R.symm y.1).toBlocks₁₂ = 0 := (Matrix.fromBlocks_inj.mp hR).2.1.symm
+        have h21 : (R.symm y.1).toBlocks₂₁ = 0 := (Matrix.fromBlocks_inj.mp hL).2.2.1.symm
+        have h22 : (R.symm y.1).toBlocks₂₂ = 0 := (Matrix.fromBlocks_inj.mp hL).2.2.2.symm
+        have hblk : Matrix.fromBlocks (R.symm y.1).toBlocks₁₁ 0 0 0 = R.symm y.1 := by
+          rw [← h12, ← h21, ← h22, Matrix.fromBlocks_toBlocks]
+        dsimp only
+        rw [hblk, RingEquiv.apply_symm_apply] }
 
-private abbrev Poly := ℚ[X]
+private def stableCornerCard (t : Tower) :
+    Stable PairRing t .automorphism → ℕ :=
+  Quot.lift (fun x => cornerCard x.1.2.1) (by
+    intro a b hab
+    cases hab with
+    | same _ hef =>
+      rcases hef with ⟨φ, hφ⟩
+      exact cornerCard_eq_of_ringEquiv φ hφ
+    | pad _ _ e =>
+      exact cornerCard_pad e)
 
-private abbrev gluedRing : Subring Poly :=
-  (Polynomial.evalRingHom 0).eqLocus (Polynomial.evalRingHom 1)
+private def eOne : Idem PairRing 1 :=
+  ⟨Matrix.of (fun _ _ => (F2.one, F2.zero)), by
+    show (Matrix.of (fun _ _ => (F2.one, F2.zero)) : Mat PairRing 1) *
+      Matrix.of (fun _ _ => (F2.one, F2.zero)) = Matrix.of (fun _ _ => (F2.one, F2.zero))
+    ext i j <;> (fin_cases i; fin_cases j; rfl)⟩
 
-private abbrev Glue := ↥gluedRing
+private def eTwo : Idem PairRing 1 :=
+  ⟨Matrix.of (fun _ _ => (F2.zero, F2.one)), by
+    show (Matrix.of (fun _ _ => (F2.zero, F2.one)) : Mat PairRing 1) *
+      Matrix.of (fun _ _ => (F2.zero, F2.one)) = Matrix.of (fun _ _ => (F2.zero, F2.one))
+    ext i j <;> (fin_cases i; fin_cases j; rfl)⟩
 
-private abbrev liftMatrix {n : ℕ} : Mat Glue n →+* Mat Poly n :=
-  gluedRing.subtype.mapMatrix
-
-private abbrev evalMatrix {n : ℕ} (x : ℚ) : Mat Poly n →+* Mat ℚ n :=
-  (Polynomial.evalRingHom x).mapMatrix
-
-private theorem liftMatrix_injective {n : ℕ} :
-    Function.Injective (liftMatrix (n := n)) := by
-  intro A B h
-  apply Matrix.ext
-  intro i j
-  exact Subtype.ext (congrArg (fun M : Mat Poly n => M i j) h)
-
-private theorem eval_liftMatrix {n : ℕ} (M : Mat Glue n) :
-    evalMatrix 0 (liftMatrix M) = evalMatrix 1 (liftMatrix M) := by
-  ext i j
-  exact (M i j).2
-
-private def packMatrix {n : ℕ} (M : Mat Poly n)
-    (h : evalMatrix 0 M = evalMatrix 1 M) : Mat Glue n :=
-  Matrix.of fun i j => ⟨M i j, congrArg (fun N : Mat ℚ n => N i j) h⟩
-
-@[simp] private theorem lift_pack {n : ℕ} (M : Mat Poly n)
-    (h : evalMatrix 0 M = evalMatrix 1 M) :
-    liftMatrix (packMatrix M h) = M := rfl
-
--- Squaring this unimodular polynomial matrix gives endpoint values I and -I.
-private def rotation : Mat Poly 2 :=
-  !![1 - Polynomial.X ^ 2, -Polynomial.X;
-    2 * Polynomial.X - Polynomial.X ^ 3, 1 - Polynomial.X ^ 2]
-
-private def rotationInv : Mat Poly 2 :=
-  !![1 - Polynomial.X ^ 2, Polynomial.X;
-    -(2 * Polynomial.X - Polynomial.X ^ 3), 1 - Polynomial.X ^ 2]
-
-private theorem rotation_mul_inv : rotation * rotationInv = 1 := by
-  apply Matrix.ext
-  intro i j
-  fin_cases i <;> fin_cases j <;>
-    simp [rotation, rotationInv, Matrix.mul_apply, Fin.sum_univ_two] <;> ring
-
-private theorem rotation_inv_mul : rotationInv * rotation = 1 := by
-  apply Matrix.ext
-  intro i j
-  fin_cases i <;> fin_cases j <;>
-    simp [rotation, rotationInv, Matrix.mul_apply, Fin.sum_univ_two] <;> ring
-
-private def P : Mat Poly 2 := rotation * rotation
-private def Q : Mat Poly 2 := rotationInv * rotationInv
-
-private theorem P_mul_Q : P * Q = 1 := by
-  calc
-    P * Q = rotation * (rotation * rotationInv) * rotationInv := by simp only [P, Q, mul_assoc]
-    _ = 1 := by simp [rotation_mul_inv]
-
-private theorem Q_mul_P : Q * P = 1 := by
-  calc
-    Q * P = rotationInv * (rotationInv * rotation) * rotation := by simp only [P, Q, mul_assoc]
-    _ = 1 := by simp [rotation_inv_mul]
-
-private theorem eval_rotation_zero : evalMatrix 0 rotation = 1 := by
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    norm_num [RingHom.mapMatrix, rotation, Matrix.one_apply]
-
-private theorem eval_rotationInv_zero : evalMatrix 0 rotationInv = 1 := by
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    norm_num [RingHom.mapMatrix, rotationInv, Matrix.one_apply]
-
-private theorem eval_rotation_one : evalMatrix 1 rotation = !![0, -1; 1, 0] := by
-  ext i j
-  fin_cases i <;> fin_cases j <;> norm_num [RingHom.mapMatrix, rotation]
-
-private theorem eval_rotationInv_one : evalMatrix 1 rotationInv = !![0, 1; -1, 0] := by
-  ext i j
-  fin_cases i <;> fin_cases j <;> norm_num [RingHom.mapMatrix, rotationInv]
-
-private theorem eval_P_zero : evalMatrix 0 P = 1 := by
-  rw [P, map_mul, eval_rotation_zero, mul_one]
-
-private theorem eval_Q_zero : evalMatrix 0 Q = 1 := by
-  rw [Q, map_mul, eval_rotationInv_zero, mul_one]
-
-private theorem eval_P_one : evalMatrix 1 P = -1 := by
-  rw [P, map_mul, eval_rotation_one]
-  apply Matrix.ext
-  intro i j
-  fin_cases i <;> fin_cases j <;>
-    norm_num [Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply]
-
-private theorem eval_Q_one : evalMatrix 1 Q = -1 := by
-  rw [Q, map_mul, eval_rotationInv_one]
-  apply Matrix.ext
-  intro i j
-  fin_cases i <;> fin_cases j <;>
-    norm_num [Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply]
-
-private theorem conjugate_glues {U V : Mat Poly 2}
-    (hU0 : evalMatrix 0 U = 1) (hV0 : evalMatrix 0 V = 1)
-    (hU1 : evalMatrix 1 U = -1) (hV1 : evalMatrix 1 V = -1) (M : Mat Glue 2) :
-    evalMatrix 0 (U * liftMatrix M * V) = evalMatrix 1 (U * liftMatrix M * V) := by
-  rw [map_mul, map_mul, map_mul, map_mul, hU0, hV0, hU1, hV1, eval_liftMatrix M]
-  simp
-
-private def conjugate : Mat Glue 2 ≃+* Mat Glue 2 where
-  toFun M := packMatrix (P * liftMatrix M * Q)
-    (conjugate_glues eval_P_zero eval_Q_zero eval_P_one eval_Q_one M)
-  invFun M := packMatrix (Q * liftMatrix M * P)
-    (conjugate_glues eval_Q_zero eval_P_zero eval_Q_one eval_P_one M)
-  left_inv M := by
-    apply liftMatrix_injective
-    dsimp only
-    rw [lift_pack, lift_pack]
-    calc
-      _ = (Q * P) * liftMatrix M * (Q * P) := by simp only [mul_assoc]
-      _ = _ := by rw [Q_mul_P, one_mul, mul_one]
-  right_inv M := by
-    apply liftMatrix_injective
-    dsimp only
-    rw [lift_pack, lift_pack]
-    calc
-      _ = (P * Q) * liftMatrix M * (P * Q) := by simp only [mul_assoc]
-      _ = _ := by rw [P_mul_Q, one_mul, mul_one]
+private def swapMatOne : Mat PairRing 1 ≃+* Mat PairRing 1 where
+  toFun M := Matrix.of (fun i j => ((M i j).2, (M i j).1))
+  invFun M := Matrix.of (fun i j => ((M i j).2, (M i j).1))
+  left_inv M := by ext i j <;> rfl
+  right_inv M := by ext i j <;> rfl
   map_mul' M N := by
-    apply liftMatrix_injective
-    simp only [lift_pack, map_mul]
-    calc
-      P * (liftMatrix M * liftMatrix N) * Q =
-          P * (liftMatrix M * (Q * P) * liftMatrix N) * Q := by rw [Q_mul_P, mul_one]
-      _ = P * liftMatrix M * Q * (P * liftMatrix N * Q) := by simp only [mul_assoc]
+    ext i j <;> (simp only [Matrix.mul_apply, Matrix.of_apply, Finset.univ_unique,
+      Fin.default_eq_zero, Finset.sum_singleton]; rfl)
   map_add' M N := by
-    apply liftMatrix_injective
-    simp only [lift_pack, map_add, mul_add, add_mul]
+    ext i j <;> rfl
 
-private theorem lift_conjugate (M : Mat Glue 2) :
-    liftMatrix (conjugate M) = P * liftMatrix M * Q := rfl
+private lemma same_aut_eOne_eTwo : Same .automorphism eOne eTwo :=
+  ⟨swapMatOne, by ext i j <;> rfl⟩
 
-private def E {A : Type*} [Ring A] {n : ℕ} (i j : Fin n) : Mat A n :=
-  Matrix.single i j 1
+private lemma sumIdem_eOne_eOne_val :
+    (sumIdem eOne eOne).1 = Matrix.of (fun i j : Fin 2 =>
+      if i = j then (F2.one, F2.zero) else (F2.zero, F2.zero)) := by
+  ext i j <;> (fin_cases i <;> fin_cases j <;> rfl)
 
-private theorem map_E {A B : Type*} [Ring A] [Ring B] {n : ℕ} (f : A →+* B) (i j : Fin n) :
-    f.mapMatrix (E i j) = E i j := by
-  ext k l
-  change f (E i j k l) = E i j k l
-  by_cases h : i = k ∧ j = l
-  · simp only [E, Matrix.single, Matrix.of_apply, if_pos h, map_one]
-  · simp only [E, Matrix.single, Matrix.of_apply, if_neg h, map_zero]
+private lemma sumIdem_eOne_eTwo_val :
+    (sumIdem eOne eTwo).1 = Matrix.of (fun i j : Fin 2 =>
+      if i = 0 ∧ j = 0 then (F2.one, F2.zero)
+      else if i = 1 ∧ j = 1 then (F2.zero, F2.one)
+      else (F2.zero, F2.zero)) := by
+  ext i j <;> (fin_cases i <;> fin_cases j <;> rfl)
 
-private def glueIdem : Idem Glue 2 :=
-  ⟨E 0 0, by simp [IsIdempotentElem, E]⟩
+private lemma cornerCard_eOne_eOne : cornerCard (sumIdem eOne eOne).1 = 16 := by
+  unfold cornerCard
+  have hcard : Fintype.card (Corner (sumIdem eOne eOne).1) =
+      Fintype.card (Fin 2 → Fin 2 → F2) := by
+    refine Fintype.card_congr
+      { toFun := fun x i j => (x.1 i j).1
+        invFun := fun M => ⟨Matrix.of (fun i j => (M i j, F2.zero)), by
+          rw [sumIdem_eOne_eOne_val]
+          constructor <;>
+          · ext i j
+            · fin_cases i <;> fin_cases j <;>
+                simp [Matrix.mul_apply, Fin.sum_univ_two,
+                  f2_one_mul, f2_mul_one, f2_zero_mul, f2_mul_zero, f2_zero_add, f2_add_zero]
+            · fin_cases i <;> fin_cases j <;>
+                simp [Matrix.mul_apply, Fin.sum_univ_two,
+                  f2_zero_mul, f2_mul_zero, f2_zero_add]⟩
+        left_inv := fun x => by
+          apply Subtype.ext
+          let M : Mat PairRing 2 := x.1
+          have hL : (sumIdem eOne eOne).1 * M = M := x.2.1
+          rw [sumIdem_eOne_eOne_val] at hL
+          ext i j
+          · rfl
+          · have hij := congrArg (fun N : Mat PairRing 2 => (N i j).2) hL
+            fin_cases i <;> fin_cases j <;>
+              (simp [Matrix.mul_apply, Fin.sum_univ_two, f2_zero_mul, f2_zero_add] at hij;
+               exact hij)
+        right_inv := fun M => by ext i j; rfl }
+  rw [hcard]
+  simp [card_F2]
 
-private def conjugateIdem : Idem Glue 2 :=
-  ⟨conjugate glueIdem.1, by
-    unfold IsIdempotentElem
-    rw [← map_mul, glueIdem.2.eq]⟩
+private lemma cornerCard_eOne_eTwo : cornerCard (sumIdem eOne eTwo).1 = 4 := by
+  unfold cornerCard
+  have hcard : Fintype.card (Corner (sumIdem eOne eTwo).1) = Fintype.card (F2 × F2) := by
+    refine Fintype.card_congr
+      { toFun := fun x => ((x.1 0 0).1, (x.1 1 1).2)
+        invFun := fun p => ⟨Matrix.of (fun i j : Fin 2 =>
+            if i = 0 ∧ j = 0 then (p.1, F2.zero)
+            else if i = 1 ∧ j = 1 then (F2.zero, p.2)
+            else (F2.zero, F2.zero)), by
+          rcases p with ⟨a, b⟩
+          rw [sumIdem_eOne_eTwo_val]
+          constructor <;>
+          · ext i j
+            · fin_cases i <;> fin_cases j <;>
+                simp [Matrix.mul_apply, Fin.sum_univ_two,
+                  f2_one_mul, f2_mul_one, f2_zero_mul, f2_mul_zero, f2_zero_add, f2_add_zero]
+            · fin_cases i <;> fin_cases j <;>
+                simp [Matrix.mul_apply, Fin.sum_univ_two,
+                  f2_one_mul, f2_mul_one, f2_zero_mul, f2_mul_zero, f2_zero_add, f2_add_zero]⟩
+        left_inv := fun x => by
+          apply Subtype.ext
+          let M : Mat PairRing 2 := x.1
+          have hL : (sumIdem eOne eTwo).1 * M = M := x.2.1
+          have hR : M * (sumIdem eOne eTwo).1 = M := x.2.2
+          rw [sumIdem_eOne_eTwo_val] at hL hR
+          ext i j
+          · fin_cases i <;> fin_cases j
+            · rfl
+            · have h := congrArg (fun N : Mat PairRing 2 => (N 0 1).1) hR
+              simp [Matrix.mul_apply, Fin.sum_univ_two, f2_mul_zero, f2_zero_add] at h
+              exact h
+            · have h := congrArg (fun N : Mat PairRing 2 => (N 1 0).1) hL
+              simp [Matrix.mul_apply, Fin.sum_univ_two, f2_zero_mul, f2_zero_add] at h
+              exact h
+            · have h := congrArg (fun N : Mat PairRing 2 => (N 1 1).1) hL
+              simp [Matrix.mul_apply, Fin.sum_univ_two, f2_zero_mul, f2_zero_add] at h
+              exact h
+          · fin_cases i <;> fin_cases j
+            · have h := congrArg (fun N : Mat PairRing 2 => (N 0 0).2) hL
+              simp [Matrix.mul_apply, Fin.sum_univ_two, f2_zero_mul, f2_zero_add] at h
+              exact h
+            · have h := congrArg (fun N : Mat PairRing 2 => (N 0 1).2) hL
+              simp [Matrix.mul_apply, Fin.sum_univ_two, f2_zero_mul, f2_zero_add] at h
+              exact h
+            · have h := congrArg (fun N : Mat PairRing 2 => (N 1 0).2) hR
+              simp [Matrix.mul_apply, Fin.sum_univ_two, f2_mul_zero, f2_zero_add] at h
+              exact h
+            · rfl
+        right_inv := fun p => by ext <;> rfl }
+  rw [hcard]
+  simp [card_F2]
 
-private theorem pad_E {A : Type*} [Ring A] :
-    blockSum (E (0 : Fin 2) 0 : Mat A 2) (0 : Mat A 1) = E (0 : Fin 3) 0 := by
-  simpa [E] using (blockSum_single_zero (m := 1) (0 : Fin 2) 0 (1 : A))
+private lemma not_givesKTheory_automorphism (t : Tower) :
+    ¬ GivesKTheory.{0} t .automorphism := by
+  rintro ⟨hAll, _⟩
+  obtain ⟨monoid, hlaw⟩ := hAll PairRing
+  have h1 : t.Allows 1 := tower_allows_one t
+  have h2 : t.Allows 2 := by
+    cases t with
+    | consecutive => exact Nat.zero_lt_two
+    | doubling => exact ⟨1, by norm_num⟩
+  have heq_cls : stableClass .automorphism h1 eOne = stableClass .automorphism h1 eTwo :=
+    Quot.sound (Step.same h1 same_aut_eOne_eTwo)
+  have hsum : stableClass .automorphism h2 (sumIdem eOne eOne) =
+      stableClass .automorphism h2 (sumIdem eOne eTwo) := by
+    rw [← hlaw h1 h1 h2 eOne eOne, ← hlaw h1 h1 h2 eOne eTwo, heq_cls]
+  have hcard := congrArg (stableCornerCard t) hsum
+  change cornerCard (sumIdem eOne eOne).1 = cornerCard (sumIdem eOne eTwo).1 at hcard
+  rw [cornerCard_eOne_eOne, cornerCard_eOne_eTwo] at hcard
+  omega
 
-private theorem evalMatrix_det {n : ℕ} (x : ℚ) (M : Mat Poly n) :
-    (evalMatrix x M).det = Polynomial.eval x M.det :=
-  ((Polynomial.evalRingHom x).map_det M).symm
+private theorem prove_disproof : ¬ (type_of% @OMA.S_mo_348508.main) := by
+  rintro ⟨_, _, t, r, hGives⟩
+  cases r with
+  | automorphism => exact not_givesKTheory_automorphism t hGives
+  | localization => exact not_givesKTheory_localization t hGives
 
-set_option maxHeartbeats 800000 in
-private theorem no_conjugate_extension :
-    ¬ Same .automorphism (pad glueIdem 1) (pad conjugateIdem 1) := by
-  rintro ⟨φ, hφ⟩
-  let U : Mat Poly 3 := blockSum P (1 : Mat Poly 1)
-  let V : Mat Poly 3 := blockSum Q (1 : Mat Poly 1)
-  let F (i j : Fin 3) : Mat Poly 3 := liftMatrix (φ (E i j))
-  have hU0 : evalMatrix 0 U = 1 := by
-    change (Polynomial.evalRingHom 0).mapMatrix (blockSum P (1 : Mat Poly 1)) = 1
-    rw [map_blockSum]
-    rw [show (Polynomial.evalRingHom 0).mapMatrix P = 1 from eval_P_zero, map_one, blockSum_one]
-  have hU1 : evalMatrix 1 U = Matrix.diagonal ![-1, -1, 1] := by
-    change (Polynomial.evalRingHom 1).mapMatrix (blockSum P (1 : Mat Poly 1)) = _
-    rw [map_blockSum, show (Polynomial.evalRingHom 1).mapMatrix P = -1 from eval_P_one, map_one]
-    apply Matrix.ext
-    intro i j
-    fin_cases i <;> fin_cases j <;> rfl
-  have hVU : V * U = 1 := by
-    change blockSum Q (1 : Mat Poly 1) * blockSum P (1 : Mat Poly 1) = _
-    rw [blockSum_mul, Q_mul_P, mul_one, blockSum_one]
-  have hF (i j : Fin 3) : evalMatrix 0 (F i j) = evalMatrix 1 (F i j) :=
-    eval_liftMatrix _
-  have h00 : F 0 0 = U * (E 0 0 : Mat Poly 3) * V := by
-    have hh : φ (E 0 0) = blockSum (conjugate (E 0 0)) (0 : Mat Glue 1) := by
-      simpa only [pad, sumIdem, glueIdem, conjugateIdem, zeroIdem, pad_E] using hφ
-    change gluedRing.subtype.mapMatrix (φ (E 0 0)) = _
-    rw [hh, map_blockSum, show gluedRing.subtype.mapMatrix (conjugate (E 0 0)) =
-      P * liftMatrix (E 0 0) * Q from lift_conjugate _, map_zero]
-    change blockSum (P * gluedRing.subtype.mapMatrix (E 0 0) * Q) (0 : Mat Poly 1) =
-      blockSum P (1 : Mat Poly 1) * (E 0 0 : Mat Poly 3) * blockSum Q (1 : Mat Poly 1)
-    rw [map_E, ← pad_E (A := Poly), blockSum_mul, blockSum_mul, mul_zero, zero_mul]
-  have hMatrixUnit (i j : Fin 3) :
-      F 0 i * F j 0 = if i = j then F 0 0 else 0 := by
-    by_cases h : i = j
-    · subst j
-      simp only [F, if_true, ← map_mul, E, Matrix.single_mul_single_same, mul_one]
-    · have hz : (Matrix.single 0 i 1 : Mat Glue 3) * Matrix.single j 0 1 = 0 :=
-        Matrix.single_mul_single_of_ne 1 0 i j h 1
-      simp only [F, if_neg h, ← map_mul, E, hz, map_zero]
-  -- The images of the matrix units transport the first column of U to a basis.
-  let T : Mat Poly 3 := Matrix.of fun i j => (F j 0 * U) i 0
-  let W : Mat Poly 3 := Matrix.of fun i j => (V * F 0 i) 0 j
-  have hInv : W * T = 1 := by
-    apply Matrix.ext
-    intro i j
-    change ((V * F 0 i) * (F j 0 * U)) 0 0 = (1 : Mat Poly 3) i j
-    rw [show (V * F 0 i) * (F j 0 * U) = V * (F 0 i * F j 0) * U by
-      simp only [mul_assoc], hMatrixUnit]
-    by_cases h : i = j
-    · subst j
-      simp only [if_true, h00, Matrix.one_apply_eq]
-      have h : V * (U * (E (0 : Fin 3) 0 : Mat Poly 3) * V) * U = E 0 0 := by
-        calc
-          _ = (V * U) * (E 0 0 : Mat Poly 3) * (V * U) := by simp only [mul_assoc]
-          _ = _ := by simp [hVU]
-      rw [h]
-      simp [E]
-    · simp [h]
-  have hT : evalMatrix 1 T = -evalMatrix 0 T := by
-    ext i j
-    have h0 : (evalMatrix 0 T) i j = (evalMatrix 0 (F j 0 * U)) i 0 := rfl
-    have h1 : (evalMatrix 1 T) i j = (evalMatrix 1 (F j 0 * U)) i 0 := rfl
-    rw [h1, Matrix.neg_apply, h0, map_mul, map_mul, hU0, hU1, mul_one, ← hF]
-    simp [Matrix.mul_diagonal]
-  have hDetMul : W.det * T.det = 1 := by
-    rw [← Matrix.det_mul, hInv, Matrix.det_one]
-  have hUnit : IsUnit T.det :=
-    ⟨⟨T.det, W.det, by simpa only [mul_comm] using hDetMul, hDetMul⟩, rfl⟩
-  have hConstant : Polynomial.eval 1 T.det = Polynomial.eval 0 T.det := by
-    rw [Polynomial.eq_C_of_degree_eq_zero (Polynomial.isUnit_iff_degree_eq_zero.mp hUnit)]
-    simp
-  have hEnd : (evalMatrix 1 T).det = (evalMatrix 0 T).det := by
-    rw [evalMatrix_det, evalMatrix_det]
-    exact hConstant
-  have hNeg : (evalMatrix 1 T).det = -(evalMatrix 0 T).det := by
-    rw [hT, Matrix.det_neg]
-    norm_num
-  have hZero : (evalMatrix 0 T).det = 0 := by
-    linarith [hEnd, hNeg]
-  have hCheck := congrArg (fun M : Mat Poly 3 => (evalMatrix 0 M).det) hInv
-  rw [map_mul, Matrix.det_mul, hZero, mul_zero, map_one, Matrix.det_one] at hCheck
-  exact zero_ne_one hCheck
-
-theorem automorphism_not_preserved : ¬ Preserved.{0} .automorphism := by
-  intro h
-  exact no_conjugate_extension (h Glue 2 (by decide) glueIdem conjugateIdem ⟨conjugate, rfl⟩)
-
-end
-
-theorem answers : ¬ Preserved.{0} .automorphism ∧ Preserved.{0} .localization ∧
-    ∀ (t : Tower) (r : Kind), ¬ GivesKTheory.{0} t r := by
-  refine ⟨automorphism_not_preserved, localization_preserved, fun t r => ?_⟩
-  cases r
-  · exact automorphism_no_kTheory t
-  · exact localization_no_kTheory t
-
-end OMA.S_mo_348508
+end OMA.P_mo_348508
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_348508.main) :=
-  fun h => OMA.S_mo_348508.answers.1 h.1
+  OMA.P_mo_348508.prove_disproof

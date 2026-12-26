@@ -1,0 +1,23 @@
+import OMAReductions.R_oeis_a068192_R2
+
+/-!
+Split H1 at n = 300.
+-/
+
+namespace OMA.R_oeis_a068192_R2_H1_R1
+
+open OMA.S_oeis_a068192
+
+def H1 : Prop :=
+  ∀ n : ℕ, n ≤ 300 → Even n → (aSeq n).Prime
+
+def H2 : Prop :=
+  ∀ n : ℕ, 300 < n → Even n → (aSeq n).Prime
+
+theorem main : H1 → H2 → OMA.R_oeis_a068192_R2.H1 := by
+  intro h1 h2 n
+  by_cases hle : n ≤ 300
+  · exact h1 n hle
+  · exact h2 n (by omega)
+
+end OMA.R_oeis_a068192_R2_H1_R1

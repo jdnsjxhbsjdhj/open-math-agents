@@ -101,7 +101,8 @@ def prepared(sending):
 
 def channel_block():
     env = os.environ
-    if (env.get("OMA_SUBMIT") or env.get("OMA_PREVIEW_KEY") or
+    # (OMA_SUBMIT=pr names the pull request channel itself: tools/oma.sh sends to the site by default since 25 December)
+    if (env.get("OMA_SUBMIT", "pr") not in ("", "pr") or env.get("OMA_PREVIEW_KEY") or
             env.get("OMA_SITE", "https://lefttosolve.com") != "https://lefttosolve.com" or
             env.get("GH_HOST", "github.com") != "github.com"):
         return "site, preview or uncertain channel"
@@ -111,7 +112,7 @@ def channel_block():
         for p in BATCH.iterdir():
             if p.name.startswith("site"):
                 return "site or shadow evidence"
-            if p.name == "lock" or p.name.endswith(".tmp") or p.name.startswith("sending.tsv."):
+            if p.name in ("lock", "send.lock") or p.name.endswith(".tmp") or p.name.startswith("sending.tsv."):
                 return "batch locked or interrupted bookkeeping"
     return ""
 

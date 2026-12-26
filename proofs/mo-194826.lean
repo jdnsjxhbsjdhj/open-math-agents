@@ -1,8 +1,8 @@
 import OMAStatements.S_mo_194826
-import Mathlib
 namespace OMA.S_mo_194826
 theorem mext {A B} {f g : Mor A B} (h : f.s = g.s) (h' : f.t = g.t) : f = g := by cases f; cases g; congr
 abbrev Z := (⊥ : Submodule ℚ ℚ)
+theorem ze (x y : Z) : x = y := Subsingleton.elim _ _
 abbrev K (A : Rep) : Rep := ⟨ModuleCat.of ℚ (LinearMap.ker A.d), ModuleCat.of ℚ Z, inferInstance, inferInstance, 0⟩
 def km {A B} (f : Mor A B) : Mor (K A) (K B) where
   s := { toFun := fun x => ⟨f.s x.val, by rw [LinearMap.mem_ker,f.comm,x.property,map_zero]⟩
@@ -13,17 +13,9 @@ def km {A B} (f : Mor A B) : Mor (K A) (K B) where
 def F : AF where
   obj := K
   map := km
-  mid := by
-    intro X
-    apply mext
-    · apply LinearMap.ext; intro x; rfl
-    · apply LinearMap.ext; intro x; exact Subsingleton.elim (α := Z) _ _
-  mcomp := by intros; apply mext <;> rfl
-  madd := by
-    intros
-    apply mext
-    · apply LinearMap.ext; intro x; rfl
-    · apply LinearMap.ext; intro x; exact Subsingleton.elim (α := Z) _ _
+  mid := fun _ => mext rfl (LinearMap.ext fun _ => ze _ _)
+  mcomp := fun _ _ => mext rfl rfl
+  madd := fun _ _ => mext rfl (LinearMap.ext fun _ => ze _ _)
 abbrev Q := ModuleCat.of ℚ ℚ
 abbrev O := ModuleCat.of ℚ Z
 abbrev A : Rep := ⟨O,Q,inferInstance,inferInstance,0⟩
@@ -45,7 +37,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_194826.main) := by
       change Subsingleton Z
       infer_instance
   have he : SES i p := by
-    refine ⟨fun _ _ _ => Subsingleton.elim (α := Z) _ _,fun _ _ h => h, ?_, ?_, fun x => ⟨x,rfl⟩, fun x => ⟨0, Subsingleton.elim (α := Z) _ _⟩⟩
+    refine ⟨fun _ _ _ => ze _ _,fun _ _ h => h, ?_, ?_, fun x => ⟨x,rfl⟩, fun x => ⟨0, ze _ _⟩⟩
     · change LinearMap.range (0 : O →ₗ[ℚ] Q) = LinearMap.ker LinearMap.id
       simp
     · change LinearMap.range LinearMap.id = LinearMap.ker (0 : Q →ₗ[ℚ] O)

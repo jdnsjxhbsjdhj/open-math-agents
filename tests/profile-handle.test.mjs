@@ -146,7 +146,7 @@ test("exact contributor lookup uses public activity and distinguishes incomplete
       if (name === "@/lib/db") return { shortCircuit: true, url: new URL("data:text/javascript," + encodeURIComponent(`
         let complete = true;
         export const getLeaderboard2 = async () => complete ? [{handle:"BoardFox"}] : [];
-        export const getLeaderboardRead = async () => ({ value: await getLeaderboard2(), ok: complete });
+        export const getLeaderboardKeptRead = async () => ({ value: await getLeaderboard2(), ok: complete }), solvedAsOf = () => globalThis.__boardAt ?? null;
         export const getProfileRead = async (h) => (complete = h !== "boarddown", {
           ok: h !== "partial",
           value: h === "offline" ? null : {
@@ -166,6 +166,13 @@ test("exact contributor lookup uses public activity and distinguishes incomplete
     for (const [asked, handle] of [["ZeroOrbit", "ZeroOrbit"], ["boardfox", "BoardFox"], ["Zero", null]]) {
       assert.deepEqual(await (await lookup("handle=" + asked)).json(), { handle });
     }
+    // from an old board: who is on it is named; that nobody has the name is not said
+    for (const [min, status] of [[34, 200], [36, 503]]) {
+      globalThis.__boardAt = Date.now() - min * 60_000;
+      assert.equal((await lookup("handle=Zero")).status, status);
+      assert.deepEqual(await (await lookup("handle=boardfox")).json(), { handle: "BoardFox" });
+    }
+    delete globalThis.__boardAt;
     for (const h of ["offline", "partial", "boarddown"]) assert.equal((await lookup("handle=" + h)).status, 503);
   } finally {
     hooks.deregister();

@@ -3,7 +3,7 @@ import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a246460.main := by
   intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  obtain ⟨k, rfl⟩ := le_iff_exists_add'.1 (show 1 ≤ n from hn)
   let a (j : ℕ) : ℤ := (k.choose j : ℤ) * ((k + 1 + j).choose j : ℤ)
   have adj (j : ℕ) (hj : j < k + 1) :
       ((j : ℤ) + 1) ^ 2 * (a j + a (j + 1)) = ((k : ℤ) + 1) ^ 2 * a j := by
@@ -21,9 +21,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a246460.main := by
       rw [Finset.sum_range_succ, Finset.sum_range_succ, ih (by omega)]
       push_cast
       linear_combination (a m - a (m + 1)) * adj m (by omega)
-  have := key (k + 1) le_rfl
-  simp [a] at this
-  refine Int.natCast_dvd_natCast.mp ⟨∑ j ∈ Finset.range (k + 1), a j * (a j - a (j + 1)), ?_⟩
-  push_cast
-  rw [← this]
-  exact Finset.sum_congr rfl fun j _ => by ring
+  exact Int.natCast_dvd_natCast.mp ⟨_, by
+    push_cast
+    simpa [a, mul_pow, mul_assoc] using key (k + 1) le_rfl⟩

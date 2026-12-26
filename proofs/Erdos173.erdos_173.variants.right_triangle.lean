@@ -2,7 +2,11 @@ import FormalConjectures.ErdosProblems.«173»
 import Mathlib.Geometry.Euclidean.Angle.Unoriented.RightAngle
 
 /-!
-Shader's theorem on monochromatic right triangles. The odd-scale obstruction
+Shader's theorem on monochromatic right triangles.
+First formal proof: @Genbox, upstream PR 359.
+This revision retains the geometric construction and lattice certificate;
+the eight-point color-transfer lemma is checked by kernel reduction.
+ The odd-scale obstruction
 follows Shader (1976), and the triangle configuration and ladder follow
 Erdős et al., "Euclidean Ramsey Theorems III".
 -/
@@ -12,10 +16,7 @@ open Affine
 
 private def sameColor (a b d : Fin 2) : Prop := a = b ∧ a = d
 
-private theorem equal_off_color {a b d : Fin 2} (hb : b ≠ a) (hd : d ≠ a) : b = d := by
-  fin_cases a <;> fin_cases b <;> fin_cases d <;>
-    first | rfl | exact (hb rfl).elim | exact (hd rfl).elim
-
+set_option synthInstance.maxSize 1024 in
 private theorem transferColors (h b a c d e f g : Fin 2) :
     (sameColor h b a →
       sameColor h b c ∨ sameColor a b d ∨ sameColor e d c ∨
@@ -23,35 +24,9 @@ private theorem transferColors (h b a c d e f g : Fin 2) :
     (sameColor h b c →
       sameColor h b a ∨ sameColor b c d ∨ sameColor h c e ∨
       sameColor d e f ∨ sameColor a d g ∨ sameColor f g h) := by
-  constructor
-  · intro hs
-    by_contra hno
-    push Not at hno
-    obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆⟩ := hno
-    have hc : c ≠ h := fun he => n₁ ⟨hs.1, he.symm⟩
-    have hd : d ≠ h := fun he => n₂ ⟨hs.2.symm.trans hs.1, hs.2.symm.trans he.symm⟩
-    have hg : g ≠ h := fun he => n₆ ⟨hs.2.symm, hs.2.symm.trans he.symm⟩
-    have he : e = h := by
-      by_contra he
-      exact n₃ ⟨equal_off_color he hd, equal_off_color he hc⟩
-    have hf : f = h := by
-      by_contra hf
-      exact n₅ ⟨equal_off_color hd hf, equal_off_color hd hg⟩
-    exact n₄ ⟨he.trans hf.symm, he⟩
-  · intro hs
-    by_contra hno
-    push Not at hno
-    obtain ⟨n₁, n₂, n₃, n₄, n₅, n₆⟩ := hno
-    have ha : a ≠ h := fun he => n₁ ⟨hs.1, he.symm⟩
-    have hd : d ≠ h := fun he => n₂ ⟨hs.1.symm.trans hs.2, hs.1.symm.trans he.symm⟩
-    have he : e ≠ h := fun he => n₃ ⟨hs.2, he.symm⟩
-    have hf : f = h := by
-      by_contra hf
-      exact n₄ ⟨equal_off_color hd he, equal_off_color hd hf⟩
-    have hg : g = h := by
-      by_contra hg
-      exact n₅ ⟨equal_off_color ha hd, equal_off_color ha hg⟩
-    exact n₆ ⟨hf.trans hg.symm, hf⟩
+  revert h b a c d e f g
+  unfold sameColor
+  decide +kernel
 
 private def monoShape (col : ℂ → Fin 2) (a b d : ℝ) : Prop :=
   ∃ x y z : ℂ, ‖y - x‖ = a ∧ ‖z - y‖ = b ∧ ‖z - x‖ = d ∧
@@ -184,11 +159,6 @@ private def monoRight (col : ℂ → Fin 2) (a b : ℝ) : Prop :=
   ∃ p u v : ℂ, ‖u‖ = a ∧ ‖v‖ = b ∧ dotZero u v ∧
     sameColor (col p) (col (p + u)) (col (p + v))
 
-private theorem monoRight_swap {col : ℂ → Fin 2} {a b : ℝ}
-    (h : monoRight col a b) : monoRight col b a := by
-  obtain ⟨p, u, v, hu, hv, huv, hc⟩ := h
-  exact ⟨p, v, u, hv, hu, dotZero_symm huv, hc.2, hc.1⟩
-
 private theorem right_of_equilateral {col : ℂ → Fin 2} {a b : ℝ}
     (ha : 0 < a) (hb : 0 < b) (h : monoShape col a a a) : monoRight col a b := by
   obtain ⟨x, y, z, hxy, hyz, hxz, hc⟩ := h
@@ -227,7 +197,9 @@ private theorem right_of_equilateral {col : ℂ → Fin 2} {a b : ℝ}
 private def otherColor (a : Fin 2) : Fin 2 := if a = 0 then 1 else 0
 
 private theorem eq_otherColor_of_ne {a b : Fin 2} (h : a ≠ b) : a = otherColor b := by
-  fin_cases a <;> fin_cases b <;> first | rfl | exact (h rfl).elim
+  revert a b
+  unfold otherColor
+  decide +kernel
 
 private theorem otherColor_otherColor (a : Fin 2) : otherColor (otherColor a) = a := by
   fin_cases a <;> rfl
@@ -238,7 +210,7 @@ private theorem otherColor_ne (a : Fin 2) : otherColor a ≠ a := by
 private theorem ladder {col : ℂ → Fin 2} {a b : ℝ} {k : ℕ} (hk : Odd k)
     (h : ¬ monoRight col a b) : ¬ monoRight col (k * a) b := by
   rintro ⟨p, U, v, hU, hv, hUv, hm⟩
-  have hkPos : 0 < k := by obtain ⟨j, hj⟩ := hk; omega
+  have hkPos : 0 < k := hk.pos
   have hkReal : (k : ℝ) ≠ 0 := by exact_mod_cast hkPos.ne'
   have hkComplex : (k : ℂ) ≠ 0 := by exact_mod_cast hkPos.ne'
   let u : ℂ := ((k : ℝ)⁻¹ : ℝ) * U
@@ -303,17 +275,7 @@ private theorem no_odd_equilateral_of_no_right {col : ℂ → Fin 2} {a b : ℝ}
     (ha : 0 < a) (hb : 0 < b) (h : ¬ monoRight col a b)
     (k : ℕ) (hk : Odd k) : ¬ monoShape col (k * a) (k * a) (k * a) := by
   intro hm
-  have hka : 0 < (k : ℝ) * a := by
-    have : 0 < (k : ℝ) := by
-      exact_mod_cast (show 0 < k by obtain ⟨j, hj⟩ := hk; omega)
-    positivity
-  have hkb : 0 < (k : ℝ) * b := by
-    have : 0 < (k : ℝ) := by
-      exact_mod_cast (show 0 < k by obtain ⟨j, hj⟩ := hk; omega)
-    positivity
-  have hfirst : ¬ monoRight col (k * a) b := ladder hk h
-  have hswap : ¬ monoRight col b (k * a) := fun h => hfirst (monoRight_swap h)
-  exact ladder hk hswap (monoRight_swap (right_of_equilateral hka hkb hm))
+  exact ladder hk h (right_of_equilateral (mul_pos (Nat.cast_pos.mpr hk.pos) ha) hb hm)
 
 def OMA.shaderLatticeDistSq (p q : ℤ × ℤ) : ℤ :=
   (p.1 - q.1) ^ 2 + (p.1 - q.1) * (p.2 - q.2) + (p.2 - q.2) ^ 2
@@ -328,19 +290,12 @@ instance (a b c : ℤ × ℤ) : Decidable (OMA.shaderLatticeAllowed a b c) := by
   unfold OMA.shaderLatticeAllowed
   infer_instance
 
-lemma OMA.shaderLatticeOther {a : Fin 2} (h : a ≠ 0) : a = 1 := by
-  fin_cases a
-  · exact (h rfl).elim
-  · rfl
+lemma OMA.shaderLatticeOther {a : Fin 2} (h : a ≠ 0) : a = 1 := by omega
 
 lemma OMA.shaderLatticeForced {a b c : Fin 2} (h : ¬ (a = b ∧ a = c)) (hab : a = b) :
     c = a + 1 := by
-  have hac : a ≠ c := fun e => h ⟨hab, e⟩
-  fin_cases a <;> fin_cases c
-  · exact (hac rfl).elim
-  · decide
-  · decide
-  · exact (hac rfl).elim
+  revert a b c
+  decide +kernel
 
 lemma F {a b c v : Fin 2} (h : ¬ (a = b ∧ a = c)) (ha : a = v) (hb : b = v) : c = v + 1 := by
   subst ha; exact OMA.shaderLatticeForced h hb.symm
@@ -539,12 +494,9 @@ theorem OMA.shaderLatticeCertificate (c : ℤ × ℤ → Fin 2)
 
 private theorem reorder_mixed_three (a b d : Fin 2) (h : ¬ sameColor a b d) :
     (a = b ∧ a ≠ d) ∨ (b = d ∧ b ≠ a) ∨ (d = a ∧ d ≠ b) := by
-  fin_cases a <;> fin_cases b <;> fin_cases d <;>
-    first
-    | exact (h ⟨rfl, rfl⟩).elim
-    | exact Or.inl ⟨rfl, by decide⟩
-    | exact Or.inr (Or.inl ⟨rfl, by decide⟩)
-    | exact Or.inr (Or.inr ⟨rfl, by decide⟩)
+  revert a b d
+  unfold sameColor
+  decide +kernel
 
 private theorem mixed_equilateral_eight (col : ℂ → Fin 2)
     (hunit : ¬ monoShape col 1 1 1) :

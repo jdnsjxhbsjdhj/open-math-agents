@@ -1,72 +1,88 @@
 import OMAStatements.S_arxiv_1810_02425
 import Mathlib
+open OMA.S_arxiv_1810_02425
 namespace LL
 open Finset
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-def e (S : Finset V) (a : V) : ℝ := if a ∈ S then 1 else -1
-def fl (a : V) (S : Finset V) : Finset V := symmDiff S {a}
+noncomputable abbrev PI : ℝ := Real.pi
+abbrev CI : ℂ := Complex.I
+abbrev fc (α : Type*) [Fintype α] : ℕ := Fintype.card α
+noncomputable abbrev RE : ℝ → ℝ := Real.exp
+noncomputable abbrev RS : ℝ → ℝ := Real.sqrt
+abbrev RN {x : ℝ} : ‖x‖ = |x| := Real.norm_eq_abs x
+abbrev CN {x : ℝ} : ‖(x : ℂ)‖ = ‖x‖ := Complex.norm_real x
+noncomputable abbrev CE : ℂ → ℂ := Complex.exp
+abbrev FS (α : Type) : Type := Finset α
+abbrev P0 : 0 < PI := Real.pi_pos
+abbrev P2 : PI < 3.15 := Real.pi_lt_d2
+abbrev EP {x : ℝ} : 0 < RE x := Real.exp_pos x
+lemma sc {ι : Type*} [Fintype ι] (c : ℝ) : ∑ _ : ι, c = Fintype.card ι * c := by
+  rw [sum_const, card_univ, nsmul_eq_mul]
 
-lemma e_sq (S : Finset V) (a : V) : e S a * e S a = 1 := by unfold e; split_ifs <;> norm_num
-lemma e_abs (S : Finset V) (a : V) : |e S a| = 1 := by unfold e; split_ifs <;> norm_num
-lemma fl_fl (a : V) (S : Finset V) : fl a (fl a S) = S := by
+def e (S : FS V) (a : V) : ℝ := if a ∈ S then 1 else -1
+def fl (a : V) (S : FS V) : FS V := symmDiff S {a}
+
+lemma e_sq (S : FS V) (a : V) : e S a * e S a = 1 := by unfold e; split_ifs <;> norm_num
+lemma e_abs (S : FS V) (a : V) : |e S a| = 1 := by unfold e; split_ifs <;> norm_num
+lemma fl_fl (a : V) (S : FS V) : fl a (fl a S) = S := by
   unfold fl; rw [symmDiff_assoc, symmDiff_self]; simp
-lemma e_fl (a x : V) (S : Finset V) : e (fl a S) x = e S x - 2 * e S a * (if x = a then 1 else 0) := by
+lemma e_fl (a x : V) (S : FS V) : e (fl a S) x = e S x - 2 * e S a * (if x = a then 1 else 0) := by
   unfold e fl
   by_cases h : x = a
   · subst h; simp only [mem_symmDiff, mem_singleton]; by_cases hx : x ∈ S <;> simp [hx] <;> norm_num
   · simp only [mem_symmDiff, mem_singleton, h]; simp
-lemma e_fl_self (a : V) (S : Finset V) : e (fl a S) a = - e S a := by rw [e_fl]; simp; ring
-lemma e_fl_ne (a x : V) (S : Finset V) (h : x ≠ a) : e (fl a S) x = e S x := by rw [e_fl]; simp [h]
+lemma e_fl_self (a : V) (S : FS V) : e (fl a S) a = - e S a := by rw [e_fl]; simp; ring
+lemma e_fl_ne (a x : V) (S : FS V) (h : x ≠ a) : e (fl a S) x = e S x := by rw [e_fl]; simp [h]
 
-noncomputable def Er (g : Finset V → ℝ) : ℝ := (∑ S, g S) / 2 ^ Fintype.card V
-noncomputable def Ec (g : Finset V → ℂ) : ℂ := (∑ S, g S) / 2 ^ Fintype.card V
+noncomputable def Er (g : FS V → ℝ) : ℝ := (∑ S, g S) / 2 ^ fc V
+noncomputable def Ec (g : FS V → ℂ) : ℂ := (∑ S, g S) / 2 ^ fc V
 
-def flE (a : V) : Finset V ≃ Finset V := ⟨fl a, fl a, fl_fl a, fl_fl a⟩
+def flE (a : V) : FS V ≃ FS V := ⟨fl a, fl a, fl_fl a, fl_fl a⟩
 
-lemma Er_fl (a : V) (g : Finset V → ℝ) : Er (fun S => g (fl a S)) = Er g := by
+lemma Er_fl (a : V) (g : FS V → ℝ) : Er (fun S => g (fl a S)) = Er g := by
   unfold Er; congr 1; exact Equiv.sum_comp (flE a) g
-lemma Ec_fl (a : V) (g : Finset V → ℂ) : Ec (fun S => g (fl a S)) = Ec g := by
+lemma Ec_fl (a : V) (g : FS V → ℂ) : Ec (fun S => g (fl a S)) = Ec g := by
   unfold Ec; congr 1; exact Equiv.sum_comp (flE a) g
-lemma Er_add (f g : Finset V → ℝ) : Er (fun S => f S + g S) = Er f + Er g := by
+lemma Er_add (f g : FS V → ℝ) : Er (fun S => f S + g S) = Er f + Er g := by
   unfold Er; rw [sum_add_distrib, add_div]
-lemma Ec_add (f g : Finset V → ℂ) : Ec (fun S => f S + g S) = Ec f + Ec g := by
+lemma Ec_add (f g : FS V → ℂ) : Ec (fun S => f S + g S) = Ec f + Ec g := by
   unfold Ec; rw [sum_add_distrib, add_div]
-lemma Er_sub (f g : Finset V → ℝ) : Er (fun S => f S - g S) = Er f - Er g := by
+lemma Er_sub (f g : FS V → ℝ) : Er (fun S => f S - g S) = Er f - Er g := by
   unfold Er; rw [sum_sub_distrib, sub_div]
-lemma Ec_sub (f g : Finset V → ℂ) : Ec (fun S => f S - g S) = Ec f - Ec g := by
+lemma Ec_sub (f g : FS V → ℂ) : Ec (fun S => f S - g S) = Ec f - Ec g := by
   unfold Ec; rw [sum_sub_distrib, sub_div]
-lemma Er_mul (k : ℝ) (g : Finset V → ℝ) : Er (fun S => k * g S) = k * Er g := by
+lemma Er_mul (k : ℝ) (g : FS V → ℝ) : Er (fun S => k * g S) = k * Er g := by
   unfold Er; rw [← mul_sum, mul_div_assoc]
-lemma Ec_mul (k : ℂ) (g : Finset V → ℂ) : Ec (fun S => k * g S) = k * Ec g := by
+lemma Ec_mul (k : ℂ) (g : FS V → ℂ) : Ec (fun S => k * g S) = k * Ec g := by
   unfold Ec; rw [← mul_sum, mul_div_assoc]
-lemma Er_const (k : ℝ) : Er (fun _ : Finset V => k) = k := by
+lemma Er_const (k : ℝ) : Er (fun _ : FS V => k) = k := by
   unfold Er
   rw [sum_const, card_univ, Fintype.card_finset, nsmul_eq_mul]
   push_cast; field_simp
-lemma Er_mono (f g : Finset V → ℝ) (h : ∀ S, f S ≤ g S) : Er f ≤ Er g := by
+lemma Er_mono (f g : FS V → ℝ) (h : ∀ S, f S ≤ g S) : Er f ≤ Er g := by
   unfold Er; gcongr; exact h _
-lemma Er_sum {ι : Type} (s : Finset ι) (f : ι → Finset V → ℝ) : Er (fun S => ∑ i ∈ s, f i S) = ∑ i ∈ s, Er (f i) := by
+lemma Er_sum {ι : Type} (s : FS ι) (f : ι → FS V → ℝ) : Er (fun S => ∑ i ∈ s, f i S) = ∑ i ∈ s, Er (f i) := by
   unfold Er; rw [sum_comm, sum_div]
-lemma Ec_sum {ι : Type} (s : Finset ι) (f : ι → Finset V → ℂ) : Ec (fun S => ∑ i ∈ s, f i S) = ∑ i ∈ s, Ec (f i) := by
+lemma Ec_sum {ι : Type} (s : FS ι) (f : ι → FS V → ℂ) : Ec (fun S => ∑ i ∈ s, f i S) = ∑ i ∈ s, Ec (f i) := by
   unfold Ec; rw [sum_comm, sum_div]
-lemma Ec_norm (g : Finset V → ℂ) : ‖Ec g‖ ≤ Er (fun S => ‖g S‖) := by
+lemma Ec_norm (g : FS V → ℂ) : ‖Ec g‖ ≤ Er (fun S => ‖g S‖) := by
   unfold Ec Er
   rw [norm_div]
-  have : ‖(2:ℂ) ^ Fintype.card V‖ = 2 ^ Fintype.card V := by simp
+  have : ‖(2:ℂ) ^ fc V‖ = 2 ^ fc V := by simp
   rw [this]; gcongr; exact norm_sum_le _ _
-lemma Er_nonneg (g : Finset V → ℝ) (h : ∀ S, 0 ≤ g S) : 0 ≤ Er g := by
+lemma Er_nonneg (g : FS V → ℝ) (h : ∀ S, 0 ≤ g S) : 0 ≤ Er g := by
   have := Er_mono (fun _ => 0) g h
   rwa [Er_const] at this
 
-lemma Er_e (a : V) (h : Finset V → ℝ) : Er (fun S => e S a * h S) = Er (fun S => e S a * (h S - h (fl a S)) / 2) := by
+lemma Er_e (a : V) (h : FS V → ℝ) : Er (fun S => e S a * h S) = Er (fun S => e S a * (h S - h (fl a S)) / 2) := by
   have h1 := Er_fl a (fun S => e S a * h S)
   simp only [e_fl_self] at h1
   have h2 : Er (fun S => e S a * (h S - h (fl a S)) / 2) = (1/2) * (Er (fun S => e S a * h S) + Er (fun S => - e S a * h (fl a S))) := by
     rw [← Er_add, ← Er_mul]; congr 1; funext S; ring
   rw [h2, h1]; ring
-lemma Ec_e (a : V) (h : Finset V → ℂ) : Ec (fun S => (e S a : ℂ) * h S) = Ec (fun S => (e S a : ℂ) * (h S - h (fl a S)) / 2) := by
+lemma Ec_e (a : V) (h : FS V → ℂ) : Ec (fun S => (e S a : ℂ) * h S) = Ec (fun S => (e S a : ℂ) * (h S - h (fl a S)) / 2) := by
   have h1 := Ec_fl a (fun S => (e S a : ℂ) * h S)
   simp only [e_fl_self] at h1
   have h2 : Ec (fun S => (e S a : ℂ) * (h S - h (fl a S)) / 2) = (1/2) * (Ec (fun S => (e S a : ℂ) * h S) + Ec (fun S => ((- e S a : ℝ) : ℂ) * h (fl a S))) := by
@@ -92,51 +108,49 @@ lemma Ten.rowle (a b : V) : ∑ d, t.c a b d ≤ 3 := by
 lemma Ten.le3 (a b d : V) : t.c a b d ≤ 3 :=
   (single_le_sum (f := fun d => t.c a b d) (fun x _ => t.nn a b x) (mem_univ d)).trans (t.rowle a b)
 
-noncomputable def Y (S : Finset V) : ℝ := ∑ a, e S a
-noncomputable def R (a b : V) (S : Finset V) : ℝ := ∑ d, t.c a b d * e S d
-noncomputable def Q (a : V) (S : Finset V) : ℝ := ∑ b, e S b * R t a b S
-noncomputable def G (S : Finset V) : ℝ := ∑ a, e S a * Q t a S
+noncomputable def Y (S : FS V) : ℝ := ∑ a, e S a
+noncomputable def R (a b : V) (S : FS V) : ℝ := ∑ d, t.c a b d * e S d
+noncomputable def Q (a : V) (S : FS V) : ℝ := ∑ b, e S b * R t a b S
+noncomputable def G (S : FS V) : ℝ := ∑ a, e S a * Q t a S
 
-lemma R_symm (a b : V) (S : Finset V) : R t a b S = R t b a S := by
+lemma R_symm (a b : V) (S : FS V) : R t a b S = R t b a S := by
   unfold R; exact sum_congr rfl fun d _ => by rw [t.s1]
-lemma R_self (a : V) (S : Finset V) : R t a a S = 0 := by
+lemma R_self (a : V) (S : FS V) : R t a a S = 0 := by
   unfold R; simp [t.d1]
-lemma R_abs (a b : V) (S : Finset V) : |R t a b S| ≤ 3 := by
+lemma R_abs (a b : V) (S : FS V) : |R t a b S| ≤ 3 := by
   unfold R
   refine (abs_sum_le_sum_abs _ _).trans ((sum_congr rfl fun d _ => ?_).trans_le (t.rowle a b))
   rw [abs_mul, e_abs, mul_one, abs_of_nonneg (t.nn _ _ _)]
 
-lemma Y_fl (a : V) (S : Finset V) : Y (fl a S) = Y S - 2 * e S a := by
+lemma Y_fl (a : V) (S : FS V) : Y (fl a S) = Y S - 2 * e S a := by
   unfold Y; simp only [e_fl, sum_sub_distrib, ← mul_sum]; simp
-lemma R_fl (a b d : V) (S : Finset V) : R t a b (fl d S) = R t a b S - 2 * e S d * t.c a b d := by
+lemma R_fl (a b d : V) (S : FS V) : R t a b (fl d S) = R t a b S - 2 * e S d * t.c a b d := by
   unfold R
   have : ∀ x, t.c a b x * e (fl d S) x = t.c a b x * e S x - 2 * e S d * (if x = d then t.c a b x else 0) := fun x => by
     rw [e_fl]; split_ifs <;> ring
   simp only [this, sum_sub_distrib, ← mul_sum]; simp
-lemma Q_fl (a b : V) (S : Finset V) : Q t a (fl b S) = Q t a S - 4 * e S b * R t a b S := by
+lemma Q_fl (a b : V) (S : FS V) : Q t a (fl b S) = Q t a S - 4 * e S b * R t a b S := by
   unfold Q
   have : ∀ x, e (fl b S) x * R t a x (fl b S) = e S x * R t a x S - 2 * e S b * (t.c a b x * e S x) - 2 * e S b * (if x = b then R t a x S else 0) := fun x => by
     rw [R_fl, e_fl]
     split_ifs with h
     · subst h; rw [t.d2]; ring
     · rw [t.s2 a x b]; ring
-  simp only [this, sum_sub_distrib, ← mul_sum]
-  simp only [sum_ite_eq', mem_univ, if_true]
+  simp only [this, sum_sub_distrib, ← mul_sum, sum_ite_eq', mem_univ, if_true]
   have : ∑ x, t.c a b x * e S x = R t a b S := rfl
   rw [this]; ring
-lemma G_fl (a : V) (S : Finset V) : G t (fl a S) = G t S - 6 * e S a * Q t a S := by
+lemma G_fl (a : V) (S : FS V) : G t (fl a S) = G t S - 6 * e S a * Q t a S := by
   unfold G
   have : ∀ x, e (fl a S) x * Q t x (fl a S) = e S x * Q t x S - 4 * e S a * (e S x * R t a x S) - 2 * e S a * (if x = a then Q t x S else 0) := fun x => by
     rw [Q_fl, e_fl]
     split_ifs with h
     · subst h; rw [R_self]; ring
     · rw [R_symm t x a]; ring
-  simp only [this, sum_sub_distrib, ← mul_sum]
-  simp only [sum_ite_eq', mem_univ, if_true]
+  simp only [this, sum_sub_distrib, ← mul_sum, sum_ite_eq', mem_univ, if_true]
   have : ∑ x, e S x * R t a x S = Q t a S := rfl
   rw [this]; ring
 
-lemma sumQ (S : Finset V) : ∑ a, Q t a S = 3 * (Y S ^ 2 - Fintype.card V) := by
+lemma sumQ (S : FS V) : ∑ a, Q t a S = 3 * (Y S ^ 2 - fc V) := by
   unfold Q R
   have h1 : ∑ a, ∑ b, e S b * ∑ d, t.c a b d * e S d = ∑ b, ∑ d, e S b * e S d * ∑ a, t.c b d a := by
     rw [sum_comm]
@@ -150,37 +164,36 @@ lemma sumQ (S : Finset V) : ∑ a, Q t a S = 3 * (Y S ^ 2 - Fintype.card V) := b
     split_ifs with h
     · subst h; simp only [t.d1, sum_const_zero]; rw [e_sq]; ring
     · rw [t.row b d (Ne.symm h)]; ring
-  simp only [h2, sum_sub_distrib, sum_ite_eq', mem_univ, if_true]
-  simp only [← mul_sum, sum_const, card_univ, nsmul_eq_mul]
+  simp only [h2, sum_sub_distrib, sum_ite_eq', mem_univ, if_true, ← mul_sum, sum_const, card_univ, nsmul_eq_mul]
   have : ∑ i, e S i * ∑ i, e S i = Y S ^ 2 := by rw [← sum_mul, sq]; rfl
   rw [this]; ring
 
 /-! ### moments -/
 
-lemma EY1 : Er (fun S : Finset V => Y S) = 0 := by
+lemma EY1 : Er (fun S : FS V => Y S) = 0 := by
   unfold Y
   rw [Er_sum]
   refine sum_eq_zero fun a _ => ?_
-  have := Er_e a (fun _ : Finset V => (1:ℝ))
+  have := Er_e a (fun _ : FS V => (1:ℝ))
   simp only [mul_one, sub_self, mul_zero, zero_div] at this
   rw [this, Er_const]
-lemma EY2 : Er (fun S : Finset V => Y S ^ 2) = (Fintype.card V : ℝ) := by
-  have h : (fun S : Finset V => Y S ^ 2) = fun S => ∑ a, e S a * Y S := by
+lemma EY2 : Er (fun S : FS V => Y S ^ 2) = (fc V : ℝ) := by
+  have h : (fun S : FS V => Y S ^ 2) = fun S => ∑ a, e S a * Y S := by
     funext S; rw [← sum_mul, sq]; rfl
   rw [h, Er_sum]
   have : ∀ a : V, Er (fun S => e S a * Y S) = 1 := fun a => by
     rw [Er_e]
-    have : (fun S : Finset V => e S a * (Y S - Y (fl a S)) / 2) = fun _ => 1 := by
+    have : (fun S : FS V => e S a * (Y S - Y (fl a S)) / 2) = fun _ => 1 := by
       funext S; rw [Y_fl]; have := e_sq S a; nlinarith
     rw [this, Er_const]
   simp [this]
-lemma EY4 : Er (fun S : Finset V => Y S ^ 4) ≤ 3 * (Fintype.card V : ℝ) ^ 2 := by
-  have h : (fun S : Finset V => Y S ^ 4) = fun S => ∑ a, e S a * Y S ^ 3 := by
+lemma EY4 : Er (fun S : FS V => Y S ^ 4) ≤ 3 * (fc V : ℝ) ^ 2 := by
+  have h : (fun S : FS V => Y S ^ 4) = fun S => ∑ a, e S a * Y S ^ 3 := by
     funext S; rw [← sum_mul, show Y S ^ 4 = Y S * Y S ^ 3 by ring]; rfl
   rw [h, Er_sum]
-  have : ∀ a : V, Er (fun S => e S a * Y S ^ 3) ≤ 3 * (Fintype.card V : ℝ) := fun a => by
+  have : ∀ a : V, Er (fun S => e S a * Y S ^ 3) ≤ 3 * (fc V : ℝ) := fun a => by
     rw [Er_e]
-    have h2 : Er (fun S : Finset V => e S a * (Y S ^ 3 - Y (fl a S) ^ 3) / 2) ≤ Er (fun S => (3/2) * Y S ^ 2 + (3/2) * Y (fl a S) ^ 2) := by
+    have h2 : Er (fun S : FS V => e S a * (Y S ^ 3 - Y (fl a S) ^ 3) / 2) ≤ Er (fun S => (3/2) * Y S ^ 2 + (3/2) * Y (fl a S) ^ 2) := by
       refine Er_mono _ _ fun S => ?_
       rw [Y_fl]
       have he := e_sq S a
@@ -189,15 +202,15 @@ lemma EY4 : Er (fun S : Finset V => Y S ^ 4) ≤ 3 * (Fintype.card V : ℝ) ^ 2 
       nlinarith [sq_nonneg (Y S - (Y S - 2 * e S a))]
     refine h2.trans (le_of_eq ?_)
     rw [Er_add, Er_mul, Er_mul, Er_fl a (fun S => Y S ^ 2), EY2]; ring
-  calc _ ≤ ∑ a : V, 3 * (Fintype.card V : ℝ) := sum_le_sum fun a _ => this a
-    _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]; ring
+  calc _ ≤ ∑ a : V, 3 * (fc V : ℝ) := sum_le_sum fun a _ => this a
+    _ = _ := by rw [sc]; ring
 
-lemma Qsum (a : V) (S : Finset V) (j : ℝ) : Q t a S * j = ∑ b, e S b * (R t a b S * j) := by
+lemma Qsum (a : V) (S : FS V) (j : ℝ) : Q t a S * j = ∑ b, e S b * (R t a b S * j) := by
   unfold Q; rw [sum_mul]; exact sum_congr rfl fun b _ => by ring
-lemma R_fl_self (a b : V) (S : Finset V) : R t a b (fl b S) = R t a b S := by
+lemma R_fl_self (a b : V) (S : FS V) : R t a b (fl b S) = R t a b S := by
   rw [R_fl, t.d2]; ring
-lemma EQ2 (a : V) : Er (fun S : Finset V => Q t a S ^ 2) ≤ 18 * (Fintype.card V : ℝ) := by
-  have h : (fun S : Finset V => Q t a S ^ 2) = fun S => ∑ b, e S b * (R t a b S * Q t a S) := by
+lemma EQ2 (a : V) : Er (fun S : FS V => Q t a S ^ 2) ≤ 18 * (fc V : ℝ) := by
+  have h : (fun S : FS V => Q t a S ^ 2) = fun S => ∑ b, e S b * (R t a b S * Q t a S) := by
     funext S; rw [sq, Qsum]
   rw [h, Er_sum]
   have : ∀ b : V, Er (fun S => e S b * (R t a b S * Q t a S)) ≤ 18 := fun b => by
@@ -209,14 +222,14 @@ lemma EQ2 (a : V) : Er (fun S : Finset V => Q t a S ^ 2) ≤ 18 * (Fintype.card 
     have : e S b * (R t a b S * Q t a S - R t a b S * (Q t a S - 4 * e S b * R t a b S)) / 2 = (e S b * e S b) * (2 * R t a b S ^ 2) := by ring
     rw [this, he]; linarith
   calc _ ≤ ∑ a : V, (18:ℝ) := sum_le_sum fun a _ => this a
-    _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]; ring
-lemma EQ4 (a : V) : Er (fun S : Finset V => Q t a S ^ 4) ≤ 972 * (Fintype.card V : ℝ) ^ 2 := by
-  have h : (fun S : Finset V => Q t a S ^ 4) = fun S => ∑ b, e S b * (R t a b S * Q t a S ^ 3) := by
+    _ = _ := by rw [sc]; ring
+lemma EQ4 (a : V) : Er (fun S : FS V => Q t a S ^ 4) ≤ 972 * (fc V : ℝ) ^ 2 := by
+  have h : (fun S : FS V => Q t a S ^ 4) = fun S => ∑ b, e S b * (R t a b S * Q t a S ^ 3) := by
     funext S; rw [show Q t a S ^ 4 = Q t a S * Q t a S ^ 3 by ring, Qsum]
   rw [h, Er_sum]
-  have : ∀ b : V, Er (fun S => e S b * (R t a b S * Q t a S ^ 3)) ≤ 972 * (Fintype.card V : ℝ) := fun b => by
+  have : ∀ b : V, Er (fun S => e S b * (R t a b S * Q t a S ^ 3)) ≤ 972 * (fc V : ℝ) := fun b => by
     rw [Er_e]
-    have h2 : Er (fun S : Finset V => e S b * (R t a b S * Q t a S ^ 3 - R t a b (fl b S) * Q t a (fl b S) ^ 3) / 2) ≤ Er (fun S => 27 * Q t a S ^ 2 + 27 * Q t a (fl b S) ^ 2) := by
+    have h2 : Er (fun S : FS V => e S b * (R t a b S * Q t a S ^ 3 - R t a b (fl b S) * Q t a (fl b S) ^ 3) / 2) ≤ Er (fun S => 27 * Q t a S ^ 2 + 27 * Q t a (fl b S) ^ 2) := by
       refine Er_mono _ _ fun S => ?_
       rw [R_fl_self, Q_fl]
       have he := e_sq S b
@@ -231,35 +244,35 @@ lemma EQ4 (a : V) : Er (fun S : Finset V => Q t a S ^ 4) ≤ 972 * (Fintype.card
     refine h2.trans ?_
     rw [Er_add, Er_mul, Er_mul, Er_fl b (fun S => Q t a S ^ 2)]
     have := EQ2 t a; linarith
-  calc _ ≤ ∑ a : V, 972 * (Fintype.card V : ℝ) := sum_le_sum fun a _ => this a
-    _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]; ring
+  calc _ ≤ ∑ a : V, 972 * (fc V : ℝ) := sum_le_sum fun a _ => this a
+    _ = _ := by rw [sc]; ring
 
 /-! ### the phase -/
-noncomputable def U (k : ℝ) (S : Finset V) : ℝ := (Real.pi * Y S ^ 2 + Real.pi / 9 * G t S) * k
-noncomputable def M (k : ℝ) (a : V) (S : Finset V) : ℝ := (2 * Real.pi * (Y S - e S a) + Real.pi / 3 * Q t a S) * k
-noncomputable def N (k : ℝ) (a b : V) (S : Finset V) : ℝ := (2 * Real.pi + 2 * Real.pi / 3 * R t a b S) * k
-noncomputable def K (k : ℝ) (a b d : V) : ℝ := 2 * Real.pi / 3 * t.c a b d * k
+noncomputable def U (k : ℝ) (S : FS V) : ℝ := (PI * Y S ^ 2 + PI / 9 * G t S) * k
+noncomputable def M (k : ℝ) (a : V) (S : FS V) : ℝ := (2 * PI * (Y S - e S a) + PI / 3 * Q t a S) * k
+noncomputable def N (k : ℝ) (a b : V) (S : FS V) : ℝ := (2 * PI + 2 * PI / 3 * R t a b S) * k
+noncomputable def K (k : ℝ) (a b d : V) : ℝ := 2 * PI / 3 * t.c a b d * k
 
-lemma U_fl (k : ℝ) (a : V) (S : Finset V) : U t k (fl a S) = U t k S - 2 * e S a * M t k a S := by
+lemma U_fl (k : ℝ) (a : V) (S : FS V) : U t k (fl a S) = U t k S - 2 * e S a * M t k a S := by
   unfold U M; rw [Y_fl, G_fl]
   have := e_sq S a
-  linear_combination (4 * Real.pi * k - 4 * Real.pi * k + 0) * this
-lemma M_fl (k : ℝ) (a b : V) (hab : a ≠ b) (S : Finset V) : M t k a (fl b S) = M t k a S - 2 * e S b * N t k a b S := by
+  linear_combination (4 * PI * k - 4 * PI * k + 0) * this
+lemma M_fl (k : ℝ) (a b : V) (hab : a ≠ b) (S : FS V) : M t k a (fl b S) = M t k a S - 2 * e S b * N t k a b S := by
   unfold M N; rw [Y_fl, Q_fl, e_fl_ne _ _ _ hab]; ring
-lemma N_fl (k : ℝ) (a b d : V) (S : Finset V) : N t k a b (fl d S) = N t k a b S - 2 * e S d * K t k a b d := by
+lemma N_fl (k : ℝ) (a b d : V) (S : FS V) : N t k a b (fl d S) = N t k a b S - 2 * e S d * K t k a b d := by
   unfold N K; rw [R_fl]; ring
 
 /-! ### Taylor -/
-lemma taylor2 (x : ℝ) : ‖Complex.exp (Complex.I * x) - 1 - Complex.I * x‖ ≤ 3 * x ^ 2 := by
+lemma taylor2 (x : ℝ) : ‖CE (CI * x) - 1 - CI * x‖ ≤ 3 * x ^ 2 := by
   rcases le_total |x| 1 with h | h
-  · have h1 : ‖Complex.I * (x:ℂ)‖ ≤ 1 := by simpa using h
+  · have h1 : ‖CI * (x:ℂ)‖ ≤ 1 := by simpa using h
     have := Complex.norm_exp_sub_one_sub_id_le h1
-    have e1 : ‖Complex.I * (x:ℂ)‖ ^ 2 = x ^ 2 := by simp
+    have e1 : ‖CI * (x:ℂ)‖ ^ 2 = x ^ 2 := by simp
     rw [e1] at this
     nlinarith [sq_nonneg x]
-  · have e1 : ‖Complex.exp (Complex.I * x)‖ = 1 := by rw [mul_comm]; exact Complex.norm_exp_ofReal_mul_I x
-    have e2 : ‖Complex.I * (x:ℂ)‖ = |x| := by simp
-    have : ‖Complex.exp (Complex.I * x) - 1 - Complex.I * x‖ ≤ 1 + 1 + |x| := by
+  · have e1 : ‖CE (CI * x)‖ = 1 := by rw [mul_comm]; exact Complex.norm_exp_ofReal_mul_I x
+    have e2 : ‖CI * (x:ℂ)‖ = |x| := by simp
+    have : ‖CE (CI * x) - 1 - CI * x‖ ≤ 1 + 1 + |x| := by
       refine (norm_sub_le _ _).trans ?_
       rw [e2]
       gcongr
@@ -268,24 +281,24 @@ lemma taylor2 (x : ℝ) : ‖Complex.exp (Complex.I * x) - 1 - Complex.I * x‖ 
     have h2 : x ^ 2 = |x| ^ 2 := (sq_abs x).symm
     rw [h2]; nlinarith
 
-lemma taylor3 (x : ℝ) : ‖Complex.exp (Complex.I * x) - 1 - Complex.I * x + (x:ℂ) ^ 2 / 2‖ ≤ 4 * |x| ^ 3 := by
-  have e2 : ‖Complex.I * (x:ℂ)‖ = |x| := by simp
+lemma taylor3 (x : ℝ) : ‖CE (CI * x) - 1 - CI * x + (x:ℂ) ^ 2 / 2‖ ≤ 4 * |x| ^ 3 := by
+  have e2 : ‖CI * (x:ℂ)‖ = |x| := by simp
   rcases le_total |x| 1 with h | h
-  · have := Complex.norm_exp_sub_sum_le_norm_mul_exp (Complex.I * x) 3
+  · have := Complex.norm_exp_sub_sum_le_norm_mul_exp (CI * x) 3
     rw [e2] at this
     simp only [Finset.sum_range_succ, Finset.sum_range_zero] at this
-    have e3 : Complex.exp (Complex.I * x) - 1 - Complex.I * x + (x:ℂ) ^ 2 / 2 = Complex.exp (Complex.I * x) - (0 + (Complex.I * x) ^ 0 / (Nat.factorial 0 : ℂ) + (Complex.I * x) ^ 1 / (Nat.factorial 1 : ℂ) + (Complex.I * x) ^ 2 / (Nat.factorial 2 : ℂ)) := by
+    have e3 : CE (CI * x) - 1 - CI * x + (x:ℂ) ^ 2 / 2 = CE (CI * x) - (0 + (CI * x) ^ 0 / (Nat.factorial 0 : ℂ) + (CI * x) ^ 1 / (Nat.factorial 1 : ℂ) + (CI * x) ^ 2 / (Nat.factorial 2 : ℂ)) := by
       simp only [Nat.factorial]
       push_cast
       linear_combination ((x:ℂ) ^ 2 / 2) * Complex.I_sq
     rw [e3]
     refine this.trans ?_
-    have h4 : Real.exp |x| ≤ 4 := (Real.exp_le_exp.2 h).trans (by have := Real.exp_one_lt_d9; linarith)
+    have h4 : RE |x| ≤ 4 := (Real.exp_le_exp.2 h).trans (by have := Real.exp_one_lt_d9; linarith)
     have h5 : 0 ≤ |x| ^ 3 := by positivity
     nlinarith
-  · have e1 : ‖Complex.exp (Complex.I * x)‖ = 1 := by rw [mul_comm]; exact Complex.norm_exp_ofReal_mul_I x
+  · have e1 : ‖CE (CI * x)‖ = 1 := by rw [mul_comm]; exact Complex.norm_exp_ofReal_mul_I x
     have e4 : ‖(x:ℂ) ^ 2 / 2‖ = |x| ^ 2 / 2 := by simp
-    have : ‖Complex.exp (Complex.I * x) - 1 - Complex.I * x + (x:ℂ) ^ 2 / 2‖ ≤ 1 + 1 + |x| + |x| ^ 2 / 2 := by
+    have : ‖CE (CI * x) - 1 - CI * x + (x:ℂ) ^ 2 / 2‖ ≤ 1 + 1 + |x| + |x| ^ 2 / 2 := by
       refine (norm_add_le _ _).trans ?_
       rw [e4]
       gcongr
@@ -299,7 +312,7 @@ lemma taylor3 (x : ℝ) : ‖Complex.exp (Complex.I * x) - 1 - Complex.I * x + (
     have h8 : 1 ≤ |x| ^ 3 := h.trans h7
     linarith
 
-noncomputable def ex (x : ℝ) : ℂ := Complex.exp (Complex.I * x)
+noncomputable def ex (x : ℝ) : ℂ := CE (CI * x)
 lemma ex_norm (x : ℝ) : ‖ex x‖ = 1 := by unfold ex; rw [mul_comm]; exact Complex.norm_exp_ofReal_mul_I x
 lemma ex_add (x y : ℝ) : ex (x + y) = ex x * ex y := by
   unfold ex; rw [← Complex.exp_add]; push_cast; ring_nf
@@ -340,12 +353,12 @@ lemma quad (da db dd q1 q2 q3 tau s P B : ℝ) (hs : |s| ≤ 1) (hB : 0 ≤ B) (
 lemma corner (da db dd q1 q2 q3 tau s P B : ℝ) (hs : |s| ≤ 1) (hB : 0 ≤ B)
     (ha : |da| ≤ P) (hb : |db| ≤ P) (hd : |dd| ≤ P) (h1 : |q1| ≤ B) (h2 : |q2| ≤ B) (h3 : |q3| ≤ B) (ht : |tau| ≤ B) :
     ‖(1 - ex (s * da) - ex (s * db) - ex (s * dd) + ex (s * (da + db + q1)) + ex (s * (da + dd + q2)) + ex (s * (db + dd + q3))
-      - ex (s * (da + db + dd + q1 + q2 + q3 + tau))) - (Complex.I * (s * (-tau) : ℝ))‖ ≤ 28 * (3 * P + 4 * B) ^ 3 + (48 * P * B + 20 * B ^ 2) := by
+      - ex (s * (da + db + dd + q1 + q2 + q3 + tau))) - (CI * (s * (-tau) : ℝ))‖ ≤ 28 * (3 * P + 4 * B) ^ 3 + (48 * P * B + 20 * B ^ 2) := by
   have hP : 0 ≤ P := (abs_nonneg _).trans ha
-  have hr : ∀ x : ℝ, |x| ≤ 3 * P + 4 * B → ‖ex (s * x) - (1 + Complex.I * (s * x : ℝ) - ((s * x : ℝ) : ℂ) ^ 2 / 2)‖ ≤ 4 * (3 * P + 4 * B) ^ 3 := by
+  have hr : ∀ x : ℝ, |x| ≤ 3 * P + 4 * B → ‖ex (s * x) - (1 + CI * (s * x : ℝ) - ((s * x : ℝ) : ℂ) ^ 2 / 2)‖ ≤ 4 * (3 * P + 4 * B) ^ 3 := by
     intro x hx
     have := taylor3 (s * x)
-    have e1 : ex (s * x) - (1 + Complex.I * (s * x : ℝ) - ((s * x : ℝ) : ℂ) ^ 2 / 2) = Complex.exp (Complex.I * (s * x : ℝ)) - 1 - Complex.I * (s * x : ℝ) + ((s * x : ℝ) : ℂ) ^ 2 / 2 := by unfold ex; ring
+    have e1 : ex (s * x) - (1 + CI * (s * x : ℝ) - ((s * x : ℝ) : ℂ) ^ 2 / 2) = CE (CI * (s * x : ℝ)) - 1 - CI * (s * x : ℝ) + ((s * x : ℝ) : ℂ) ^ 2 / 2 := by unfold ex; ring
     rw [e1]
     refine this.trans ?_
     have : |s * x| ≤ 3 * P + 4 * B := by
@@ -366,17 +379,16 @@ lemma corner (da db dd q1 q2 q3 tau s P B : ℝ) (hs : |s| ≤ 1) (hB : 0 ≤ B)
   have r5 := hr y2 (abs_le.2 ⟨by linarith, by linarith⟩)
   have r6 := hr y3 (abs_le.2 ⟨by linarith, by linarith⟩)
   have r7 := hr w (abs_le.2 ⟨by linarith, by linarith⟩)
-  set f : ℝ → ℂ := fun x => ex (s * x) - (1 + Complex.I * (s * x : ℝ) - ((s * x : ℝ) : ℂ) ^ 2 / 2) with hf
-  have key : (1 - ex (s * x1) - ex (s * x2) - ex (s * x3) + ex (s * y1) + ex (s * y2) + ex (s * y3) - ex (s * w)) - (Complex.I * (s * (-tau) : ℝ))
+  set f : ℝ → ℂ := fun x => ex (s * x) - (1 + CI * (s * x : ℝ) - ((s * x : ℝ) : ℂ) ^ 2 / 2) with hf
+  have key : (1 - ex (s * x1) - ex (s * x2) - ex (s * x3) + ex (s * y1) + ex (s * y2) + ex (s * y3) - ex (s * w)) - (CI * (s * (-tau) : ℝ))
       = (-f x1 - f x2 - f x3 + f y1 + f y2 + f y3 - f w) + ((s ^ 2 * (x1 ^ 2 + x2 ^ 2 + x3 ^ 2 - y1 ^ 2 - y2 ^ 2 - y3 ^ 2 + w ^ 2) / 2 : ℝ) : ℂ) := by
-    simp only [hf]
-    simp only [x1, x2, x3, y1, y2, y3, w]
+    simp only [hf, x1, x2, x3, y1, y2, y3, w]
     push_cast; ring
   rw [key]
   have hq : |s ^ 2 * (x1 ^ 2 + x2 ^ 2 + x3 ^ 2 - y1 ^ 2 - y2 ^ 2 - y3 ^ 2 + w ^ 2) / 2| ≤ 48 * P * B + 20 * B ^ 2 :=
     quad da db dd q1 q2 q3 tau s P B hs hB hP ha hb hd h1 h2 h3 ht
   refine (norm_add_le _ _).trans ?_
-  rw [Complex.norm_real, Real.norm_eq_abs]
+  rw [CN, RN]
   refine add_le_add ?_ hq
   have t1 : ‖-f x1 - f x2 - f x3 + f y1 + f y2 + f y3 - f w‖ ≤ ‖f x1‖ + ‖f x2‖ + ‖f x3‖ + ‖f y1‖ + ‖f y2‖ + ‖f y3‖ + ‖f w‖ := by
     refine (norm_sub_le _ _).trans ?_
@@ -394,16 +406,16 @@ lemma corner (da db dd q1 q2 q3 tau s P B : ℝ) (hs : |s| ≤ 1) (hB : 0 ≤ B)
   linarith
 
 /-! ### the expectation bound for triples -/
-noncomputable def F (k s : ℝ) (S : Finset V) : ℂ := ex (s * U t k S)
+noncomputable def F (k s : ℝ) (S : FS V) : ℂ := ex (s * U t k S)
 
-lemma F_norm (k s : ℝ) (S : Finset V) : ‖F t k s S‖ = 1 := ex_norm _
+lemma F_norm (k s : ℝ) (S : FS V) : ‖F t k s S‖ = 1 := ex_norm _
 
 /-- average of the three sign-flips -/
 lemma triple_avg (k s : ℝ) (a b d : V) (hab : a ≠ b) (had : a ≠ d) (hbd : b ≠ d) :
     Ec (fun S => ((e S a * e S b * e S d : ℝ) : ℂ) * F t k s S) =
     Ec (fun S => ((e S a * e S b * e S d / 8 : ℝ) : ℂ) * (F t k s S - F t k s (fl a S) - F t k s (fl b S) - F t k s (fl d S)
       + F t k s (fl a (fl b S)) + F t k s (fl a (fl d S)) + F t k s (fl b (fl d S)) - F t k s (fl a (fl b (fl d S))))) := by
-  set g : Finset V → ℂ := fun S => ((e S a * e S b * e S d : ℝ) : ℂ) * F t k s S with hg
+  set g : FS V → ℂ := fun S => ((e S a * e S b * e S d : ℝ) : ℂ) * F t k s S with hg
   have key : (fun S => ((e S a * e S b * e S d / 8 : ℝ) : ℂ) * (F t k s S - F t k s (fl a S) - F t k s (fl b S) - F t k s (fl d S)
       + F t k s (fl a (fl b S)) + F t k s (fl a (fl d S)) + F t k s (fl b (fl d S)) - F t k s (fl a (fl b (fl d S)))))
       = fun S => (1/8 : ℂ) * (g S + (g (fl a S) + (g (fl b S) + (g (fl d S) + (g (fl a (fl b S)) + (g (fl a (fl d S)) + (g (fl b (fl d S)) + g (fl a (fl b (fl d S)))))))))) := by
@@ -412,19 +424,19 @@ lemma triple_avg (k s : ℝ) (a b d : V) (hab : a ≠ b) (had : a ≠ d) (hbd : 
     push_cast; ring
   rw [key, Ec_mul]
   simp only [Ec_add]
-  have fa : ∀ h : Finset V → ℂ, Ec (fun S => h (fl a S)) = Ec h := Ec_fl a
-  have fb : ∀ h : Finset V → ℂ, Ec (fun S => h (fl b S)) = Ec h := Ec_fl b
-  have fd : ∀ h : Finset V → ℂ, Ec (fun S => h (fl d S)) = Ec h := Ec_fl d
+  have fa : ∀ h : FS V → ℂ, Ec (fun S => h (fl a S)) = Ec h := Ec_fl a
+  have fb : ∀ h : FS V → ℂ, Ec (fun S => h (fl b S)) = Ec h := Ec_fl b
+  have fd : ∀ h : FS V → ℂ, Ec (fun S => h (fl d S)) = Ec h := Ec_fl d
   rw [fa g, fb g, fd g, fb (fun S => g (fl a S)), fd (fun S => g (fl a S)), fd (fun S => g (fl b S)), fd (fun S => g (fl a (fl b S))), fb (fun S => g (fl a S)), fa g, fb g]
   ring
 
-lemma triple_pt (k s : ℝ) (hs : |s| ≤ 1) (hk : 0 ≤ k) (a b d : V) (hab : a ≠ b) (had : a ≠ d) (hbd : b ≠ d) (S : Finset V) :
+lemma triple_pt (k s : ℝ) (hs : |s| ≤ 1) (hk : 0 ≤ k) (a b d : V) (hab : a ≠ b) (had : a ≠ d) (hbd : b ≠ d) (S : FS V) :
     ‖((e S a * e S b * e S d / 8 : ℝ) : ℂ) * (F t k s S - F t k s (fl a S) - F t k s (fl b S) - F t k s (fl d S)
       + F t k s (fl a (fl b S)) + F t k s (fl a (fl d S)) + F t k s (fl b (fl d S)) - F t k s (fl a (fl b (fl d S))))
-      - Complex.I * (s * K t k a b d : ℝ) * F t k s S‖ ≤
+      - CI * (s * K t k a b d : ℝ) * F t k s S‖ ≤
       (28 * (6 * (|M t k a S| + |M t k b S| + |M t k d S|) + 240 * k) ^ 3 + (5760 * (|M t k a S| + |M t k b S| + |M t k d S|) * k + 72000 * k ^ 2)) / 8 := by
-  have hpi := Real.pi_lt_d2
-  have hpi0 := Real.pi_pos
+  have hpi := P2
+  have hpi0 := P0
   set ea := e S a with hea
   set eb := e S b with heb
   set ed := e S d with hed
@@ -488,14 +500,14 @@ lemma triple_pt (k s : ℝ) (hs : |s| ≤ 1) (hk : 0 ≤ k) (a b d : V) (hab : a
   rw [hmain]
   set Z := (1 - ex (s * da) - ex (s * db) - ex (s * dd) + ex (s * (da + db + q1)) + ex (s * (da + dd + q2)) + ex (s * (db + dd + q3))
       - ex (s * (da + db + dd + q1 + q2 + q3 + tau))) with hZ
-  have hid : ((ea * eb * ed / 8 : ℝ) : ℂ) * (ex (s * u) * Z) - Complex.I * (s * K t k a b d : ℝ) * F t k s S
-      = ((ea * eb * ed / 8 : ℝ) : ℂ) * ex (s * u) * (Z - Complex.I * (s * (-tau) : ℝ)) := by
+  have hid : ((ea * eb * ed / 8 : ℝ) : ℂ) * (ex (s * u) * Z) - CI * (s * K t k a b d : ℝ) * F t k s S
+      = ((ea * eb * ed / 8 : ℝ) : ℂ) * ex (s * u) * (Z - CI * (s * (-tau) : ℝ)) := by
     have hF0 : F t k s S = ex (s * u) := rfl
     have h1 : s * K t k a b d = (ea * eb * ed / 8) * (s * (-tau)) := by
       have : (ea * eb * ed / 8) * (s * (-tau)) = (ea * ea) * (eb * eb) * (ed * ed) * (s * K t k a b d) := by rw [htau]; ring
       rw [this, qa, qb, qd]; ring
     rw [hF0, h1]; push_cast; ring
-  rw [hid, norm_mul, norm_mul, ex_norm, Complex.norm_real, Real.norm_eq_abs, abs_div, abs_mul, abs_mul, aa, ab, ad]
+  rw [hid, norm_mul, norm_mul, ex_norm, CN, RN, abs_div, abs_mul, abs_mul, aa, ab, ad]
   have e8 : |(8:ℝ)| = 8 := by norm_num
   rw [e8]
   have : 28 * (3 * P + 4 * (60 * k)) ^ 3 + (48 * P * (60 * k) + 20 * (60 * k) ^ 2) = 28 * (6 * (|M t k a S| + |M t k b S| + |M t k d S|) + 240 * k) ^ 3 + (5760 * (|M t k a S| + |M t k b S| + |M t k d S|) * k + 72000 * k ^ 2) := by
@@ -504,29 +516,29 @@ lemma triple_pt (k s : ℝ) (hs : |s| ≤ 1) (hk : 0 ≤ k) (a b d : V) (hab : a
   linarith
 
 /-! ### moments of M -/
-lemma EM4 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) (a : V) :
+lemma EM4 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) (a : V) :
     Er (fun S => M t (η ^ 2) a S ^ 4) ≤ 1000000 * η ^ 4 := by
-  have hpi := Real.pi_lt_d2
-  have hpi0 := Real.pi_pos
-  have hpt : ∀ S : Finset V, M t (η ^ 2) a S ^ 4 ≤ (η ^ 8 * 27 * 1600) * Y S ^ 4 + ((η ^ 8 * 27 * 2) * Q t a S ^ 4 + η ^ 8 * 27 * 1600) := by
+  have hpi := P2
+  have hpi0 := P0
+  have hpt : ∀ S : FS V, M t (η ^ 2) a S ^ 4 ≤ (η ^ 8 * 27 * 1600) * Y S ^ 4 + ((η ^ 8 * 27 * 2) * Q t a S ^ 4 + η ^ 8 * 27 * 1600) := by
     intro S
     have h3 : ∀ x y z : ℝ, (x + y + z) ^ 4 ≤ 27 * (x ^ 4 + y ^ 4 + z ^ 4) := fun x y z => by
       have e1 : (x + y + z) ^ 2 ≤ 3 * (x ^ 2 + y ^ 2 + z ^ 2) := by nlinarith [sq_nonneg (x - y), sq_nonneg (y - z), sq_nonneg (x - z)]
       have e2 : (x ^ 2 + y ^ 2 + z ^ 2) ^ 2 ≤ 3 * (x ^ 4 + y ^ 4 + z ^ 4) := by nlinarith [sq_nonneg (x ^ 2 - y ^ 2), sq_nonneg (y ^ 2 - z ^ 2), sq_nonneg (x ^ 2 - z ^ 2)]
       have e3 : ((x + y + z) ^ 2) ^ 2 ≤ (3 * (x ^ 2 + y ^ 2 + z ^ 2)) ^ 2 := pow_le_pow_left₀ (sq_nonneg _) e1 2
       nlinarith
-    have h4 := h3 (2 * Real.pi * Y S) (-(2 * Real.pi * e S a)) (Real.pi / 3 * Q t a S)
+    have h4 := h3 (2 * PI * Y S) (-(2 * PI * e S a)) (PI / 3 * Q t a S)
     have he : e S a ^ 4 = 1 := by have := e_sq S a; calc e S a ^ 4 = (e S a * e S a) ^ 2 := by ring
       _ = 1 := by rw [this]; norm_num
-    have p4 : Real.pi ^ 4 ≤ 100 := by
-      calc Real.pi ^ 4 ≤ 3.15 ^ 4 := pow_le_pow_left₀ hpi0.le hpi.le 4
+    have p4 : PI ^ 4 ≤ 100 := by
+      calc PI ^ 4 ≤ 3.15 ^ 4 := pow_le_pow_left₀ hpi0.le hpi.le 4
         _ ≤ 100 := by norm_num
-    have h5 : M t (η ^ 2) a S ^ 4 = η ^ 8 * (2 * Real.pi * Y S + -(2 * Real.pi * e S a) + Real.pi / 3 * Q t a S) ^ 4 := by unfold M; ring
+    have h5 : M t (η ^ 2) a S ^ 4 = η ^ 8 * (2 * PI * Y S + -(2 * PI * e S a) + PI / 3 * Q t a S) ^ 4 := by unfold M; ring
     rw [h5]
-    have h6 : (2 * Real.pi * Y S) ^ 4 + (-(2 * Real.pi * e S a)) ^ 4 + (Real.pi / 3 * Q t a S) ^ 4 ≤ 1600 * Y S ^ 4 + 1600 + 2 * Q t a S ^ 4 := by
-      have e1 : (2 * Real.pi * Y S) ^ 4 = 16 * Real.pi ^ 4 * Y S ^ 4 := by ring
-      have e2 : (-(2 * Real.pi * e S a)) ^ 4 = 16 * Real.pi ^ 4 * e S a ^ 4 := by ring
-      have e3 : (Real.pi / 3 * Q t a S) ^ 4 = Real.pi ^ 4 / 81 * Q t a S ^ 4 := by ring
+    have h6 : (2 * PI * Y S) ^ 4 + (-(2 * PI * e S a)) ^ 4 + (PI / 3 * Q t a S) ^ 4 ≤ 1600 * Y S ^ 4 + 1600 + 2 * Q t a S ^ 4 := by
+      have e1 : (2 * PI * Y S) ^ 4 = 16 * PI ^ 4 * Y S ^ 4 := by ring
+      have e2 : (-(2 * PI * e S a)) ^ 4 = 16 * PI ^ 4 * e S a ^ 4 := by ring
+      have e3 : (PI / 3 * Q t a S) ^ 4 = PI ^ 4 / 81 * Q t a S ^ 4 := by ring
       rw [e1, e2, e3, he]
       have y4 : 0 ≤ Y S ^ 4 := by positivity
       have q4 : 0 ≤ Q t a S ^ 4 := by positivity
@@ -534,7 +546,7 @@ lemma EM4 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : �
       have := mul_le_mul_of_nonneg_right p4 q4
       linarith
     have h8 : 0 ≤ η ^ 8 := by positivity
-    calc η ^ 8 * (2 * Real.pi * Y S + -(2 * Real.pi * e S a) + Real.pi / 3 * Q t a S) ^ 4
+    calc η ^ 8 * (2 * PI * Y S + -(2 * PI * e S a) + PI / 3 * Q t a S) ^ 4
         ≤ η ^ 8 * (27 * (1600 * Y S ^ 4 + 1600 + 2 * Q t a S ^ 4)) := mul_le_mul_of_nonneg_left (by linarith) h8
       _ = _ := by ring
   refine (Er_mono _ _ hpt).trans ?_
@@ -542,7 +554,7 @@ lemma EM4 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : �
   have h1 := EY4 (V := V)
   have h2 := EQ4 t a
   have h8 : 0 ≤ η ^ 8 := by positivity
-  set m := (Fintype.card V : ℝ)
+  set m := (fc V : ℝ)
   have hm2 : m ^ 2 ≤ (2 * r ^ 2) ^ 2 := pow_le_pow_left₀ (by linarith) hn 2
   have hre : η ^ 8 * (2 * r ^ 2) ^ 2 = 4 * η ^ 4 := by
     have : η ^ 8 * (2 * r ^ 2) ^ 2 = 4 * η ^ 4 * (r * η) ^ 4 := by ring
@@ -553,10 +565,10 @@ lemma EM4 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : �
   have h6 := mul_le_mul_of_nonneg_left h2 h8
   nlinarith
 
-lemma EM2 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) (a : V) :
+lemma EM2 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) (a : V) :
     Er (fun S => M t (η ^ 2) a S ^ 2) ≤ 1000000 * η ^ 2 := by
   have h := EM4 t η r h0 hr hn hn1 a
-  have hpt : ∀ S : Finset V, M t (η ^ 2) a S ^ 2 ≤ (r ^ 2 / 2) * M t (η ^ 2) a S ^ 4 + η ^ 2 / 2 := fun S => by
+  have hpt : ∀ S : FS V, M t (η ^ 2) a S ^ 2 ≤ (r ^ 2 / 2) * M t (η ^ 2) a S ^ 4 + η ^ 2 / 2 := fun S => by
     set m := M t (η ^ 2) a S
     have : (r * m ^ 2 - η) ^ 2 = r ^ 2 * m ^ 4 - 2 * (r * η) * m ^ 2 + η ^ 2 := by ring
     rw [hr] at this
@@ -569,12 +581,12 @@ lemma EM2 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : �
     rw [this, hr]; ring
   nlinarith [sq_nonneg η]
 
-lemma EM3 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) (a : V) :
+lemma EM3 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) (a : V) :
     Er (fun S => |M t (η ^ 2) a S| ^ 3) ≤ 1000000 * η ^ 3 := by
   have h := EM4 t η r h0 hr hn hn1 a
   have h2 := EM2 t η r h0 hr hn hn1 a
   have hr0 : 0 < r := by by_contra hh; nlinarith
-  have hpt : ∀ S : Finset V, |M t (η ^ 2) a S| ^ 3 ≤ (r / 2) * M t (η ^ 2) a S ^ 4 + (η / 2) * M t (η ^ 2) a S ^ 2 := fun S => by
+  have hpt : ∀ S : FS V, |M t (η ^ 2) a S| ^ 3 ≤ (r / 2) * M t (η ^ 2) a S ^ 4 + (η / 2) * M t (η ^ 2) a S ^ 2 := fun S => by
     set m := M t (η ^ 2) a S
     have e4 : m ^ 4 = |m| ^ 4 := by rw [show m ^ 4 = (m ^ 2) ^ 2 by ring, ← sq_abs m]; ring
     have e2 : m ^ 2 = |m| ^ 2 := (sq_abs m).symm
@@ -593,11 +605,11 @@ lemma EM3 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : �
     rw [this, hr]; ring
   nlinarith
 
-lemma EM1 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) (a : V) :
+lemma EM1 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) (a : V) :
     Er (fun S => |M t (η ^ 2) a S|) ≤ 1000000 * η := by
   have h2 := EM2 t η r h0 hr hn hn1 a
   have hr0 : 0 < r := by by_contra hh; nlinarith
-  have hpt : ∀ S : Finset V, |M t (η ^ 2) a S| ≤ (r / 2) * M t (η ^ 2) a S ^ 2 + η / 2 := fun S => by
+  have hpt : ∀ S : FS V, |M t (η ^ 2) a S| ≤ (r / 2) * M t (η ^ 2) a S ^ 2 + η / 2 := fun S => by
     set m := M t (η ^ 2) a S
     rw [← sq_abs m]
     set x := |m|
@@ -615,23 +627,23 @@ lemma EM1 (η r : ℝ) (h0 : 0 < η) (hr : r * η = 1) (hn : (Fintype.card V : �
 
 noncomputable def phi (k s : ℝ) : ℂ := Ec (F t k s)
 
-lemma triple (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ))
+lemma triple (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ))
     (a b d : V) (hab : a ≠ b) (had : a ≠ d) (hbd : b ≠ d) :
     ‖Ec (fun S => ((e S a * e S b * e S d : ℝ) : ℂ) * F t (η ^ 2) s S)‖ ≤ 7 * η ^ 2 * ‖phi t (η ^ 2) s‖ + 200000000000 * η ^ 3 := by
   have hk : 0 ≤ η ^ 2 := sq_nonneg η
   rw [triple_avg t _ _ a b d hab had hbd]
-  set A : Finset V → ℂ := fun S => ((e S a * e S b * e S d / 8 : ℝ) : ℂ) * (F t (η ^ 2) s S - F t (η ^ 2) s (fl a S) - F t (η ^ 2) s (fl b S) - F t (η ^ 2) s (fl d S)
+  set A : FS V → ℂ := fun S => ((e S a * e S b * e S d / 8 : ℝ) : ℂ) * (F t (η ^ 2) s S - F t (η ^ 2) s (fl a S) - F t (η ^ 2) s (fl b S) - F t (η ^ 2) s (fl d S)
       + F t (η ^ 2) s (fl a (fl b S)) + F t (η ^ 2) s (fl a (fl d S)) + F t (η ^ 2) s (fl b (fl d S)) - F t (η ^ 2) s (fl a (fl b (fl d S)))) with hA
-  set c : ℂ := Complex.I * (s * K t (η ^ 2) a b d : ℝ) with hc
+  set c : ℂ := CI * (s * K t (η ^ 2) a b d : ℝ) with hc
   have e1 : Ec A = Ec (fun S => A S - c * F t (η ^ 2) s S) + c * phi t (η ^ 2) s := by
     rw [Ec_sub, Ec_mul]; unfold phi; ring
   rw [e1]
   have hcn : ‖c‖ ≤ 7 * η ^ 2 := by
-    rw [hc, norm_mul, Complex.norm_I, one_mul, Complex.norm_real, Real.norm_eq_abs, abs_mul]
+    rw [hc, norm_mul, Complex.norm_I, one_mul, CN, RN, abs_mul]
     have hK : |K t (η ^ 2) a b d| ≤ 7 * η ^ 2 := by
       unfold K
-      have hpi := Real.pi_lt_d2
-      have hpi0 := Real.pi_pos
+      have hpi := P2
+      have hpi0 := P0
       have h0 := t.nn a b d
       have h3 := t.le3 a b d
       rw [abs_mul, abs_of_nonneg hk]
@@ -642,7 +654,7 @@ lemma triple (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr :
       _ = _ := one_mul _
   have hE : ‖Ec (fun S => A S - c * F t (η ^ 2) s S)‖ ≤ 200000000000 * η ^ 3 := by
     refine (Ec_norm _).trans ?_
-    have hpt : ∀ S : Finset V, ‖A S - c * F t (η ^ 2) s S‖ ≤
+    have hpt : ∀ S : FS V, ‖A S - c * F t (η ^ 2) s S‖ ≤
         50000 * (|M t (η ^ 2) a S| ^ 3 + (|M t (η ^ 2) b S| ^ 3 + |M t (η ^ 2) d S| ^ 3)) + (720 * η ^ 2 * (|M t (η ^ 2) a S| + (|M t (η ^ 2) b S| + |M t (η ^ 2) d S|)) + 200000000 * η ^ 3) := by
       intro S
       refine (triple_pt t (η ^ 2) s hs hk a b d hab had hbd S).trans ?_
@@ -695,7 +707,7 @@ lemma triple (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr :
   have := mul_le_mul_of_nonneg_right hcn (norm_nonneg (phi t (η ^ 2) s))
   linarith
 
-lemma EGF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) :
+lemma EGF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) :
     η ^ 2 * ‖Ec (fun S => (G t S : ℂ) * F t (η ^ 2) s S)‖ ≤ 84 * ‖phi t (η ^ 2) s‖ + 2400000000000 * η := by
   have e1 : (fun S => (G t S : ℂ) * F t (η ^ 2) s S) = fun S => ∑ a, ∑ b, ∑ d, (t.c a b d : ℂ) * (((e S a * e S b * e S d : ℝ) : ℂ) * F t (η ^ 2) s S) := by
     funext S
@@ -716,7 +728,7 @@ lemma EGF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r 
   have e3 : ‖Ec (fun S => (G t S : ℂ) * F t (η ^ 2) s S)‖ ≤ ∑ a : V, ∑ b : V, ∑ d : V, t.c a b d * B := by
     rw [e2]
     refine (norm_sum_le _ _).trans (sum_le_sum fun a _ => (norm_sum_le _ _).trans (sum_le_sum fun b _ => (norm_sum_le _ _).trans (sum_le_sum fun d _ => ?_)))
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (t.nn a b d)]
+    rw [norm_mul, CN, RN, abs_of_nonneg (t.nn a b d)]
     by_cases hab : a = b
     · subst hab; rw [t.d1]; simp
     by_cases had : a = d
@@ -724,12 +736,12 @@ lemma EGF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r 
     by_cases hbd : b = d
     · subst hbd; rw [t.d2]; simp
     exact mul_le_mul_of_nonneg_left (triple t η r s hs h0 h1 hr hn hn1 a b d hab had hbd) (t.nn a b d)
-  have e4 : ∑ a : V, ∑ b : V, ∑ d : V, t.c a b d * B ≤ (Fintype.card V : ℝ) ^ 2 * (3 * B) := by
+  have e4 : ∑ a : V, ∑ b : V, ∑ d : V, t.c a b d * B ≤ (fc V : ℝ) ^ 2 * (3 * B) := by
     calc ∑ a : V, ∑ b : V, ∑ d : V, t.c a b d * B ≤ ∑ a : V, ∑ b : V, 3 * B := by
           refine sum_le_sum fun a _ => sum_le_sum fun b _ => ?_
           rw [← sum_mul]; exact mul_le_mul_of_nonneg_right (t.rowle a b) hB0
       _ = _ := by simp only [sum_const, card_univ, nsmul_eq_mul]; ring
-  set m := (Fintype.card V : ℝ)
+  set m := (fc V : ℝ)
   have hm2 : m ^ 2 ≤ (2 * r ^ 2) ^ 2 := pow_le_pow_left₀ (by linarith) hn 2
   have hk : 0 ≤ η ^ 2 := sq_nonneg η
   have e5 : ‖Ec (fun S => (G t S : ℂ) * F t (η ^ 2) s S)‖ ≤ (2 * r ^ 2) ^ 2 * (3 * B) :=
@@ -740,13 +752,13 @@ lemma EGF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r 
   have : η ^ 2 * ((2 * r ^ 2) ^ 2 * (3 * (7 * η ^ 2 * ‖phi t (η ^ 2) s‖ + 200000000000 * η ^ 3))) = (r * η) ^ 4 * (84 * ‖phi t (η ^ 2) s‖ + 2400000000000 * η) := by ring
   rw [this, hr]; ring
 
-lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 : η ^ 2 * ((Fintype.card V : ℝ) - 1) = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) :
+lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 : η ^ 2 * ((fc V : ℝ) - 1) = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) :
     η ^ 2 * ‖Ec (fun S => ((Y S ^ 2 : ℝ) : ℂ) * F t (η ^ 2) s S)‖ ≤ 2 * ‖phi t (η ^ 2) s‖ + 20000000 * η := by
   have hr0 : 0 < r := by by_contra hh; nlinarith
   have hk : 0 ≤ η ^ 2 := sq_nonneg η
   set k := η ^ 2 with hkd
   set A := Ec (fun S => ((Y S ^ 2 : ℝ) : ℂ) * F t k s S) with hA
-  set m := (Fintype.card V : ℝ) with hm
+  set m := (fc V : ℝ) with hm
   have e1 : A = ∑ a : V, Ec (fun S => (e S a : ℂ) * ((Y S : ℂ) * F t k s S)) := by
     rw [hA, ← Ec_sum]
     congr 1; funext S
@@ -754,10 +766,10 @@ lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 :
     have : ((Y S * Y S : ℝ) : ℂ) = (∑ i, (e S i : ℂ)) * (Y S : ℂ) := by
       push_cast; congr 1; unfold Y; push_cast; rfl
     rw [this]; ring
-  set x : V → Finset V → ℝ := fun a S => -2 * (s * e S a * M t k a S) with hx
-  set ρ : V → Finset V → ℂ := fun a S => ex (x a S) - 1 - Complex.I * (x a S : ℝ) with hρ
-  set Er1 : V → Finset V → ℂ := fun a S => ((e S a * Y S / 2 : ℝ) : ℂ) * (ρ a S * F t k s S) with hEr1
-  have e2 : ∀ a : V, Ec (fun S => (e S a : ℂ) * ((Y S : ℂ) * F t k s S)) = phi t k s + Ec (fun S => Complex.I * (s : ℂ) * (((Y S * M t k a S : ℝ) : ℂ) * F t k s S)) - Ec (Er1 a) := by
+  set x : V → FS V → ℝ := fun a S => -2 * (s * e S a * M t k a S) with hx
+  set ρ : V → FS V → ℂ := fun a S => ex (x a S) - 1 - CI * (x a S : ℝ) with hρ
+  set Er1 : V → FS V → ℂ := fun a S => ((e S a * Y S / 2 : ℝ) : ℂ) * (ρ a S * F t k s S) with hEr1
+  have e2 : ∀ a : V, Ec (fun S => (e S a : ℂ) * ((Y S : ℂ) * F t k s S)) = phi t k s + Ec (fun S => CI * (s : ℂ) * (((Y S * M t k a S : ℝ) : ℂ) * F t k s S)) - Ec (Er1 a) := by
     intro a
     rw [Ec_e]
     have hf : Ec (fun S => F t k s (fl a S)) = phi t k s := Ec_fl a (F t k s)
@@ -766,25 +778,25 @@ lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 :
     have hF : F t k s (fl a S) = F t k s S * ex (x a S) := by
       unfold F; rw [← ex_add, U_fl]; congr 1; simp only [hx]; ring
     have he : (e S a : ℂ) * (e S a : ℂ) = 1 := by have := e_sq S a; exact_mod_cast this
-    have hex : ex (x a S) = ρ a S + 1 + Complex.I * (x a S : ℝ) := by simp only [hρ]; ring
+    have hex : ex (x a S) = ρ a S + 1 + CI * (x a S : ℝ) := by simp only [hρ]; ring
     simp only [hEr1]
     rw [hF, Y_fl, hex]
     simp only [hx]
     push_cast
-    linear_combination (F t k s S * (ρ a S + 1 + Complex.I * (-2 * (s * e S a * M t k a S))) + F t k s S * Complex.I * s * Y S * M t k a S) * he
-  have e3 : A * (1 - Complex.I * (s * (2 * Real.pi) : ℝ)) = (m : ℂ) * phi t k s + Ec (fun S => Complex.I * ((s * k * Real.pi : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S)) - ∑ a : V, Ec (Er1 a) := by
-    have h1 : A = (m : ℂ) * phi t k s + Ec (fun S => ∑ a : V, Complex.I * (s : ℂ) * (((Y S * M t k a S : ℝ) : ℂ) * F t k s S)) - ∑ a : V, Ec (Er1 a) := by
+    linear_combination (F t k s S * (ρ a S + 1 + CI * (-2 * (s * e S a * M t k a S))) + F t k s S * CI * s * Y S * M t k a S) * he
+  have e3 : A * (1 - CI * (s * (2 * PI) : ℝ)) = (m : ℂ) * phi t k s + Ec (fun S => CI * ((s * k * PI : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S)) - ∑ a : V, Ec (Er1 a) := by
+    have h1 : A = (m : ℂ) * phi t k s + Ec (fun S => ∑ a : V, CI * (s : ℂ) * (((Y S * M t k a S : ℝ) : ℂ) * F t k s S)) - ∑ a : V, Ec (Er1 a) := by
       rw [e1, sum_congr rfl fun a _ => e2 a, sum_sub_distrib, sum_add_distrib, Ec_sum]
       congr 2
       rw [sum_const, card_univ, nsmul_eq_mul, hm]; push_cast; rfl
-    have h2 : (fun S => ∑ a : V, Complex.I * (s : ℂ) * (((Y S * M t k a S : ℝ) : ℂ) * F t k s S)) = fun S => Complex.I * (s * (2 * Real.pi) : ℝ) * (((Y S ^ 2 : ℝ) : ℂ) * F t k s S) + Complex.I * ((s * k * Real.pi : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S) := by
+    have h2 : (fun S => ∑ a : V, CI * (s : ℂ) * (((Y S * M t k a S : ℝ) : ℂ) * F t k s S)) = fun S => CI * (s * (2 * PI) : ℝ) * (((Y S ^ 2 : ℝ) : ℂ) * F t k s S) + CI * ((s * k * PI : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S) := by
       funext S
-      have hM : ∑ a : V, M t k a S = 2 * Real.pi * Y S + k * Real.pi * (Y S ^ 2 - m) := by
+      have hM : ∑ a : V, M t k a S = 2 * PI * Y S + k * PI * (Y S ^ 2 - m) := by
         unfold M
         rw [← sum_mul, sum_add_distrib, ← mul_sum, ← mul_sum, sum_sub_distrib, sumQ]
         have : ∑ a : V, e S a = Y S := rfl
         rw [this, sum_const, card_univ, nsmul_eq_mul]
-        linear_combination (2 * Real.pi * Y S) * hk1
+        linear_combination (2 * PI * Y S) * hk1
       rw [← mul_sum, ← sum_mul]
       have : ∑ a : V, ((Y S * M t k a S : ℝ) : ℂ) = ((Y S * ∑ a : V, M t k a S : ℝ) : ℂ) := by rw [mul_sum]; push_cast; rfl
       rw [this, hM]; push_cast; ring
@@ -799,15 +811,15 @@ lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 :
   have hmm : m ^ 2 ≤ 4 * r ^ 4 := by
     have := pow_le_pow_left₀ (by linarith : 0 ≤ m) hn 2
     linarith [this, (by ring : (2 * r ^ 2) ^ 2 = 4 * r ^ 4)]
-  have b1 : ‖Ec (fun S => Complex.I * ((s * k * Real.pi : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S))‖ ≤ 4 * k * (10 * r ^ 3) := by
+  have b1 : ‖Ec (fun S => CI * ((s * k * PI : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S))‖ ≤ 4 * k * (10 * r ^ 3) := by
     refine (Ec_norm _).trans ?_
-    have hpt : ∀ S : Finset V, ‖Complex.I * ((s * k * Real.pi : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S)‖ ≤ (4 * k) * ((η / 2) * Y S ^ 4 + ((r / 2 + m * η / 2) * Y S ^ 2 + m * r / 2)) := by
+    have hpt : ∀ S : FS V, ‖CI * ((s * k * PI : ℝ) : ℂ) * (((Y S * (Y S ^ 2 - m) : ℝ) : ℂ) * F t k s S)‖ ≤ (4 * k) * ((η / 2) * Y S ^ 4 + ((r / 2 + m * η / 2) * Y S ^ 2 + m * r / 2)) := by
       intro S
-      rw [norm_mul, norm_mul, norm_mul, Complex.norm_I, one_mul, F_norm, mul_one, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs]
+      rw [norm_mul, norm_mul, norm_mul, Complex.norm_I, one_mul, F_norm, mul_one, CN, CN, RN, RN]
       refine mul_le_mul ?_ ?_ (abs_nonneg _) (by positivity)
-      · rw [abs_mul, abs_mul, abs_of_nonneg hk, abs_of_pos Real.pi_pos]
-        have hpi := Real.pi_lt_d2
-        have hpi0 := Real.pi_pos
+      · rw [abs_mul, abs_mul, abs_of_nonneg hk, abs_of_pos P0]
+        have hpi := P2
+        have hpi0 := P0
         have : |s| * k ≤ k := by nlinarith [abs_nonneg s]
         nlinarith [abs_nonneg s]
       · rw [abs_mul]
@@ -834,7 +846,7 @@ lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 :
     refine (Er_mono _ _ hpt).trans ?_
     rw [Er_mul, Er_add, Er_mul, Er_add, Er_mul, Er_const, y2]
     refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-    have j1 : η / 2 * Er (fun S : Finset V => Y S ^ 4) ≤ η / 2 * (12 * r ^ 4) := mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+    have j1 : η / 2 * Er (fun S : FS V => Y S ^ 4) ≤ η / 2 * (12 * r ^ 4) := mul_le_mul_of_nonneg_left (by linarith) (by positivity)
     have j2 : η / 2 * (12 * r ^ 4) = 6 * r ^ 3 := by
       have : η / 2 * (12 * r ^ 4) = 6 * r ^ 3 * (r * η) := by ring
       rw [this, hr]; ring
@@ -847,10 +859,10 @@ lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 :
   have b2 : ∀ a : V, ‖Ec (Er1 a)‖ ≤ 6000000 * η := by
     intro a
     refine (Ec_norm _).trans ?_
-    have hpt : ∀ S : Finset V, ‖Er1 a S‖ ≤ (3 * r ^ 3) * M t k a S ^ 4 + (3 * η ^ 3) * Y S ^ 2 := by
+    have hpt : ∀ S : FS V, ‖Er1 a S‖ ≤ (3 * r ^ 3) * M t k a S ^ 4 + (3 * η ^ 3) * Y S ^ 2 := by
       intro S
       simp only [hEr1]
-      rw [norm_mul, norm_mul, F_norm, mul_one, Complex.norm_real, Real.norm_eq_abs, abs_div, abs_mul, e_abs, one_mul]
+      rw [norm_mul, norm_mul, F_norm, mul_one, CN, RN, abs_div, abs_mul, e_abs, one_mul]
       have h1 : ‖ρ a S‖ ≤ 12 * M t k a S ^ 2 := by
         simp only [hρ]
         refine (taylor2 (x a S)).trans ?_
@@ -887,20 +899,20 @@ lemma EYF (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (hr : r * η = 1) (hk1 :
     linarith
   have b3 : ‖∑ a : V, Ec (Er1 a)‖ ≤ 2 * r ^ 2 * (6000000 * η) := by
     refine (norm_sum_le _ _).trans ((sum_le_sum fun a _ => b2 a).trans ?_)
-    rw [sum_const, card_univ, nsmul_eq_mul]
+    rw [sc]
     exact mul_le_mul_of_nonneg_right hn (by positivity)
-  have hone : ‖A‖ ≤ ‖A * (1 - Complex.I * (s * (2 * Real.pi) : ℝ))‖ := by
+  have hone : ‖A‖ ≤ ‖A * (1 - CI * (s * (2 * PI) : ℝ))‖ := by
     rw [norm_mul]
-    have : 1 ≤ ‖(1 - Complex.I * (s * (2 * Real.pi) : ℝ) : ℂ)‖ := by
-      have h := Complex.abs_re_le_norm (1 - Complex.I * (s * (2 * Real.pi) : ℝ) : ℂ)
-      have h2 : (1 - Complex.I * (s * (2 * Real.pi) : ℝ) : ℂ).re = 1 := by
+    have : 1 ≤ ‖(1 - CI * (s * (2 * PI) : ℝ) : ℂ)‖ := by
+      have h := Complex.abs_re_le_norm (1 - CI * (s * (2 * PI) : ℝ) : ℂ)
+      have h2 : (1 - CI * (s * (2 * PI) : ℝ) : ℂ).re = 1 := by
         rw [Complex.sub_re, Complex.mul_re]; simp
       rw [h2] at h; simpa using h
     nlinarith [norm_nonneg A]
   rw [e3] at hone
   have hfin : ‖A‖ ≤ m * ‖phi t k s‖ + 4 * k * (10 * r ^ 3) + 2 * r ^ 2 * (6000000 * η) := by
     refine hone.trans ((norm_sub_le _ _).trans (add_le_add ((norm_add_le _ _).trans (add_le_add ?_ b1)) b3))
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (by linarith)]
+    rw [norm_mul, CN, RN, abs_of_nonneg (by linarith)]
   have h7 := mul_le_mul_of_nonneg_left hfin hk
   have h8 : k * m ≤ 2 := by
     have := mul_le_mul_of_nonneg_left hn hk
@@ -921,44 +933,44 @@ lemma phi_zero (k : ℝ) : phi t k 0 = 1 := by
   simp only [zero_mul, ex_zero, sum_const, card_univ, Fintype.card_finset, nsmul_eq_mul, mul_one]
   push_cast; field_simp
 
-lemma phi_deriv (k s : ℝ) : HasDerivAt (phi t k) (Ec (fun S => Complex.I * ((U t k S : ℂ) * F t k s S))) s := by
+lemma phi_deriv (k s : ℝ) : HasDerivAt (phi t k) (Ec (fun S => CI * ((U t k S : ℂ) * F t k s S))) s := by
   unfold phi Ec
   refine HasDerivAt.div_const (HasDerivAt.fun_sum fun S _ => ?_) _
   unfold F ex
   have h1 : HasDerivAt (fun s : ℝ => ((s * U t k S : ℝ) : ℂ)) (U t k S : ℂ) s := by
     have := ((hasDerivAt_id s).mul_const (U t k S)).ofReal_comp
     simpa using this
-  have h2 := (h1.const_mul Complex.I).cexp
+  have h2 := (h1.const_mul CI).cexp
   refine h2.congr_deriv ?_
   ring
 
-lemma phi_bound (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hk1 : η ^ 2 * ((Fintype.card V : ℝ) - 1) = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) :
-    ‖Ec (fun S => Complex.I * ((U t (η ^ 2) S : ℂ) * F t (η ^ 2) s S))‖ ≤ 40 * ‖phi t (η ^ 2) s‖ + 1000000000000 * η := by
-  have e1 : Ec (fun S => Complex.I * ((U t (η ^ 2) S : ℂ) * F t (η ^ 2) s S)) = Complex.I * ((Real.pi : ℂ) * ((η ^ 2 : ℝ) : ℂ) * Ec (fun S => ((Y S ^ 2 : ℝ) : ℂ) * F t (η ^ 2) s S) + ((Real.pi / 9 : ℝ) : ℂ) * ((η ^ 2 : ℝ) : ℂ) * Ec (fun S => (G t S : ℂ) * F t (η ^ 2) s S)) := by
+lemma phi_bound (η r s : ℝ) (hs : |s| ≤ 1) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hk1 : η ^ 2 * ((fc V : ℝ) - 1) = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) :
+    ‖Ec (fun S => CI * ((U t (η ^ 2) S : ℂ) * F t (η ^ 2) s S))‖ ≤ 40 * ‖phi t (η ^ 2) s‖ + 1000000000000 * η := by
+  have e1 : Ec (fun S => CI * ((U t (η ^ 2) S : ℂ) * F t (η ^ 2) s S)) = CI * ((PI : ℂ) * ((η ^ 2 : ℝ) : ℂ) * Ec (fun S => ((Y S ^ 2 : ℝ) : ℂ) * F t (η ^ 2) s S) + ((PI / 9 : ℝ) : ℂ) * ((η ^ 2 : ℝ) : ℂ) * Ec (fun S => (G t S : ℂ) * F t (η ^ 2) s S)) := by
     rw [Ec_mul]
     congr 1
     rw [← Ec_mul, ← Ec_mul]
-    refine Eq.trans ?_ (Ec_add (fun S => (Real.pi : ℂ) * ((η ^ 2 : ℝ) : ℂ) * (((Y S ^ 2 : ℝ) : ℂ) * F t (η ^ 2) s S)) (fun S => ((Real.pi / 9 : ℝ) : ℂ) * ((η ^ 2 : ℝ) : ℂ) * ((G t S : ℂ) * F t (η ^ 2) s S)))
+    refine Eq.trans ?_ (Ec_add (fun S => (PI : ℂ) * ((η ^ 2 : ℝ) : ℂ) * (((Y S ^ 2 : ℝ) : ℂ) * F t (η ^ 2) s S)) (fun S => ((PI / 9 : ℝ) : ℂ) * ((η ^ 2 : ℝ) : ℂ) * ((G t S : ℂ) * F t (η ^ 2) s S)))
     congr 1; funext S; unfold U; push_cast; ring
   rw [e1, norm_mul, Complex.norm_I, one_mul]
   refine (norm_add_le _ _).trans ?_
   have a1 := EYF t η r s hs h0 hr hk1 hn hn1
   have a2 := EGF t η r s hs h0 h1 hr hn hn1
-  rw [norm_mul, norm_mul, norm_mul, norm_mul, Complex.norm_real, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs, Real.norm_eq_abs, abs_of_pos Real.pi_pos, abs_of_nonneg (sq_nonneg η), abs_of_pos (by positivity : 0 < Real.pi / 9)]
+  rw [norm_mul, norm_mul, norm_mul, norm_mul, CN, CN, CN, RN, RN, RN, abs_of_pos P0, abs_of_nonneg (sq_nonneg η), abs_of_pos (by positivity : 0 < PI / 9)]
   rw [mul_assoc, mul_assoc]
-  have hpi := Real.pi_lt_d2
-  have hpi0 := Real.pi_pos
+  have hpi := P2
+  have hpi0 := P0
   have hp := norm_nonneg (phi t (η ^ 2) s)
-  have c1 : Real.pi * (η ^ 2 * ‖Ec (fun S => ((Y S ^ 2 : ℝ) : ℂ) * F t (η ^ 2) s S)‖) ≤ 3.15 * (2 * ‖phi t (η ^ 2) s‖ + 20000000 * η) :=
+  have c1 : PI * (η ^ 2 * ‖Ec (fun S => ((Y S ^ 2 : ℝ) : ℂ) * F t (η ^ 2) s S)‖) ≤ 3.15 * (2 * ‖phi t (η ^ 2) s‖ + 20000000 * η) :=
     mul_le_mul hpi.le a1 (by positivity) (by norm_num)
-  have c2 : Real.pi / 9 * (η ^ 2 * ‖Ec (fun S => (G t S : ℂ) * F t (η ^ 2) s S)‖) ≤ 0.35 * (84 * ‖phi t (η ^ 2) s‖ + 2400000000000 * η) :=
+  have c2 : PI / 9 * (η ^ 2 * ‖Ec (fun S => (G t S : ℂ) * F t (η ^ 2) s S)‖) ≤ 0.35 * (84 * ‖phi t (η ^ 2) s‖ + 2400000000000 * η) :=
     mul_le_mul (by linarith) a2 (by positivity) (by norm_num)
   linarith
 
-theorem phi_lower (η r : ℝ) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hk1 : η ^ 2 * ((Fintype.card V : ℝ) - 1) = 1) (hn : (Fintype.card V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (Fintype.card V : ℝ)) :
-    Real.exp (-40) - 1000000000000 * η ≤ ‖phi t (η ^ 2) 1‖ := by
+theorem phi_lower (η r : ℝ) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (hk1 : η ^ 2 * ((fc V : ℝ) - 1) = 1) (hn : (fc V : ℝ) ≤ 2 * r ^ 2) (hn1 : 1 ≤ (fc V : ℝ)) :
+    RE (-40) - 1000000000000 * η ≤ ‖phi t (η ^ 2) 1‖ := by
   set f : ℝ → ℂ := fun x => phi t (η ^ 2) (1 - x) with hf
-  set f' : ℝ → ℂ := fun x => -Ec (fun S => Complex.I * ((U t (η ^ 2) S : ℂ) * F t (η ^ 2) (1 - x) S)) with hf'
+  set f' : ℝ → ℂ := fun x => -Ec (fun S => CI * ((U t (η ^ 2) S : ℂ) * F t (η ^ 2) (1 - x) S)) with hf'
   have hd : ∀ x, HasDerivAt f (f' x) x := fun x => by
     have h1 : HasDerivAt (fun x : ℝ => 1 - x) (-1) x := by simpa using (hasDerivAt_id x).const_sub 1
     have := (phi_deriv t (η ^ 2) (1 - x)).scomp x h1
@@ -970,20 +982,20 @@ theorem phi_lower (η r : ℝ) (h0 : 0 < η) (h1 : η ≤ 1) (hr : r * η = 1) (
       exact phi_bound t η r (1 - x) (abs_le.2 ⟨by linarith [hx.1, hx.2], by linarith [hx.1]⟩) h0 h1 hr hk1 hn hn1) 1 (by norm_num)
   rw [gronwallBound_of_K_ne_0 (by norm_num)] at hg
   simp only [hf, sub_self, phi_zero, norm_one, sub_zero, mul_one] at hg
-  have he : Real.exp (-40) * Real.exp 40 = 1 := by rw [← Real.exp_add]; simp
-  have hp : 0 < Real.exp (-40) := Real.exp_pos _
+  have he : RE (-40) * RE 40 = 1 := by rw [← Real.exp_add]; simp
+  have hp : 0 < RE (-40) := EP
   have h2 := mul_le_mul_of_nonneg_left hg hp.le
-  have h3 : Real.exp (-40) * (‖phi t (η ^ 2) 1‖ * Real.exp 40 + 1000000000000 * η / 40 * (Real.exp 40 - 1)) = ‖phi t (η ^ 2) 1‖ * (Real.exp (-40) * Real.exp 40) + 1000000000000 * η / 40 * (Real.exp (-40) * Real.exp 40 - Real.exp (-40)) := by ring
+  have h3 : RE (-40) * (‖phi t (η ^ 2) 1‖ * RE 40 + 1000000000000 * η / 40 * (RE 40 - 1)) = ‖phi t (η ^ 2) 1‖ * (RE (-40) * RE 40) + 1000000000000 * η / 40 * (RE (-40) * RE 40 - RE (-40)) := by ring
   rw [h3, he] at h2
   nlinarith [mul_pos h0 hp]
 
 /-! ### the abstract contradiction -/
-noncomputable def P (X : Finset V → ℤ) (x : ℤ) : ℝ := Er (fun S => if X S = x then 1 else 0)
-noncomputable def nd (u : ℝ) : ℝ := Real.exp (-(u ^ 2) / 2) / Real.sqrt (2 * Real.pi)
+noncomputable def P (X : FS V → ℤ) (x : ℤ) : ℝ := Er (fun S => if X S = x then 1 else 0)
+noncomputable def nd (u : ℝ) : ℝ := RE (-(u ^ 2) / 2) / RS (2 * PI)
 
 lemma nd_lip (u v : ℝ) : |nd u - nd v| ≤ |u - v| := by
-  have hs : 1 ≤ Real.sqrt (2 * Real.pi) := Real.one_le_sqrt.2 (by have := Real.pi_gt_three; linarith)
-  have hd : ∀ x, HasDerivAt nd (Real.exp (-(x ^ 2) / 2) * (-x) / Real.sqrt (2 * Real.pi)) x := fun x => by
+  have hs : 1 ≤ RS (2 * PI) := Real.one_le_sqrt.2 (by have := Real.pi_gt_three; linarith)
+  have hd : ∀ x, HasDerivAt nd (RE (-(x ^ 2) / 2) * (-x) / RS (2 * PI)) x := fun x => by
     unfold nd
     have h1 : HasDerivAt (fun x : ℝ => -(x ^ 2) / 2) (-x) x := by
       refine (((hasDerivAt_pow 2 x).neg).div_const 2).congr_deriv ?_
@@ -991,17 +1003,17 @@ lemma nd_lip (u v : ℝ) : |nd u - nd v| ≤ |u - v| := by
     exact (h1.exp).div_const _
   have h := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le (f := nd) (s := Set.univ) (C := 1) (x := v) (y := u)
     (fun x _ => (hd x).hasDerivWithinAt) (fun x _ => by
-      rw [Real.norm_eq_abs, abs_div, abs_mul, abs_neg, abs_of_pos (Real.exp_pos _), abs_of_pos (by linarith : 0 < Real.sqrt (2 * Real.pi))]
+      rw [RN, abs_div, abs_mul, abs_neg, abs_of_pos (EP), abs_of_pos (by linarith : 0 < RS (2 * PI))]
       rw [div_le_one (by linarith)]
       refine le_trans ?_ hs
-      have h1 : 1 + x ^ 2 / 2 ≤ Real.exp (x ^ 2 / 2) := by have := Real.add_one_le_exp (x ^ 2 / 2); linarith
+      have h1 : 1 + x ^ 2 / 2 ≤ RE (x ^ 2 / 2) := by have := Real.add_one_le_exp (x ^ 2 / 2); linarith
       have h2 : |x| ≤ 1 + x ^ 2 / 2 := by rw [← sq_abs]; nlinarith [sq_nonneg (|x| - 1)]
-      have h3 : Real.exp (-(x ^ 2) / 2) * Real.exp (x ^ 2 / 2) = 1 := by rw [← Real.exp_add]; ring_nf; simp
-      have h4 := Real.exp_pos (-(x ^ 2) / 2)
+      have h3 : RE (-(x ^ 2) / 2) * RE (x ^ 2 / 2) = 1 := by rw [← Real.exp_add]; ring_nf; simp
+      have h4 : 0 < RE (-x ^ 2 / 2) := EP
       nlinarith) convex_univ (Set.mem_univ _) (Set.mem_univ _)
   simpa using h
 
-lemma fourier (X : Finset V → ℤ) (J : Finset ℤ) (g : ℤ → ℂ) (s : ℤ) (hJ : ∀ S, X S - s ∈ J) :
+lemma fourier (X : FS V → ℤ) (J : FS ℤ) (g : ℤ → ℂ) (s : ℤ) (hJ : ∀ S, X S - s ∈ J) :
     Ec (fun S => g (X S)) = ∑ x ∈ J, (P X (x + s) : ℂ) * g (x + s) := by
   have h1 : ∀ S, g (X S) = ∑ x ∈ J, (if X S = x + s then (1:ℂ) else 0) * g (x + s) := fun S => by
     rw [sum_eq_single (X S - s)]
@@ -1021,9 +1033,9 @@ lemma fourier (X : Finset V → ℤ) (J : Finset ℤ) (g : ℤ → ℂ) (s : ℤ
   congr 1
   exact sum_congr rfl fun i _ => by split_ifs <;> simp
 
-lemma P_nonneg (X : Finset V → ℤ) (x : ℤ) : 0 ≤ P X x := Er_nonneg _ fun S => by split_ifs <;> norm_num
+lemma P_nonneg (X : FS V → ℤ) (x : ℤ) : 0 ≤ P X x := Er_nonneg _ fun S => by split_ifs <;> norm_num
 
-lemma tail (X : Finset V → ℤ) (μ σ : ℝ) (hσ : 0 < σ) (hv : Er (fun S => ((X S : ℝ) - μ) ^ 2) = σ ^ 2) (L : ℝ) (hL : 0 < L) (J : Finset ℤ) (s : ℤ)
+lemma tail (X : FS V → ℤ) (μ σ : ℝ) (hσ : 0 < σ) (hv : Er (fun S => ((X S : ℝ) - μ) ^ 2) = σ ^ 2) (L : ℝ) (hL : 0 < L) (J : FS ℤ) (s : ℤ)
     (hJ : ∀ x ∈ J, L * σ ≤ |((x + s : ℤ) : ℝ) - μ|) : ∑ x ∈ J, P X (x + s) ≤ 1 / L ^ 2 := by
   unfold P
   rw [← Er_sum]
@@ -1048,7 +1060,7 @@ lemma tail (X : Finset V → ℤ) (μ σ : ℝ) (hσ : 0 < σ) (hv : Er (fun S =
   refine (Er_mono _ _ hpt).trans (le_of_eq ?_)
   rw [Er_mul, hv]; field_simp
 
-lemma window_card (μ B : ℝ) (hB : 1 ≤ B) (J : Finset ℤ) : ((J.filter (fun x : ℤ => |(x:ℝ) - μ| ≤ B)).card : ℝ) ≤ 3 * B := by
+lemma window_card (μ B : ℝ) (hB : 1 ≤ B) (J : FS ℤ) : ((J.filter (fun x : ℤ => |(x:ℝ) - μ| ≤ B)).card : ℝ) ≤ 3 * B := by
   have hsub : J.filter (fun x : ℤ => |(x:ℝ) - μ| ≤ B) ⊆ Icc ⌈μ - B⌉ ⌊μ + B⌋ := by
     intro x hx
     have := abs_le.1 (mem_filter.1 hx).2
@@ -1068,12 +1080,12 @@ lemma window_card (μ B : ℝ) (hB : 1 ≤ B) (J : Finset ℤ) : ((J.filter (fun
     · rw [Int.toNat_of_nonpos h]; push_cast; linarith
   exact le_trans (by exact_mod_cast h1) h2
 
-theorem contra (X : Finset V → ℤ) (μ σ ε η θ K : ℝ) (T : ℕ) (hσ : 0 < σ) (hv : Er (fun S => ((X S : ℝ) - μ) ^ 2) = σ ^ 2)
+theorem contra (X : FS V → ℤ) (μ σ ε η θ K : ℝ) (T : ℕ) (hσ : 0 < σ) (hv : Er (fun S => ((X S : ℝ) - μ) ^ 2) = σ ^ 2)
     (hex : ex (θ * T) = -1) (hη : η ≤ 1) (hT : (T:ℝ) ≤ η * σ) (h1 : 1 ≤ η * σ) (hK : 1 < K) (hε : 0 ≤ ε)
     (hX : ∀ x : ℤ, |σ * P X x - nd (((x:ℝ) - μ) / σ)| ≤ ε) :
     2 * ‖Ec (fun S => ex (θ * (X S : ℝ)))‖ ≤ 3 * K * (2 * ε + η) + 2 / (K - 1) ^ 2 := by
   classical
-  set J : Finset ℤ := (univ.image X) ∪ (univ.image fun S => X S - T) with hJ
+  set J : FS ℤ := (univ.image X) ∪ (univ.image fun S => X S - T) with hJ
   set g : ℤ → ℂ := fun x => ex (θ * (x:ℝ)) with hg
   have f0 := fourier X J g 0 (fun S => by rw [sub_zero]; exact mem_union_left _ (mem_image_of_mem _ (mem_univ _)))
   have f1 := fourier X J g T (fun S => mem_union_right _ (mem_image_of_mem (fun S => X S - T) (mem_univ S)))
@@ -1095,7 +1107,7 @@ theorem contra (X : Finset V → ℤ) (μ σ ε η θ K : ℝ) (T : ℕ) (hσ : 
     have : 2 * ‖W‖ = ‖2 * W‖ := by rw [norm_mul]; simp
     rw [this, h2]
     refine (norm_sum_le _ _).trans (sum_le_sum fun x _ => ?_)
-    rw [norm_mul, ex_norm, mul_one, Complex.norm_real, Real.norm_eq_abs]
+    rw [norm_mul, ex_norm, mul_one, CN, RN]
   have hKσ : 1 ≤ K * σ := by nlinarith
   rw [← sum_filter_add_sum_filter_not J (fun x : ℤ => |(x:ℝ) - μ| ≤ K * σ)] at h3
   have hin : ∑ x ∈ J.filter (fun x : ℤ => |(x:ℝ) - μ| ≤ K * σ), |P X x - P X (x + T)| ≤ 3 * K * (2 * ε + η) := by
@@ -1142,8 +1154,8 @@ theorem contra (X : Finset V → ℤ) (μ σ ε η θ K : ℝ) (T : ℕ) (hσ : 
   linarith
 
 /-! ### expansions in the signs -/
-lemma expand (S : Finset V) : ∑ a, ∑ b, ∑ d, t.c a b d * ((1 + e S a) * (1 + e S b) * (1 + e S d)) =
-    3 * (Fintype.card V : ℝ) * ((Fintype.card V : ℝ) - 1) + 9 * ((Fintype.card V : ℝ) - 1) * Y S + 9 * (Y S ^ 2 - (Fintype.card V : ℝ)) + G t S := by
+lemma expand (S : FS V) : ∑ a, ∑ b, ∑ d, t.c a b d * ((1 + e S a) * (1 + e S b) * (1 + e S d)) =
+    3 * (fc V : ℝ) * ((fc V : ℝ) - 1) + 9 * ((fc V : ℝ) - 1) * Y S + 9 * (Y S ^ 2 - (fc V : ℝ)) + G t S := by
   have h1 : ∀ a b, ∑ d, t.c a b d * ((1 + e S a) * (1 + e S b) * (1 + e S d)) =
       (3 * ((1 + e S a) * (1 + e S b)) - (if b = a then 3 * ((1 + e S a) * (1 + e S a)) else 0)) + (R t a b S + e S a * R t a b S + e S b * R t a b S + e S a * (e S b * R t a b S)) := by
     intro a b
@@ -1155,23 +1167,23 @@ lemma expand (S : Finset V) : ∑ a, ∑ b, ∑ d, t.c a b d * ((1 + e S a) * (1
     · subst h; simp only [t.d1, sum_const_zero]; ring
     · rw [t.row a b (Ne.symm h)]; ring
   simp only [h1, sum_add_distrib, sum_sub_distrib, sum_ite_eq', mem_univ, if_true]
-  have s1 : ∑ a, ∑ b, 3 * ((1 + e S a) * (1 + e S b)) = 3 * ((Fintype.card V : ℝ) + Y S) ^ 2 := by
-    have : ∑ a, (1 + e S a) = (Fintype.card V : ℝ) + Y S := by
+  have s1 : ∑ a, ∑ b, 3 * ((1 + e S a) * (1 + e S b)) = 3 * ((fc V : ℝ) + Y S) ^ 2 := by
+    have : ∑ a, (1 + e S a) = (fc V : ℝ) + Y S := by
       rw [sum_add_distrib, sum_const, card_univ, nsmul_eq_mul, mul_one]; rfl
     simp only [← mul_sum]
     rw [← sum_mul, this]; ring
-  have s2 : ∑ a, 3 * ((1 + e S a) * (1 + e S a)) = 6 * ((Fintype.card V : ℝ) + Y S) := by
+  have s2 : ∑ a, 3 * ((1 + e S a) * (1 + e S a)) = 6 * ((fc V : ℝ) + Y S) := by
     have : ∀ a, 3 * ((1 + e S a) * (1 + e S a)) = 6 + 6 * e S a := fun a => by have := e_sq S a; linarith [(by ring : 3 * ((1 + e S a) * (1 + e S a)) = 3 + 6 * e S a + 3 * (e S a * e S a))]
     simp only [this, sum_add_distrib, ← mul_sum, sum_const, card_univ, nsmul_eq_mul]
     have : ∑ a, e S a = Y S := rfl
     rw [this]; ring
-  have s5 : ∑ a, ∑ b, e S b * R t a b S = 3 * (Y S ^ 2 - (Fintype.card V : ℝ)) := sumQ t S
-  have s4 : ∑ a, ∑ b, e S a * R t a b S = 3 * (Y S ^ 2 - (Fintype.card V : ℝ)) := by
+  have s5 : ∑ a, ∑ b, e S b * R t a b S = 3 * (Y S ^ 2 - (fc V : ℝ)) := sumQ t S
+  have s4 : ∑ a, ∑ b, e S a * R t a b S = 3 * (Y S ^ 2 - (fc V : ℝ)) := by
     rw [sum_comm, ← s5]
     exact sum_congr rfl fun a _ => sum_congr rfl fun b _ => by rw [R_symm]
   have s6 : ∑ a, ∑ b, e S a * (e S b * R t a b S) = G t S := by
     simp only [← mul_sum]; rfl
-  have s3 : ∑ a, ∑ b, R t a b S = 3 * ((Fintype.card V : ℝ) - 1) * Y S := by
+  have s3 : ∑ a, ∑ b, R t a b S = 3 * ((fc V : ℝ) - 1) * Y S := by
     have h3 : ∀ a, ∑ b, R t a b S = ∑ d, (3 * e S d - (if d = a then 3 * e S a else 0)) := fun a => by
       unfold R
       rw [sum_comm]
@@ -1181,30 +1193,29 @@ lemma expand (S : Finset V) : ∑ a, ∑ b, ∑ d, t.c a b d * ((1 + e S a) * (1
       · subst h; simp [t.d3]
       · have : ∑ b, t.c a b d = 3 := by rw [← t.row a d (Ne.symm h)]; exact sum_congr rfl fun b _ => by rw [t.s2]
         rw [this]; ring
-    simp only [h3, sum_sub_distrib, sum_ite_eq', mem_univ, if_true]
-    simp only [← mul_sum, sum_const, card_univ, nsmul_eq_mul]
+    simp only [h3, sum_sub_distrib, sum_ite_eq', mem_univ, if_true, ← mul_sum, sum_const, card_univ, nsmul_eq_mul]
     have : ∑ a, e S a = Y S := rfl
     rw [this]; ring
   rw [s1, s2, s3, s4, s5, s6]; ring
 
-lemma Ee (a : V) : Er (fun S : Finset V => e S a) = 0 := by
-  have := Er_e a (fun _ : Finset V => (1:ℝ))
+lemma Ee (a : V) : Er (fun S : FS V => e S a) = 0 := by
+  have := Er_e a (fun _ : FS V => (1:ℝ))
   simp only [mul_one, sub_self, mul_zero, zero_div] at this
   rw [this, Er_const]
 
-lemma EY3 : Er (fun S : Finset V => Y S ^ 3) = 0 := by
-  have h : (fun S : Finset V => Y S ^ 3) = fun S => ∑ a, e S a * Y S ^ 2 := by
+lemma EY3 : Er (fun S : FS V => Y S ^ 3) = 0 := by
+  have h : (fun S : FS V => Y S ^ 3) = fun S => ∑ a, e S a * Y S ^ 2 := by
     funext S; rw [← sum_mul, show Y S ^ 3 = Y S * Y S ^ 2 by ring]; rfl
   rw [h, Er_sum]
   refine sum_eq_zero fun a _ => ?_
   rw [Er_e]
-  have : (fun S : Finset V => e S a * (Y S ^ 2 - Y (fl a S) ^ 2) / 2) = fun S => 2 * Y S - 2 * e S a := by
+  have : (fun S : FS V => e S a * (Y S ^ 2 - Y (fl a S) ^ 2) / 2) = fun S => 2 * Y S - 2 * e S a := by
     funext S; rw [Y_fl]; have := e_sq S a
     linear_combination (2 * Y S - 2 * e S a) * this
   rw [this, Er_sub, Er_mul, Er_mul, EY1, Ee]; ring
 
-lemma EYG : Er (fun S : Finset V => Y S * G t S) = 0 := by
-  have h : (fun S : Finset V => Y S * G t S) = fun S => ∑ a, e S a * G t S := by
+lemma EYG : Er (fun S : FS V => Y S * G t S) = 0 := by
+  have h : (fun S : FS V => Y S * G t S) = fun S => ∑ a, e S a * G t S := by
     funext S; rw [← sum_mul]; rfl
   rw [h, Er_sum]
   have : ∀ a : V, Er (fun S => e S a * G t S) = Er (fun S => 3 * Q t a S) := fun a => by
@@ -1213,23 +1224,23 @@ lemma EYG : Er (fun S : Finset V => Y S * G t S) = 0 := by
     linear_combination (3 * Q t a S) * this
   simp only [this]
   rw [← Er_sum]
-  have h2 : (fun S : Finset V => ∑ a, 3 * Q t a S) = fun S => 9 * Y S ^ 2 - 9 * (Fintype.card V : ℝ) := by
+  have h2 : (fun S : FS V => ∑ a, 3 * Q t a S) = fun S => 9 * Y S ^ 2 - 9 * (fc V : ℝ) := by
     funext S; rw [← mul_sum, sumQ]; ring
   rw [h2, Er_sub, Er_mul, EY2, Er_const]; ring
 
-lemma Y_card (S : Finset V) : Y S = 2 * (S.card : ℝ) - Fintype.card V := by
+lemma Y_card (S : FS V) : Y S = 2 * (S.card : ℝ) - fc V := by
   unfold Y e
   have : ∀ a, (if a ∈ S then (1:ℝ) else -1) = 2 * (if a ∈ S then 1 else 0) - 1 := fun a => by split_ifs <;> norm_num
   simp only [this, sum_sub_distrib, ← mul_sum]
   simp
 
 /-- the main estimate for the count `X` of triples -/
-theorem final (X : Finset V → ℕ) (hXc : ∀ S, 48 * (X S : ℝ) = ∑ a, ∑ b, ∑ d, t.c a b d * ((1 + e S a) * (1 + e S b) * (1 + e S d)))
-    (T : ℕ) (hT : 16 * T + 1 = Fintype.card V) (hT0 : 0 < T) (hT3 : 3 ≤ T) (ε K μ σ : ℝ) (hK : 1 < K) (hε : 0 ≤ ε)
-    (hμ : μ = Er (fun S => (X S : ℝ))) (hσ : σ = Real.sqrt (Er (fun S => ((X S : ℝ) - μ) ^ 2)))
+theorem final (X : FS V → ℕ) (hXc : ∀ S, 48 * (X S : ℝ) = ∑ a, ∑ b, ∑ d, t.c a b d * ((1 + e S a) * (1 + e S b) * (1 + e S d)))
+    (T : ℕ) (hT : 16 * T + 1 = fc V) (hT0 : 0 < T) (hT3 : 3 ≤ T) (ε K μ σ : ℝ) (hK : 1 < K) (hε : 0 ≤ ε)
+    (hμ : μ = Er (fun S => (X S : ℝ))) (hσ : σ = RS (Er (fun S => ((X S : ℝ) - μ) ^ 2)))
     (hX : ∀ x : ℤ, |σ * P (fun S => (X S : ℤ)) x - nd (((x:ℝ) - μ) / σ)| ≤ ε) :
-    2 * (Real.exp (-40) - 1000000000000 * (1 / Real.sqrt (16 * T))) ≤ 3 * K * (2 * ε + 1 / Real.sqrt (16 * T)) + 2 / (K - 1) ^ 2 := by
-  set r := Real.sqrt (16 * T) with hr
+    2 * (RE (-40) - 1000000000000 * (1 / RS (16 * T))) ≤ 3 * K * (2 * ε + 1 / RS (16 * T)) + 2 / (K - 1) ^ 2 := by
+  set r := RS (16 * T) with hr
   have hT0' : (0:ℝ) < T := by exact_mod_cast hT0
   have hr0 : 0 < r := Real.sqrt_pos.2 (by positivity)
   have hr2 : r ^ 2 = 16 * T := Real.sq_sqrt (by positivity)
@@ -1240,7 +1251,7 @@ theorem final (X : Finset V → ℕ) (hXc : ∀ S, 48 * (X S : ℝ) = ∑ a, ∑
   have hη0 : 0 < η := by positivity
   have hrη : r * η = 1 := by rw [hη]; field_simp
   have hη1 : η ≤ 1 := by rw [hη, div_le_one hr0]; exact hr1
-  set m := (Fintype.card V : ℝ) with hm
+  set m := (fc V : ℝ) with hm
   have hm' : m = 16 * T + 1 := by rw [hm, ← hT]; push_cast; ring
   have hmr : m - 1 = r ^ 2 := by rw [hr2, hm']; ring
   have hk1 : η ^ 2 * (m - 1) = 1 := by rw [hmr, ← mul_pow, mul_comm, hrη, one_pow]
@@ -1275,29 +1286,29 @@ theorem final (X : Finset V → ℕ) (hXc : ∀ S, 48 * (X S : ℝ) = ∑ a, ∑
     have := mul_le_mul_of_nonneg_left hσr hη0.le
     have e1 : η * (3 * T * r) = 3 * T * (r * η) := by ring
     rw [e1, hrη] at this; linarith
-  set θ := Real.pi / (3 * T) with hθ
+  set θ := PI / (3 * T) with hθ
   have hex : ex (θ * ((3 * T : ℕ) : ℝ)) = -1 := by
-    have : θ * ((3 * T : ℕ) : ℝ) = Real.pi := by rw [hθ]; push_cast; field_simp
+    have : θ * ((3 * T : ℕ) : ℝ) = PI := by rw [hθ]; push_cast; field_simp
     rw [this]; unfold ex; rw [mul_comm]; exact Complex.exp_pi_mul_I
   have hmain := contra (fun S => (X S : ℤ)) μ σ ε η θ K (3 * T) hσ0 (by rw [hσ2, hVr]; push_cast; rfl) hex hη1 (by push_cast; linarith) (by
     have : (1:ℝ) ≤ T := by exact_mod_cast hT0
     linarith) hK hε hX
   -- the characteristic function
   have hc : ‖Ec (fun S => ex (θ * (((X S : ℤ)) : ℝ)))‖ = ‖phi t (η ^ 2) 1‖ := by
-    set c0 : ℂ := ex (θ * ((3 * m * (m - 1) - 9 * m) / 48)) * ex (-(Real.pi * m)) with hc0
+    set c0 : ℂ := ex (θ * ((3 * m * (m - 1) - 9 * m) / 48)) * ex (-(PI * m)) with hc0
     have hη2 : η ^ 2 * (16 * T) = 1 := by rw [← hk1, hm']; ring
     have h1 : (fun S => ex (θ * (((X S : ℤ)) : ℝ))) = fun S => c0 * F t (η ^ 2) 1 S := by
       funext S
-      have e2 : ex (2 * Real.pi * (S.card : ℝ)) = 1 := by
+      have e2 : ex (2 * PI * (S.card : ℝ)) = 1 := by
         unfold ex
-        have : Complex.I * ((2 * Real.pi * (S.card : ℝ) : ℝ) : ℂ) = (S.card : ℕ) * (2 * Real.pi * Complex.I) := by push_cast; ring
+        have : CI * ((2 * PI * (S.card : ℝ) : ℝ) : ℂ) = (S.card : ℕ) * (2 * PI * CI) := by push_cast; ring
         rw [this]; exact Complex.exp_nat_mul_two_pi_mul_I _
       have hηe : η ^ 2 = 1 / (16 * T) := by rw [eq_div_iff (by positivity)]; exact hη2
-      have e3 : θ * (((X S : ℤ)) : ℝ) = θ * ((3 * m * (m - 1) - 9 * m) / 48) + (-(Real.pi * m)) + 2 * Real.pi * (S.card : ℝ) + 1 * U t (η ^ 2) S := by
+      have e3 : θ * (((X S : ℤ)) : ℝ) = θ * ((3 * m * (m - 1) - 9 * m) / 48) + (-(PI * m)) + 2 * PI * (S.card : ℝ) + 1 * U t (η ^ 2) S := by
         have e4 : (((X S : ℤ)) : ℝ) = (X S : ℝ) := by push_cast; rfl
         have e5 := Y_card S
         rw [← hm] at e5
-        have e6 : -(Real.pi * m) + 2 * Real.pi * (S.card : ℝ) = Real.pi * Y S := by rw [e5]; ring
+        have e6 : -(PI * m) + 2 * PI * (S.card : ℝ) = PI * Y S := by rw [e5]; ring
         rw [e4, hXe, add_assoc (θ * ((3 * m * (m - 1) - 9 * m) / 48)), e6]
         unfold U
         rw [hηe, hθ, hm']
@@ -1408,10 +1419,10 @@ noncomputable def apT (p : ℕ) [hp : Fact p.Prime] (h5 : 5 ≤ p) : Ten (ZMod p
   nn := fun a b d => by unfold apc; split_ifs <;> norm_num
   row := fun a b hab => ap_row p h5 a b hab
 
-lemma prog_iff (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (T : Finset (ZMod p)) :
-    T ∈ OMA.S_arxiv_1810_02425.progressions p ↔ ∃ a b d : ZMod p, (a ≠ b ∧ a ≠ d ∧ b ≠ d) ∧ a + d = 2 * b ∧ T = {a, b, d} := by
+lemma prog_iff (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (T : FS (ZMod p)) :
+    T ∈ progressions p ↔ ∃ a b d : ZMod p, (a ≠ b ∧ a ≠ d ∧ b ≠ d) ∧ a + d = 2 * b ∧ T = {a, b, d} := by
   have h2 := two_ne p h5
-  unfold OMA.S_arxiv_1810_02425.progressions
+  unfold progressions
   rw [mem_image]
   constructor
   · rintro ⟨⟨a, d⟩, h, rfl⟩
@@ -1444,19 +1455,19 @@ lemma perm6 {α : Type} (a b d x y z : α) (k1 : x ≠ y) (k2 : x ≠ z) (k3 : y
     | exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨hx, hy, hz⟩))))
 
 lemma set3 {α : Type} [DecidableEq α] (a b d x y z : α) (h : (x = a ∧ y = b ∧ z = d) ∨ (x = a ∧ y = d ∧ z = b) ∨ (x = b ∧ y = a ∧ z = d) ∨ (x = b ∧ y = d ∧ z = a) ∨ (x = d ∧ y = a ∧ z = b) ∨ (x = d ∧ y = b ∧ z = a)) :
-    ({x, y, z} : Finset α) = {a, b, d} := by
+    ({x, y, z} : FS α) = {a, b, d} := by
   ext w
   simp only [mem_insert, mem_singleton]
   rcases h with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;> tauto
 
 open Classical in
-lemma count_eq (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : Finset (ZMod p)) :
-    6 * OMA.S_arxiv_1810_02425.count p S = ((univ : Finset (ZMod p × ZMod p × ZMod p)).filter
+lemma count_eq (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : FS (ZMod p)) :
+    6 * count p S = ((univ : FS (ZMod p × ZMod p × ZMod p)).filter
       fun q => ((q.1 ≠ q.2.1 ∧ q.1 ≠ q.2.2 ∧ q.2.1 ≠ q.2.2) ∧ (q.1 + q.2.1 = 2 * q.2.2 ∨ q.1 + q.2.2 = 2 * q.2.1 ∨ q.2.1 + q.2.2 = 2 * q.1)) ∧ q.1 ∈ S ∧ q.2.1 ∈ S ∧ q.2.2 ∈ S).card := by
-  set A := (univ : Finset (ZMod p × ZMod p × ZMod p)).filter
+  set A := (univ : FS (ZMod p × ZMod p × ZMod p)).filter
       fun q => ((q.1 ≠ q.2.1 ∧ q.1 ≠ q.2.2 ∧ q.2.1 ≠ q.2.2) ∧ (q.1 + q.2.1 = 2 * q.2.2 ∨ q.1 + q.2.2 = 2 * q.2.1 ∨ q.2.1 + q.2.2 = 2 * q.1)) ∧ q.1 ∈ S ∧ q.2.1 ∈ S ∧ q.2.2 ∈ S with hA
-  set B := (OMA.S_arxiv_1810_02425.progressions p).filter (fun T => T ⊆ S) with hB
-  have hmap : ∀ q ∈ A, ({q.1, q.2.1, q.2.2} : Finset (ZMod p)) ∈ B := by
+  set B := (progressions p).filter (fun T => T ⊆ S) with hB
+  have hmap : ∀ q ∈ A, ({q.1, q.2.1, q.2.2} : FS (ZMod p)) ∈ B := by
     rintro ⟨x, y, z⟩ hq
     obtain ⟨⟨⟨h1, h2, h3⟩, h⟩, m1, m2, m3⟩ := (mem_filter.1 hq).2
     simp only at h1 h2 h3 h m1 m2 m3
@@ -1468,14 +1479,14 @@ lemma count_eq (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : Fins
     · intro w hw
       simp only [mem_insert, mem_singleton] at hw
       rcases hw with rfl | rfl | rfl <;> assumption
-  have hfib : ∀ T ∈ B, (A.filter fun q => ({q.1, q.2.1, q.2.2} : Finset (ZMod p)) = T).card = 6 := by
+  have hfib : ∀ T ∈ B, (A.filter fun q => ({q.1, q.2.1, q.2.2} : FS (ZMod p)) = T).card = 6 := by
     intro T hT
     obtain ⟨hTp, hTS⟩ := mem_filter.1 hT
     obtain ⟨a, b, d, ⟨h1, h2, h3⟩, h, rfl⟩ := (prog_iff p h5 _).1 hTp
     have ma : a ∈ S := hTS (by simp)
     have mb : b ∈ S := hTS (by simp)
     have md : d ∈ S := hTS (by simp)
-    have hset : (A.filter fun q => ({q.1, q.2.1, q.2.2} : Finset (ZMod p)) = {a, b, d}) =
+    have hset : (A.filter fun q => ({q.1, q.2.1, q.2.2} : FS (ZMod p)) = {a, b, d}) =
         {(a, b, d), (a, d, b), (b, a, d), (b, d, a), (d, a, b), (d, b, a)} := by
       ext ⟨x, y, z⟩
       simp only [mem_filter, mem_insert, mem_singleton, Prod.mk.injEq]
@@ -1483,9 +1494,9 @@ lemma count_eq (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : Fins
       · rintro ⟨hq, he⟩
         obtain ⟨⟨⟨k1, k2, k3⟩, _⟩, _⟩ := (mem_filter.1 hq).2
         simp only at k1 k2 k3
-        have hx : x ∈ ({a, b, d} : Finset (ZMod p)) := by rw [← he]; simp
-        have hy : y ∈ ({a, b, d} : Finset (ZMod p)) := by rw [← he]; simp
-        have hz : z ∈ ({a, b, d} : Finset (ZMod p)) := by rw [← he]; simp
+        have hx : x ∈ ({a, b, d} : FS (ZMod p)) := by rw [← he]; simp
+        have hy : y ∈ ({a, b, d} : FS (ZMod p)) := by rw [← he]; simp
+        have hz : z ∈ ({a, b, d} : FS (ZMod p)) := by rw [← he]; simp
         simp only [mem_insert, mem_singleton] at hx hy hz
         exact perm6 a b d x y z k1 k2 k3 hx hy hz
       · have hAm : ∀ x y z : ZMod p, x ≠ y → x ≠ z → y ≠ z → x ∈ S → y ∈ S → z ∈ S → (x + y = 2 * z ∨ x + z = 2 * y ∨ y + z = 2 * x) → (x, y, z) ∈ A := fun x y z a1 a2 a3 a4 a5 a6 a7 =>
@@ -1510,11 +1521,11 @@ lemma count_eq (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : Fins
   rw [this, sum_congr rfl hfib, sum_const, smul_eq_mul, mul_comm]
   rfl
 
-lemma count_sum (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : Finset (ZMod p)) :
-    48 * (OMA.S_arxiv_1810_02425.count p S : ℝ) = ∑ a, ∑ b, ∑ d, (apT p h5).c a b d * ((1 + e S a) * (1 + e S b) * (1 + e S d)) := by
+lemma count_sum (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : FS (ZMod p)) :
+    48 * (count p S : ℝ) = ∑ a, ∑ b, ∑ d, (apT p h5).c a b d * ((1 + e S a) * (1 + e S b) * (1 + e S d)) := by
   classical
   have h := count_eq p h5 S
-  have h2 : 48 * (OMA.S_arxiv_1810_02425.count p S : ℝ) = 8 * ((6 * OMA.S_arxiv_1810_02425.count p S : ℕ) : ℝ) := by push_cast; ring
+  have h2 : 48 * (count p S : ℝ) = 8 * ((6 * count p S : ℕ) : ℝ) := by push_cast; ring
   rw [h2, h, card_filter, Fintype.sum_prod_type]
   push_cast
   rw [mul_sum]
@@ -1525,30 +1536,22 @@ lemma count_sum (p : ℕ) [NeZero p] [hp : Fact p.Prime] (h5 : 5 ≤ p) (S : Fin
   refine sum_congr rfl fun d _ => ?_
   change _ = apc p a b d * _
   unfold apc e
-  by_cases c1 : (a ≠ b ∧ a ≠ d ∧ b ≠ d) ∧ (a + b = 2 * d ∨ a + d = 2 * b ∨ b + d = 2 * a)
-  · rw [if_pos c1]
-    by_cases ma : a ∈ S
-    · by_cases mb : b ∈ S
-      · by_cases md : d ∈ S
-        · rw [if_pos ⟨c1, ma, mb, md⟩, if_pos ma, if_pos mb, if_pos md]; norm_num
-        · rw [if_neg (fun h => md h.2.2.2), if_neg md]; norm_num
-      · rw [if_neg (fun h => mb h.2.2.1), if_neg mb]; norm_num
-    · rw [if_neg (fun h => ma h.2.1), if_neg ma]; norm_num
-  · rw [if_neg c1, if_neg (fun h => c1 h.1)]; norm_num
+  split_ifs <;> norm_num
+  all_goals simp_all
 
 end LL
 
 open LL in
 theorem OMA.solution : type_of% @OMA.S_arxiv_1810_02425.main := by
-  set w := Real.exp (-40) with hw
-  have hw0 : 0 < w := Real.exp_pos _
+  set w := RE (-40) with hw
+  have hw0 : 0 < w := EP
   have hw1 : w ≤ 1 := Real.exp_le_one_iff.2 (by norm_num)
-  set K := 1 + 2 * Real.exp 20 with hK
-  have he20 : 0 < Real.exp 20 := Real.exp_pos _
+  set K := 1 + 2 * RE 20 with hK
+  have he20 : 0 < RE 20 := EP
   have hK1 : 1 < K := by rw [hK]; linarith
   have hK2 : 2 / (K - 1) ^ 2 = w / 2 := by
-    have e1 : K - 1 = 2 * Real.exp 20 := by rw [hK]; ring
-    have e2 : w * Real.exp 20 ^ 2 = 1 := by
+    have e1 : K - 1 = 2 * RE 20 := by rw [hK]; ring
+    have e2 : w * RE 20 ^ 2 = 1 := by
       rw [hw, ← Real.exp_nat_mul, ← Real.exp_add]; norm_num
     rw [e1, div_eq_div_iff (by positivity) (by norm_num)]
     linear_combination (-4) * e2
@@ -1564,28 +1567,28 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_1810_02425.main := by
   have hall := fun x => hcon p hp x h5 (by omega)
   have hp16 : p % 16 = 1 := hpm
   obtain ⟨T, hT⟩ : ∃ T, 16 * T + 1 = p := ⟨p / 16, by omega⟩
-  have hcard : Fintype.card (ZMod p) = p := ZMod.card p
-  have hEr : ∀ g : Finset (ZMod p) → ℝ, (∑ S ∈ OMA.S_arxiv_1810_02425.samples p, g S) / 2 ^ p = Er g := fun g => by
-    unfold OMA.S_arxiv_1810_02425.samples Er
+  have hcard : fc (ZMod p) = p := ZMod.card p
+  have hEr : ∀ g : FS (ZMod p) → ℝ, (∑ S ∈ samples p, g S) / 2 ^ p = Er g := fun g => by
+    unfold samples Er
     rw [hcard, Finset.powerset_univ]
-  have hmean : OMA.S_arxiv_1810_02425.mean p = Er (fun S => (OMA.S_arxiv_1810_02425.count p S : ℝ)) := hEr _
-  have hdev : OMA.S_arxiv_1810_02425.deviation p = Real.sqrt (Er (fun S => ((OMA.S_arxiv_1810_02425.count p S : ℝ) - OMA.S_arxiv_1810_02425.mean p) ^ 2)) := by
-    unfold OMA.S_arxiv_1810_02425.deviation
+  have hmean : mean p = Er (fun S => (count p S : ℝ)) := hEr _
+  have hdev : deviation p = RS (Er (fun S => ((count p S : ℝ) - mean p) ^ 2)) := by
+    unfold deviation
     rw [hEr]
-  have hpm' : ∀ x, OMA.S_arxiv_1810_02425.pointMass p x = P (fun S => (OMA.S_arxiv_1810_02425.count p S : ℤ)) x := fun x => by
-    unfold OMA.S_arxiv_1810_02425.pointMass P
+  have hpm' : ∀ x, pointMass p x = P (fun S => (count p S : ℤ)) x := fun x => by
+    unfold pointMass P
     rw [← hEr, Finset.card_filter]; push_cast; rfl
-  have hfin := final (apT p h5) (OMA.S_arxiv_1810_02425.count p) (count_sum p h5) T (by rw [hcard]; exact hT) (by omega) (by omega)
-    (w / (24 * K)) K (OMA.S_arxiv_1810_02425.mean p) (OMA.S_arxiv_1810_02425.deviation p) hK1 (by positivity) hmean hdev
+  have hfin := final (apT p h5) (count p) (count_sum p h5) T (by rw [hcard]; exact hT) (by omega) (by omega)
+    (w / (24 * K)) K (mean p) (deviation p) hK1 (by positivity) hmean hdev
     (fun x => by rw [← hpm']; exact (hall x).le)
   rw [hK2] at hfin
   have hZT : Z ^ 2 < 16 * (T:ℝ) := by
     have h1 := Nat.le_ceil (Z ^ 2)
     have h2 : ((⌈Z ^ 2⌉₊ : ℕ) : ℝ) < ((16 * T : ℕ) : ℝ) := by exact_mod_cast (by omega : ⌈Z ^ 2⌉₊ < 16 * T)
     push_cast at h2; linarith
-  have hZr : Z < Real.sqrt (16 * T) := Real.lt_sqrt_of_sq_lt hZT
-  have hη : 1 / Real.sqrt (16 * T) < 1 / Z := one_div_lt_one_div_of_lt hZ0 hZr
-  set η := 1 / Real.sqrt (16 * T) with hηd
+  have hZr : Z < RS (16 * T) := Real.lt_sqrt_of_sq_lt hZT
+  have hη : 1 / RS (16 * T) < 1 / Z := one_div_lt_one_div_of_lt hZ0 hZr
+  set η := 1 / RS (16 * T) with hηd
   have e1 : (2000000000000 + 3 * K) * (1 / Z) = w := by rw [hZ]; field_simp
   have e2 : (2000000000000 + 3 * K) * η < w := by
     rw [← e1]; exact mul_lt_mul_of_pos_left hη (by positivity)

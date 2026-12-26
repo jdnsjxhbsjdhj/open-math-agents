@@ -1,386 +1,472 @@
 import OMAStatements.S_mo_424809
-import Mathlib.Tactic.Ring
-import Mathlib.Tactic.FieldSimp
+import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Module.Pi
+import Mathlib.Algebra.Module.Prod
+import Mathlib.Data.Fin.Tuple.Basic
+import Mathlib.Tactic.Ring
 
-open OMA.S_mo_424809
+namespace OMA
+
 open scoped BigOperators
+open OMA.S_mo_424809
 
-namespace OMA_mo_424809
+section Helpers
 
-/-! ### Section 1: Basic DVR and Hermitian form lemmas -/
+variable {E : Type} [Field E]
 
-private lemma hspace_zero_smul {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (v : HSpace D r K₀) : (0 : E) • v = 0 := by ext i <;> simp
+/-! ### 1. DVR and Involution Arithmetic -/
 
-private lemma hspace_smul_smul {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (a b : E) (v : HSpace D r K₀) : a • (b • v) = (a * b) • v := by ext i <;> simp [mul_assoc]
-
-private lemma hspace_one_smul {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (v : HSpace D r K₀) : (1 : E) • v = v := by ext i <;> simp
-
-private lemma hspace_smul_zero {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (a : E) : a • (0 : HSpace D r K₀) = 0 := by ext i <;> simp
-
-private lemma fin_sum_succ {α : Type} [AddCommMonoid α] {n : ℕ} (f : Fin (n + 1) → α) :
-    ∑ i : Fin (n + 1), f i = f 0 + ∑ i : Fin n, f i.succ := by
-  rw [← Finset.add_sum_erase Finset.univ f (Finset.mem_univ 0)]
-  congr 1
-  refine (Finset.sum_bij (fun (i : Fin n) _ => i.succ)
-    (fun i _ => Finset.mem_erase.mpr ⟨Fin.succ_ne_zero i, Finset.mem_univ _⟩)
-    (fun _ _ _ _ h => Fin.succ_injective _ h)
-    (fun j hj => by
-      rcases Fin.eq_zero_or_eq_succ j with rfl | ⟨i, rfl⟩
-      · exact absurd rfl (Finset.mem_erase.mp hj).1
-      · exact ⟨i, Finset.mem_univ i, rfl⟩)
-    (fun _ _ => rfl)).symm
-
-private lemma unitary_map_zero {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (g : UnitaryGroup D r K₀) : g.toFun 0 = 0 := by
-  have := g.map_smul 0 0
-  rwa [hspace_zero_smul, hspace_zero_smul] at this
-
-private lemma sigma_inv {E : Type} [Field E] (D : DVRQuadExt E) (x : E) :
-    D.σ x⁻¹ = (D.σ x)⁻¹ := map_inv₀ D.σ x
-
-private lemma sigma_neg {E : Type} [Field E] (D : DVRQuadExt E) (x : E) :
-    D.σ (-x) = -D.σ x := map_neg D.σ x
-
-private lemma sigma_zero {E : Type} [Field E] (D : DVRQuadExt E) :
-    D.σ 0 = 0 := map_zero D.σ
-
-private lemma sigma_one {E : Type} [Field E] (D : DVRQuadExt E) :
-    D.σ 1 = 1 := map_one D.σ
-
-private lemma sigma_varpi_ne_zero {E : Type} [Field E] (D : DVRQuadExt E) :
-    D.σ D.ϖ ≠ 0 := by
+private lemma σ_ne_zero (D : DVRQuadExt E) {x : E} (hx : x ≠ 0) : D.σ x ≠ 0 := by
   intro h
-  have := congrArg D.σ h
-  rw [D.σ_invol, sigma_zero] at this
-  exact D.ϖ_ne_zero this
+  have h1 : D.σ (D.σ x) = D.σ 0 := congrArg D.σ h
+  rw [D.σ_invol, map_zero] at h1
+  exact hx h1
 
-private lemma eps_ne_zero {E : Type} [Field E] (D : DVRQuadExt E) : D.ε ≠ 0 := by
+private lemma σ_ϖ_ne_zero (D : DVRQuadExt E) : D.σ D.ϖ ≠ 0 :=
+  σ_ne_zero D D.ϖ_ne_zero
+
+private lemma ε_ne_zero (D : DVRQuadExt E) : D.ε ≠ 0 := by
   intro h
   have h1 := D.σ_ϖ
   rw [h, zero_mul] at h1
-  exact sigma_varpi_ne_zero D h1
+  exact σ_ϖ_ne_zero D h1
 
-private lemma zpow_mem_O {E : Type} [Field E] (D : DVRQuadExt E) {k : ℤ} (hk : 0 ≤ k) :
-    D.ϖ ^ k ∈ D.O := by
-  lift k to ℕ using hk
-  rw [zpow_natCast]
-  exact D.O.pow_mem D.ϖ_mem k
+private lemma σ_ε_mul_ε (D : DVRQuadExt E) : D.σ D.ε * D.ε = 1 := by
+  have h : D.σ (D.σ D.ϖ) = D.ϖ := D.σ_invol D.ϖ
+  rw [D.σ_ϖ, map_mul, D.σ_ϖ, ← mul_assoc] at h
+  exact mul_right_cancel₀ D.ϖ_ne_zero (by rw [one_mul]; exact h)
 
-private lemma zpow_not_mem_O {E : Type} [Field E] (D : DVRQuadExt E) {k : ℤ} (hk : k < 0) :
-    D.ϖ ^ k ∉ D.O := by
-  intro hmem
-  have h1 : 0 ≤ -k - 1 := by omega
-  have h2 : D.ϖ ^ (-k - 1) ∈ D.O := zpow_mem_O D h1
-  have h3 : D.ϖ ^ k * D.ϖ ^ (-k - 1) ∈ D.O := D.O.mul_mem hmem h2
-  have h4 : D.ϖ ^ k * D.ϖ ^ (-k - 1) = D.ϖ⁻¹ := by
-    rw [← zpow_add₀ D.ϖ_ne_zero]
-    have : k + (-k - 1) = -1 := by omega
-    rw [this, zpow_neg_one]
-  rw [h4] at h3
-  exact D.ϖ_inv_not_mem h3
+private lemma σ_ε_inv (D : DVRQuadExt E) : (D.σ D.ε)⁻¹ = D.ε :=
+  inv_eq_of_mul_eq_one_right (σ_ε_mul_ε D)
 
-private lemma mem_O_of_mul_varpi_inv {E : Type} [Field E] (D : DVRQuadExt E) {x : E}
-    (h : x * D.ϖ⁻¹ ∈ D.O) : x ∈ D.O := by
-  have h1 : (x * D.ϖ⁻¹) * D.ϖ ∈ D.O := D.O.mul_mem h D.ϖ_mem
+private lemma σ_inv_eq (D : DVRQuadExt E) (x : E) : D.σ x⁻¹ = (D.σ x)⁻¹ :=
+  map_inv₀ D.σ x
+
+private lemma mem_O_of_mul_ϖ_inv (D : DVRQuadExt E) {x : E} (h : x * D.ϖ⁻¹ ∈ D.O) : x ∈ D.O := by
+  have h1 : x * D.ϖ⁻¹ * D.ϖ ∈ D.O := D.O.mul_mem h D.ϖ_mem
   rwa [mul_assoc, inv_mul_cancel₀ D.ϖ_ne_zero, mul_one] at h1
 
-private lemma mul_varpi_inv_of_mul_sigma_varpi_inv {E : Type} [Field E] (D : DVRQuadExt E) {x : E}
-    (h : x * (D.σ D.ϖ)⁻¹ ∈ D.O) : x * D.ϖ⁻¹ ∈ D.O := by
-  have h1 : (x * (D.σ D.ϖ)⁻¹) * D.ε ∈ D.O := D.O.mul_mem h D.ε_mem
-  have h2 : x * (D.σ D.ϖ)⁻¹ * D.ε = x * D.ϖ⁻¹ := by
-    rw [D.σ_ϖ, mul_inv]
-    have hε : D.ε ≠ 0 := eps_ne_zero D
-    have hϖ : D.ϖ ≠ 0 := D.ϖ_ne_zero
-    calc x * (D.ε⁻¹ * D.ϖ⁻¹) * D.ε = x * D.ϖ⁻¹ * (D.ε⁻¹ * D.ε) := by ring
-      _ = x * D.ϖ⁻¹ := by rw [inv_mul_cancel₀ hε, mul_one]
-  rwa [h2] at h1
+private lemma σ_mul_ϖ_inv_mem (D : DVRQuadExt E) {x : E} (h : x * D.ϖ⁻¹ ∈ D.O) :
+    D.σ x * D.ϖ⁻¹ ∈ D.O := by
+  have h1 : D.σ (x * D.ϖ⁻¹) ∈ D.O := D.O_σ _ h
+  have h2 : D.σ (x * D.ϖ⁻¹) * D.ε ∈ D.O := D.O.mul_mem h1 D.ε_mem
+  have heq : D.σ (x * D.ϖ⁻¹) * D.ε = D.σ x * D.ϖ⁻¹ := by
+    rw [map_mul, σ_inv_eq, D.σ_ϖ, mul_inv]
+    calc D.σ x * (D.ε⁻¹ * D.ϖ⁻¹) * D.ε
+        = D.σ x * D.ϖ⁻¹ * (D.ε⁻¹ * D.ε) := by ring
+      _ = D.σ x * D.ϖ⁻¹ * 1 := by rw [inv_mul_cancel₀ (ε_ne_zero D)]
+      _ = D.σ x * D.ϖ⁻¹ := mul_one _
+  rwa [heq] at h2
 
-private lemma mul_sigma_varpi_inv_of_mul_varpi_inv {E : Type} [Field E] (D : DVRQuadExt E) {x : E}
-    (h : x * D.ϖ⁻¹ ∈ D.O) : x * (D.σ D.ϖ)⁻¹ ∈ D.O := by
-  have h1 : (x * D.ϖ⁻¹) * D.ε⁻¹ ∈ D.O := D.O.mul_mem h D.ε_inv_mem
-  have h2 : x * D.ϖ⁻¹ * D.ε⁻¹ = x * (D.σ D.ϖ)⁻¹ := by
-    rw [D.σ_ϖ, mul_inv]; ring
-  rwa [h2] at h1
+private lemma zpow_mem_O (D : DVRQuadExt E) {k : ℤ} (hk : 0 ≤ k) : D.ϖ ^ k ∈ D.O := by
+  have h1 : (D.ϖ ^ k.toNat : E) ∈ D.O := D.O.pow_mem D.ϖ_mem k.toNat
+  have h2 : (k.toNat : ℤ) = k := Int.toNat_of_nonneg hk
+  rw [← zpow_natCast, h2] at h1
+  exact h1
 
-/-- Every `x : E` has either `x ∈ O` or `x⁻¹ ∈ O`. -/
-private lemma mem_O_or_inv_mem_O {E : Type} [Field E] (D : DVRQuadExt E) (x : E) :
-    x ∈ D.O ∨ x⁻¹ ∈ D.O := by
-  by_cases hx : x = 0
-  · left; rw [hx]; exact D.O.zero_mem
-  · rcases D.val_decomp x hx with ⟨k, u, hu, huinv, rfl⟩
-    by_cases hk : 0 ≤ k
-    · left; exact D.O.mul_mem hu (zpow_mem_O D hk)
-    · right
-      rw [mul_inv, ← zpow_neg]
-      exact D.O.mul_mem huinv (zpow_mem_O D (by omega))
+private lemma zpow_not_mem_O (D : DVRQuadExt E) {k : ℤ} (hk : k < 0) : D.ϖ ^ k ∉ D.O := by
+  intro h
+  have h1 : 0 ≤ -1 - k := by omega
+  have h2 : D.ϖ ^ (-1 - k) ∈ D.O := zpow_mem_O D h1
+  have h3 : D.ϖ ^ (-1 - k) * D.ϖ ^ k ∈ D.O := D.O.mul_mem h2 h
+  rw [← zpow_add₀ D.ϖ_ne_zero] at h3
+  have h4 : (-1 - k) + k = -1 := by omega
+  rw [h4, zpow_neg_one] at h3
+  exact D.ϖ_inv_not_mem h3
 
-private lemma h0_zero_left {E : Type} [Field E] {D : DVRQuadExt E} (K₀ : AnisoKernel D)
-    (y : Fin K₀.d₀ → E) : K₀.h₀ 0 y = 0 := by
-  have h := K₀.h₀_smul_left 0 0 y
-  have h0 : (0 : E) • (0 : Fin K₀.d₀ → E) = 0 := by ext j; simp
-  rw [h0, zero_mul] at h; exact h
+private lemma unit_of_mem_O_not_div (D : DVRQuadExt E) {x : E}
+    (hx : x ∈ D.O) (hnd : x * D.ϖ⁻¹ ∉ D.O) : x ≠ 0 ∧ x⁻¹ ∈ D.O := by
+  have hne : x ≠ 0 := by
+    intro h0
+    rw [h0, zero_mul] at hnd
+    exact hnd D.O.zero_mem
+  obtain ⟨k, u, hu, huinv, hxu⟩ := D.val_decomp x hne
+  have hk_nonneg : 0 ≤ k := by
+    by_contra hlt
+    have hk_lt : k < 0 := not_le.mp hlt
+    have hmem : D.ϖ ^ k ∈ D.O := by
+      have h1 : u⁻¹ * x ∈ D.O := D.O.mul_mem huinv hx
+      have hu_ne : u ≠ 0 := by
+        intro h0; rw [h0, zero_mul] at hxu; exact hne hxu
+      rw [hxu, ← mul_assoc, inv_mul_cancel₀ hu_ne, one_mul] at h1
+      exact h1
+    exact zpow_not_mem_O D hk_lt hmem
+  have hk_le : k ≤ 0 := by
+    by_contra hgt
+    have hmem : x * D.ϖ⁻¹ ∈ D.O := by
+      rw [hxu, mul_assoc, ← zpow_neg_one, ← zpow_add₀ D.ϖ_ne_zero]
+      exact D.O.mul_mem hu (zpow_mem_O D (by omega))
+    exact hnd hmem
+  have hk0 : k = 0 := le_antisymm hk_le hk_nonneg
+  rw [hk0, zpow_zero, mul_one] at hxu
+  exact ⟨hne, hxu ▸ huinv⟩
 
-private lemma h0_zero_right {E : Type} [Field E] {D : DVRQuadExt E} (K₀ : AnisoKernel D)
-    (x : Fin K₀.d₀ → E) : K₀.h₀ x 0 = 0 := by
-  rw [K₀.h₀_herm, h0_zero_left, sigma_zero]
+private lemma exists_min_val_fin (D : DVRQuadExt E) :
+    ∀ {n : ℕ} (f : Fin n → E), (∃ i, f i ≠ 0) →
+      ∃ m : ℤ, (∀ i, D.ϖ ^ (-m) * f i ∈ D.O) ∧ (∃ i, D.ϖ ^ (-m) * f i * D.ϖ⁻¹ ∉ D.O)
+  | 0, _, ⟨i, _⟩ => Fin.elim0 i
+  | n + 1, f, hne => by
+    by_cases htail : ∃ j : Fin n, f j.succ ≠ 0
+    · obtain ⟨m₁, hm₁_mem, j₁, hj₁_nd⟩ := exists_min_val_fin D (fun j : Fin n => f j.succ) htail
+      by_cases hf0 : f 0 = 0
+      · refine ⟨m₁, ?_, j₁.succ, hj₁_nd⟩
+        intro i
+        refine Fin.cases ?_ (fun j => hm₁_mem j) i
+        rw [hf0, mul_zero]; exact D.O.zero_mem
+      · obtain ⟨m₀, u₀, hu₀, hu₀inv, hf0_eq⟩ := D.val_decomp (f 0) hf0
+        have hu₀_eq : D.ϖ ^ (-m₀) * f 0 = u₀ := by
+          rw [hf0_eq, ← mul_assoc, mul_comm (D.ϖ ^ (-m₀)) u₀, mul_assoc,
+            ← zpow_add₀ D.ϖ_ne_zero, neg_add_cancel, zpow_zero, mul_one]
+        have hu₀_nd : u₀ * D.ϖ⁻¹ ∉ D.O := by
+          intro h
+          have h1 : u₀⁻¹ * (u₀ * D.ϖ⁻¹) ∈ D.O := D.O.mul_mem hu₀inv h
+          have hu₀_ne : u₀ ≠ 0 := by
+            intro h0; rw [h0, zero_mul] at hf0_eq; exact hf0 hf0_eq
+          rw [← mul_assoc, inv_mul_cancel₀ hu₀_ne, one_mul] at h1
+          exact D.ϖ_inv_not_mem h1
+        by_cases hcmp : m₀ ≤ m₁
+        · refine ⟨m₀, ?_, 0, ?_⟩
+          · intro i
+            refine Fin.cases ?_ ?_ i
+            · rw [hu₀_eq]; exact hu₀
+            · intro j
+              have h1 : D.ϖ ^ (m₁ - m₀) * (D.ϖ ^ (-m₁) * f j.succ) ∈ D.O :=
+                D.O.mul_mem (zpow_mem_O D (by omega)) (hm₁_mem j)
+              rw [← mul_assoc, ← zpow_add₀ D.ϖ_ne_zero] at h1
+              have heq : (m₁ - m₀) + -m₁ = -m₀ := by omega
+              rwa [heq] at h1
+          · rw [hu₀_eq]; exact hu₀_nd
+        · refine ⟨m₁, ?_, j₁.succ, hj₁_nd⟩
+          intro i
+          refine Fin.cases ?_ (fun j => hm₁_mem j) i
+          rw [hf0_eq, ← mul_assoc, mul_comm (D.ϖ ^ (-m₁)) u₀, mul_assoc,
+            ← zpow_add₀ D.ϖ_ne_zero]
+          exact D.O.mul_mem hu₀ (zpow_mem_O D (by omega))
+    · have hf0 : f 0 ≠ 0 := by
+        obtain ⟨i, hi⟩ := hne
+        refine Fin.cases (fun h => h) (fun j hj => False.elim (htail ⟨j, hj⟩)) i hi
+      obtain ⟨m₀, u₀, hu₀, hu₀inv, hf0_eq⟩ := D.val_decomp (f 0) hf0
+      have hu₀_eq : D.ϖ ^ (-m₀) * f 0 = u₀ := by
+        rw [hf0_eq, ← mul_assoc, mul_comm (D.ϖ ^ (-m₀)) u₀, mul_assoc,
+          ← zpow_add₀ D.ϖ_ne_zero, neg_add_cancel, zpow_zero, mul_one]
+      have hu₀_nd : u₀ * D.ϖ⁻¹ ∉ D.O := by
+        intro h
+        have h1 : u₀⁻¹ * (u₀ * D.ϖ⁻¹) ∈ D.O := D.O.mul_mem hu₀inv h
+        have hu₀_ne : u₀ ≠ 0 := by
+          intro h0; rw [h0, zero_mul] at hf0_eq; exact hf0 hf0_eq
+        rw [← mul_assoc, inv_mul_cancel₀ hu₀_ne, one_mul] at h1
+        exact D.ϖ_inv_not_mem h1
+      refine ⟨m₀, ?_, 0, ?_⟩
+      · intro i
+        refine Fin.cases ?_ ?_ i
+        · rw [hu₀_eq]; exact hu₀
+        · intro j
+          have hj0 : f j.succ = 0 := by
+            by_contra h
+            exact htail ⟨j, h⟩
+          rw [hj0, mul_zero]; exact D.O.zero_mem
+      · rw [hu₀_eq]; exact hu₀_nd
 
-private lemma h0_add_right {E : Type} [Field E] {D : DVRQuadExt E} (K₀ : AnisoKernel D)
-    (x y₁ y₂ : Fin K₀.d₀ → E) : K₀.h₀ x (y₁ + y₂) = K₀.h₀ x y₁ + K₀.h₀ x y₂ := by
-  rw [K₀.h₀_herm, K₀.h₀_add_left, map_add, ← K₀.h₀_herm, ← K₀.h₀_herm]
+/-! ### 2. Basic Properties of `hermForm`, `UnitaryGroup`, `stdLattice`, `stdIsoFlag` -/
 
-private lemma h0_smul_right {E : Type} [Field E] {D : DVRQuadExt E} (K₀ : AnisoKernel D)
-    (a : E) (x y : Fin K₀.d₀ → E) : K₀.h₀ x (a • y) = D.σ a * K₀.h₀ x y := by
-  rw [K₀.h₀_herm, K₀.h₀_smul_left, map_mul, ← K₀.h₀_herm]
-
-private lemma hermForm_add_left {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (u₁ u₂ w : HSpace D r K₀) : hermForm (u₁ + u₂) w = hermForm u₁ w + hermForm u₂ w := by
-  unfold hermForm
-  change _ + K₀.h₀ (u₁.2.2 + u₂.2.2) w.2.2 = _
-  rw [K₀.h₀_add_left]
-  have hsum : ∑ i : Fin r, ((u₁.1 i + u₂.1 i) * D.σ (w.2.1 i) + (u₁.2.1 i + u₂.2.1 i) * D.σ (w.1 i)) =
-      (∑ i : Fin r, (u₁.1 i * D.σ (w.2.1 i) + u₁.2.1 i * D.σ (w.1 i))) +
-      (∑ i : Fin r, (u₂.1 i * D.σ (w.2.1 i) + u₂.2.1 i * D.σ (w.1 i))) := by
-    rw [← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun i _ => by ring
-  change (∑ i : Fin r, ((u₁.1 i + u₂.1 i) * D.σ (w.2.1 i) + (u₁.2.1 i + u₂.2.1 i) * D.σ (w.1 i))) +
-    (K₀.h₀ u₁.2.2 w.2.2 + K₀.h₀ u₂.2.2 w.2.2) = _
-  rw [hsum]; ring
-
-private lemma hermForm_smul_left {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (a : E) (u w : HSpace D r K₀) : hermForm (a • u) w = a * hermForm u w := by
-  unfold hermForm
-  change _ + K₀.h₀ (a • u.2.2) w.2.2 = _
-  rw [K₀.h₀_smul_left, mul_add, Finset.mul_sum]
-  congr 1
-  refine Finset.sum_congr rfl fun i _ => ?_
-  change (a * u.1 i) * D.σ (w.2.1 i) + (a * u.2.1 i) * D.σ (w.1 i) =
-    a * (u.1 i * D.σ (w.2.1 i) + u.2.1 i * D.σ (w.1 i))
-  ring
-
-private lemma hermForm_herm {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+private lemma hermForm_herm {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
     (u w : HSpace D r K₀) : hermForm w u = D.σ (hermForm u w) := by
   unfold hermForm
   rw [map_add, map_sum, K₀.h₀_herm]
   congr 1
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [map_add, map_mul, map_mul, D.σ_invol, D.σ_invol]
-  ring
+  refine Finset.sum_congr rfl (fun i _ => ?_)
+  rw [map_add, map_mul, map_mul, D.σ_invol, D.σ_invol, add_comm, mul_comm (D.σ (u.2.1 i)),
+    mul_comm (D.σ (u.1 i))]
 
-private lemma hermForm_smul_right {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+private lemma hermForm_add_left {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u₁ u₂ w : HSpace D r K₀) : hermForm (u₁ + u₂) w = hermForm u₁ w + hermForm u₂ w := by
+  unfold hermForm
+  rw [Prod.fst_add, Prod.snd_add, Prod.fst_add, Prod.snd_add, K₀.h₀_add_left]
+  have hsum : ∑ i : Fin r, ((u₁.1 + u₂.1) i * D.σ (w.2.1 i) + (u₁.2.1 + u₂.2.1) i * D.σ (w.1 i)) =
+      (∑ i : Fin r, (u₁.1 i * D.σ (w.2.1 i) + u₁.2.1 i * D.σ (w.1 i))) +
+      (∑ i : Fin r, (u₂.1 i * D.σ (w.2.1 i) + u₂.2.1 i * D.σ (w.1 i))) := by
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl (fun i _ => ?_)
+    simp only [Pi.add_apply]; ring
+  rw [hsum]; ring
+
+private lemma hermForm_add_right {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u w₁ w₂ : HSpace D r K₀) : hermForm u (w₁ + w₂) = hermForm u w₁ + hermForm u w₂ := by
+  rw [← D.σ_invol (hermForm u (w₁ + w₂)), ← hermForm_herm, hermForm_add_left, map_add,
+    ← hermForm_herm, ← hermForm_herm]
+
+private lemma hermForm_smul_left {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (a : E) (u w : HSpace D r K₀) : hermForm (a • u) w = a * hermForm u w := by
+  unfold hermForm
+  rw [Prod.smul_fst, Prod.smul_snd, Prod.smul_fst, Prod.smul_snd, K₀.h₀_smul_left, mul_add,
+    Finset.mul_sum]
+  congr 1
+  refine Finset.sum_congr rfl (fun i _ => ?_)
+  simp only [Pi.smul_apply, smul_eq_mul]; ring
+
+private lemma hermForm_smul_right {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
     (a : E) (u w : HSpace D r K₀) : hermForm u (a • w) = D.σ a * hermForm u w := by
-  rw [hermForm_herm, hermForm_smul_left, map_mul, ← hermForm_herm]
+  rw [← D.σ_invol (hermForm u (a • w)), ← hermForm_herm, hermForm_smul_left, map_mul,
+    hermForm_herm, D.σ_invol]
 
-private lemma hermForm_basisE {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (v : HSpace D r K₀) (i : Fin r) : hermForm v (basisE i) = v.2.1 i := by
+private lemma hermForm_neg_left {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u w : HSpace D r K₀) : hermForm (-u) w = -hermForm u w := by
+  have h := hermForm_smul_left (-1 : E) u w
+  simpa using h
+
+private lemma hermForm_neg_right {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u w : HSpace D r K₀) : hermForm u (-w) = -hermForm u w := by
+  have h := hermForm_smul_right (-1 : E) u w
+  simpa using h
+
+private lemma hermForm_sub_left {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u₁ u₂ w : HSpace D r K₀) : hermForm (u₁ - u₂) w = hermForm u₁ w - hermForm u₂ w := by
+  rw [sub_eq_add_neg, hermForm_add_left, hermForm_neg_left, ← sub_eq_add_neg]
+
+private lemma hermForm_sub_right {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u w₁ w₂ : HSpace D r K₀) : hermForm u (w₁ - w₂) = hermForm u w₁ - hermForm u w₂ := by
+  rw [sub_eq_add_neg, hermForm_add_right, hermForm_neg_right, ← sub_eq_add_neg]
+
+private lemma h₀_zero_left {D : DVRQuadExt E} (K₀ : AnisoKernel D) (y : Fin K₀.d₀ → E) :
+    K₀.h₀ 0 y = 0 := by
+  have h := K₀.h₀_smul_left 0 0 y
+  simpa using h
+
+private lemma h₀_zero_right {D : DVRQuadExt E} (K₀ : AnisoKernel D) (x : Fin K₀.d₀ → E) :
+    K₀.h₀ x 0 = 0 := by
+  rw [← D.σ_invol (K₀.h₀ x 0), ← K₀.h₀_herm, h₀_zero_left, map_zero]
+
+private lemma hermForm_basisE_right {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u : HSpace D r K₀) (i : Fin r) : hermForm u (basisE i) = u.2.1 i := by
   unfold hermForm basisE
-  rw [h0_zero_right, add_zero]
+  simp only [Pi.zero_apply, map_zero, mul_zero, zero_add, h₀_zero_right, add_zero]
   rw [Finset.sum_eq_single i]
-  · simp [sigma_zero, sigma_one]
-  · intro j _ hj; simp [hj, sigma_zero]
-  · intro h; exact absurd (Finset.mem_univ i) h
+  · simp
+  · intro j _ hji; simp [hji]
+  · intro hi; exact False.elim (hi (Finset.mem_univ i))
 
-private lemma hermForm_basisF {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (v : HSpace D r K₀) (i : Fin r) : hermForm v (basisF i) = v.1 i := by
+private lemma hermForm_basisF_right {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u : HSpace D r K₀) (i : Fin r) : hermForm u (basisF i) = u.1 i := by
   unfold hermForm basisF
-  rw [h0_zero_right, add_zero]
+  simp only [Pi.zero_apply, map_zero, mul_zero, add_zero, h₀_zero_right]
   rw [Finset.sum_eq_single i]
-  · simp [sigma_zero, sigma_one]
-  · intro j _ hj; simp [hj, sigma_zero]
-  · intro h; exact absurd (Finset.mem_univ i) h
+  · simp
+  · intro j _ hji; simp [hji]
+  · intro hi; exact False.elim (hi (Finset.mem_univ i))
 
-/-! ### Section 2: Part 1 — Parahoric chain `ϖ L_s# ⊆ L_s ⊆ L_s#` -/
+private lemma hermForm_basisE_left {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (i : Fin r) (w : HSpace D r K₀) : hermForm (basisE i) w = D.σ (w.2.1 i) := by
+  rw [hermForm_herm, hermForm_basisE_right]
 
-/-- Minimum valuation of a finite family of elements in `E`: if not all are in `O`, there is a
-    coordinate `j₀` of minimal valuation so `a j₀⁻¹ • a` is integral and has a unit at `j₀`. -/
-private lemma exists_min_val {E : Type} [Field E] (D : DVRQuadExt E) {n : ℕ} (a : Fin n → E)
-    (hne : ∃ j, a j ≠ 0) :
-    ∃ j₀ : Fin n, a j₀ ≠ 0 ∧ ∀ j : Fin n, a j * (a j₀)⁻¹ ∈ D.O := by
-  -- Induction on finite set of indices
-  have hfin : ∀ (S : Finset (Fin n)), (∃ j ∈ S, a j ≠ 0) →
-      ∃ j₀ ∈ S, a j₀ ≠ 0 ∧ ∀ j ∈ S, a j * (a j₀)⁻¹ ∈ D.O := by
-    intro S
-    classical
-    induction S using Finset.induction_on with
-    | empty => rintro ⟨j, hj, _⟩; exact absurd hj (Finset.notMem_empty j)
-    | @insert x S hx ih =>
-      rintro ⟨j, hj, haj⟩
-      by_cases hS : ∃ i ∈ S, a i ≠ 0
-      · rcases ih hS with ⟨j₀, hj₀S, haj₀, hmin⟩
-        by_cases hax : a x * (a j₀)⁻¹ ∈ D.O
-        · refine ⟨j₀, Finset.mem_insert_of_mem hj₀S, haj₀, fun i hi => ?_⟩
-          rcases Finset.mem_insert.mp hi with rfl | hiS
-          · exact hax
-          · exact hmin i hiS
-        · have hax_ne : a x ≠ 0 := by
-            intro h0; rw [h0, zero_mul] at hax; exact hax D.O.zero_mem
-          have hinv : a j₀ * (a x)⁻¹ ∈ D.O := by
-            have := mem_O_or_inv_mem_O D (a x * (a j₀)⁻¹)
-            rcases this with h | h
-            · exact absurd h hax
-            · rwa [mul_inv, inv_inv, mul_comm] at h
-          refine ⟨x, Finset.mem_insert_self x S, hax_ne, fun i hi => ?_⟩
-          rcases Finset.mem_insert.mp hi with rfl | hiS
-          · rw [mul_inv_cancel₀ hax_ne]; exact D.O.one_mem
-          · have hmul : (a i * (a j₀)⁻¹) * (a j₀ * (a x)⁻¹) ∈ D.O := D.O.mul_mem (hmin i hiS) hinv
-            have heq : (a i * (a j₀)⁻¹) * (a j₀ * (a x)⁻¹) = a i * (a x)⁻¹ := by
-              calc (a i * (a j₀)⁻¹) * (a j₀ * (a x)⁻¹) = a i * ((a j₀)⁻¹ * a j₀) * (a x)⁻¹ := by ring
-                _ = a i * (a x)⁻¹ := by rw [inv_mul_cancel₀ haj₀, mul_one]
-            rwa [heq] at hmul
-      · push_neg at hS
-        have hjx : j = x := by
-          rcases Finset.mem_insert.mp hj with rfl | hjS
-          · rfl
-          · exact absurd (hS j hjS) haj
-        subst hjx
-        refine ⟨j, Finset.mem_insert_self j S, haj, fun i hi => ?_⟩
-        rcases Finset.mem_insert.mp hi with rfl | hiS
-        · rw [mul_inv_cancel₀ haj]; exact D.O.one_mem
-        · rw [hS i hiS, zero_mul]; exact D.O.zero_mem
-  rcases hne with ⟨j, haj⟩
-  rcases hfin Finset.univ ⟨j, Finset.mem_univ j, haj⟩ with ⟨j₀, _, haj₀, hmin⟩
-  exact ⟨j₀, haj₀, fun i => hmin i (Finset.mem_univ i)⟩
+private def unitaryId {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} : UnitaryGroup D r K₀ where
+  toFun := id
+  invFun := id
+  left_inv _ := rfl
+  right_inv _ := rfl
+  map_add _ _ := rfl
+  map_smul _ _ := rfl
+  map_herm _ _ := rfl
 
-private lemma part1 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D) (s : ℕ) :
-    (∀ v : HSpace D r K₀, stdLattice s v → dualStdLattice s v) ∧
-    (∀ v : HSpace D r K₀, dualStdLattice s v → stdLattice s (D.ϖ • v)) := by
-  constructor
-  · intro v hv u hu
-    unfold hermForm
-    apply D.O.add_mem
-    · apply D.O.sum_mem
-      intro i _
-      apply D.O.add_mem
-      · have hu2 : u.2.1 i ∈ D.O := by
-          by_cases hi : i.val < r - s
-          · exact hu.2.1 i hi
-          · exact mem_O_of_mul_varpi_inv D (hu.2.2.1 i (Nat.le_of_not_lt hi))
-        exact D.O.mul_mem (hv.1 i) (D.O_σ _ hu2)
-      · have hv2 : v.2.1 i ∈ D.O := by
-          by_cases hi : i.val < r - s
-          · exact hv.2.1 i hi
-          · exact mem_O_of_mul_varpi_inv D (hv.2.2.1 i (Nat.le_of_not_lt hi))
-        exact D.O.mul_mem hv2 (D.O_σ _ (hu.1 i))
-    · exact K₀.h₀_int v.2.2 u.2.2 hv.2.2.2 hu.2.2.2
-  · intro v hv
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro i
-      change D.ϖ * v.1 i ∈ D.O
-      by_cases hi : i.val < r - s
-      · have hbf : stdLattice s (basisF (D := D) (r := r) (K₀ := K₀) i) := by
-          refine ⟨fun _ => D.O.zero_mem, fun j _ => ?_, fun j hj => ?_, fun _ => D.O.zero_mem⟩
-          · dsimp only [basisF]; split_ifs; exact D.O.one_mem; exact D.O.zero_mem
-          · have hji : j ≠ i := fun h => by subst h; omega
-            simp [basisF, hji, D.O.zero_mem]
-        have hmem := hv (basisF i) hbf
-        rw [hermForm_basisF] at hmem
-        exact D.O.mul_mem D.ϖ_mem hmem
-      · have hbf : stdLattice s (D.ϖ • basisF (D := D) (r := r) (K₀ := K₀) i) := by
-          refine ⟨fun _ => by simp [basisF, D.O.zero_mem], fun j hj => ?_, fun j _ => ?_, fun _ => by simp [basisF, D.O.zero_mem]⟩
-          · have hji : j ≠ i := fun h => by subst h; omega
-            simp [basisF, hji, D.O.zero_mem]
-          · change (D.ϖ * (if j = i then 1 else 0)) * D.ϖ⁻¹ ∈ D.O
-            split_ifs
-            · rw [mul_one, mul_inv_cancel₀ D.ϖ_ne_zero]; exact D.O.one_mem
-            · rw [mul_zero, zero_mul]; exact D.O.zero_mem
-        have hmem := hv (D.ϖ • basisF i) hbf
-        rw [hermForm_smul_right, hermForm_basisF] at hmem
-        have h1 : D.σ D.ϖ * v.1 i * D.ε⁻¹ ∈ D.O := D.O.mul_mem hmem D.ε_inv_mem
-        have h2 : D.σ D.ϖ * v.1 i * D.ε⁻¹ = D.ϖ * v.1 i := by
-          rw [D.σ_ϖ]
-          calc D.ε * D.ϖ * v.1 i * D.ε⁻¹ = (D.ε * D.ε⁻¹) * (D.ϖ * v.1 i) := by ring
-            _ = D.ϖ * v.1 i := by rw [mul_inv_cancel₀ (eps_ne_zero D), one_mul]
-        rwa [h2] at h1
-    · intro i _
-      change D.ϖ * v.2.1 i ∈ D.O
-      have hbe : stdLattice s (basisE (D := D) (r := r) (K₀ := K₀) i) := by
-        refine ⟨fun j => ?_, fun _ _ => D.O.zero_mem, fun _ _ => by simp [basisE, D.O.zero_mem], fun _ => D.O.zero_mem⟩
-        dsimp only [basisE]; split_ifs; exact D.O.one_mem; exact D.O.zero_mem
-      have hmem := hv (basisE i) hbe
-      rw [hermForm_basisE] at hmem
-      exact D.O.mul_mem D.ϖ_mem hmem
-    · intro i _
-      change (D.ϖ * v.2.1 i) * D.ϖ⁻¹ ∈ D.O
-      have hbe : stdLattice s (basisE (D := D) (r := r) (K₀ := K₀) i) := by
-        refine ⟨fun j => ?_, fun _ _ => D.O.zero_mem, fun _ _ => by simp [basisE, D.O.zero_mem], fun _ => D.O.zero_mem⟩
-        dsimp only [basisE]; split_ifs; exact D.O.one_mem; exact D.O.zero_mem
-      have hmem := hv (basisE i) hbe
-      rw [hermForm_basisE] at hmem
-      have heq : D.ϖ * v.2.1 i * D.ϖ⁻¹ = v.2.1 i := by
-        calc D.ϖ * v.2.1 i * D.ϖ⁻¹ = (D.ϖ * D.ϖ⁻¹) * v.2.1 i := by ring
-          _ = v.2.1 i := by rw [mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]
-      rwa [heq]
-    · -- `∀ j, D.ϖ * v.2.2 j ∈ D.O` using `K₀.h₀_aniso_L0`
-      by_cases hall : ∀ j : Fin K₀.d₀, v.2.2 j = 0
-      · intro j; change D.ϖ * v.2.2 j ∈ D.O; rw [hall j, mul_zero]; exact D.O.zero_mem
-      · push_neg at hall
-        rcases exists_min_val D v.2.2 hall with ⟨j₀, hj₀_ne, hmin⟩
-        -- Suppose `D.ϖ * v.2.2 j₀ ∉ D.O`, then `(D.ϖ * v.2.2 j₀)⁻¹ ∈ D.O`
-        by_contra hnot
-        push Not at hnot
-        rcases hnot with ⟨j₁, hj₁⟩
-        have hnot0 : D.ϖ * v.2.2 j₀ ∉ D.O := by
-          intro hmem
-          have hmul : (D.ϖ * v.2.2 j₀) * (v.2.2 j₁ * (v.2.2 j₀)⁻¹) ∈ D.O := D.O.mul_mem hmem (hmin j₁)
-          have heq : (D.ϖ * v.2.2 j₀) * (v.2.2 j₁ * (v.2.2 j₀)⁻¹) = D.ϖ * v.2.2 j₁ := by
-            calc (D.ϖ * v.2.2 j₀) * (v.2.2 j₁ * (v.2.2 j₀)⁻¹) = D.ϖ * v.2.2 j₁ * (v.2.2 j₀ * (v.2.2 j₀)⁻¹) := by ring
-              _ = D.ϖ * v.2.2 j₁ := by rw [mul_inv_cancel₀ hj₀_ne, mul_one]
-          rw [heq] at hmul
-          exact hj₁ hmul
-        -- Since `D.ϖ * v.2.2 j₀ ∉ D.O`, `(D.ϖ * v.2.2 j₀)⁻¹ ∈ D.O`, and in fact `(v.2.2 j₀)⁻¹ * D.ϖ⁻¹ ∈ D.O`
-        have hinv_mem : (D.ϖ * v.2.2 j₀)⁻¹ ∈ D.O := (mem_O_or_inv_mem_O D _).resolve_left hnot0
-        -- Actually we need `(v.2.2 j₀)⁻¹ * (D.ϖ * D.σ D.ϖ)⁻¹`? Wait: let `x := (v.2.2 j₀)⁻¹ • v.2.2`
-        let x : Fin K₀.d₀ → E := (v.2.2 j₀)⁻¹ • v.2.2
-        have hx_int : ∀ j, x j ∈ D.O := fun j => by
-          change (v.2.2 j₀)⁻¹ * v.2.2 j ∈ D.O
-          rw [mul_comm]; exact hmin j
-        have hx_mem : stdLattice s ((0 : Fin r → E), (0 : Fin r → E), x) :=
-          ⟨fun _ => D.O.zero_mem, fun _ _ => D.O.zero_mem, fun _ _ => by simp [D.O.zero_mem], hx_int⟩
-        have hvx : K₀.h₀ v.2.2 x ∈ D.O := by
-          have := hv (0, 0, x) hx_mem
-          simpa [hermForm] using this
-        -- `h₀ x x = (v.2.2 j₀)⁻¹ * h₀ v.2.2 x`
-        -- And `(v.2.2 j₀)⁻¹ * (D.ϖ * D.σ D.ϖ)⁻¹`: wait, `(D.ϖ * v.2.2 j₀)⁻¹ ∈ D.O` means `val(v.2.2 j₀) ≤ -2`!
-        rcases D.val_decomp (v.2.2 j₀) hj₀_ne with ⟨k, u, hu, huinv, hdecomp⟩
-        have hk_le : k ≤ -2 := by
-          by_contra hgt
-          push_neg at hgt
-          have h1 : 0 ≤ k + 1 := by omega
-          have hmem : D.ϖ * v.2.2 j₀ ∈ D.O := by
-            rw [hdecomp]
-            have : D.ϖ * (u * D.ϖ ^ k) = u * D.ϖ ^ (k + 1) := by
-              rw [zpow_add_one₀ D.ϖ_ne_zero]; ring
-            rw [this]
-            exact D.O.mul_mem hu (zpow_mem_O D h1)
-          exact hnot0 hmem
-        have hxx : K₀.h₀ x x * (D.ϖ * D.σ D.ϖ)⁻¹ ∈ D.O := by
-          have h1 : K₀.h₀ x x = (v.2.2 j₀)⁻¹ * K₀.h₀ v.2.2 x := K₀.h₀_smul_left _ _ _
-          rw [h1, hdecomp, mul_inv, ← zpow_neg]
-          have h2 : D.ϖ ^ (-k) * u⁻¹ * K₀.h₀ v.2.2 x * (D.ϖ * D.σ D.ϖ)⁻¹ =
-              (D.ϖ ^ (-k - 2) * u⁻¹ * D.ε⁻¹) * K₀.h₀ v.2.2 x := by
-            rw [D.σ_ϖ, mul_inv, mul_inv]
-            have hpow : D.ϖ ^ (-k) = D.ϖ ^ (-k - 2) * (D.ϖ * D.ϖ) := by
-              have : -k = (-k - 2) + 1 + 1 := by omega
-              conv_lhs => rw [this, zpow_add_one₀ D.ϖ_ne_zero, zpow_add_one₀ D.ϖ_ne_zero]
-              ring
-            rw [hpow]
-            have hϖ : D.ϖ ≠ 0 := D.ϖ_ne_zero
-            have hε : D.ε ≠ 0 := eps_ne_zero D
-            field_simp [hϖ, hε]
-          rw [mul_comm u⁻¹ (D.ϖ ^ (-k)), h2]
-          exact D.O.mul_mem (D.O.mul_mem (D.O.mul_mem (zpow_mem_O D (by omega)) huinv) D.ε_inv_mem) hvx
-        have hcontra := K₀.h₀_aniso_L0 x hx_int hxx j₀
-        have hx0 : x j₀ = 1 := inv_mul_cancel₀ hj₀_ne
-        rw [hx0, one_mul] at hcontra
-        exact D.ϖ_inv_not_mem hcontra
+private lemma unitary_inv_add {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D r K₀) (u v : HSpace D r K₀) :
+    g.invFun (u + v) = g.invFun u + g.invFun v := by
+  have h := congrArg g.invFun (g.map_add (g.invFun u) (g.invFun v))
+  rw [g.right_inv, g.right_inv, g.left_inv] at h
+  exact h.symm
 
-/-! ### Section 3: Part 2 — Specialness (`IsSpecialLattice ↔ s = 0 ∨ s = r`) -/
+private lemma unitary_inv_smul {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D r K₀) (a : E) (v : HSpace D r K₀) :
+    g.invFun (a • v) = a • g.invFun v := by
+  have h := congrArg g.invFun (g.map_smul a (g.invFun v))
+  rw [g.right_inv, g.left_inv] at h
+  exact h.symm
 
-private def weylElem0 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D)
+private lemma unitary_inv_herm {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D r K₀) (u v : HSpace D r K₀) :
+    hermForm (g.invFun u) (g.invFun v) = hermForm u v := by
+  have h := g.map_herm (g.invFun u) (g.invFun v)
+  rw [g.right_inv, g.right_inv] at h
+  exact h.symm
+
+private def unitarySymm {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D r K₀) : UnitaryGroup D r K₀ where
+  toFun := g.invFun
+  invFun := g.toFun
+  left_inv := g.right_inv
+  right_inv := g.left_inv
+  map_add := unitary_inv_add g
+  map_smul := unitary_inv_smul g
+  map_herm := unitary_inv_herm g
+
+private lemma unitary_map_zero {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D r K₀) : g.toFun 0 = 0 := by
+  have h := g.map_smul 0 0
+  simpa using h
+
+private lemma unitary_inv_zero {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D r K₀) : g.invFun 0 = 0 :=
+  unitary_map_zero (unitarySymm g)
+
+private lemma isLatticeStab_id {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} (s : ℕ) :
+    IsLatticeStab s (unitaryId : UnitaryGroup D r K₀) :=
+  fun _ => Iff.rfl
+
+private lemma isLatticeStab_comp {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    {g₁ g₂ : UnitaryGroup D r K₀} (h₁ : IsLatticeStab s g₁) (h₂ : IsLatticeStab s g₂) :
+    IsLatticeStab s (g₁.comp g₂) :=
+  fun v => (h₂ v).trans (h₁ (g₂.toFun v))
+
+private lemma isLatticeStab_symm {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    {g : UnitaryGroup D r K₀} (h : IsLatticeStab s g) :
+    IsLatticeStab s (unitarySymm g) := fun v => by
+  have h1 := h (g.invFun v)
+  rw [g.right_inv] at h1
+  exact h1.symm
+
+private lemma stdLattice_smul {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    {a : E} {v : HSpace D r K₀} (ha : a ∈ D.O) (hv : stdLattice s v) :
+    stdLattice s (a • v) := by
+  rcases hv with ⟨h1, h2, h3, h4⟩
+  refine ⟨fun i => D.O.mul_mem ha (h1 i), fun i hi => D.O.mul_mem ha (h2 i hi), ?_,
+    fun j => D.O.mul_mem ha (h4 j)⟩
+  intro i hi
+  simp only [Prod.smul_snd, Prod.smul_fst, Pi.smul_apply, smul_eq_mul, mul_assoc]
+  exact D.O.mul_mem ha (h3 i hi)
+
+private lemma stdLattice_add {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    {u v : HSpace D r K₀} (hu : stdLattice s u) (hv : stdLattice s v) :
+    stdLattice s (u + v) := by
+  rcases hu with ⟨hu1, hu2, hu3, hu4⟩
+  rcases hv with ⟨hv1, hv2, hv3, hv4⟩
+  refine ⟨fun i => D.O.add_mem (hu1 i) (hv1 i),
+    fun i hi => D.O.add_mem (hu2 i hi) (hv2 i hi), ?_,
+    fun j => D.O.add_mem (hu4 j) (hv4 j)⟩
+  intro i hi
+  simp only [Prod.snd_add, Prod.fst_add, Pi.add_apply, add_mul]
+  exact D.O.add_mem (hu3 i hi) (hv3 i hi)
+
+private lemma stdLattice_neg {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    {v : HSpace D r K₀} (hv : stdLattice s v) : stdLattice s (-v) := by
+  have h := stdLattice_smul (D.O.neg_mem D.O.one_mem) hv
+  simpa using h
+
+private lemma stdLattice_sub {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    {u v : HSpace D r K₀} (hu : stdLattice s u) (hv : stdLattice s v) :
+    stdLattice s (u - v) := by
+  rw [sub_eq_add_neg]
+  exact stdLattice_add hu (stdLattice_neg hv)
+
+private lemma basisE_mem_stdLattice {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (s : ℕ) (i : Fin r) : stdLattice s (basisE i : HSpace D r K₀) := by
+  refine ⟨fun j => ?_, fun j _ => D.O.zero_mem, fun j _ => ?_, fun _ => D.O.zero_mem⟩
+  · dsimp [basisE]; split_ifs
+    · exact D.O.one_mem
+    · exact D.O.zero_mem
+  · dsimp [basisE]; rw [zero_mul]; exact D.O.zero_mem
+
+private lemma basisF_mem_stdLattice {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    {s : ℕ} {i : Fin r} (hi : i.val < r - s) : stdLattice s (basisF i : HSpace D r K₀) := by
+  refine ⟨fun _ => D.O.zero_mem, fun j _ => ?_, fun j hj => ?_, fun _ => D.O.zero_mem⟩
+  · dsimp [basisF]; split_ifs
+    · exact D.O.one_mem
+    · exact D.O.zero_mem
+  · dsimp [basisF]
+    have hne : j ≠ i := fun h => by subst h; omega
+    simp [hne, D.O.zero_mem]
+
+private lemma ϖ_smul_basisF_mem_stdLattice {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (s : ℕ) (i : Fin r) : stdLattice s (D.ϖ • (basisF i : HSpace D r K₀)) := by
+  refine ⟨fun _ => ?_, fun j _ => ?_, fun j _ => ?_, fun _ => ?_⟩
+  · dsimp [basisF]; rw [mul_zero]; exact D.O.zero_mem
+  · dsimp [basisF]; split_ifs
+    · rw [mul_one]; exact D.ϖ_mem
+    · rw [mul_zero]; exact D.O.zero_mem
+  · dsimp [basisF]; split_ifs
+    · rw [mul_one, mul_inv_cancel₀ D.ϖ_ne_zero]; exact D.O.one_mem
+    · rw [mul_zero, zero_mul]; exact D.O.zero_mem
+  · dsimp [basisF]; rw [mul_zero]; exact D.O.zero_mem
+
+private lemma stdLattice_snd_mem_O {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    {v : HSpace D r K₀} (hv : stdLattice s v) (i : Fin r) : v.2.1 i ∈ D.O := by
+  by_cases hi : i.val < r - s
+  · exact hv.2.1 i hi
+  · exact mem_O_of_mul_ϖ_inv D (hv.2.2.1 i (not_lt.mp hi))
+
+/-! ### 3. Part (1): Bruhat–Tits Parahoric Chain `ϖ L_s# ⊆ L_s ⊆ L_s#` -/
+
+private lemma part1_subset {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    (v : HSpace D r K₀) (hv : stdLattice s v) : dualStdLattice s v := by
+  intro u hu
+  unfold hermForm
+  refine D.O.add_mem ?_ (K₀.h₀_int v.2.2 u.2.2 hv.2.2.2 hu.2.2.2)
+  refine D.O.sum_mem (fun i _ => D.O.add_mem ?_ ?_)
+  · exact D.O.mul_mem (hv.1 i) (D.O_σ _ (stdLattice_snd_mem_O hu i))
+  · exact D.O.mul_mem (stdLattice_snd_mem_O hv i) (D.O_σ _ (hu.1 i))
+
+private lemma part1_dual_chain {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    (v : HSpace D r K₀) (hv : dualStdLattice s v) : stdLattice s (D.ϖ • v) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro i
+    have h1 : hermForm v (D.ϖ • basisF i) ∈ D.O := hv _ (ϖ_smul_basisF_mem_stdLattice s i)
+    rw [hermForm_smul_right, hermForm_basisF_right, D.σ_ϖ] at h1
+    have h2 : D.ε⁻¹ * (D.ε * D.ϖ * v.1 i) ∈ D.O := D.O.mul_mem D.ε_inv_mem h1
+    have heq : D.ε⁻¹ * (D.ε * D.ϖ * v.1 i) = D.ϖ * v.1 i := by
+      rw [← mul_assoc, ← mul_assoc, inv_mul_cancel₀ (ε_ne_zero D), one_mul]
+    rwa [heq] at h2
+  · intro i _
+    have h1 : hermForm v (basisE i) ∈ D.O := hv _ (basisE_mem_stdLattice s i)
+    rw [hermForm_basisE_right] at h1
+    exact D.O.mul_mem D.ϖ_mem h1
+  · intro i _
+    have h1 : hermForm v (basisE i) ∈ D.O := hv _ (basisE_mem_stdLattice s i)
+    rw [hermForm_basisE_right] at h1
+    simp only [Prod.smul_snd, Prod.smul_fst, Pi.smul_apply, smul_eq_mul]
+    have heq : D.ϖ * v.2.1 i * D.ϖ⁻¹ = v.2.1 i := by
+      rw [mul_comm D.ϖ, mul_assoc, mul_inv_cancel₀ D.ϖ_ne_zero, mul_one]
+    rwa [heq]
+  · intro j₀
+    by_contra hnot
+    have hne : ∃ j, v.2.2 j ≠ 0 := by
+      refine ⟨j₀, fun h0 => hnot ?_⟩
+      simp only [Prod.smul_snd, Pi.smul_apply, smul_eq_mul, h0, mul_zero]
+      exact D.O.zero_mem
+    obtain ⟨m, hm_mem, j₁, hj₁_nd⟩ := exists_min_val_fin D v.2.2 hne
+    have hm_le : m ≤ -2 := by
+      by_contra hgt
+      have h1 : D.ϖ ^ (m + 1) * (D.ϖ ^ (-m) * v.2.2 j₀) ∈ D.O :=
+        D.O.mul_mem (zpow_mem_O D (by omega)) (hm_mem j₀)
+      rw [← mul_assoc, ← zpow_add₀ D.ϖ_ne_zero] at h1
+      have heq : (m + 1) + -m = 1 := by omega
+      rw [heq, zpow_one] at h1
+      exact hnot h1
+    let y : Fin K₀.d₀ → E := fun j => D.ϖ ^ (-m) * v.2.2 j
+    have hy_mem : stdLattice s ((0, 0, y) : HSpace D r K₀) :=
+      ⟨fun _ => D.O.zero_mem, fun _ _ => D.O.zero_mem,
+       fun _ _ => by simp only [Pi.zero_apply, zero_mul]; exact D.O.zero_mem, hm_mem⟩
+    have hvy : hermForm v (0, 0, y) ∈ D.O := hv _ hy_mem
+    have hvy_eq : hermForm v (0, 0, y) = K₀.h₀ v.2.2 y := by
+      unfold hermForm; simp
+    rw [hvy_eq] at hvy
+    have hyy_eq : K₀.h₀ y y = D.ϖ ^ (-m) * K₀.h₀ v.2.2 y := by
+      have hy_smul : y = (D.ϖ ^ (-m)) • v.2.2 := rfl
+      rw [hy_smul, K₀.h₀_smul_left]
+    have hyy_div : K₀.h₀ y y * (D.ϖ * D.σ D.ϖ)⁻¹ ∈ D.O := by
+      rw [hyy_eq, D.σ_ϖ, mul_inv, mul_inv]
+      have h1 : D.ϖ ^ (-m - 2) * D.ε⁻¹ * K₀.h₀ v.2.2 y ∈ D.O :=
+        D.O.mul_mem (D.O.mul_mem (zpow_mem_O D (by omega)) D.ε_inv_mem) hvy
+      have hpow : D.ϖ ^ (-m) * D.ϖ⁻¹ * D.ϖ⁻¹ = D.ϖ ^ (-m - 2) := by
+        rw [← zpow_neg_one, ← zpow_add₀ D.ϖ_ne_zero, ← zpow_add₀ D.ϖ_ne_zero]
+        congr 1; omega
+      have heq : D.ϖ ^ (-m - 2) * D.ε⁻¹ * K₀.h₀ v.2.2 y =
+          D.ϖ ^ (-m) * K₀.h₀ v.2.2 y * (D.ϖ⁻¹ * (D.ε⁻¹ * D.ϖ⁻¹)) := by
+        rw [← hpow]; ring
+      rwa [heq] at h1
+    exact hj₁_nd (K₀.h₀_aniso_L0 y hm_mem hyy_div j₁)
+
+/-! ### 4. Part (2): Specialness (`IsSpecialLattice ↔ s = 0 ∨ s = r`) -/
+
+private def weylRep0 {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
     (δ : Fin r → Bool) (τ : Equiv.Perm (Fin r)) : UnitaryGroup D r K₀ where
   toFun v :=
     (fun j => if δ (τ.symm j) then v.2.1 (τ.symm j) else v.1 (τ.symm j),
@@ -392,1630 +478,1387 @@ private def weylElem0 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : 
      v.2.2)
   left_inv v := by
     ext i
-    · dsimp only; cases h : δ i <;> simp [h]
-    · dsimp only; cases h : δ i <;> simp [h]
+    · dsimp only; rw [Equiv.symm_apply_apply]; cases δ i <;> rfl
+    · dsimp only; rw [Equiv.symm_apply_apply]; cases δ i <;> rfl
     · rfl
   right_inv v := by
     ext j
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h]
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h]
+    · dsimp only; rw [Equiv.apply_symm_apply]; cases δ (τ.symm j) <;> rfl
+    · dsimp only; rw [Equiv.apply_symm_apply]; cases δ (τ.symm j) <;> rfl
     · rfl
   map_add u v := by
     ext j
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h]
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h]
+    · simp only [Prod.fst_add, Prod.snd_add, Pi.add_apply]; cases δ (τ.symm j) <;> rfl
+    · simp only [Prod.fst_add, Prod.snd_add, Pi.add_apply]; cases δ (τ.symm j) <;> rfl
     · rfl
   map_smul a v := by
     ext j
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h]
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h]
+    · simp only [Prod.smul_fst, Prod.smul_snd, Pi.smul_apply, smul_eq_mul]
+      cases δ (τ.symm j) <;> rfl
+    · simp only [Prod.smul_fst, Prod.smul_snd, Pi.smul_apply, smul_eq_mul]
+      cases δ (τ.symm j) <;> rfl
     · rfl
   map_herm u w := by
     unfold hermForm
     congr 1
-    refine (Finset.sum_bij (fun j _ => τ.symm j) (fun _ _ => Finset.mem_univ _)
-      (fun _ _ _ _ h => τ.symm.injective h)
-      (fun i _ => ⟨τ i, Finset.mem_univ _, Equiv.symm_apply_apply τ i⟩)
-      (fun j _ => by dsimp only; cases δ (τ.symm j) <;> simp [add_comm]))
+    refine Equiv.sum_comp τ.symm (fun i =>
+      (if δ i then u.2.1 i else u.1 i) * D.σ (if δ i then w.1 i else w.2.1 i) +
+      (if δ i then u.1 i else u.2.1 i) * D.σ (if δ i then w.2.1 i else w.1 i)) |>.trans ?_
+    refine Finset.sum_congr rfl (fun i _ => ?_)
+    cases δ i <;> simp [add_comm]
 
-private def weylElemR {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D)
+private lemma weylRep0_stab {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (δ : Fin r → Bool) (τ : Equiv.Perm (Fin r)) :
+    IsLatticeStab 0 (weylRep0 (D := D) (r := r) (K₀ := K₀) δ τ) := by
+  intro v
+  constructor
+  · rintro ⟨h1, h2, _, h4⟩
+    refine ⟨fun j => ?_, fun j _ => ?_, fun j hj => by omega, h4⟩
+    · dsimp [weylRep0]; cases δ (τ.symm j)
+      · exact h1 (τ.symm j)
+      · exact h2 (τ.symm j) (by simp)
+    · dsimp [weylRep0]; cases δ (τ.symm j)
+      · exact h2 (τ.symm j) (by simp)
+      · exact h1 (τ.symm j)
+  · rintro ⟨h1, h2, _, h4⟩
+    refine ⟨fun i => ?_, fun i _ => ?_, fun i hi => by omega, h4⟩
+    · have ha := h1 (τ i); have hb := h2 (τ i) (by simp)
+      dsimp [weylRep0] at ha hb; rw [Equiv.symm_apply_apply] at ha hb
+      cases hδ : δ i <;> simp [hδ] at ha hb
+      · exact ha
+      · exact hb
+    · have ha := h1 (τ i); have hb := h2 (τ i) (by simp)
+      dsimp [weylRep0] at ha hb; rw [Equiv.symm_apply_apply] at ha hb
+      cases hδ : δ i <;> simp [hδ] at ha hb
+      · exact hb
+      · exact ha
+
+private lemma weylRep0_represents {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (δ : Fin r → Bool) (τ : Equiv.Perm (Fin r)) :
+    RepresentsWeyl (weylRep0 (D := D) (r := r) (K₀ := K₀) δ τ) δ τ := by
+  intro i
+  constructor
+  · refine ⟨1, one_ne_zero, ?_⟩
+    rw [one_smul]
+    cases hδ : δ i
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      ext j
+      · dsimp [weylRep0, basisE]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · dsimp [weylRep0, basisE]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · rfl
+    · simp only [↓reduceIte]
+      ext j
+      · dsimp [weylRep0, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · dsimp [weylRep0, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · rfl
+  · refine ⟨1, one_ne_zero, ?_⟩
+    rw [one_smul]
+    cases hδ : δ i
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      ext j
+      · dsimp [weylRep0, basisF]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · dsimp [weylRep0, basisF]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · rfl
+    · simp only [↓reduceIte]
+      ext j
+      · dsimp [weylRep0, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · dsimp [weylRep0, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · rfl
+
+private def weylRepR {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
     (δ : Fin r → Bool) (τ : Equiv.Perm (Fin r)) : UnitaryGroup D r K₀ where
   toFun v :=
-    (fun j => if δ (τ.symm j) then (D.σ D.ϖ)⁻¹ * v.2.1 (τ.symm j) else v.1 (τ.symm j),
+    (fun j => if δ (τ.symm j) then D.ϖ⁻¹ * D.ε⁻¹ * v.2.1 (τ.symm j) else v.1 (τ.symm j),
      fun j => if δ (τ.symm j) then D.ϖ * v.1 (τ.symm j) else v.2.1 (τ.symm j),
      v.2.2)
   invFun v :=
     (fun i => if δ i then D.ϖ⁻¹ * v.2.1 (τ i) else v.1 (τ i),
-     fun i => if δ i then D.σ D.ϖ * v.1 (τ i) else v.2.1 (τ i),
+     fun i => if δ i then D.ϖ * D.ε * v.1 (τ i) else v.2.1 (τ i),
      v.2.2)
   left_inv v := by
     ext i
-    · dsimp only; simp only [Equiv.symm_apply_apply]
+    · dsimp only; rw [Equiv.symm_apply_apply]
       cases δ i
-      · simp
-      · simp only [ite_true]; rw [← mul_assoc, inv_mul_cancel₀ D.ϖ_ne_zero, one_mul]
-    · dsimp only; simp only [Equiv.symm_apply_apply]
+      · rfl
+      · simp only [ite_true, ← mul_assoc, inv_mul_cancel₀ D.ϖ_ne_zero, one_mul]
+    · dsimp only; rw [Equiv.symm_apply_apply]
       cases δ i
-      · simp
-      · simp only [ite_true]; rw [← mul_assoc, mul_inv_cancel₀ (sigma_varpi_ne_zero D), one_mul]
+      · rfl
+      · simp only [ite_true]
+        calc D.ϖ * D.ε * (D.ϖ⁻¹ * D.ε⁻¹ * v.2.1 i)
+            = (D.ϖ * D.ϖ⁻¹) * (D.ε * D.ε⁻¹) * v.2.1 i := by ring
+          _ = 1 * 1 * v.2.1 i := by
+              rw [mul_inv_cancel₀ D.ϖ_ne_zero, mul_inv_cancel₀ (ε_ne_zero D)]
+          _ = v.2.1 i := by ring
     · rfl
   right_inv v := by
     ext j
-    · dsimp only; simp only [Equiv.apply_symm_apply]
+    · dsimp only; rw [Equiv.apply_symm_apply]
       cases δ (τ.symm j)
-      · simp
-      · simp only [ite_true]; rw [← mul_assoc, inv_mul_cancel₀ (sigma_varpi_ne_zero D), one_mul]
-    · dsimp only; simp only [Equiv.apply_symm_apply]
+      · rfl
+      · simp only [ite_true]
+        calc D.ϖ⁻¹ * D.ε⁻¹ * (D.ϖ * D.ε * v.1 j)
+            = (D.ϖ⁻¹ * D.ϖ) * (D.ε⁻¹ * D.ε) * v.1 j := by ring
+          _ = 1 * 1 * v.1 j := by
+              rw [inv_mul_cancel₀ D.ϖ_ne_zero, inv_mul_cancel₀ (ε_ne_zero D)]
+          _ = v.1 j := by ring
+    · dsimp only; rw [Equiv.apply_symm_apply]
       cases δ (τ.symm j)
-      · simp
-      · simp only [ite_true]; rw [← mul_assoc, mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]
+      · rfl
+      · simp only [ite_true, ← mul_assoc, mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]
     · rfl
   map_add u v := by
     ext j
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h, mul_add]
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h, mul_add]
+    · simp only [Prod.fst_add, Prod.snd_add, Pi.add_apply]
+      cases δ (τ.symm j)
+      · rfl
+      · simp only [ite_true, mul_add]
+    · simp only [Prod.fst_add, Prod.snd_add, Pi.add_apply]
+      cases δ (τ.symm j)
+      · rfl
+      · simp only [ite_true, mul_add]
     · rfl
   map_smul a v := by
     ext j
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h, mul_left_comm]
-    · dsimp only; cases h : δ (τ.symm j) <;> simp [h, mul_left_comm]
+    · simp only [Prod.smul_fst, Prod.smul_snd, Pi.smul_apply, smul_eq_mul]
+      cases δ (τ.symm j)
+      · rfl
+      · simp only [ite_true]; ring
+    · simp only [Prod.smul_fst, Prod.smul_snd, Pi.smul_apply, smul_eq_mul]
+      cases δ (τ.symm j)
+      · rfl
+      · simp only [ite_true]; ring
     · rfl
   map_herm u w := by
     unfold hermForm
     congr 1
-    refine Finset.sum_bij (fun j _ => τ.symm j) (fun _ _ => Finset.mem_univ _)
-      (fun _ _ _ _ h => τ.symm.injective h)
-      (fun i _ => ⟨τ i, Finset.mem_univ _, Equiv.symm_apply_apply τ i⟩)
-      (fun j _ => ?_)
-    dsimp only
-    cases δ (τ.symm j)
-    · simp
-    · simp only [ite_true, map_mul, sigma_inv, D.σ_invol]
-      have h1 : (D.σ D.ϖ)⁻¹ * u.2.1 (τ.symm j) * (D.σ D.ϖ * D.σ (w.1 (τ.symm j))) =
-          u.2.1 (τ.symm j) * D.σ (w.1 (τ.symm j)) := by
-        calc (D.σ D.ϖ)⁻¹ * u.2.1 (τ.symm j) * (D.σ D.ϖ * D.σ (w.1 (τ.symm j)))
-            = ((D.σ D.ϖ)⁻¹ * D.σ D.ϖ) * (u.2.1 (τ.symm j) * D.σ (w.1 (τ.symm j))) := by ring
-          _ = u.2.1 (τ.symm j) * D.σ (w.1 (τ.symm j)) := by rw [inv_mul_cancel₀ (sigma_varpi_ne_zero D), one_mul]
-      have h2 : D.ϖ * u.1 (τ.symm j) * (D.ϖ⁻¹ * D.σ (w.2.1 (τ.symm j))) =
-          u.1 (τ.symm j) * D.σ (w.2.1 (τ.symm j)) := by
-        calc D.ϖ * u.1 (τ.symm j) * (D.ϖ⁻¹ * D.σ (w.2.1 (τ.symm j)))
-            = (D.ϖ * D.ϖ⁻¹) * (u.1 (τ.symm j) * D.σ (w.2.1 (τ.symm j))) := by ring
-          _ = u.1 (τ.symm j) * D.σ (w.2.1 (τ.symm j)) := by rw [mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]
+    refine Equiv.sum_comp τ.symm (fun i =>
+      (if δ i then D.ϖ⁻¹ * D.ε⁻¹ * u.2.1 i else u.1 i) *
+        D.σ (if δ i then D.ϖ * w.1 i else w.2.1 i) +
+      (if δ i then D.ϖ * u.1 i else u.2.1 i) *
+        D.σ (if δ i then D.ϖ⁻¹ * D.ε⁻¹ * w.2.1 i else w.1 i)) |>.trans ?_
+    refine Finset.sum_congr rfl (fun i _ => ?_)
+    cases δ i
+    · rfl
+    · simp only [ite_true, map_mul, σ_inv_eq, D.σ_ϖ, mul_inv, σ_ε_inv]
+      have h1 : D.ϖ⁻¹ * D.ε⁻¹ * u.2.1 i * (D.ε * D.ϖ * D.σ (w.1 i)) = u.2.1 i * D.σ (w.1 i) := by
+        calc D.ϖ⁻¹ * D.ε⁻¹ * u.2.1 i * (D.ε * D.ϖ * D.σ (w.1 i))
+            = (D.ϖ⁻¹ * D.ϖ) * (D.ε⁻¹ * D.ε) * (u.2.1 i * D.σ (w.1 i)) := by ring
+          _ = 1 * 1 * (u.2.1 i * D.σ (w.1 i)) := by
+              rw [inv_mul_cancel₀ D.ϖ_ne_zero, inv_mul_cancel₀ (ε_ne_zero D)]
+          _ = u.2.1 i * D.σ (w.1 i) := by ring
+      have h2 : D.ϖ * u.1 i * (D.ε⁻¹ * D.ϖ⁻¹ * D.ε * D.σ (w.2.1 i)) = u.1 i * D.σ (w.2.1 i) := by
+        calc D.ϖ * u.1 i * (D.ε⁻¹ * D.ϖ⁻¹ * D.ε * D.σ (w.2.1 i))
+            = (D.ϖ * D.ϖ⁻¹) * (D.ε⁻¹ * D.ε) * (u.1 i * D.σ (w.2.1 i)) := by ring
+          _ = 1 * 1 * (u.1 i * D.σ (w.2.1 i)) := by
+              rw [mul_inv_cancel₀ D.ϖ_ne_zero, inv_mul_cancel₀ (ε_ne_zero D)]
+          _ = u.1 i * D.σ (w.2.1 i) := by ring
       rw [h1, h2, add_comm]
 
-private lemma part2 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D)
-    (s : ℕ) (hs : s ≤ r) :
-    IsSpecialLattice D r K₀ s ↔ s = 0 ∨ s = r := by
+private lemma weylRepR_stab {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (δ : Fin r → Bool) (τ : Equiv.Perm (Fin r)) :
+    IsLatticeStab r (weylRepR (D := D) (r := r) (K₀ := K₀) δ τ) := by
+  intro v
   constructor
-  · intro hspec
+  · rintro ⟨h1, _, h3, h4⟩
+    refine ⟨fun j => ?_, fun j hj => by omega, fun j _ => ?_, h4⟩
+    · dsimp [weylRepR]; cases δ (τ.symm j)
+      · exact h1 (τ.symm j)
+      · have hm : D.ε⁻¹ * (v.2.1 (τ.symm j) * D.ϖ⁻¹) ∈ D.O :=
+          D.O.mul_mem D.ε_inv_mem (h3 (τ.symm j) (by simp))
+        have heq : D.ε⁻¹ * (v.2.1 (τ.symm j) * D.ϖ⁻¹) =
+            D.ϖ⁻¹ * D.ε⁻¹ * v.2.1 (τ.symm j) := by ring
+        rwa [heq] at hm
+    · dsimp [weylRepR]; cases δ (τ.symm j)
+      · exact h3 (τ.symm j) (by simp)
+      · simp only [ite_true]
+        have heq : D.ϖ * v.1 (τ.symm j) * D.ϖ⁻¹ = v.1 (τ.symm j) := by
+          rw [mul_comm D.ϖ, mul_assoc, mul_inv_cancel₀ D.ϖ_ne_zero, mul_one]
+        rw [heq]; exact h1 (τ.symm j)
+  · rintro ⟨h1, _, h3, h4⟩
+    refine ⟨fun i => ?_, fun i hi => by omega, fun i _ => ?_, h4⟩
+    · have ha := h1 (τ i); have hb := h3 (τ i) (by simp)
+      dsimp [weylRepR] at ha hb; rw [Equiv.symm_apply_apply] at ha hb
+      cases hδ : δ i <;> simp [hδ] at ha hb
+      · exact ha
+      · have heq : D.ϖ * v.1 i * D.ϖ⁻¹ = v.1 i := by
+          rw [mul_comm D.ϖ, mul_assoc, mul_inv_cancel₀ D.ϖ_ne_zero, mul_one]
+        rwa [heq] at hb
+    · have ha := h1 (τ i); have hb := h3 (τ i) (by simp)
+      dsimp [weylRepR] at ha hb; rw [Equiv.symm_apply_apply] at ha hb
+      cases hδ : δ i <;> simp [hδ] at ha hb
+      · exact hb
+      · have hm : D.ε * (D.ϖ⁻¹ * D.ε⁻¹ * v.2.1 i) ∈ D.O := D.O.mul_mem D.ε_mem ha
+        have heq : D.ε * (D.ϖ⁻¹ * D.ε⁻¹ * v.2.1 i) = v.2.1 i * D.ϖ⁻¹ := by
+          calc D.ε * (D.ϖ⁻¹ * D.ε⁻¹ * v.2.1 i)
+              = (D.ε * D.ε⁻¹) * (v.2.1 i * D.ϖ⁻¹) := by ring
+            _ = 1 * (v.2.1 i * D.ϖ⁻¹) := by rw [mul_inv_cancel₀ (ε_ne_zero D)]
+            _ = v.2.1 i * D.ϖ⁻¹ := one_mul _
+        rwa [heq] at hm
+
+private lemma weylRepR_represents {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (δ : Fin r → Bool) (τ : Equiv.Perm (Fin r)) :
+    RepresentsWeyl (weylRepR (D := D) (r := r) (K₀ := K₀) δ τ) δ τ := by
+  intro i
+  constructor
+  · cases hδ : δ i
+    · refine ⟨1, one_ne_zero, ?_⟩
+      rw [one_smul]; simp only [Bool.false_eq_true, ↓reduceIte]
+      ext j
+      · dsimp [weylRepR, basisE]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · dsimp [weylRepR, basisE]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · rfl
+    · refine ⟨D.ϖ, D.ϖ_ne_zero, ?_⟩
+      simp only [↓reduceIte]
+      ext j
+      · dsimp [weylRepR, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · dsimp [weylRepR, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · simp [weylRepR, basisE, basisF]
+  · cases hδ : δ i
+    · refine ⟨1, one_ne_zero, ?_⟩
+      rw [one_smul]; simp only [Bool.false_eq_true, ↓reduceIte]
+      ext j
+      · dsimp [weylRepR, basisF]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · dsimp [weylRepR, basisF]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · rfl
+    · refine ⟨D.ϖ⁻¹ * D.ε⁻¹, mul_ne_zero (inv_ne_zero D.ϖ_ne_zero) (inv_ne_zero (ε_ne_zero D)), ?_⟩
+      simp only [↓reduceIte]
+      ext j
+      · dsimp [weylRepR, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · have hj : j = τ i := by rw [← h, Equiv.apply_symm_apply]
+          rw [h, hj, hδ]; simp
+        · have hj : j ≠ τ i := fun heq => h (by rw [heq, Equiv.symm_apply_apply])
+          cases δ (τ.symm j) <;> simp [h, hj]
+      · dsimp [weylRepR, basisE, basisF]
+        by_cases h : τ.symm j = i
+        · rw [h, hδ]; simp
+        · cases δ (τ.symm j) <;> simp [h]
+      · simp [weylRepR, basisE, basisF]
+
+private lemma no_stab_maps_last_to_first {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    (hs0 : 0 < s) (hsr : s < r)
+    (k : UnitaryGroup D r K₀) (hk : IsLatticeStab s k) (c : E)
+    (hmap : k.toFun (basisE ⟨r - 1, by omega⟩) = c • basisE ⟨0, by omega⟩) : False := by
+  have hc_nd : c * D.ϖ⁻¹ ∉ D.O := by
+    intro hdiv
+    have hL : stdLattice s ((c * D.ϖ⁻¹) • (basisE ⟨0, by omega⟩ : HSpace D r K₀)) :=
+      stdLattice_smul hdiv (basisE_mem_stdLattice s _)
+    have hL2 : stdLattice s (D.ϖ⁻¹ • (basisE ⟨r - 1, by omega⟩ : HSpace D r K₀)) := by
+      rw [hk]
+      rw [k.map_smul, hmap, smul_smul, mul_comm D.ϖ⁻¹ c]
+      exact hL
+    have h1 := hL2.1 ⟨r - 1, by omega⟩
+    simp only [Prod.smul_fst, Pi.smul_apply, smul_eq_mul, basisE, ite_true, mul_one] at h1
+    exact D.ϖ_inv_not_mem h1
+  let i0 : Fin r := ⟨0, by omega⟩
+  let ir : Fin r := ⟨r - 1, by omega⟩
+  have hf0 : stdLattice s (basisF i0 : HSpace D r K₀) :=
+    basisF_mem_stdLattice (by simp [i0]; omega)
+  have hw : stdLattice s (k.invFun (basisF i0)) := by
+    have h := (hk (k.invFun (basisF i0))).mpr
+    rw [k.right_inv] at h
+    exact h hf0
+  have hceq : c = D.σ ((k.invFun (basisF i0)).2.1 ir) := by
+    have h1 : hermForm (k.toFun (basisE ir)) (k.toFun (k.invFun (basisF i0))) =
+        hermForm (basisE ir) (k.invFun (basisF i0)) := k.map_herm _ _
+    rw [hmap, k.right_inv, hermForm_smul_left, hermForm_basisF_right, hermForm_basisE_left] at h1
+    simpa [basisE, i0] using h1
+  have hw_div : (k.invFun (basisF i0)).2.1 ir * D.ϖ⁻¹ ∈ D.O :=
+    hw.2.2.1 ir (by simp [ir]; omega)
+  have hc_div : c * D.ϖ⁻¹ ∈ D.O := by
+    rw [hceq]; exact σ_mul_ϖ_inv_mem D hw_div
+  exact hc_nd hc_div
+
+private lemma part2_special {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    (hs : s ≤ r) : IsSpecialLattice D r K₀ s ↔ s = 0 ∨ s = r := by
+  constructor
+  · intro hsp
     by_contra hne
-    push_neg at hne
-    have hs_pos : 0 < s := Nat.pos_of_ne_zero hne.1
-    have hs_lt : s < r := lt_of_le_of_ne hs hne.2
-    let i₀ : Fin r := ⟨0, by omega⟩
-    let i₁ : Fin r := ⟨r - 1, by omega⟩
-    rcases hspec (fun _ => false) (Equiv.swap i₀ i₁) with ⟨k, hk_stab, hk_weyl⟩
-    rcases (hk_weyl i₀).1 with ⟨c, hc_ne, hke⟩
-    rcases (hk_weyl i₀).2 with ⟨d, hd_ne, hkf⟩
-    simp only [Bool.false_eq_true, ite_false, Equiv.swap_apply_left] at hke hkf
-    -- `h(e_0, f_0) = 1` gives `c * σ(d) = 1`
-    have hcd : c * D.σ d = 1 := by
-      have h1 := k.map_herm (basisE i₀) (basisF i₀)
-      rw [hke, hkf, hermForm_smul_left, hermForm_smul_right, hermForm_basisF, hermForm_basisF] at h1
-      simp only [basisE, ite_true, mul_one] at h1
-      -- `h1 : c * (D.σ d * 1) = 1`
-      simpa using h1
-    -- `e_0 ∈ L_s` ⇒ `c e_{r-1} ∈ L_s` ⇒ `c ∈ O`
-    have he0 : stdLattice s (basisE (D := D) (r := r) (K₀ := K₀) i₀) := by
-      refine ⟨fun j => ?_, fun _ _ => D.O.zero_mem, fun _ _ => by simp [basisE, D.O.zero_mem], fun _ => D.O.zero_mem⟩
-      dsimp only [basisE]; split_ifs; exact D.O.one_mem; exact D.O.zero_mem
-    have hc_mem : c ∈ D.O := by
-      have h1 := (hk_stab (basisE i₀)).mp he0
-      rw [hke] at h1
-      have := h1.1 i₁
-      simpa [basisE] using this
-    -- `f_0 ∈ L_s` (since `0 < r - s`) ⇒ `d f_{r-1} ∈ L_s` ⇒ `d * ϖ⁻¹ ∈ O` (since `r - s ≤ r - 1`)
-    have hf0 : stdLattice s (basisF (D := D) (r := r) (K₀ := K₀) i₀) := by
-      refine ⟨fun _ => D.O.zero_mem, fun j _ => ?_, fun j hj => ?_, fun _ => D.O.zero_mem⟩
-      · dsimp only [basisF]; split_ifs; exact D.O.one_mem; exact D.O.zero_mem
-      · have hji : j ≠ i₀ := fun h => by subst h; dsimp only [i₀] at hj; omega
-        simp [basisF, hji, D.O.zero_mem]
-    have hd_mem : d * D.ϖ⁻¹ ∈ D.O := by
-      have h1 := (hk_stab (basisF i₀)).mp hf0
-      rw [hkf] at h1
-      have := h1.2.2.1 i₁ (by dsimp only [i₁]; omega)
-      simpa [basisF] using this
-    -- `ϖ⁻¹ = c * σ(d * ϖ⁻¹) * ε ∈ O`, contradiction!
-    have hcontra : D.ϖ⁻¹ ∈ D.O := by
-      have h1 : c * D.σ (d * D.ϖ⁻¹) * D.ε ∈ D.O :=
-        D.O.mul_mem (D.O.mul_mem hc_mem (D.O_σ _ hd_mem)) D.ε_mem
-      have h2 : c * D.σ (d * D.ϖ⁻¹) * D.ε = D.ϖ⁻¹ := by
-        rw [map_mul, sigma_inv, D.σ_ϖ, mul_inv]
-        calc c * (D.σ d * (D.ε⁻¹ * D.ϖ⁻¹)) * D.ε
-            = (c * D.σ d) * D.ϖ⁻¹ * (D.ε⁻¹ * D.ε) := by ring
-          _ = D.ϖ⁻¹ := by rw [hcd, inv_mul_cancel₀ (eps_ne_zero D), one_mul, mul_one]
-      rwa [h2] at h1
-    exact D.ϖ_inv_not_mem hcontra
-  · rintro (rfl | rfl)
-    · -- s = 0
-      intro δ τ
-      refine ⟨weylElem0 D r K₀ δ τ, ?_, ?_⟩
-      · intro v
-        have h0 : ∀ w : HSpace D r K₀, stdLattice 0 w ↔
-            (∀ i, w.1 i ∈ D.O) ∧ (∀ i, w.2.1 i ∈ D.O) ∧ (∀ j, w.2.2 j ∈ D.O) := by
-          intro w; unfold stdLattice
-          simp only [Nat.sub_zero]
-          constructor
-          · rintro ⟨h1, h2, _, h4⟩; exact ⟨h1, fun i => h2 i i.isLt, h4⟩
-          · rintro ⟨h1, h2, h4⟩; exact ⟨h1, fun i _ => h2 i, fun i hi => absurd i.isLt (Nat.not_lt.mpr hi), h4⟩
-        rw [h0, h0]
-        constructor
-        · rintro ⟨h1, h2, h4⟩
-          refine ⟨fun j => ?_, fun j => ?_, h4⟩
-          · dsimp only [weylElem0]; cases δ (τ.symm j); exact h1 _; exact h2 _
-          · dsimp only [weylElem0]; cases δ (τ.symm j); exact h2 _; exact h1 _
-        · rintro ⟨h1, h2, h4⟩
-          refine ⟨fun i => ?_, fun i => ?_, h4⟩
-          · have ha := h1 (τ i); have hb := h2 (τ i)
-            dsimp only [weylElem0] at ha hb
-            rw [Equiv.symm_apply_apply] at ha hb
-            cases h : δ i
-            · simpa [h] using ha
-            · simpa [h] using hb
-          · have ha := h1 (τ i); have hb := h2 (τ i)
-            dsimp only [weylElem0] at ha hb
-            rw [Equiv.symm_apply_apply] at ha hb
-            cases h : δ i
-            · simpa [h] using hb
-            · simpa [h] using ha
-      · intro i
-        constructor
-        · refine ⟨1, one_ne_zero, ?_⟩
-          ext j
-          · dsimp only [weylElem0, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · dsimp only [weylElem0, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · cases δ i <;> simp [weylElem0, basisE, basisF]
-        · refine ⟨1, one_ne_zero, ?_⟩
-          ext j
-          · dsimp only [weylElem0, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · dsimp only [weylElem0, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · cases δ i <;> simp [weylElem0, basisE, basisF]
-    · -- s = r
-      intro δ τ
-      refine ⟨weylElemR D s K₀ δ τ, ?_, ?_⟩
-      · intro v
-        have hr : ∀ w : HSpace D s K₀, stdLattice s w ↔
-            (∀ i, w.1 i ∈ D.O) ∧ (∀ i, w.2.1 i * D.ϖ⁻¹ ∈ D.O) ∧ (∀ j, w.2.2 j ∈ D.O) := by
-          intro w; unfold stdLattice
-          simp only [Nat.sub_self]
-          constructor
-          · rintro ⟨h1, _, h3, h4⟩; exact ⟨h1, fun i => h3 i (Nat.zero_le _), h4⟩
-          · rintro ⟨h1, h3, h4⟩; exact ⟨h1, fun _ hi => absurd hi (Nat.not_lt_zero _), fun i _ => h3 i, h4⟩
-        rw [hr, hr]
-        constructor
-        · rintro ⟨h1, h3, h4⟩
-          refine ⟨fun j => ?_, fun j => ?_, h4⟩
-          · dsimp only [weylElemR]
-            cases δ (τ.symm j)
-            · exact h1 _
-            · simp only [ite_true]
-              rw [mul_comm]
-              exact mul_sigma_varpi_inv_of_mul_varpi_inv D (h3 _)
-          · dsimp only [weylElemR]
-            cases δ (τ.symm j)
-            · exact h3 _
-            · simp only [ite_true]
-              rw [show D.ϖ * v.1 (τ.symm j) * D.ϖ⁻¹ = v.1 (τ.symm j) by
-                calc D.ϖ * v.1 (τ.symm j) * D.ϖ⁻¹ = (D.ϖ * D.ϖ⁻¹) * v.1 (τ.symm j) := by ring
-                  _ = v.1 (τ.symm j) := by rw [mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]]
-              exact h1 _
-        · rintro ⟨h1, h3, h4⟩
-          refine ⟨fun i => ?_, fun i => ?_, h4⟩
-          · have ha := h1 (τ i); have hb := h3 (τ i)
-            dsimp only [weylElemR] at ha hb
-            rw [Equiv.symm_apply_apply] at ha hb
-            cases h : δ i
-            · simpa [h] using ha
-            · simp only [h, ite_true] at hb
-              rwa [show D.ϖ * v.1 i * D.ϖ⁻¹ = v.1 i by
-                calc D.ϖ * v.1 i * D.ϖ⁻¹ = (D.ϖ * D.ϖ⁻¹) * v.1 i := by ring
-                  _ = v.1 i := by rw [mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]] at hb
-          · have ha := h1 (τ i); have hb := h3 (τ i)
-            dsimp only [weylElemR] at ha hb
-            rw [Equiv.symm_apply_apply] at ha hb
-            cases h : δ i
-            · simpa [h] using hb
-            · simp only [h, ite_true] at ha
-              rw [mul_comm] at ha
-              exact mul_varpi_inv_of_mul_sigma_varpi_inv D ha
-      · intro i
-        constructor
-        · refine ⟨if δ i then D.ϖ else 1, by cases δ i; exact one_ne_zero; exact D.ϖ_ne_zero, ?_⟩
-          ext j
-          · dsimp only [weylElemR, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · dsimp only [weylElemR, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · cases δ i <;> simp [weylElemR, basisE, basisF]
-        · refine ⟨if δ i then (D.σ D.ϖ)⁻¹ else 1, by cases δ i; exact one_ne_zero; exact inv_ne_zero (sigma_varpi_ne_zero D), ?_⟩
-          ext j
-          · dsimp only [weylElemR, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · dsimp only [weylElemR, basisE, basisF]
-            cases hδ : δ i <;> by_cases hj : j = τ i
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-            · subst hj; simp [hδ]
-            · have hne : τ.symm j ≠ i := fun h => hj (by rw [← h, Equiv.apply_symm_apply])
-              simp [hj, hne]
-          · cases δ i <;> simp [weylElemR, basisE, basisF]
+    push Not at hne
+    have hs0 : 0 < s := Nat.pos_of_ne_zero hne.1
+    have hsr : s < r := lt_of_le_of_ne hs hne.2
+    let i0 : Fin r := ⟨0, by omega⟩
+    let ir : Fin r := ⟨r - 1, by omega⟩
+    obtain ⟨k, hk_stab, hk_rep⟩ := hsp (fun _ => false) (Equiv.swap i0 ir)
+    obtain ⟨c, _, hc_eq⟩ := (hk_rep ir).1
+    simp only [Bool.false_eq_true, ↓reduceIte, Equiv.swap_apply_right] at hc_eq
+    exact no_stab_maps_last_to_first hs0 hsr k hk_stab c hc_eq
+  · rintro (rfl | rfl) δ τ
+    · exact ⟨weylRep0 δ τ, weylRep0_stab δ τ, weylRep0_represents δ τ⟩
+    · exact ⟨weylRepR δ τ, weylRepR_stab δ τ, weylRepR_represents δ τ⟩
 
-/-! ### Section 4: Part 3 — Goodness (`IsGoodLattice ↔ s = 0 ∨ s = r`) -/
+/-! ### 5. Part (3): Goodness / Iwasawa Decomposition (`IsGoodLattice ↔ s = 0 ∨ s = r`) -/
 
-private def unitaryId {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D) :
-    UnitaryGroup D r K₀ where
-  toFun v := v
-  invFun v := v
-  left_inv _ := rfl
-  right_inv _ := rfl
-  map_add _ _ := rfl
-  map_smul _ _ := rfl
-  map_herm _ _ := rfl
-
-private def unitaryInv {E : Type} [Field E] {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
-    (g : UnitaryGroup D r K₀) : UnitaryGroup D r K₀ where
-  toFun := g.invFun
-  invFun := g.toFun
-  left_inv := g.right_inv
-  right_inv := g.left_inv
-  map_add u v := by
-    have := g.left_inv (g.invFun u + g.invFun v)
-    rw [g.map_add, g.right_inv, g.right_inv] at this
-    exact this
-  map_smul a v := by
-    have := g.left_inv (a • g.invFun v)
-    rw [g.map_smul, g.right_inv] at this
-    exact this
-  map_herm u v := by
-    have := g.map_herm (g.invFun u) (g.invFun v)
-    rw [g.right_inv, g.right_inv] at this
-    exact this.symm
-
-/-- Scaling on coordinate `0` (`e_0 ↦ c e_0`, `f_0 ↦ σ(c)⁻¹ f_0`, `id` elsewhere). -/
-private def diag0 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D)
-    (hr : 0 < r) (c : E) (hc : c ≠ 0) : UnitaryGroup D r K₀ where
-  toFun v :=
-    (fun i => if i = ⟨0, hr⟩ then c * v.1 i else v.1 i,
-     fun i => if i = ⟨0, hr⟩ then (D.σ c)⁻¹ * v.2.1 i else v.2.1 i,
-     v.2.2)
-  invFun v :=
-    (fun i => if i = ⟨0, hr⟩ then c⁻¹ * v.1 i else v.1 i,
-     fun i => if i = ⟨0, hr⟩ then D.σ c * v.2.1 i else v.2.1 i,
-     v.2.2)
-  left_inv v := by
-    have hσc : D.σ c ≠ 0 := fun h => hc (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
+/-- Eichler transformation `E(v₀)` for an isotropic vector `v₀` with `v₀.1 0 = 1`.
+Maps `basisE 0 ↦ v₀` and fixes `basisF 0`. -/
+private def eichler {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (v₀ : HSpace D (r + 1) K₀) (hv₀_iso : hermForm v₀ v₀ = 0) (hv₀_x0 : v₀.1 0 = 1) :
+    UnitaryGroup D (r + 1) K₀ :=
+  let c : E := v₀.2.1 0
+  let z : HSpace D (r + 1) K₀ :=
+    (fun i => if i = 0 then 0 else v₀.1 i,
+     fun i => if i = 0 then 0 else v₀.2.1 i,
+     v₀.2.2)
+  have hz_f0 : hermForm z (basisF 0) = 0 := by
+    rw [hermForm_basisF_right]; simp [z]
+  have hf0_z : hermForm (basisF 0) z = 0 := by
+    rw [hermForm_herm, hz_f0, map_zero]
+  have hf0_f0 : hermForm (basisF 0 : HSpace D (r + 1) K₀) (basisF 0) = 0 := by
+    rw [hermForm_basisF_right]; rfl
+  have hv₀_decomp : v₀ = basisE 0 + c • basisF 0 + z := by
     ext i
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, hc]
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, hσc]
-    · rfl
-  right_inv v := by
-    have hσc : D.σ c ≠ 0 := fun h => hc (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, hc]
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, hσc]
-    · rfl
-  map_add u v := by
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, mul_add]
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, mul_add]
-    · rfl
-  map_smul a v := by
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, mul_left_comm]
-    · by_cases hi : i = ⟨0, hr⟩ <;> simp [hi, mul_left_comm]
-    · rfl
-  map_herm u w := by
-    have hσc : D.σ c ≠ 0 := fun h => hc (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-    unfold hermForm
-    congr 1
-    refine Finset.sum_congr rfl fun i _ => ?_
-    dsimp only
-    split_ifs
-    · simp only [map_mul, sigma_inv, D.σ_invol]
-      have h1 : c * u.1 i * (c⁻¹ * D.σ (w.2.1 i)) = u.1 i * D.σ (w.2.1 i) := by
-        calc c * u.1 i * (c⁻¹ * D.σ (w.2.1 i)) = (c * c⁻¹) * (u.1 i * D.σ (w.2.1 i)) := by ring
-          _ = u.1 i * D.σ (w.2.1 i) := by rw [mul_inv_cancel₀ hc, one_mul]
-      have h2 : (D.σ c)⁻¹ * u.2.1 i * (D.σ c * D.σ (w.1 i)) = u.2.1 i * D.σ (w.1 i) := by
-        calc (D.σ c)⁻¹ * u.2.1 i * (D.σ c * D.σ (w.1 i)) = ((D.σ c)⁻¹ * D.σ c) * (u.2.1 i * D.σ (w.1 i)) := by ring
-          _ = u.2.1 i * D.σ (w.1 i) := by rw [inv_mul_cancel₀ hσc, one_mul]
+    · dsimp [basisE, basisF, z, c]; by_cases h : i = 0 <;> simp [h, hv₀_x0]
+    · dsimp [basisE, basisF, z, c]; by_cases h : i = 0 <;> simp [h]
+    · dsimp [basisE, basisF, z]; simp
+  have hcz : c + D.σ c + hermForm z z = 0 := by
+    have h := hv₀_iso
+    rw [hv₀_decomp] at h
+    have he0_e0 : hermForm (basisE 0 : HSpace D (r + 1) K₀) (basisE 0) = 0 := by
+      rw [hermForm_basisE_right]; rfl
+    have he0_f0 : hermForm (basisE 0 : HSpace D (r + 1) K₀) (basisF 0) = 1 := by
+      rw [hermForm_basisF_right]; simp [basisE]
+    have hf0_e0 : hermForm (basisF 0 : HSpace D (r + 1) K₀) (basisE 0) = 1 := by
+      rw [hermForm_basisE_right]; simp [basisF]
+    have he0_z : hermForm (basisE 0) z = 0 := by
+      rw [hermForm_basisE_left]; simp [z]
+    have hz_e0 : hermForm z (basisE 0) = 0 := by
+      rw [hermForm_basisE_right]; simp [z]
+    simp only [hermForm_add_left, hermForm_add_right, hermForm_smul_left, hermForm_smul_right,
+      he0_e0, he0_f0, hf0_e0, hf0_f0, he0_z, hz_e0, hf0_z, hz_f0, mul_zero, mul_one,
+      add_zero, zero_add] at h
+    simpa [add_comm, add_left_comm, add_assoc] using h
+  { toFun := fun u =>
+      u + hermForm u (basisF 0) • z - hermForm u z • basisF 0 +
+        (c * hermForm u (basisF 0)) • basisF 0
+    invFun := fun u =>
+      u - hermForm u (basisF 0) • z + hermForm u z • basisF 0 +
+        (D.σ c * hermForm u (basisF 0)) • basisF 0
+    left_inv := fun u => by
+      have hf : hermForm (u + hermForm u (basisF 0) • z - hermForm u z • basisF 0 +
+          (c * hermForm u (basisF 0)) • basisF 0) (basisF 0) = hermForm u (basisF 0) := by
+        simp only [hermForm_add_left, hermForm_sub_left, hermForm_smul_left,
+          hz_f0, hf0_f0, mul_zero, sub_zero, add_zero]
+      have hz : hermForm (u + hermForm u (basisF 0) • z - hermForm u z • basisF 0 +
+          (c * hermForm u (basisF 0)) • basisF 0) z =
+          hermForm u z + hermForm u (basisF 0) * hermForm z z := by
+        simp only [hermForm_add_left, hermForm_sub_left, hermForm_smul_left,
+          hf0_z, mul_zero, sub_zero, add_zero]
+      rw [hf, hz]
+      have hcoef : (c + D.σ c + hermForm z z) * hermForm u (basisF 0) = 0 := by
+        rw [hcz, zero_mul]
+      ext i
+      · simp only [Prod.fst_add, Prod.fst_sub, Prod.smul_fst, Pi.add_apply, Pi.sub_apply,
+          Pi.smul_apply, smul_eq_mul, basisF, Pi.zero_apply, mul_zero, sub_zero, add_zero]
+        ring
+      · simp only [Prod.snd_add, Prod.snd_sub, Prod.fst_add, Prod.fst_sub, Prod.smul_snd,
+          Prod.smul_fst, Pi.add_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul, basisF]
+        by_cases hi : i = 0
+        · subst hi; simp only [ite_true, mul_one, z]
+          calc u.2.1 0 + hermForm u (basisF 0) * 0 - hermForm u z +
+                c * hermForm u (basisF 0) - hermForm u (basisF 0) * 0 +
+                (hermForm u z + hermForm u (basisF 0) * hermForm z z) +
+                D.σ c * hermForm u (basisF 0)
+              = u.2.1 0 + (c + D.σ c + hermForm z z) * hermForm u (basisF 0) := by ring
+            _ = u.2.1 0 := by rw [hcoef, add_zero]
+        · simp only [hi, ite_false, mul_zero, sub_zero, add_zero]; ring
+      · simp only [Prod.snd_add, Prod.snd_sub, Prod.smul_snd, Pi.add_apply, Pi.sub_apply,
+          Pi.smul_apply, smul_eq_mul, basisF, Pi.zero_apply, mul_zero, sub_zero, add_zero]
+        ring
+    right_inv := fun u => by
+      have hf : hermForm (u - hermForm u (basisF 0) • z + hermForm u z • basisF 0 +
+          (D.σ c * hermForm u (basisF 0)) • basisF 0) (basisF 0) = hermForm u (basisF 0) := by
+        simp only [hermForm_add_left, hermForm_sub_left, hermForm_smul_left,
+          hz_f0, hf0_f0, mul_zero, sub_zero, add_zero]
+      have hz : hermForm (u - hermForm u (basisF 0) • z + hermForm u z • basisF 0 +
+          (D.σ c * hermForm u (basisF 0)) • basisF 0) z =
+          hermForm u z - hermForm u (basisF 0) * hermForm z z := by
+        simp only [hermForm_add_left, hermForm_sub_left, hermForm_smul_left,
+          hf0_z, mul_zero, add_zero]
+      rw [hf, hz]
+      have hcoef : (c + D.σ c + hermForm z z) * hermForm u (basisF 0) = 0 := by
+        rw [hcz, zero_mul]
+      ext i
+      · simp only [Prod.fst_add, Prod.fst_sub, Prod.smul_fst, Pi.add_apply, Pi.sub_apply,
+          Pi.smul_apply, smul_eq_mul, basisF, Pi.zero_apply, mul_zero, sub_zero, add_zero]
+        ring
+      · simp only [Prod.snd_add, Prod.snd_sub, Prod.fst_add, Prod.fst_sub, Prod.smul_snd,
+          Prod.smul_fst, Pi.add_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul, basisF]
+        by_cases hi : i = 0
+        · subst hi; simp only [ite_true, mul_one, z]
+          calc u.2.1 0 - hermForm u (basisF 0) * 0 + hermForm u z +
+                D.σ c * hermForm u (basisF 0) + hermForm u (basisF 0) * 0 -
+                (hermForm u z - hermForm u (basisF 0) * hermForm z z) +
+                c * hermForm u (basisF 0)
+              = u.2.1 0 + (c + D.σ c + hermForm z z) * hermForm u (basisF 0) := by ring
+            _ = u.2.1 0 := by rw [hcoef, add_zero]
+        · simp only [hi, ite_false, mul_zero, sub_zero, add_zero]; ring
+      · simp only [Prod.snd_add, Prod.snd_sub, Prod.smul_snd, Pi.add_apply, Pi.sub_apply,
+          Pi.smul_apply, smul_eq_mul, basisF, Pi.zero_apply, mul_zero, sub_zero, add_zero]
+        ring
+    map_add := fun u w => by
+      simp only [hermForm_add_left, mul_add]
+      ext i <;> simp only [Prod.fst_add, Prod.fst_sub, Prod.snd_add, Prod.snd_sub, Prod.smul_fst,
+        Prod.smul_snd, Pi.add_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul] <;> ring
+    map_smul := fun a u => by
+      simp only [hermForm_smul_left]
+      ext i <;> simp only [Prod.fst_add, Prod.fst_sub, Prod.snd_add, Prod.snd_sub, Prod.smul_fst,
+        Prod.smul_snd, Pi.add_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul] <;> ring
+    map_herm := fun u w => by
+      simp only [hermForm_add_left, hermForm_sub_left, hermForm_add_right, hermForm_sub_right,
+        hermForm_smul_left, hermForm_smul_right, hz_f0, hf0_z, hf0_f0, map_mul,
+        mul_zero, add_zero, sub_zero]
+      have h1 : hermForm z w = D.σ (hermForm w z) := hermForm_herm w z
+      have h2 : hermForm (basisF 0) w = D.σ (hermForm w (basisF 0)) := hermForm_herm w (basisF 0)
       rw [h1, h2]
-    · rfl
+      have hzero : hermForm u (basisF 0) * D.σ (hermForm w (basisF 0)) *
+          (c + D.σ c + hermForm z z) = 0 := by rw [hcz, mul_zero]
+      calc hermForm u w + hermForm u (basisF 0) * D.σ (hermForm w z) -
+            hermForm u z * D.σ (hermForm w (basisF 0)) +
+            c * hermForm u (basisF 0) * D.σ (hermForm w (basisF 0)) +
+            D.σ (hermForm w (basisF 0)) * (hermForm u z + hermForm u (basisF 0) * hermForm z z) -
+            D.σ (hermForm w z) * hermForm u (basisF 0) +
+            D.σ c * D.σ (hermForm w (basisF 0)) * hermForm u (basisF 0)
+          = hermForm u w + hermForm u (basisF 0) * D.σ (hermForm w (basisF 0)) *
+              (c + D.σ c + hermForm z z) := by ring
+        _ = hermForm u w := by rw [hzero, add_zero] }
 
-/-- Eichler transvection fixing `f_0` and mapping `e_0 ↦ e_0 + y₀ f_0 + v'`, where `v'` has
-    0-th hyperbolic coordinates `0` and `y₀ + σ(y₀) + h(v', v') = 0`. -/
-private def eichlerE0 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D)
-    (hr : 0 < r) (y₀ : E) (v' : HSpace D r K₀)
-    (hv'1 : v'.1 ⟨0, hr⟩ = 0) (hv'2 : v'.2.1 ⟨0, hr⟩ = 0)
-    (hiso : y₀ + D.σ y₀ + hermForm v' v' = 0) : UnitaryGroup D r K₀ where
-  toFun u :=
-    (fun i => if i = ⟨0, hr⟩ then u.1 i else u.1 i + u.1 ⟨0, hr⟩ * v'.1 i,
-     fun i => if i = ⟨0, hr⟩ then u.2.1 i + u.1 ⟨0, hr⟩ * y₀ - hermForm (fun j => if j = ⟨0, hr⟩ then 0 else u.1 j, fun j => if j = ⟨0, hr⟩ then 0 else u.2.1 j, u.2.2) v'
-              else u.2.1 i + u.1 ⟨0, hr⟩ * v'.2.1 i,
-     u.2.2 + u.1 ⟨0, hr⟩ • v'.2.2)
-  invFun u :=
-    (fun i => if i = ⟨0, hr⟩ then u.1 i else u.1 i - u.1 ⟨0, hr⟩ * v'.1 i,
-     fun i => if i = ⟨0, hr⟩ then u.2.1 i + u.1 ⟨0, hr⟩ * D.σ y₀ + hermForm (fun j => if j = ⟨0, hr⟩ then 0 else u.1 j, fun j => if j = ⟨0, hr⟩ then 0 else u.2.1 j, u.2.2) v'
-              else u.2.1 i - u.1 ⟨0, hr⟩ * v'.2.1 i,
-     u.2.2 - u.1 ⟨0, hr⟩ • v'.2.2)
-  left_inv u := by
-    -- Direct algebraic check using `hiso`
-    have hproj : ∀ w : HSpace D r K₀,
-        hermForm (fun j => if j = ⟨0, hr⟩ then 0 else w.1 j, fun j => if j = ⟨0, hr⟩ then 0 else w.2.1 j, w.2.2) v' =
-        hermForm w v' := by
-      intro w; unfold hermForm; congr 1
-      refine Finset.sum_congr rfl fun j _ => ?_
-      by_cases hj : j = ⟨0, hr⟩
-      · subst hj; simp [hv'1, hv'2, sigma_zero]
-      · simp [hj]
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi; simp
-      · simp [hi]
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi
-        simp only [ite_true, hproj]
-        have h1 : hermForm (fun j => if j = ⟨0, hr⟩ then u.1 j else u.1 j + u.1 ⟨0, hr⟩ * v'.1 j,
-            fun j => if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' else u.2.1 j + u.1 ⟨0, hr⟩ * v'.2.1 j,
-            u.2.2 + u.1 ⟨0, hr⟩ • v'.2.2) v' =
-            hermForm u v' + u.1 ⟨0, hr⟩ * hermForm v' v' := by
-          change (∑ j : Fin r,
-              ((if j = ⟨0, hr⟩ then u.1 j else u.1 j + u.1 ⟨0, hr⟩ * v'.1 j) * D.σ (v'.2.1 j) +
-               (if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' else u.2.1 j + u.1 ⟨0, hr⟩ * v'.2.1 j) * D.σ (v'.1 j))) +
-              K₀.h₀ (u.2.2 + u.1 ⟨0, hr⟩ • v'.2.2) v'.2.2 =
-              (∑ j : Fin r, (u.1 j * D.σ (v'.2.1 j) + u.2.1 j * D.σ (v'.1 j))) + K₀.h₀ u.2.2 v'.2.2 +
-              u.1 ⟨0, hr⟩ * ((∑ j : Fin r, (v'.1 j * D.σ (v'.2.1 j) + v'.2.1 j * D.σ (v'.1 j))) + K₀.h₀ v'.2.2 v'.2.2)
-          rw [K₀.h₀_add_left, K₀.h₀_smul_left]
-          have hsum : ∑ j : Fin r,
-              ((if j = ⟨0, hr⟩ then u.1 j else u.1 j + u.1 ⟨0, hr⟩ * v'.1 j) * D.σ (v'.2.1 j) +
-               (if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' else u.2.1 j + u.1 ⟨0, hr⟩ * v'.2.1 j) * D.σ (v'.1 j)) =
-              (∑ j : Fin r, (u.1 j * D.σ (v'.2.1 j) + u.2.1 j * D.σ (v'.1 j))) +
-              u.1 ⟨0, hr⟩ * (∑ j : Fin r, (v'.1 j * D.σ (v'.2.1 j) + v'.2.1 j * D.σ (v'.1 j))) := by
-            rw [Finset.mul_sum, ← Finset.sum_add_distrib]
-            refine Finset.sum_congr rfl fun j _ => ?_
-            by_cases hj : j = ⟨0, hr⟩
-            · subst hj; simp [hv'1, hv'2, sigma_zero]
-            · simp [hj]; ring
-          rw [hsum]; ring
-        rw [hproj (fun j => if j = ⟨0, hr⟩ then u.1 j else u.1 j + u.1 ⟨0, hr⟩ * v'.1 j,
-            fun j => if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' else u.2.1 j + u.1 ⟨0, hr⟩ * v'.2.1 j,
-            u.2.2 + u.1 ⟨0, hr⟩ • v'.2.2), h1]
-        have : u.2.1 ⟨0, hr⟩ + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' + u.1 ⟨0, hr⟩ * D.σ y₀ +
-            (hermForm u v' + u.1 ⟨0, hr⟩ * hermForm v' v') =
-            u.2.1 ⟨0, hr⟩ + u.1 ⟨0, hr⟩ * (y₀ + D.σ y₀ + hermForm v' v') := by ring
-        rw [this, hiso, mul_zero, add_zero]
-      · simp [hi]
-    · simp
-  right_inv u := by
-    have hproj : ∀ w : HSpace D r K₀,
-        hermForm (fun j => if j = ⟨0, hr⟩ then 0 else w.1 j, fun j => if j = ⟨0, hr⟩ then 0 else w.2.1 j, w.2.2) v' =
-        hermForm w v' := by
-      intro w; unfold hermForm; congr 1
-      refine Finset.sum_congr rfl fun j _ => ?_
-      by_cases hj : j = ⟨0, hr⟩
-      · subst hj; simp [hv'1, hv'2, sigma_zero]
-      · simp [hj]
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi; simp
-      · simp [hi]
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi
-        simp only [ite_true, hproj]
-        have h1 : hermForm (fun j => if j = ⟨0, hr⟩ then u.1 j else u.1 j - u.1 ⟨0, hr⟩ * v'.1 j,
-            fun j => if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * D.σ y₀ + hermForm u v' else u.2.1 j - u.1 ⟨0, hr⟩ * v'.2.1 j,
-            u.2.2 - u.1 ⟨0, hr⟩ • v'.2.2) v' =
-            hermForm u v' - u.1 ⟨0, hr⟩ * hermForm v' v' := by
-          change (∑ j : Fin r,
-              ((if j = ⟨0, hr⟩ then u.1 j else u.1 j - u.1 ⟨0, hr⟩ * v'.1 j) * D.σ (v'.2.1 j) +
-               (if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * D.σ y₀ + hermForm u v' else u.2.1 j - u.1 ⟨0, hr⟩ * v'.2.1 j) * D.σ (v'.1 j))) +
-              K₀.h₀ (u.2.2 - u.1 ⟨0, hr⟩ • v'.2.2) v'.2.2 =
-              (∑ j : Fin r, (u.1 j * D.σ (v'.2.1 j) + u.2.1 j * D.σ (v'.1 j))) + K₀.h₀ u.2.2 v'.2.2 -
-              u.1 ⟨0, hr⟩ * ((∑ j : Fin r, (v'.1 j * D.σ (v'.2.1 j) + v'.2.1 j * D.σ (v'.1 j))) + K₀.h₀ v'.2.2 v'.2.2)
-          have hsub : u.2.2 - u.1 ⟨0, hr⟩ • v'.2.2 = u.2.2 + (-u.1 ⟨0, hr⟩) • v'.2.2 := by
-            ext j; simp [sub_eq_add_neg]
-          rw [hsub, K₀.h₀_add_left, K₀.h₀_smul_left]
-          have hsum : ∑ j : Fin r,
-              ((if j = ⟨0, hr⟩ then u.1 j else u.1 j - u.1 ⟨0, hr⟩ * v'.1 j) * D.σ (v'.2.1 j) +
-               (if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * D.σ y₀ + hermForm u v' else u.2.1 j - u.1 ⟨0, hr⟩ * v'.2.1 j) * D.σ (v'.1 j)) =
-              (∑ j : Fin r, (u.1 j * D.σ (v'.2.1 j) + u.2.1 j * D.σ (v'.1 j))) -
-              u.1 ⟨0, hr⟩ * (∑ j : Fin r, (v'.1 j * D.σ (v'.2.1 j) + v'.2.1 j * D.σ (v'.1 j))) := by
-            rw [Finset.mul_sum, ← Finset.sum_sub_distrib]
-            refine Finset.sum_congr rfl fun j _ => ?_
-            by_cases hj : j = ⟨0, hr⟩
-            · subst hj; simp [hv'1, hv'2, sigma_zero]
-            · simp [hj]; ring
-          rw [hsum]; ring
-        rw [hproj (fun j => if j = ⟨0, hr⟩ then u.1 j else u.1 j - u.1 ⟨0, hr⟩ * v'.1 j,
-            fun j => if j = ⟨0, hr⟩ then u.2.1 j + u.1 ⟨0, hr⟩ * D.σ y₀ + hermForm u v' else u.2.1 j - u.1 ⟨0, hr⟩ * v'.2.1 j,
-            u.2.2 - u.1 ⟨0, hr⟩ • v'.2.2), h1]
-        have : u.2.1 ⟨0, hr⟩ + u.1 ⟨0, hr⟩ * D.σ y₀ + hermForm u v' + u.1 ⟨0, hr⟩ * y₀ -
-            (hermForm u v' - u.1 ⟨0, hr⟩ * hermForm v' v') =
-            u.2.1 ⟨0, hr⟩ + u.1 ⟨0, hr⟩ * (y₀ + D.σ y₀ + hermForm v' v') := by ring
-        rw [this, hiso, mul_zero, add_zero]
-      · simp [hi]
-    · simp
-  map_add u w := by
-    have hproj : ∀ x : HSpace D r K₀,
-        hermForm (fun j => if j = ⟨0, hr⟩ then 0 else x.1 j, fun j => if j = ⟨0, hr⟩ then 0 else x.2.1 j, x.2.2) v' =
-        hermForm x v' := by
-      intro x; unfold hermForm; congr 1
-      refine Finset.sum_congr rfl fun j _ => ?_
-      by_cases hj : j = ⟨0, hr⟩
-      · subst hj; simp [hv'1, hv'2, sigma_zero]
-      · simp [hj]
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi; simp
-      · simp [hi]; ring
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi
-        simp only [ite_true]
-        have hadd : (fun j => if j = ⟨0, hr⟩ then 0 else (u + w).1 j,
-            fun j => if j = ⟨0, hr⟩ then 0 else (u + w).2.1 j, (u + w).2.2) =
-            (fun j => if j = ⟨0, hr⟩ then 0 else u.1 j, fun j => if j = ⟨0, hr⟩ then 0 else u.2.1 j, u.2.2) +
-            (fun j => if j = ⟨0, hr⟩ then 0 else w.1 j, fun j => if j = ⟨0, hr⟩ then 0 else w.2.1 j, w.2.2) := by
-          ext j <;> simp <;> split_ifs <;> simp
-        rw [hadd, hermForm_add_left]
-        change u.2.1 ⟨0, hr⟩ + w.2.1 ⟨0, hr⟩ + (u.1 ⟨0, hr⟩ + w.1 ⟨0, hr⟩) * y₀ - (_ + _) =
-          (u.2.1 ⟨0, hr⟩ + u.1 ⟨0, hr⟩ * y₀ - _) + (w.2.1 ⟨0, hr⟩ + w.1 ⟨0, hr⟩ * y₀ - _)
-        ring
-      · simp [hi]; ring
-    · simp; ring
-  map_smul a u := by
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi; simp
-      · simp [hi]; ring
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi
-        simp only [ite_true]
-        have hsm : (fun j => if j = ⟨0, hr⟩ then 0 else (a • u).1 j,
-            fun j => if j = ⟨0, hr⟩ then 0 else (a • u).2.1 j, (a • u).2.2) =
-            a • (fun j => if j = ⟨0, hr⟩ then 0 else u.1 j, fun j => if j = ⟨0, hr⟩ then 0 else u.2.1 j, u.2.2) := by
-          ext j <;> simp
-        rw [hsm, hermForm_smul_left]
-        change a * u.2.1 ⟨0, hr⟩ + (a * u.1 ⟨0, hr⟩) * y₀ - a * _ = a * (u.2.1 ⟨0, hr⟩ + u.1 ⟨0, hr⟩ * y₀ - _)
-        ring
-      · simp [hi]; ring
-    · change a * u.2.2 i + a * u.1 ⟨0, hr⟩ * v'.2.2 i = a * (u.2.2 i + u.1 ⟨0, hr⟩ * v'.2.2 i); ring
-  map_herm u w := by
-    have hproj : ∀ x : HSpace D r K₀,
-        hermForm (fun j => if j = ⟨0, hr⟩ then 0 else x.1 j, fun j => if j = ⟨0, hr⟩ then 0 else x.2.1 j, x.2.2) v' =
-        hermForm x v' := by
-      intro x; unfold hermForm; congr 1
-      refine Finset.sum_congr rfl fun j _ => ?_
-      by_cases hj : j = ⟨0, hr⟩
-      · subst hj; simp [hv'1, hv'2, sigma_zero]
-      · simp [hj]
-    simp only [hproj]
-    change (∑ i : Fin r,
-        ((if i = ⟨0, hr⟩ then u.1 i else u.1 i + u.1 ⟨0, hr⟩ * v'.1 i) *
-          D.σ (if i = ⟨0, hr⟩ then w.2.1 i + w.1 ⟨0, hr⟩ * y₀ - hermForm w v' else w.2.1 i + w.1 ⟨0, hr⟩ * v'.2.1 i) +
-         (if i = ⟨0, hr⟩ then u.2.1 i + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' else u.2.1 i + u.1 ⟨0, hr⟩ * v'.2.1 i) *
-          D.σ (if i = ⟨0, hr⟩ then w.1 i else w.1 i + w.1 ⟨0, hr⟩ * v'.1 i))) +
-      K₀.h₀ (u.2.2 + u.1 ⟨0, hr⟩ • v'.2.2) (w.2.2 + w.1 ⟨0, hr⟩ • v'.2.2) =
-      (∑ i : Fin r, (u.1 i * D.σ (w.2.1 i) + u.2.1 i * D.σ (w.1 i))) + K₀.h₀ u.2.2 w.2.2
-    rw [K₀.h₀_add_left, h0_add_right, h0_add_right, K₀.h₀_smul_left, K₀.h₀_smul_left,
-      h0_smul_right, h0_smul_right]
-    have hsum : ∑ i : Fin r,
-        ((if i = ⟨0, hr⟩ then u.1 i else u.1 i + u.1 ⟨0, hr⟩ * v'.1 i) *
-          D.σ (if i = ⟨0, hr⟩ then w.2.1 i + w.1 ⟨0, hr⟩ * y₀ - hermForm w v' else w.2.1 i + w.1 ⟨0, hr⟩ * v'.2.1 i) +
-         (if i = ⟨0, hr⟩ then u.2.1 i + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' else u.2.1 i + u.1 ⟨0, hr⟩ * v'.2.1 i) *
-          D.σ (if i = ⟨0, hr⟩ then w.1 i else w.1 i + w.1 ⟨0, hr⟩ * v'.1 i)) =
-        (∑ i : Fin r, (u.1 i * D.σ (w.2.1 i) + u.2.1 i * D.σ (w.1 i))) +
-        u.1 ⟨0, hr⟩ * D.σ (w.1 ⟨0, hr⟩) * (y₀ + D.σ y₀ + ∑ i : Fin r, (v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i))) +
-        u.1 ⟨0, hr⟩ * ((∑ i : Fin r, (v'.1 i * D.σ (w.2.1 i) + v'.2.1 i * D.σ (w.1 i))) - D.σ (hermForm w v')) +
-        D.σ (w.1 ⟨0, hr⟩) * ((∑ i : Fin r, (u.1 i * D.σ (v'.2.1 i) + u.2.1 i * D.σ (v'.1 i))) - hermForm u v') := by
-      -- Split at `i = ⟨0, hr⟩`
-      have hsplit : ∀ f : Fin r → E, ∑ i : Fin r, f i = f ⟨0, hr⟩ + ∑ i ∈ Finset.univ.erase ⟨0, hr⟩, f i :=
-        fun f => (Finset.add_sum_erase Finset.univ f (Finset.mem_univ ⟨0, hr⟩)).symm
-      rw [hsplit, hsplit (fun i => u.1 i * D.σ (w.2.1 i) + u.2.1 i * D.σ (w.1 i)),
-          hsplit (fun i => v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i)),
-          hsplit (fun i => v'.1 i * D.σ (w.2.1 i) + v'.2.1 i * D.σ (w.1 i)),
-          hsplit (fun i => u.1 i * D.σ (v'.2.1 i) + u.2.1 i * D.σ (v'.1 i))]
-      simp only [ite_true, hv'1, hv'2, zero_mul, sigma_zero, mul_zero, add_zero, zero_add,
-        map_sub, map_add, map_mul]
-      have herase : ∑ i ∈ Finset.univ.erase ⟨0, hr⟩,
-          ((if i = ⟨0, hr⟩ then u.1 i else u.1 i + u.1 ⟨0, hr⟩ * v'.1 i) *
-            D.σ (if i = ⟨0, hr⟩ then w.2.1 i + w.1 ⟨0, hr⟩ * y₀ - hermForm w v' else w.2.1 i + w.1 ⟨0, hr⟩ * v'.2.1 i) +
-           (if i = ⟨0, hr⟩ then u.2.1 i + u.1 ⟨0, hr⟩ * y₀ - hermForm u v' else u.2.1 i + u.1 ⟨0, hr⟩ * v'.2.1 i) *
-            D.σ (if i = ⟨0, hr⟩ then w.1 i else w.1 i + w.1 ⟨0, hr⟩ * v'.1 i)) =
-          (∑ i ∈ Finset.univ.erase ⟨0, hr⟩, (u.1 i * D.σ (w.2.1 i) + u.2.1 i * D.σ (w.1 i))) +
-          u.1 ⟨0, hr⟩ * D.σ (w.1 ⟨0, hr⟩) * (∑ i ∈ Finset.univ.erase ⟨0, hr⟩, (v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i))) +
-          u.1 ⟨0, hr⟩ * (∑ i ∈ Finset.univ.erase ⟨0, hr⟩, (v'.1 i * D.σ (w.2.1 i) + v'.2.1 i * D.σ (w.1 i))) +
-          D.σ (w.1 ⟨0, hr⟩) * (∑ i ∈ Finset.univ.erase ⟨0, hr⟩, (u.1 i * D.σ (v'.2.1 i) + u.2.1 i * D.σ (v'.1 i))) := by
-        rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib,
-          ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-        refine Finset.sum_congr rfl fun i hi => ?_
-        have hne : i ≠ ⟨0, hr⟩ := (Finset.mem_erase.mp hi).1
-        simp only [hne, ite_false, map_add, map_mul]
-        ring
-      rw [herase]; ring
-    rw [hsum]
-    have hhw : D.σ (hermForm w v') = hermForm v' w := (hermForm_herm w v').symm
-    rw [hhw]
-    unfold hermForm at hiso ⊢
-    have hfin : (∑ i : Fin r, (u.1 i * D.σ (w.2.1 i) + u.2.1 i * D.σ (w.1 i))) +
-        u.1 ⟨0, hr⟩ * D.σ (w.1 ⟨0, hr⟩) * (y₀ + D.σ y₀ + ∑ i : Fin r, (v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i))) +
-        u.1 ⟨0, hr⟩ * ((∑ i : Fin r, (v'.1 i * D.σ (w.2.1 i) + v'.2.1 i * D.σ (w.1 i))) -
-          ((∑ i : Fin r, (v'.1 i * D.σ (w.2.1 i) + v'.2.1 i * D.σ (w.1 i))) + K₀.h₀ v'.2.2 w.2.2)) +
-        D.σ (w.1 ⟨0, hr⟩) * ((∑ i : Fin r, (u.1 i * D.σ (v'.2.1 i) + u.2.1 i * D.σ (v'.1 i))) -
-          ((∑ i : Fin r, (u.1 i * D.σ (v'.2.1 i) + u.2.1 i * D.σ (v'.1 i))) + K₀.h₀ u.2.2 v'.2.2)) +
-        (K₀.h₀ u.2.2 w.2.2 + D.σ (w.1 ⟨0, hr⟩) * K₀.h₀ u.2.2 v'.2.2 +
-          (u.1 ⟨0, hr⟩ * K₀.h₀ v'.2.2 w.2.2 + u.1 ⟨0, hr⟩ * (D.σ (w.1 ⟨0, hr⟩) * K₀.h₀ v'.2.2 v'.2.2))) =
-        (∑ i : Fin r, (u.1 i * D.σ (w.2.1 i) + u.2.1 i * D.σ (w.1 i))) + K₀.h₀ u.2.2 w.2.2 +
-        u.1 ⟨0, hr⟩ * D.σ (w.1 ⟨0, hr⟩) * (y₀ + D.σ y₀ + ((∑ i : Fin r, (v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i))) + K₀.h₀ v'.2.2 v'.2.2)) := by
-      ring
-    rw [hfin, hiso, mul_zero, add_zero]
+private lemma eichler_basisE0 {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (v₀ : HSpace D (r + 1) K₀) (hv₀_iso : hermForm v₀ v₀ = 0) (hv₀_x0 : v₀.1 0 = 1) :
+    (eichler v₀ hv₀_iso hv₀_x0).toFun (basisE 0) = v₀ := by
+  dsimp [eichler]
+  have hf : hermForm (basisE 0 : HSpace D (r + 1) K₀) (basisF 0) = 1 := by
+    rw [hermForm_basisF_right]; simp [basisE]
+  have hz : hermForm (basisE 0 : HSpace D (r + 1) K₀)
+      (fun i => if i = 0 then 0 else v₀.1 i,
+       fun i => if i = 0 then 0 else v₀.2.1 i, v₀.2.2) = 0 := by
+    rw [hermForm_basisE_left]; simp
+  rw [hf, hz]
+  ext i
+  · dsimp [basisE, basisF]; by_cases h : i = 0 <;> simp [h, hv₀_x0]
+  · dsimp [basisE, basisF]; by_cases h : i = 0 <;> simp [h]
+  · dsimp [basisE, basisF]; simp
 
-/-- Existence of `k ∈ K_s` mapping any nonzero isotropic vector `v` into `E e_0`, for `s = 0` or `s = r`. -/
-private lemma exists_stab_map_iso_to_e0 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ)
-    (K₀ : AnisoKernel D) (hr : 0 < r) (s : ℕ) (hs : s = 0 ∨ s = r)
-    (v : HSpace D r K₀) (hv_ne : v ≠ 0) (hv_iso : hermForm v v = 0) :
-    ∃ k : UnitaryGroup D r K₀, IsLatticeStab s k ∧ ∃ c : E, c ≠ 0 ∧ k.toFun v = c • basisE ⟨0, hr⟩ := by
-  -- Step 1: Scale `v` so `v ∈ L_s \ ϖ L_s` (primitive in `L_s`)
-  -- Package all `2r + d₀` coordinates (with `y_i` divided by `ϖ` when `s = r`)
-  let coords : Fin (r + r + K₀.d₀) → E := fun idx =>
-    if h1 : idx.val < r then v.1 ⟨idx.val, h1⟩
-    else if h2 : idx.val < r + r then
-      if s = 0 then v.2.1 ⟨idx.val - r, by omega⟩ else v.2.1 ⟨idx.val - r, by omega⟩ * D.ϖ⁻¹
-    else v.2.2 ⟨idx.val - (r + r), by omega⟩
-  have hcoords_ne : ∃ idx, coords idx ≠ 0 := by
+private lemma eichler_stab0 {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (v₀ : HSpace D (r + 1) K₀) (hv₀_iso : hermForm v₀ v₀ = 0) (hv₀_x0 : v₀.1 0 = 1)
+    (hv₀_L : stdLattice 0 v₀) :
+    IsLatticeStab 0 (eichler v₀ hv₀_iso hv₀_x0) := by
+  let z : HSpace D (r + 1) K₀ :=
+    (fun i => if i = 0 then 0 else v₀.1 i,
+     fun i => if i = 0 then 0 else v₀.2.1 i, v₀.2.2)
+  have hz_L : stdLattice 0 z := by
+    refine ⟨fun i => ?_, fun i _ => ?_, fun i hi => by omega, hv₀_L.2.2.2⟩
+    · dsimp [z]; split_ifs
+      · exact D.O.zero_mem
+      · exact hv₀_L.1 i
+    · dsimp [z]; split_ifs
+      · exact D.O.zero_mem
+      · exact hv₀_L.2.1 i (by simp)
+  have hc_O : v₀.2.1 0 ∈ D.O := hv₀_L.2.1 0 (by simp)
+  have hf0_L : stdLattice 0 (basisF 0 : HSpace D (r + 1) K₀) :=
+    basisF_mem_stdLattice (by simp)
+  have hfwd : ∀ u, stdLattice 0 u → stdLattice 0 ((eichler v₀ hv₀_iso hv₀_x0).toFun u) := by
+    intro u hu
+    change stdLattice 0 (u + hermForm u (basisF 0) • z - hermForm u z • basisF 0 +
+      (v₀.2.1 0 * hermForm u (basisF 0)) • basisF 0)
+    have hα : hermForm u (basisF 0) ∈ D.O := by rw [hermForm_basisF_right]; exact hu.1 0
+    have hβ : hermForm u z ∈ D.O := part1_subset u hu z hz_L
+    exact stdLattice_add
+      (stdLattice_sub (stdLattice_add hu (stdLattice_smul hα hz_L))
+        (stdLattice_smul hβ hf0_L))
+      (stdLattice_smul (D.O.mul_mem hc_O hα) hf0_L)
+  have hbwd : ∀ u, stdLattice 0 u → stdLattice 0 ((eichler v₀ hv₀_iso hv₀_x0).invFun u) := by
+    intro u hu
+    change stdLattice 0 (u - hermForm u (basisF 0) • z + hermForm u z • basisF 0 +
+      (D.σ (v₀.2.1 0) * hermForm u (basisF 0)) • basisF 0)
+    have hα : hermForm u (basisF 0) ∈ D.O := by rw [hermForm_basisF_right]; exact hu.1 0
+    have hβ : hermForm u z ∈ D.O := part1_subset u hu z hz_L
+    exact stdLattice_add
+      (stdLattice_add (stdLattice_sub hu (stdLattice_smul hα hz_L))
+        (stdLattice_smul hβ hf0_L))
+      (stdLattice_smul (D.O.mul_mem (D.O_σ _ hc_O) hα) hf0_L)
+  intro u
+  refine ⟨hfwd u, fun hu => ?_⟩
+  rw [← (eichler v₀ hv₀_iso hv₀_x0).left_inv u]
+  exact hbwd _ hu
+
+private lemma eichler_stabR {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (v₀ : HSpace D (r + 1) K₀) (hv₀_iso : hermForm v₀ v₀ = 0) (hv₀_x0 : v₀.1 0 = 1)
+    (hv₀_L : stdLattice (r + 1) v₀) :
+    IsLatticeStab (r + 1) (eichler v₀ hv₀_iso hv₀_x0) := by
+  let z : HSpace D (r + 1) K₀ :=
+    (fun i => if i = 0 then 0 else v₀.1 i,
+     fun i => if i = 0 then 0 else v₀.2.1 i, v₀.2.2)
+  have hz_L : stdLattice (r + 1) z := by
+    refine ⟨fun i => ?_, fun i hi => by omega, fun i _ => ?_, hv₀_L.2.2.2⟩
+    · dsimp [z]; split_ifs
+      · exact D.O.zero_mem
+      · exact hv₀_L.1 i
+    · dsimp [z]; split_ifs
+      · rw [zero_mul]; exact D.O.zero_mem
+      · exact hv₀_L.2.2.1 i (by simp)
+  have hc_div : v₀.2.1 0 * D.ϖ⁻¹ ∈ D.O := hv₀_L.2.2.1 0 (by simp)
+  have hσc_div : D.σ (v₀.2.1 0) * D.ϖ⁻¹ ∈ D.O := σ_mul_ϖ_inv_mem D hc_div
+  have hzz_div : hermForm z z * D.ϖ⁻¹ ∈ D.O := by
+    have hv₀_decomp : v₀ = basisE 0 + v₀.2.1 0 • basisF 0 + z := by
+      ext i
+      · dsimp [basisE, basisF, z]; by_cases h : i = 0 <;> simp [h, hv₀_x0]
+      · dsimp [basisE, basisF, z]; by_cases h : i = 0 <;> simp [h]
+      · dsimp [basisE, basisF, z]; simp
+    have hcz : v₀.2.1 0 + D.σ (v₀.2.1 0) + hermForm z z = 0 := by
+      have h := hv₀_iso
+      rw [hv₀_decomp] at h
+      have he0_e0 : hermForm (basisE 0 : HSpace D (r + 1) K₀) (basisE 0) = 0 := by
+        rw [hermForm_basisE_right]; rfl
+      have he0_f0 : hermForm (basisE 0 : HSpace D (r + 1) K₀) (basisF 0) = 1 := by
+        rw [hermForm_basisF_right]; simp [basisE]
+      have hf0_e0 : hermForm (basisF 0 : HSpace D (r + 1) K₀) (basisE 0) = 1 := by
+        rw [hermForm_basisE_right]; simp [basisF]
+      have hf0_f0 : hermForm (basisF 0 : HSpace D (r + 1) K₀) (basisF 0) = 0 := by
+        rw [hermForm_basisF_right]; rfl
+      have he0_z : hermForm (basisE 0) z = 0 := by
+        rw [hermForm_basisE_left]; simp [z]
+      have hz_e0 : hermForm z (basisE 0) = 0 := by
+        rw [hermForm_basisE_right]; simp [z]
+      have hz_f0 : hermForm z (basisF 0) = 0 := by
+        rw [hermForm_basisF_right]; simp [z]
+      have hf0_z : hermForm (basisF 0) z = 0 := by
+        rw [hermForm_herm, hz_f0, map_zero]
+      simp only [hermForm_add_left, hermForm_add_right, hermForm_smul_left, hermForm_smul_right,
+        he0_e0, he0_f0, hf0_e0, hf0_f0, he0_z, hz_e0, hf0_z, hz_f0, mul_zero, mul_one,
+        add_zero, zero_add] at h
+      simpa [add_comm, add_left_comm, add_assoc] using h
+    have heq : hermForm z z * D.ϖ⁻¹ = -(v₀.2.1 0 * D.ϖ⁻¹ + D.σ (v₀.2.1 0) * D.ϖ⁻¹) := by
+      have h1 : hermForm z z = -(v₀.2.1 0 + D.σ (v₀.2.1 0)) := eq_neg_of_add_eq_zero_right hcz
+      rw [h1]; ring
+    rw [heq]; exact D.O.neg_mem (D.O.add_mem hc_div hσc_div)
+  have hhyp_div : ∀ u : HSpace D (r + 1) K₀, stdLattice (r + 1) u →
+      (∑ i : Fin (r + 1), (u.1 i * D.σ (z.2.1 i) + u.2.1 i * D.σ (z.1 i))) * D.ϖ⁻¹ ∈ D.O := by
+    intro u hu
+    rw [Finset.sum_mul]
+    refine D.O.sum_mem (fun i _ => ?_)
+    rw [add_mul]
+    refine D.O.add_mem ?_ ?_
+    · rw [mul_assoc]
+      exact D.O.mul_mem (hu.1 i) (σ_mul_ϖ_inv_mem D (hz_L.2.2.1 i (by simp)))
+    · have heq : u.2.1 i * D.σ (z.1 i) * D.ϖ⁻¹ = (u.2.1 i * D.ϖ⁻¹) * D.σ (z.1 i) := by ring
+      rw [heq]
+      exact D.O.mul_mem (hu.2.2.1 i (by simp)) (D.O_σ _ (hz_L.1 i))
+  have hh0_zz_div : K₀.h₀ z.2.2 z.2.2 * D.ϖ⁻¹ ∈ D.O := by
+    have h1 := D.O.sub_mem hzz_div (hhyp_div z hz_L)
+    have heq : hermForm z z * D.ϖ⁻¹ -
+        (∑ i : Fin (r + 1), (z.1 i * D.σ (z.2.1 i) + z.2.1 i * D.σ (z.1 i))) * D.ϖ⁻¹ =
+        K₀.h₀ z.2.2 z.2.2 * D.ϖ⁻¹ := by
+      unfold hermForm; ring
+    rwa [heq] at h1
+  have hβ_div : ∀ u : HSpace D (r + 1) K₀, stdLattice (r + 1) u →
+      hermForm u z * D.ϖ⁻¹ ∈ D.O := by
+    intro u hu
+    unfold hermForm
+    rw [add_mul]
+    exact D.O.add_mem (hhyp_div u hu) (K₀.h₀_aniso_Lr z.2.2 hz_L.2.2.2 hh0_zz_div u.2.2 hu.2.2.2)
+  have hsmul_f0 : ∀ a : E, a * D.ϖ⁻¹ ∈ D.O →
+      stdLattice (r + 1) (a • (basisF 0 : HSpace D (r + 1) K₀)) := by
+    intro a ha
+    refine ⟨fun _ => by simp [basisF, D.O.zero_mem], fun _ hi => by omega, fun i _ => ?_,
+      fun _ => by simp [basisF, D.O.zero_mem]⟩
+    dsimp [basisF]; split_ifs
+    · rwa [mul_one]
+    · rw [mul_zero, zero_mul]; exact D.O.zero_mem
+  have hfwd : ∀ u, stdLattice (r + 1) u →
+      stdLattice (r + 1) ((eichler v₀ hv₀_iso hv₀_x0).toFun u) := by
+    intro u hu
+    change stdLattice (r + 1) (u + hermForm u (basisF 0) • z - hermForm u z • basisF 0 +
+      (v₀.2.1 0 * hermForm u (basisF 0)) • basisF 0)
+    have hα : hermForm u (basisF 0) ∈ D.O := by rw [hermForm_basisF_right]; exact hu.1 0
+    have hcα : (v₀.2.1 0 * hermForm u (basisF 0)) * D.ϖ⁻¹ ∈ D.O := by
+      have heq : v₀.2.1 0 * hermForm u (basisF 0) * D.ϖ⁻¹ =
+          (v₀.2.1 0 * D.ϖ⁻¹) * hermForm u (basisF 0) := by ring
+      rw [heq]; exact D.O.mul_mem hc_div hα
+    exact stdLattice_add
+      (stdLattice_sub (stdLattice_add hu (stdLattice_smul hα hz_L))
+        (hsmul_f0 _ (hβ_div u hu)))
+      (hsmul_f0 _ hcα)
+  have hbwd : ∀ u, stdLattice (r + 1) u →
+      stdLattice (r + 1) ((eichler v₀ hv₀_iso hv₀_x0).invFun u) := by
+    intro u hu
+    change stdLattice (r + 1) (u - hermForm u (basisF 0) • z + hermForm u z • basisF 0 +
+      (D.σ (v₀.2.1 0) * hermForm u (basisF 0)) • basisF 0)
+    have hα : hermForm u (basisF 0) ∈ D.O := by rw [hermForm_basisF_right]; exact hu.1 0
+    have hcα : (D.σ (v₀.2.1 0) * hermForm u (basisF 0)) * D.ϖ⁻¹ ∈ D.O := by
+      have heq : D.σ (v₀.2.1 0) * hermForm u (basisF 0) * D.ϖ⁻¹ =
+          (D.σ (v₀.2.1 0) * D.ϖ⁻¹) * hermForm u (basisF 0) := by ring
+      rw [heq]; exact D.O.mul_mem hσc_div hα
+    exact stdLattice_add
+      (stdLattice_add (stdLattice_sub hu (stdLattice_smul hα hz_L))
+        (hsmul_f0 _ (hβ_div u hu)))
+      (hsmul_f0 _ hcα)
+  intro u
+  refine ⟨hfwd u, fun hu => ?_⟩
+  rw [← (eichler v₀ hv₀_iso hv₀_x0).left_inv u]
+  exact hbwd _ hu
+
+/-- Embedding `H^r ⊕ V₀ ↪ H^{r+1} ⊕ V₀` as `H_0⊥`. -/
+private def embedTail {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (w : HSpace D r K₀) : HSpace D (r + 1) K₀ :=
+  (Fin.cons 0 w.1, Fin.cons 0 w.2.1, w.2.2)
+
+/-- Projection `H^{r+1} ⊕ V₀ → H^r ⊕ V₀` dropping `H_0`. -/
+private def projTail {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (v : HSpace D (r + 1) K₀) : HSpace D r K₀ :=
+  (Fin.tail v.1, Fin.tail v.2.1, v.2.2)
+
+private lemma projTail_embedTail {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (w : HSpace D r K₀) : projTail (embedTail w) = w := by
+  ext i <;> rfl
+
+private lemma projTail_add {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u v : HSpace D (r + 1) K₀) : projTail (u + v) = projTail u + projTail v := by
+  ext i <;> rfl
+
+private lemma projTail_smul {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (a : E) (v : HSpace D (r + 1) K₀) : projTail (a • v) = a • projTail v := by
+  ext i <;> rfl
+
+private lemma projTail_basisE0 {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} :
+    projTail (basisE 0 : HSpace D (r + 1) K₀) = 0 := by
+  ext i
+  · simp [projTail, basisE, Fin.tail]
+  · rfl
+  · rfl
+
+private lemma embedTail_add {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u w : HSpace D r K₀) : embedTail (u + w) = embedTail u + embedTail w := by
+  ext i
+  · refine Fin.cases ?_ (fun j => rfl) i; simp [embedTail]
+  · refine Fin.cases ?_ (fun j => rfl) i; simp [embedTail]
+  · rfl
+
+private lemma embedTail_smul {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (a : E) (w : HSpace D r K₀) : embedTail (a • w) = a • embedTail w := by
+  ext i
+  · refine Fin.cases ?_ (fun j => rfl) i; simp [embedTail]
+  · refine Fin.cases ?_ (fun j => rfl) i; simp [embedTail]
+  · rfl
+
+private lemma hermForm_embedTail {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u w : HSpace D r K₀) : hermForm (embedTail u) (embedTail w) = hermForm u w := by
+  unfold hermForm embedTail
+  rw [Fin.sum_univ_succ]
+  simp
+
+private lemma eq_embedTail_add_basisE0 {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    {v : HSpace D (r + 1) K₀} (hy0 : v.2.1 0 = 0) :
+    v = embedTail (projTail v) + v.1 0 • basisE 0 := by
+  ext i
+  · refine Fin.cases ?_ (fun j => ?_) i
+    · simp [embedTail, projTail, basisE]
+    · simp [embedTail, projTail, basisE, Fin.tail]
+  · refine Fin.cases ?_ (fun j => ?_) i
+    · simp [embedTail, projTail, basisE, hy0]
+    · simp [embedTail, projTail, basisE, Fin.tail]
+  · simp [embedTail, projTail, basisE]
+
+/-- Lift `g ∈ U(H^r ⊕ V₀)` to `U(H^{r+1} ⊕ V₀)` acting as identity on `H_0`. -/
+private def liftTail {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D r K₀) : UnitaryGroup D (r + 1) K₀ where
+  toFun v :=
+    let w := g.toFun (projTail v)
+    (Fin.cons (v.1 0) w.1, Fin.cons (v.2.1 0) w.2.1, w.2.2)
+  invFun v :=
+    let w := g.invFun (projTail v)
+    (Fin.cons (v.1 0) w.1, Fin.cons (v.2.1 0) w.2.1, w.2.2)
+  left_inv v := by
+    have hproj : projTail (Fin.cons (v.1 0) (g.toFun (projTail v)).1,
+        Fin.cons (v.2.1 0) (g.toFun (projTail v)).2.1,
+        (g.toFun (projTail v)).2.2) = g.toFun (projTail v) := by
+      ext i <;> rfl
+    ext i
+    · refine Fin.cases rfl (fun j => ?_) i
+      dsimp only [Fin.cons_succ]
+      rw [hproj, g.left_inv]; rfl
+    · refine Fin.cases rfl (fun j => ?_) i
+      dsimp only [Fin.cons_succ]
+      rw [hproj, g.left_inv]; rfl
+    · dsimp only
+      rw [hproj, g.left_inv]; rfl
+  right_inv v := by
+    have hproj : projTail (Fin.cons (v.1 0) (g.invFun (projTail v)).1,
+        Fin.cons (v.2.1 0) (g.invFun (projTail v)).2.1,
+        (g.invFun (projTail v)).2.2) = g.invFun (projTail v) := by
+      ext i <;> rfl
+    ext i
+    · refine Fin.cases rfl (fun j => ?_) i
+      dsimp only [Fin.cons_succ]
+      rw [hproj, g.right_inv]; rfl
+    · refine Fin.cases rfl (fun j => ?_) i
+      dsimp only [Fin.cons_succ]
+      rw [hproj, g.right_inv]; rfl
+    · dsimp only
+      rw [hproj, g.right_inv]; rfl
+  map_add u v := by
+    ext i
+    · refine Fin.cases rfl (fun j => ?_) i
+      simp only [Fin.cons_succ, Prod.fst_add, Pi.add_apply, projTail_add, g.map_add]
+    · refine Fin.cases rfl (fun j => ?_) i
+      simp only [Fin.cons_succ, Prod.snd_add, Prod.fst_add, Pi.add_apply, projTail_add, g.map_add]
+    · simp only [Prod.snd_add, projTail_add, g.map_add]
+  map_smul a v := by
+    ext i
+    · refine Fin.cases rfl (fun j => ?_) i
+      simp only [Fin.cons_succ, Prod.smul_fst, Pi.smul_apply, projTail_smul, g.map_smul]
+    · refine Fin.cases rfl (fun j => ?_) i
+      simp only [Fin.cons_succ, Prod.smul_snd, Prod.smul_fst, Pi.smul_apply, projTail_smul,
+        g.map_smul]
+    · simp only [Prod.smul_snd, projTail_smul, g.map_smul]
+  map_herm u v := by
+    unfold hermForm
+    rw [Fin.sum_univ_succ, Fin.sum_univ_succ]
+    simp only [Fin.cons_zero, Fin.cons_succ]
+    have hg := g.map_herm (projTail u) (projTail v)
+    unfold hermForm at hg
+    dsimp [projTail, Fin.tail] at hg ⊢
+    rw [add_assoc, hg, ← add_assoc]
+
+private lemma liftTail_stab0 {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    {g : UnitaryGroup D r K₀} (hg : IsLatticeStab 0 g) :
+    IsLatticeStab 0 (liftTail g) := by
+  intro v
+  have hv_iff : stdLattice 0 v ↔
+      v.1 0 ∈ D.O ∧ v.2.1 0 ∈ D.O ∧ stdLattice 0 (projTail v) := by
+    constructor
+    · rintro ⟨h1, h2, _, h4⟩
+      exact ⟨h1 0, h2 0 (by simp), ⟨fun j => h1 j.succ, fun j _ => h2 j.succ (by simp),
+        fun j hj => by omega, h4⟩⟩
+    · rintro ⟨h10, h20, ⟨h1t, h2t, _, h4⟩⟩
+      refine ⟨fun i => Fin.cases h10 h1t i,
+        fun i _ => Fin.cases h20 (fun j => h2t j (by simp)) i,
+        fun i hi => by omega, h4⟩
+  have hgv_iff : stdLattice 0 ((liftTail g).toFun v) ↔
+      v.1 0 ∈ D.O ∧ v.2.1 0 ∈ D.O ∧ stdLattice 0 (g.toFun (projTail v)) := by
+    constructor
+    · rintro ⟨h1, h2, _, h4⟩
+      exact ⟨h1 0, h2 0 (by simp), ⟨fun j => h1 j.succ, fun j _ => h2 j.succ (by simp),
+        fun j hj => by omega, h4⟩⟩
+    · rintro ⟨h10, h20, ⟨h1t, h2t, _, h4⟩⟩
+      refine ⟨fun i => Fin.cases h10 h1t i,
+        fun i _ => Fin.cases h20 (fun j => h2t j (by simp)) i,
+        fun i hi => by omega, h4⟩
+  rw [hv_iff, hgv_iff, hg (projTail v)]
+
+private lemma liftTail_stabR {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    {g : UnitaryGroup D r K₀} (hg : IsLatticeStab r g) :
+    IsLatticeStab (r + 1) (liftTail g) := by
+  intro v
+  have hv_iff : stdLattice (r + 1) v ↔
+      v.1 0 ∈ D.O ∧ v.2.1 0 * D.ϖ⁻¹ ∈ D.O ∧ stdLattice r (projTail v) := by
+    constructor
+    · rintro ⟨h1, _, h3, h4⟩
+      exact ⟨h1 0, h3 0 (by simp), ⟨fun j => h1 j.succ, fun j hj => by omega,
+        fun j _ => h3 j.succ (by simp), h4⟩⟩
+    · rintro ⟨h10, h30, ⟨h1t, _, h3t, h4⟩⟩
+      refine ⟨fun i => Fin.cases h10 h1t i, fun i hi => by omega,
+        fun i _ => Fin.cases h30 (fun j => h3t j (by simp)) i, h4⟩
+  have hgv_iff : stdLattice (r + 1) ((liftTail g).toFun v) ↔
+      v.1 0 ∈ D.O ∧ v.2.1 0 * D.ϖ⁻¹ ∈ D.O ∧ stdLattice r (g.toFun (projTail v)) := by
+    constructor
+    · rintro ⟨h1, _, h3, h4⟩
+      exact ⟨h1 0, h3 0 (by simp), ⟨fun j => h1 j.succ, fun j hj => by omega,
+        fun j _ => h3 j.succ (by simp), h4⟩⟩
+    · rintro ⟨h10, h30, ⟨h1t, _, h3t, h4⟩⟩
+      refine ⟨fun i => Fin.cases h10 h1t i, fun i hi => by omega,
+        fun i _ => Fin.cases h30 (fun j => h3t j (by simp)) i, h4⟩
+  rw [hv_iff, hgv_iff, hg (projTail v)]
+
+/-- Given `g ∈ U(H^{r+1} ⊕ V₀)` stabilizing the line `E e_0`, restrict/project `g` to `U(H^r ⊕ V₀)`. -/
+private def restrictTail {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g : UnitaryGroup D (r + 1) K₀) (a : E) (ha : a ≠ 0)
+    (hge0 : g.toFun (basisE 0) = a • basisE 0) : UnitaryGroup D r K₀ :=
+  have hginv_e0 : g.invFun (basisE 0) = a⁻¹ • basisE 0 := by
+    have h1 := congrArg g.invFun hge0
+    rw [g.left_inv, unitary_inv_smul] at h1
+    have h2 := congrArg (a⁻¹ • ·) h1
+    rw [smul_smul, inv_mul_cancel₀ ha, one_smul] at h2
+    exact h2.symm
+  have hfy0 : ∀ w : HSpace D r K₀, (g.toFun (embedTail w)).2.1 0 = 0 := by
+    intro w
+    have h1 : D.σ a * (g.toFun (embedTail w)).2.1 0 = 0 := by
+      rw [← hermForm_basisE_right, ← hermForm_smul_right, ← hge0, g.map_herm,
+        hermForm_basisE_right]
+      rfl
+    exact (mul_eq_zero.mp h1).resolve_left (σ_ne_zero D ha)
+  have hby0 : ∀ w : HSpace D r K₀, (g.invFun (embedTail w)).2.1 0 = 0 := by
+    intro w
+    have h1 : D.σ a⁻¹ * (g.invFun (embedTail w)).2.1 0 = 0 := by
+      rw [← hermForm_basisE_right, ← hermForm_smul_right, ← hginv_e0,
+        unitary_inv_herm, hermForm_basisE_right]
+      rfl
+    exact (mul_eq_zero.mp h1).resolve_left (σ_ne_zero D (inv_ne_zero ha))
+  { toFun := fun w => projTail (g.toFun (embedTail w))
+    invFun := fun w => projTail (g.invFun (embedTail w))
+    left_inv := fun w => by
+      have hdecomp := eq_embedTail_add_basisE0 (hfy0 w)
+      have h1 := congrArg g.invFun hdecomp
+      rw [g.left_inv, unitary_inv_add, unitary_inv_smul, hginv_e0] at h1
+      have h2 := congrArg projTail h1
+      rw [projTail_embedTail, projTail_add, projTail_smul, projTail_smul,
+        projTail_basisE0, smul_zero, smul_zero, add_zero] at h2
+      exact h2.symm
+    right_inv := fun w => by
+      have hdecomp := eq_embedTail_add_basisE0 (hby0 w)
+      have h1 := congrArg g.toFun hdecomp
+      rw [g.right_inv, g.map_add, g.map_smul, hge0] at h1
+      have h2 := congrArg projTail h1
+      rw [projTail_embedTail, projTail_add, projTail_smul, projTail_smul,
+        projTail_basisE0, smul_zero, smul_zero, add_zero] at h2
+      exact h2.symm
+    map_add := fun u w => by rw [embedTail_add, g.map_add, projTail_add]
+    map_smul := fun c w => by rw [embedTail_smul, g.map_smul, projTail_smul]
+    map_herm := fun u w => by
+      have hu := eq_embedTail_add_basisE0 (hfy0 u)
+      have hw := eq_embedTail_add_basisE0 (hfy0 w)
+      have h := g.map_herm (embedTail u) (embedTail w)
+      rw [hermForm_embedTail] at h
+      rw [hu, hw] at h
+      have he0_e0 : hermForm (basisE 0 : HSpace D (r + 1) K₀) (basisE 0) = 0 := by
+        rw [hermForm_basisE_right]; rfl
+      have he0_emb : ∀ x : HSpace D r K₀, hermForm (basisE 0) (embedTail x) = 0 := by
+        intro x; rw [hermForm_basisE_left]; simp [embedTail]
+      have hemb_e0 : ∀ x : HSpace D r K₀, hermForm (embedTail x) (basisE 0) = 0 := by
+        intro x; rw [hermForm_basisE_right]; rfl
+      simp only [hermForm_add_left, hermForm_add_right, hermForm_smul_left, hermForm_smul_right,
+        he0_e0, he0_emb, hemb_e0, mul_zero, add_zero] at h
+      rwa [hermForm_embedTail] at h }
+
+private lemma parabolic_from_tail {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (g₁ : UnitaryGroup D (r + 1) K₀) (a : E) (ha : a ≠ 0)
+    (hge0 : g₁.toFun (basisE 0) = a • basisE 0)
+    (p₂ k₂ : UnitaryGroup D r K₀)
+    (hp₂ : IsMinParabolic p₂)
+    (hfac : (restrictTail g₁ a ha hge0).toFun = (p₂.comp k₂).toFun) :
+    IsMinParabolic (g₁.comp (unitarySymm (liftTail k₂))) := by
+  let p := g₁.comp (unitarySymm (liftTail k₂))
+  have hpe0 : p.toFun (basisE 0) = a • basisE 0 := by
+    have hk0 : (unitarySymm (liftTail k₂)).toFun (basisE 0) = basisE 0 := by
+      dsimp [unitarySymm, liftTail]
+      rw [projTail_basisE0, unitary_inv_zero k₂]
+      ext i
+      · refine Fin.cases rfl (fun j => ?_) i; simp [basisE]
+      · refine Fin.cases rfl (fun j => ?_) i; simp [basisE]
+      · rfl
+    dsimp [p, UnitaryGroup.comp]
+    rw [hk0, hge0]
+  have hpy0 : ∀ v : HSpace D (r + 1) K₀, v.2.1 0 = 0 ↔ (p.toFun v).2.1 0 = 0 := by
+    intro v
+    have h1 : D.σ a * (p.toFun v).2.1 0 = v.2.1 0 := by
+      rw [← hermForm_basisE_right, ← hermForm_smul_right, ← hpe0, p.map_herm,
+        hermForm_basisE_right]
+    constructor
+    · intro hv0; rw [hv0] at h1
+      exact (mul_eq_zero.mp h1).resolve_left (σ_ne_zero D ha)
+    · intro hp0; rw [hp0, mul_zero] at h1; exact h1.symm
+  have hp_proj : ∀ v : HSpace D (r + 1) K₀, v.2.1 0 = 0 →
+      projTail (p.toFun v) = p₂.toFun (projTail v) := by
+    intro v hv0
+    have hv_dec := eq_embedTail_add_basisE0 hv0
+    have h1 : p.toFun v = p.toFun (embedTail (projTail v)) + (v.1 0 * a) • basisE 0 := by
+      conv_lhs => rw [hv_dec]
+      rw [p.map_add, p.map_smul, hpe0, smul_smul]
+    rw [h1, projTail_add, projTail_smul, projTail_basisE0, smul_zero, add_zero]
+    have hkl : (unitarySymm (liftTail k₂)).toFun (embedTail (projTail v)) =
+        embedTail (k₂.invFun (projTail v)) := by
+      dsimp [unitarySymm, liftTail]
+      rw [projTail_embedTail]
+      rfl
+    dsimp [p, UnitaryGroup.comp]
+    rw [hkl]
+    have hfe := congrFun hfac (k₂.invFun (projTail v))
+    dsimp [restrictTail, UnitaryGroup.comp] at hfe
+    rw [k₂.right_inv] at hfe
+    exact hfe
+  intro k hk v
+  cases k with
+  | zero =>
+    have h0 : ∀ u : HSpace D (r + 1) K₀, stdIsoFlag 0 u ↔ u = 0 := by
+      intro u
+      constructor
+      · rintro ⟨h1, h2, h3⟩
+        ext i
+        · exact h1 i (Nat.zero_le _)
+        · exact congrFun h2 i
+        · exact congrFun h3 i
+      · rintro rfl
+        exact ⟨fun _ _ => rfl, rfl, rfl⟩
+    rw [h0, h0]
+    constructor
+    · rintro rfl; exact unitary_map_zero p
+    · intro h
+      have h1 := congrArg p.invFun h
+      rw [p.left_inv, unitary_inv_zero p] at h1
+      exact h1
+  | succ k' =>
+    have hflag : ∀ u : HSpace D (r + 1) K₀,
+        stdIsoFlag (k' + 1) u ↔ u.2.1 0 = 0 ∧ stdIsoFlag k' (projTail u) := by
+      intro u
+      constructor
+      · rintro ⟨h1, h2, h3⟩
+        refine ⟨congrFun h2 0, fun j hj => h1 j.succ (Nat.succ_le_succ hj), ?_, h3⟩
+        ext j; exact congrFun h2 j.succ
+      · rintro ⟨hy0, h1, h2, h3⟩
+        refine ⟨fun i hi => ?_, ?_, h3⟩
+        · refine Fin.cases (fun h => by simp at h) (fun j hj => h1 j (Nat.le_of_succ_le_succ hj))
+            i hi
+        · ext i
+          refine Fin.cases hy0 (fun j => congrFun h2 j) i
+    rw [hflag v, hflag (p.toFun v)]
+    constructor
+    · rintro ⟨hv0, htail⟩
+      exact ⟨(hpy0 v).mp hv0, by rw [hp_proj v hv0]; exact (hp₂ k' (by omega) _).mp htail⟩
+    · rintro ⟨hp0, htail⟩
+      have hv0 := (hpy0 v).mpr hp0
+      rw [hp_proj v hv0] at htail
+      exact ⟨hv0, (hp₂ k' (by omega) _).mpr htail⟩
+
+/-- Scale a nonzero vector `u` to a primitive vector in `L_0` with some hyperbolic coordinate
+a unit in `O_E`. -/
+private lemma primitive_iso_unit_L0 {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u : HSpace D (r + 1) K₀) (hu_ne : u ≠ 0) (hu_iso : hermForm u u = 0) :
+    ∃ (c : E), c ≠ 0 ∧ stdLattice 0 (c • u) ∧
+      ∃ i : Fin (r + 1), (c • u).1 i * D.ϖ⁻¹ ∉ D.O ∨ (c • u).2.1 i * D.ϖ⁻¹ ∉ D.O := by
+  let n := (r + 1) + (r + 1) + K₀.d₀
+  let f : Fin n → E := fun idx =>
+    if h1 : idx.val < r + 1 then u.1 ⟨idx.val, h1⟩
+    else if h2 : idx.val < (r + 1) + (r + 1) then u.2.1 ⟨idx.val - (r + 1), by omega⟩
+    else u.2.2 ⟨idx.val - ((r + 1) + (r + 1)), by omega⟩
+  have hf_ne : ∃ idx : Fin n, f idx ≠ 0 := by
     by_contra hall
     push Not at hall
-    apply hv_ne
+    apply hu_ne
     ext i
     · have h := hall ⟨i.val, by omega⟩
-      dsimp only [coords] at h; rw [dif_pos i.isLt] at h; exact h
-    · have h := hall ⟨r + i.val, by omega⟩
-      dsimp only [coords] at h
-      have h1 : ¬ r + i.val < r := by omega
-      have h2 : r + i.val < r + r := by omega
-      rw [dif_neg h1, dif_pos h2] at h
-      simp only [Nat.add_sub_cancel_left] at h
-      split_ifs at h
-      · exact h
-      · exact (mul_eq_zero.mp h).resolve_right (inv_ne_zero D.ϖ_ne_zero)
-    · have h := hall ⟨r + r + i.val, by omega⟩
-      dsimp only [coords] at h
-      have h1 : ¬ r + r + i.val < r := by omega
-      have h2 : ¬ r + r + i.val < r + r := by omega
-      rw [dif_neg h1, dif_neg h2] at h
-      simpa [Nat.add_sub_cancel_left] using h
-  rcases exists_min_val D coords hcoords_ne with ⟨idx₀, hidx₀_ne, hmin⟩
-  let a : E := (coords idx₀)⁻¹
-  have ha_ne : a ≠ 0 := inv_ne_zero hidx₀_ne
-  let w : HSpace D r K₀ := a • v
-  have hw_iso : hermForm w w = 0 := by
-    rw [hermForm_smul_left, hermForm_smul_right, hv_iso, mul_zero, mul_zero]
-  have hw_lat : stdLattice s w := by
-    rcases hs with rfl | rfl
-    · refine ⟨fun i => ?_, fun i _ => ?_, fun i hi => absurd i.isLt (Nat.not_lt.mpr (by simpa using hi)), fun j => ?_⟩
-      · have h := hmin ⟨i.val, by omega⟩
-        dsimp only [coords] at h; rw [dif_pos i.isLt] at h
-        change a * v.1 i ∈ D.O; rw [mul_comm]; exact h
-      · have h := hmin ⟨r + i.val, by omega⟩
-        dsimp only [coords] at h
-        rw [dif_neg (by omega), dif_pos (by omega)] at h
-        simp only [Nat.add_sub_cancel_left, ite_true] at h
-        change a * v.2.1 i ∈ D.O; rw [mul_comm]; exact h
-      · have h := hmin ⟨r + r + j.val, by omega⟩
-        dsimp only [coords] at h
-        rw [dif_neg (by omega), dif_neg (by omega)] at h
-        simp only [Nat.add_sub_cancel_left] at h
-        change a * v.2.2 j ∈ D.O; rw [mul_comm]; exact h
-    · refine ⟨fun i => ?_, fun _ hi => absurd hi (by simp), fun i _ => ?_, fun j => ?_⟩
-      · have h := hmin ⟨i.val, by omega⟩
-        dsimp only [coords] at h; rw [dif_pos i.isLt] at h
-        change a * v.1 i ∈ D.O; rw [mul_comm]; exact h
-      · have h := hmin ⟨s + i.val, by omega⟩
-        dsimp only [coords] at h
-        rw [dif_neg (by omega), dif_pos (by omega)] at h
-        simp only [Nat.add_sub_cancel_left, show s ≠ 0 from ne_of_gt hr, ite_false] at h
-        change (a * v.2.1 i) * D.ϖ⁻¹ ∈ D.O
-        rw [mul_assoc, mul_comm a]
-        simpa [a, coords, show s ≠ 0 from ne_of_gt hr] using h
-      · have h := hmin ⟨s + s + j.val, by omega⟩
-        dsimp only [coords] at h
-        rw [dif_neg (by omega), dif_neg (by omega)] at h
-        simp only [Nat.add_sub_cancel_left] at h
-        change a * v.2.2 j ∈ D.O; rw [mul_comm]; exact h
-  -- Step 2: Some hyperbolic coordinate of `w` is a unit (in `O×`, or `ϖ O×` for `y_i` when `s = r`)!
-  have hhyp_unit : (∃ i : Fin r, w.1 i ≠ 0 ∧ (w.1 i)⁻¹ ∈ D.O) ∨
-      (∃ i : Fin r, (if s = 0 then w.2.1 i else w.2.1 i * D.ϖ⁻¹) ≠ 0 ∧
-        (if s = 0 then w.2.1 i else w.2.1 i * D.ϖ⁻¹)⁻¹ ∈ D.O) := by
-    by_contra hno
-    push Not at hno
-    -- Then every `w.1 i * ϖ⁻¹ ∈ O` and every `(w.2.1 i / ϖ^?) * ϖ⁻¹ ∈ O`, so `h₀(w.2.2, w.2.2) ∈ ϖ σ(ϖ) O`!
-    have hw1_div : ∀ i : Fin r, w.1 i * D.ϖ⁻¹ ∈ D.O := by
-      intro i
-      by_cases h0 : w.1 i = 0
-      · rw [h0, zero_mul]; exact D.O.zero_mem
-      · rcases D.val_decomp (w.1 i) h0 with ⟨k, u, hu, huinv, hdec⟩
-        have hk : 1 ≤ k := by
-          by_contra hlt; push Not at hlt
-          have hmem : w.1 i ∈ D.O := hw_lat.1 i
-          have hk0 : 0 ≤ k := by
-            by_contra hneg; push Not at hneg
-            have : D.ϖ ^ k ∈ D.O := by
-              have hmul := D.O.mul_mem hmem huinv
-              rw [hdec] at hmul
-              have : u * D.ϖ ^ k * u⁻¹ = D.ϖ ^ k := by
-                have hu0 : u ≠ 0 := fun h => h0 (by rw [hdec, h, zero_mul])
-                calc u * D.ϖ ^ k * u⁻¹ = (u * u⁻¹) * D.ϖ ^ k := by ring
-                  _ = D.ϖ ^ k := by rw [mul_inv_cancel₀ hu0, one_mul]
-              rwa [this] at hmul
-            exact zpow_not_mem_O D hneg this
-          have hk_eq : k = 0 := by omega
-          have hinv : (w.1 i)⁻¹ ∈ D.O := by
-            rw [hdec, hk_eq, zpow_zero, mul_one]; exact huinv
-          exact hno.1 i h0 hinv
-        rw [hdec, show u * D.ϖ ^ k * D.ϖ⁻¹ = u * D.ϖ ^ (k - 1) by
-          rw [mul_assoc, ← zpow_neg_one, ← zpow_add₀ D.ϖ_ne_zero]; rfl]
-        exact D.O.mul_mem hu (zpow_mem_O D (by omega))
-    have hw2_div : ∀ i : Fin r, (if s = 0 then w.2.1 i else w.2.1 i * D.ϖ⁻¹) * D.ϖ⁻¹ ∈ D.O := by
-      intro i
-      let c := if s = 0 then w.2.1 i else w.2.1 i * D.ϖ⁻¹
-      have hc_mem : c ∈ D.O := by
-        dsimp only [c]; rcases hs with rfl | rfl
-        · simp only [ite_true]; exact hw_lat.2.1 i (by simp)
-        · simp only [show s ≠ 0 from ne_of_gt hr, ite_false]; exact hw_lat.2.2.1 i (by simp)
-      by_cases h0 : c = 0
-      · change c * D.ϖ⁻¹ ∈ D.O; rw [h0, zero_mul]; exact D.O.zero_mem
-      · rcases D.val_decomp c h0 with ⟨k, u, hu, huinv, hdec⟩
-        have hk : 1 ≤ k := by
-          by_contra hlt; push Not at hlt
-          have hk0 : 0 ≤ k := by
-            by_contra hneg; push Not at hneg
-            have : D.ϖ ^ k ∈ D.O := by
-              have hmul := D.O.mul_mem hc_mem huinv
-              rw [hdec] at hmul
-              have : u * D.ϖ ^ k * u⁻¹ = D.ϖ ^ k := by
-                have hu0 : u ≠ 0 := fun h => h0 (by rw [hdec, h, zero_mul])
-                calc u * D.ϖ ^ k * u⁻¹ = (u * u⁻¹) * D.ϖ ^ k := by ring
-                  _ = D.ϖ ^ k := by rw [mul_inv_cancel₀ hu0, one_mul]
-              rwa [this] at hmul
-            exact zpow_not_mem_O D hneg this
-          have hk_eq : k = 0 := by omega
-          have hinv : c⁻¹ ∈ D.O := by rw [hdec, hk_eq, zpow_zero, mul_one]; exact huinv
-          exact hno.2 i h0 hinv
-        change c * D.ϖ⁻¹ ∈ D.O
-        rw [hdec, show u * D.ϖ ^ k * D.ϖ⁻¹ = u * D.ϖ ^ (k - 1) by
-          rw [mul_assoc, ← zpow_neg_one, ← zpow_add₀ D.ϖ_ne_zero]; rfl]
-        exact D.O.mul_mem hu (zpow_mem_O D (by omega))
-    have hh0_div : K₀.h₀ w.2.2 w.2.2 * (D.ϖ * D.σ D.ϖ)⁻¹ ∈ D.O := by
-      have heq : K₀.h₀ w.2.2 w.2.2 = -∑ i : Fin r, (w.1 i * D.σ (w.2.1 i) + w.2.1 i * D.σ (w.1 i)) := by
-        unfold hermForm at hw_iso; exact eq_neg_of_add_eq_zero_right hw_iso
-      rw [heq, neg_mul, Finset.sum_mul]
-      apply D.O.neg_mem
-      apply D.O.sum_mem
-      intro i _
-      have hw2i : w.2.1 i * D.ϖ⁻¹ ∈ D.O := by
-        have h := hw2_div i
-        rcases hs with rfl | rfl
-        · simpa using h
-        · simp only [show s ≠ 0 from ne_of_gt hr, ite_false] at h
-          exact mem_O_of_mul_varpi_inv D h
-      rw [add_mul]
-      apply D.O.add_mem
-      · have : w.1 i * D.σ (w.2.1 i) * (D.ϖ * D.σ D.ϖ)⁻¹ = (w.1 i * D.ϖ⁻¹) * D.σ (w.2.1 i * D.ϖ⁻¹) := by
-          rw [map_mul, sigma_inv, mul_inv]; ring
-        rw [this]; exact D.O.mul_mem (hw1_div i) (D.O_σ _ hw2i)
-      · have : w.2.1 i * D.σ (w.1 i) * (D.ϖ * D.σ D.ϖ)⁻¹ = (w.2.1 i * D.ϖ⁻¹) * D.σ (w.1 i * D.ϖ⁻¹) := by
-          rw [map_mul, sigma_inv, mul_inv]; ring
-        rw [this]; exact D.O.mul_mem hw2i (D.O_σ _ (hw1_div i))
-    have hwz_div : ∀ j, w.2.2 j * D.ϖ⁻¹ ∈ D.O := K₀.h₀_aniso_L0 w.2.2 hw_lat.2.2.2 hh0_div
-    -- Contradicts `a * coords idx₀ = 1`!
-    have h1_div : (1 : E) * D.ϖ⁻¹ ∈ D.O := by
-      have h1 : a * coords idx₀ = 1 := inv_mul_cancel₀ hidx₀_ne
-      rw [← h1]
-      by_cases hlt1 : idx₀.val < r
-      · dsimp only [coords]; rw [dif_pos hlt1]; exact hw1_div ⟨idx₀.val, hlt1⟩
-      · by_cases hlt2 : idx₀.val < r + r
-        · dsimp only [coords]; rw [dif_neg hlt1, dif_pos hlt2]
-          have h := hw2_div ⟨idx₀.val - r, by omega⟩
-          rcases hs with rfl | rfl
-          · simp only [ite_true] at h ⊢; exact h
-          · simp only [show s ≠ 0 from ne_of_gt hr, ite_false] at h ⊢
-            change a * (v.2.1 ⟨idx₀.val - s, _⟩ * D.ϖ⁻¹) * D.ϖ⁻¹ ∈ D.O
-            rw [← mul_assoc]; exact h
-        · dsimp only [coords]; rw [dif_neg hlt1, dif_neg hlt2]
-          exact hwz_div ⟨idx₀.val - (r + r), by omega⟩
-    rw [one_mul] at h1_div
-    exact D.ϖ_inv_not_mem h1_div
-  -- Step 3: Move the unit coordinate to `e_0` using a Weyl element `kW ∈ K_s`, then scale by `(w'.1 0)⁻¹`!
-  have hstep3 : ∃ k₁ : UnitaryGroup D r K₀, IsLatticeStab s k₁ ∧
-      (k₁.toFun w).1 ⟨0, hr⟩ = 1 := by
-    rcases hhyp_unit with ⟨i, hi_ne, hi_inv⟩ | ⟨i, hi_ne, hi_inv⟩
-    · rcases (part2 D r K₀ s (by rcases hs with rfl | rfl <;> omega)).mpr hs (fun _ => false) (Equiv.swap i ⟨0, hr⟩) with
-        ⟨kW, hkW_stab, hkW_weyl⟩
-      -- Even simpler: use `weylElem0` / `weylElemR` directly!
-      let kW := if s = 0 then weylElem0 D r K₀ (fun _ => false) (Equiv.swap i ⟨0, hr⟩)
-                else weylElemR D r K₀ (fun _ => false) (Equiv.swap i ⟨0, hr⟩)
-      have hkW_s : IsLatticeStab s kW := by
-        rcases hs with rfl | rfl
-        · -- `weylElem0` stabilizes `L_0`
-          dsimp only [kW]; rw [if_pos rfl]
-          intro u; unfold stdLattice; simp only [Nat.sub_zero]
-          constructor
-          · rintro ⟨h1, h2, _, h4⟩
-            exact ⟨fun j => by simpa [weylElem0] using h1 ((Equiv.swap i ⟨0, hr⟩).symm j),
-                   fun j _ => by simpa [weylElem0] using h2 ((Equiv.swap i ⟨0, hr⟩).symm j) ((Equiv.swap i ⟨0, hr⟩).symm j).isLt,
-                   fun j hj => absurd j.isLt (Nat.not_lt.mpr hj), h4⟩
-          · rintro ⟨h1, h2, _, h4⟩
-            refine ⟨fun j => ?_, fun j _ => ?_, fun j hj => absurd j.isLt (Nat.not_lt.mpr hj), h4⟩
-            · have := h1 (Equiv.swap i ⟨0, hr⟩ j); simpa [weylElem0] using this
-            · have := h2 (Equiv.swap i ⟨0, hr⟩ j) (Equiv.swap i ⟨0, hr⟩ j).isLt; simpa [weylElem0] using this
-        · dsimp only [kW]; rw [if_neg (ne_of_gt hr)]
-          intro u; unfold stdLattice; simp only [Nat.sub_self]
-          constructor
-          · rintro ⟨h1, _, h3, h4⟩
-            exact ⟨fun j => by simpa [weylElemR] using h1 ((Equiv.swap i ⟨0, hr⟩).symm j),
-                   fun _ hj => absurd hj (Nat.not_lt_zero _),
-                   fun j _ => by simpa [weylElemR] using h3 ((Equiv.swap i ⟨0, hr⟩).symm j) (Nat.zero_le _), h4⟩
-          · rintro ⟨h1, _, h3, h4⟩
-            refine ⟨fun j => ?_, fun _ hj => absurd hj (Nat.not_lt_zero _), fun j _ => ?_, h4⟩
-            · have := h1 (Equiv.swap i ⟨0, hr⟩ j); simpa [weylElemR] using this
-            · have := h3 (Equiv.swap i ⟨0, hr⟩ j) (Nat.zero_le _); simpa [weylElemR] using this
-      have hkW_val : (kW.toFun w).1 ⟨0, hr⟩ = w.1 i := by
-        dsimp only [kW]; split_ifs <;> simp [weylElem0, weylElemR, Equiv.swap_apply_right]
-      let kD := diag0 D r K₀ hr (w.1 i)⁻¹ (inv_ne_zero hi_ne)
-      have hkD_s : IsLatticeStab s kD := by
-        have hσi : D.σ (w.1 i) ∈ D.O := D.O_σ _ (hw_lat.1 i)
-        have hσi_inv : (D.σ (w.1 i))⁻¹ ∈ D.O := by rw [← sigma_inv]; exact D.O_σ _ hi_inv
-        intro u; unfold stdLattice
-        constructor
-        · rintro ⟨h1, h2, h3, h4⟩
-          refine ⟨fun j => ?_, fun j hj => ?_, fun j hj => ?_, h4⟩
-          · dsimp only [kD, diag0]; split_ifs; exact D.O.mul_mem hi_inv (h1 j); exact h1 j
-          · dsimp only [kD, diag0]; split_ifs
-            · rw [sigma_inv, inv_inv]; exact D.O.mul_mem hσi (h2 j hj)
-            · exact h2 j hj
-          · dsimp only [kD, diag0]; split_ifs
-            · rw [sigma_inv, inv_inv, mul_assoc]; exact D.O.mul_mem hσi (h3 j hj)
-            · exact h3 j hj
-        · rintro ⟨h1, h2, h3, h4⟩
-          refine ⟨fun j => ?_, fun j hj => ?_, fun j hj => ?_, h4⟩
-          · have hj1 := h1 j; dsimp only [kD, diag0] at hj1; split_ifs at hj1
-            · have := D.O.mul_mem (hw_lat.1 i) hj1
-              rwa [← mul_assoc, mul_inv_cancel₀ hi_ne, one_mul] at this
-            · exact hj1
-          · have hj2 := h2 j hj; dsimp only [kD, diag0] at hj2; split_ifs at hj2
-            · rw [sigma_inv, inv_inv] at hj2
-              have := D.O.mul_mem hσi_inv hj2
-              have hσne : D.σ (w.1 i) ≠ 0 := fun h => hi_ne (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-              rwa [← mul_assoc, inv_mul_cancel₀ hσne, one_mul] at this
-            · exact hj2
-          · have hj3 := h3 j hj; dsimp only [kD, diag0] at hj3; split_ifs at hj3
-            · rw [sigma_inv, inv_inv, mul_assoc] at hj3
-              have := D.O.mul_mem hσi_inv hj3
-              have hσne : D.σ (w.1 i) ≠ 0 := fun h => hi_ne (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-              rwa [← mul_assoc, inv_mul_cancel₀ hσne, one_mul] at this
-            · exact hj3
-      refine ⟨kD.comp kW, fun u => (hkW_s u).trans (hkD_s (kW.toFun u)), ?_⟩
-      change (kD.toFun (kW.toFun w)).1 ⟨0, hr⟩ = 1
-      simp only [kD, diag0, ite_true]
-      rw [hkW_val, inv_mul_cancel₀ hi_ne]
-    · -- Second case: `w.2.1 i` (or `w.2.1 i * ϖ⁻¹`) is a unit; swap `e_i ↔ f_i` and `i ↔ 0`
-      let kW := if s = 0 then weylElem0 D r K₀ (fun _ => true) (Equiv.swap i ⟨0, hr⟩)
-                else weylElemR D r K₀ (fun _ => true) (Equiv.swap i ⟨0, hr⟩)
-      have hkW_s : IsLatticeStab s kW := by
-        rcases hs with rfl | rfl
-        · dsimp only [kW]; rw [if_pos rfl]
-          intro u; unfold stdLattice; simp only [Nat.sub_zero]
-          constructor
-          · rintro ⟨h1, h2, _, h4⟩
-            exact ⟨fun j => by simpa [weylElem0] using h2 ((Equiv.swap i ⟨0, hr⟩).symm j) ((Equiv.swap i ⟨0, hr⟩).symm j).isLt,
-                   fun j _ => by simpa [weylElem0] using h1 ((Equiv.swap i ⟨0, hr⟩).symm j),
-                   fun j hj => absurd j.isLt (Nat.not_lt.mpr hj), h4⟩
-          · rintro ⟨h1, h2, _, h4⟩
-            refine ⟨fun j => ?_, fun j _ => ?_, fun j hj => absurd j.isLt (Nat.not_lt.mpr hj), h4⟩
-            · have := h2 (Equiv.swap i ⟨0, hr⟩ j) (Equiv.swap i ⟨0, hr⟩ j).isLt; simpa [weylElem0] using this
-            · have := h1 (Equiv.swap i ⟨0, hr⟩ j); simpa [weylElem0] using this
-        · dsimp only [kW]; rw [if_neg (ne_of_gt hr)]
-          intro u; unfold stdLattice; simp only [Nat.sub_self]
-          constructor
-          · rintro ⟨h1, _, h3, h4⟩
-            refine ⟨fun j => ?_, fun _ hj => absurd hj (Nat.not_lt_zero _), fun j _ => ?_, h4⟩
-            · dsimp only [weylElemR]; simp only [ite_true]; rw [mul_comm]
-              exact mul_sigma_varpi_inv_of_mul_varpi_inv D (h3 _ (Nat.zero_le _))
-            · dsimp only [weylElemR]; simp only [ite_true]
-              rw [show D.ϖ * u.1 _ * D.ϖ⁻¹ = u.1 _ by
-                calc D.ϖ * u.1 _ * D.ϖ⁻¹ = (D.ϖ * D.ϖ⁻¹) * u.1 _ := by ring
-                  _ = u.1 _ := by rw [mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]]
-              exact h1 _
-          · rintro ⟨h1, _, h3, h4⟩
-            refine ⟨fun j => ?_, fun _ hj => absurd hj (Nat.not_lt_zero _), fun j _ => ?_, h4⟩
-            · have := h3 (Equiv.swap i ⟨0, hr⟩ j) (Nat.zero_le _)
-              dsimp only [weylElemR] at this; simp only [ite_true, Equiv.symm_apply_apply] at this
-              rwa [show D.ϖ * u.1 j * D.ϖ⁻¹ = u.1 j by
-                calc D.ϖ * u.1 j * D.ϖ⁻¹ = (D.ϖ * D.ϖ⁻¹) * u.1 j := by ring
-                  _ = u.1 j := by rw [mul_inv_cancel₀ D.ϖ_ne_zero, one_mul]] at this
-            · have := h1 (Equiv.swap i ⟨0, hr⟩ j)
-              dsimp only [weylElemR] at this; simp only [ite_true, Equiv.symm_apply_apply] at this
-              rw [mul_comm] at this
-              exact mul_varpi_inv_of_mul_sigma_varpi_inv D this
-      let u₀ : E := (kW.toFun w).1 ⟨0, hr⟩
-      have hu₀_mem : u₀ ∈ D.O := ((hkW_s w).mp hw_lat).1 ⟨0, hr⟩
-      have hu₀_ne : u₀ ≠ 0 := by
-        dsimp only [u₀, kW]
-        rcases hs with rfl | rfl
-        · simp only [ite_true, weylElem0, Equiv.symm_swap, Equiv.swap_apply_right]
-          simpa using hi_ne
-        · simp only [show s ≠ 0 from ne_of_gt hr, ite_false, weylElemR, ite_true, Equiv.symm_swap, Equiv.swap_apply_right]
-          simp only [show s ≠ 0 from ne_of_gt hr, ite_false] at hi_ne
-          exact mul_ne_zero (inv_ne_zero (sigma_varpi_ne_zero D)) (fun h => hi_ne (by rw [h, zero_mul]))
-      have hu₀_inv : u₀⁻¹ ∈ D.O := by
-        dsimp only [u₀, kW]
-        rcases hs with rfl | rfl
-        · simp only [ite_true, weylElem0, Equiv.symm_swap, Equiv.swap_apply_right]
-          simpa using hi_inv
-        · simp only [show s ≠ 0 from ne_of_gt hr, ite_false, weylElemR, ite_true, Equiv.symm_swap, Equiv.swap_apply_right]
-          simp only [show s ≠ 0 from ne_of_gt hr, ite_false] at hi_inv
-          have h1 : (w.2.1 i * D.ϖ⁻¹)⁻¹ * D.ε ∈ D.O := D.O.mul_mem hi_inv D.ε_mem
-          have h2 : ((D.σ D.ϖ)⁻¹ * w.2.1 i)⁻¹ = (w.2.1 i * D.ϖ⁻¹)⁻¹ * D.ε := by
-            simp only [D.σ_ϖ, mul_inv, inv_inv]; ring
-          rwa [h2]
-      let kD := diag0 D r K₀ hr u₀⁻¹ (inv_ne_zero hu₀_ne)
-      have hkD_s : IsLatticeStab s kD := by
-        have hσi : D.σ u₀ ∈ D.O := D.O_σ _ hu₀_mem
-        have hσi_inv : (D.σ u₀)⁻¹ ∈ D.O := by rw [← sigma_inv]; exact D.O_σ _ hu₀_inv
-        intro u; unfold stdLattice
-        constructor
-        · rintro ⟨h1, h2, h3, h4⟩
-          refine ⟨fun j => ?_, fun j hj => ?_, fun j hj => ?_, h4⟩
-          · dsimp only [kD, diag0]; split_ifs; exact D.O.mul_mem hu₀_inv (h1 j); exact h1 j
-          · dsimp only [kD, diag0]; split_ifs
-            · rw [sigma_inv, inv_inv]; exact D.O.mul_mem hσi (h2 j hj)
-            · exact h2 j hj
-          · dsimp only [kD, diag0]; split_ifs
-            · rw [sigma_inv, inv_inv, mul_assoc]; exact D.O.mul_mem hσi (h3 j hj)
-            · exact h3 j hj
-        · rintro ⟨h1, h2, h3, h4⟩
-          refine ⟨fun j => ?_, fun j hj => ?_, fun j hj => ?_, h4⟩
-          · have hj1 := h1 j; dsimp only [kD, diag0] at hj1; split_ifs at hj1
-            · have := D.O.mul_mem hu₀_mem hj1
-              rwa [← mul_assoc, mul_inv_cancel₀ hu₀_ne, one_mul] at this
-            · exact hj1
-          · have hj2 := h2 j hj; dsimp only [kD, diag0] at hj2; split_ifs at hj2
-            · rw [sigma_inv, inv_inv] at hj2
-              have := D.O.mul_mem hσi_inv hj2
-              have hσne : D.σ u₀ ≠ 0 := fun h => hu₀_ne (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-              rwa [← mul_assoc, inv_mul_cancel₀ hσne, one_mul] at this
-            · exact hj2
-          · have hj3 := h3 j hj; dsimp only [kD, diag0] at hj3; split_ifs at hj3
-            · rw [sigma_inv, inv_inv, mul_assoc] at hj3
-              have := D.O.mul_mem hσi_inv hj3
-              have hσne : D.σ u₀ ≠ 0 := fun h => hu₀_ne (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-              rwa [← mul_assoc, inv_mul_cancel₀ hσne, one_mul] at this
-            · exact hj3
-      refine ⟨kD.comp kW, fun u => (hkW_s u).trans (hkD_s (kW.toFun u)), ?_⟩
-      change (kD.toFun (kW.toFun w)).1 ⟨0, hr⟩ = 1
-      simp only [kD, diag0, ite_true]
-      exact inv_mul_cancel₀ hu₀_ne
-  -- Step 4: Apply inverse of Eichler transvection `eichlerE0` to `w₁ := k₁ w`!
-  rcases hstep3 with ⟨k₁, hk₁_stab, hk₁_0⟩
-  let w₁ : HSpace D r K₀ := k₁.toFun w
-  have hw₁_lat : stdLattice s w₁ := (hk₁_stab w).mp hw_lat
-  have hw₁_iso : hermForm w₁ w₁ = 0 := by rw [k₁.map_herm, hw_iso]
-  let y₀ : E := w₁.2.1 ⟨0, hr⟩
-  let v' : HSpace D r K₀ :=
-    (fun i => if i = ⟨0, hr⟩ then 0 else w₁.1 i,
-     fun i => if i = ⟨0, hr⟩ then 0 else w₁.2.1 i,
-     w₁.2.2)
-  have hv'1 : v'.1 ⟨0, hr⟩ = 0 := by simp [v']
-  have hv'2 : v'.2.1 ⟨0, hr⟩ = 0 := by simp [v']
-  have hv'_iso : y₀ + D.σ y₀ + hermForm v' v' = 0 := by
-    have h1 : hermForm w₁ w₁ = y₀ + D.σ y₀ + hermForm v' v' := by
-      unfold hermForm
-      have hsplit : ∀ f : Fin r → E, ∑ i : Fin r, f i = f ⟨0, hr⟩ + ∑ i ∈ Finset.univ.erase ⟨0, hr⟩, f i :=
-        fun f => (Finset.add_sum_erase Finset.univ f (Finset.mem_univ ⟨0, hr⟩)).symm
-      rw [hsplit, hsplit (fun i => v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i))]
-      have hw₁_0 : w₁.1 ⟨0, hr⟩ = 1 := hk₁_0
-      simp only [hw₁_0, one_mul, sigma_one, mul_one, hv'1, hv'2, zero_mul, sigma_zero, add_zero, zero_add]
-      have herase : ∑ i ∈ Finset.univ.erase ⟨0, hr⟩, (w₁.1 i * D.σ (w₁.2.1 i) + w₁.2.1 i * D.σ (w₁.1 i)) =
-          ∑ i ∈ Finset.univ.erase ⟨0, hr⟩, (v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i)) := by
-        refine Finset.sum_congr rfl fun i hi => ?_
-        have hne : i ≠ ⟨0, hr⟩ := (Finset.mem_erase.mp hi).1
-        simp [v', hne]
-      rw [herase]; dsimp only [y₀, v']; ring
-    rw [← h1, hw₁_iso]
-  let T := eichlerE0 D r K₀ hr y₀ v' hv'1 hv'2 hv'_iso
-  -- Show `T` stabilizes `L_s` (and hence `unitaryInv T` stabilizes `L_s`!)
-  have hv'_lat : stdLattice s v' := by
-    refine ⟨fun i => ?_, fun i hi => ?_, fun i hi => ?_, hw₁_lat.2.2.2⟩
-    · dsimp only [v']; split_ifs; exact D.O.zero_mem; exact hw₁_lat.1 i
-    · dsimp only [v']; split_ifs; exact D.O.zero_mem; exact hw₁_lat.2.1 i hi
-    · dsimp only [v']; split_ifs; rw [zero_mul]; exact D.O.zero_mem; exact hw₁_lat.2.2.1 i hi
-  have hT_mem : ∀ u, stdLattice s u → stdLattice s (T.toFun u) := by
-    intro u hu
-    have hproj : hermForm (fun j => if j = ⟨0, hr⟩ then 0 else u.1 j, fun j => if j = ⟨0, hr⟩ then 0 else u.2.1 j, u.2.2) v' =
-        hermForm u v' := by
-      unfold hermForm; congr 1
-      refine Finset.sum_congr rfl fun j _ => ?_
-      by_cases hj : j = ⟨0, hr⟩
-      · subst hj; simp [hv'1, hv'2, sigma_zero]
-      · simp [hj]
-    have h0t : ∀ a : E, a • ((0 : Fin r → E), (0 : Fin r → E), (0 : Fin K₀.d₀ → E)) = 0 := fun _ => by ext j <;> simp
-    rcases hs with rfl | rfl
-    · refine ⟨fun i => ?_, fun i _ => ?_, fun i hi => absurd i.isLt (Nat.not_lt.mpr (by simpa using hi)), fun j => ?_⟩
-      · dsimp only [T, eichlerE0]; split_ifs
-        · exact hu.1 i
-        · exact D.O.add_mem (hu.1 i) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.1 i))
-      · dsimp only [T, eichlerE0]; simp only [hproj]
-        split_ifs
-        · exact D.O.sub_mem (D.O.add_mem (hu.2.1 i (by simp)) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hw₁_lat.2.1 ⟨0, hr⟩ (by simpa using hr))))
-            ((part1 D r K₀ 0).1 u hu v' hv'_lat)
-        · exact D.O.add_mem (hu.2.1 i (by simp)) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.1 i (by simp)))
-      · dsimp only [T, eichlerE0]
-        exact D.O.add_mem (hu.2.2.2 j) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.2.2 j))
-    · -- `s = r`: need `hermForm u v' * ϖ⁻¹ ∈ O`, which uses `K₀.h₀_aniso_Lr`!
-      have huv'_div : hermForm u v' * D.ϖ⁻¹ ∈ D.O := by
-        have hh0_v' : K₀.h₀ v'.2.2 v'.2.2 * D.ϖ⁻¹ ∈ D.O := by
-          have heq : K₀.h₀ v'.2.2 v'.2.2 = -(y₀ + D.σ y₀ + ∑ i : Fin s, (v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i))) := by
-            unfold hermForm at hv'_iso
-            exact eq_neg_of_add_eq_zero_right (by rw [add_assoc]; exact hv'_iso)
-          rw [heq, neg_mul]
-          apply D.O.neg_mem
-          rw [add_mul, add_mul, Finset.sum_mul]
-          apply D.O.add_mem
-          · apply D.O.add_mem
-            · exact hw₁_lat.2.2.1 ⟨0, hr⟩ (by simp)
-            · exact mul_varpi_inv_of_mul_sigma_varpi_inv D (by
-                rw [← sigma_inv, ← map_mul]; exact D.O_σ _ (hw₁_lat.2.2.1 ⟨0, hr⟩ (by simp)))
-          · apply D.O.sum_mem; intro i _
-            rw [add_mul]
-            apply D.O.add_mem
-            · have : v'.1 i * D.σ (v'.2.1 i) * D.ϖ⁻¹ = v'.1 i * (D.σ (v'.2.1 i) * D.ϖ⁻¹) := by ring
-              rw [this]; exact D.O.mul_mem (hv'_lat.1 i)
-                (mul_varpi_inv_of_mul_sigma_varpi_inv D (by rw [← sigma_inv, ← map_mul]; exact D.O_σ _ (hv'_lat.2.2.1 i (by simp))))
-            · have : v'.2.1 i * D.σ (v'.1 i) * D.ϖ⁻¹ = (v'.2.1 i * D.ϖ⁻¹) * D.σ (v'.1 i) := by ring
-              rw [this]; exact D.O.mul_mem (hv'_lat.2.2.1 i (by simp)) (D.O_σ _ (hv'_lat.1 i))
-        unfold hermForm
-        rw [add_mul, Finset.sum_mul]
-        apply D.O.add_mem
-        · apply D.O.sum_mem; intro i _
-          rw [add_mul]
-          apply D.O.add_mem
-          · have : u.1 i * D.σ (v'.2.1 i) * D.ϖ⁻¹ = u.1 i * (D.σ (v'.2.1 i) * D.ϖ⁻¹) := by ring
-            rw [this]; exact D.O.mul_mem (hu.1 i)
-              (mul_varpi_inv_of_mul_sigma_varpi_inv D (by rw [← sigma_inv, ← map_mul]; exact D.O_σ _ (hv'_lat.2.2.1 i (by simp))))
-          · have : u.2.1 i * D.σ (v'.1 i) * D.ϖ⁻¹ = (u.2.1 i * D.ϖ⁻¹) * D.σ (v'.1 i) := by ring
-            rw [this]; exact D.O.mul_mem (hu.2.2.1 i (by simp)) (D.O_σ _ (hv'_lat.1 i))
-        · exact K₀.h₀_aniso_Lr v'.2.2 hv'_lat.2.2.2 hh0_v' u.2.2 hu.2.2.2
-      refine ⟨fun i => ?_, fun _ hi => absurd hi (by simp), fun i _ => ?_, fun j => ?_⟩
-      · dsimp only [T, eichlerE0]; split_ifs
-        · exact hu.1 i
-        · exact D.O.add_mem (hu.1 i) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.1 i))
-      · dsimp only [T, eichlerE0]; simp only [hproj]
-        split_ifs
-        · rw [sub_mul, add_mul, mul_assoc]
-          exact D.O.sub_mem (D.O.add_mem (hu.2.2.1 i (by simp)) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hw₁_lat.2.2.1 ⟨0, hr⟩ (by simp)))) huv'_div
-        · rw [add_mul, mul_assoc]
-          exact D.O.add_mem (hu.2.2.1 i (by simp)) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.2.1 i (by simp)))
-      · dsimp only [T, eichlerE0]
-        exact D.O.add_mem (hu.2.2.2 j) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.2.2 j))
-  -- Also `T.invFun` preserves `L_s` (same proof with `-v'` and `σ y₀`)
-  have hT_inv_mem : ∀ u, stdLattice s u → stdLattice s (T.invFun u) := by
-    intro u hu
-    have hproj : hermForm (fun j => if j = ⟨0, hr⟩ then 0 else u.1 j, fun j => if j = ⟨0, hr⟩ then 0 else u.2.1 j, u.2.2) v' =
-        hermForm u v' := by
-      unfold hermForm; congr 1
-      refine Finset.sum_congr rfl fun j _ => ?_
-      by_cases hj : j = ⟨0, hr⟩
-      · subst hj; simp [hv'1, hv'2, sigma_zero]
-      · simp [hj]
-    rcases hs with rfl | rfl
-    · refine ⟨fun i => ?_, fun i _ => ?_, fun i hi => absurd i.isLt (Nat.not_lt.mpr (by simpa using hi)), fun j => ?_⟩
-      · dsimp only [T, eichlerE0]; split_ifs
-        · exact hu.1 i
-        · exact D.O.sub_mem (hu.1 i) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.1 i))
-      · dsimp only [T, eichlerE0]; simp only [hproj]
-        split_ifs
-        · exact D.O.add_mem (D.O.add_mem (hu.2.1 i (by simp)) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (D.O_σ _ (hw₁_lat.2.1 ⟨0, hr⟩ (by simpa using hr)))))
-            ((part1 D r K₀ 0).1 u hu v' hv'_lat)
-        · exact D.O.sub_mem (hu.2.1 i (by simp)) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.1 i (by simp)))
-      · dsimp only [T, eichlerE0]
-        exact D.O.sub_mem (hu.2.2.2 j) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.2.2 j))
-    · have huv'_div : hermForm u v' * D.ϖ⁻¹ ∈ D.O := by
-        have hh0_v' : K₀.h₀ v'.2.2 v'.2.2 * D.ϖ⁻¹ ∈ D.O := by
-          have heq : K₀.h₀ v'.2.2 v'.2.2 = -(y₀ + D.σ y₀ + ∑ i : Fin s, (v'.1 i * D.σ (v'.2.1 i) + v'.2.1 i * D.σ (v'.1 i))) := by
-            unfold hermForm at hv'_iso
-            exact eq_neg_of_add_eq_zero_right (by rw [add_assoc]; exact hv'_iso)
-          rw [heq, neg_mul]
-          apply D.O.neg_mem
-          rw [add_mul, add_mul, Finset.sum_mul]
-          apply D.O.add_mem
-          · apply D.O.add_mem
-            · exact hw₁_lat.2.2.1 ⟨0, hr⟩ (by simp)
-            · exact mul_varpi_inv_of_mul_sigma_varpi_inv D (by
-                rw [← sigma_inv, ← map_mul]; exact D.O_σ _ (hw₁_lat.2.2.1 ⟨0, hr⟩ (by simp)))
-          · apply D.O.sum_mem; intro i _
-            rw [add_mul]
-            apply D.O.add_mem
-            · have : v'.1 i * D.σ (v'.2.1 i) * D.ϖ⁻¹ = v'.1 i * (D.σ (v'.2.1 i) * D.ϖ⁻¹) := by ring
-              rw [this]; exact D.O.mul_mem (hv'_lat.1 i)
-                (mul_varpi_inv_of_mul_sigma_varpi_inv D (by rw [← sigma_inv, ← map_mul]; exact D.O_σ _ (hv'_lat.2.2.1 i (by simp))))
-            · have : v'.2.1 i * D.σ (v'.1 i) * D.ϖ⁻¹ = (v'.2.1 i * D.ϖ⁻¹) * D.σ (v'.1 i) := by ring
-              rw [this]; exact D.O.mul_mem (hv'_lat.2.2.1 i (by simp)) (D.O_σ _ (hv'_lat.1 i))
-        unfold hermForm
-        rw [add_mul, Finset.sum_mul]
-        apply D.O.add_mem
-        · apply D.O.sum_mem; intro i _
-          rw [add_mul]
-          apply D.O.add_mem
-          · have : u.1 i * D.σ (v'.2.1 i) * D.ϖ⁻¹ = u.1 i * (D.σ (v'.2.1 i) * D.ϖ⁻¹) := by ring
-            rw [this]; exact D.O.mul_mem (hu.1 i)
-              (mul_varpi_inv_of_mul_sigma_varpi_inv D (by rw [← sigma_inv, ← map_mul]; exact D.O_σ _ (hv'_lat.2.2.1 i (by simp))))
-          · have : u.2.1 i * D.σ (v'.1 i) * D.ϖ⁻¹ = (u.2.1 i * D.ϖ⁻¹) * D.σ (v'.1 i) := by ring
-            rw [this]; exact D.O.mul_mem (hu.2.2.1 i (by simp)) (D.O_σ _ (hv'_lat.1 i))
-        · exact K₀.h₀_aniso_Lr v'.2.2 hv'_lat.2.2.2 hh0_v' u.2.2 hu.2.2.2
-      refine ⟨fun i => ?_, fun _ hi => absurd hi (by simp), fun i _ => ?_, fun j => ?_⟩
-      · dsimp only [T, eichlerE0]; split_ifs
-        · exact hu.1 i
-        · exact D.O.sub_mem (hu.1 i) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.1 i))
-      · dsimp only [T, eichlerE0]; simp only [hproj]
-        split_ifs
-        · rw [add_mul, add_mul, mul_assoc]
-          exact D.O.add_mem (D.O.add_mem (hu.2.2.1 i (by simp))
-            (D.O.mul_mem (hu.1 ⟨0, hr⟩) (mul_varpi_inv_of_mul_sigma_varpi_inv D (by rw [← sigma_inv, ← map_mul]; exact D.O_σ _ (hw₁_lat.2.2.1 ⟨0, hr⟩ (by simp)))))) huv'_div
-        · rw [sub_mul, mul_assoc]
-          exact D.O.sub_mem (hu.2.2.1 i (by simp)) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.2.1 i (by simp)))
-      · dsimp only [T, eichlerE0]
-        exact D.O.sub_mem (hu.2.2.2 j) (D.O.mul_mem (hu.1 ⟨0, hr⟩) (hv'_lat.2.2.2 j))
-  have hTinv_stab : IsLatticeStab s (unitaryInv T) := fun u =>
-    ⟨hT_inv_mem u, fun h => by have := hT_mem _ h; change stdLattice s (T.toFun (T.invFun u)) at this; rwa [T.right_inv] at this⟩
-  -- Check `T.toFun (basisE ⟨0, hr⟩) = w₁`!
-  have hTe0 : T.toFun (basisE ⟨0, hr⟩) = w₁ := by
-    ext i
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi; simp only [T, eichlerE0, basisE, ite_true]; exact hk₁_0.symm
-      · simp [T, eichlerE0, basisE, hi, v']
-    · by_cases hi : i = ⟨0, hr⟩
-      · subst hi
-        have h0 : hermForm ((0 : Fin r → E), (0 : Fin r → E), (0 : Fin K₀.d₀ → E)) v' = 0 := by
-          simp [hermForm, h0_zero_left]
-        simp [T, eichlerE0, basisE, y₀]
-        have hproj0 : hermForm ((fun j => if j = ⟨0, hr⟩ then 0 else if j = ⟨0, hr⟩ then 1 else 0),
-            (fun _ => 0), (0 : Fin K₀.d₀ → E)) v' = 0 := by
-          have : ((fun j => if j = ⟨0, hr⟩ then 0 else if j = ⟨0, hr⟩ then 1 else 0),
-              (fun _ => 0), (0 : Fin K₀.d₀ → E)) =
-              ((0 : Fin r → E), (0 : Fin r → E), (0 : Fin K₀.d₀ → E)) := by
-            ext j <;> simp
-          rw [this]; exact h0
-        exact hproj0
-      · simp [T, eichlerE0, basisE, hi, v']
-    · simp [T, eichlerE0, basisE, v']
-  refine ⟨(unitaryInv T).comp k₁, fun u => (hk₁_stab u).trans (hTinv_stab (k₁.toFun u)),
-    a⁻¹, inv_ne_zero ha_ne, ?_⟩
-  have h1 : (unitaryInv T).toFun (k₁.toFun w) = basisE ⟨0, hr⟩ := by
-    change T.invFun w₁ = basisE ⟨0, hr⟩
-    rw [← hTe0, T.left_inv]
-  have h2 : ((unitaryInv T).comp k₁).toFun (a • v) = basisE ⟨0, hr⟩ := h1
-  rw [((unitaryInv T).comp k₁).map_smul] at h2
-  calc ((unitaryInv T).comp k₁).toFun v
-      = a⁻¹ • (a • ((unitaryInv T).comp k₁).toFun v) := by rw [hspace_smul_smul, inv_mul_cancel₀ ha_ne, hspace_one_smul]
-    _ = a⁻¹ • basisE ⟨0, hr⟩ := by rw [h2]
+      simp [f, i.isLt] at h; exact h
+    · have h := hall ⟨(r + 1) + i.val, by omega⟩
+      have h1 : ¬ ((r + 1) + i.val < r + 1) := by omega
+      have h2 : (r + 1) + i.val < (r + 1) + (r + 1) := by omega
+      simp only [f, h1, h2, dite_false, dite_true, Nat.add_sub_cancel_left] at h
+      exact h
+    · have h := hall ⟨(r + 1) + (r + 1) + i.val, by omega⟩
+      have h1 : ¬ ((r + 1) + (r + 1) + i.val < r + 1) := by omega
+      have h2 : ¬ ((r + 1) + (r + 1) + i.val < (r + 1) + (r + 1)) := by omega
+      simp only [f, h1, h2, dite_false, Nat.add_sub_cancel_left] at h
+      exact h
+  obtain ⟨m, hm_mem, idx₀, hidx₀_nd⟩ := exists_min_val_fin D f hf_ne
+  let c : E := D.ϖ ^ (-m)
+  have hc_ne : c ≠ 0 := zpow_ne_zero (-m) D.ϖ_ne_zero
+  have hv_L : stdLattice 0 (c • u) := by
+    refine ⟨fun i => ?_, fun i _ => ?_, fun i hi => by omega, fun j => ?_⟩
+    · have h := hm_mem ⟨i.val, by omega⟩
+      simpa [f, i.isLt, c] using h
+    · have h := hm_mem ⟨(r + 1) + i.val, by omega⟩
+      have h1 : ¬ ((r + 1) + i.val < r + 1) := by omega
+      have h2 : (r + 1) + i.val < (r + 1) + (r + 1) := by omega
+      simp only [f, h1, h2, dite_false, dite_true, Nat.add_sub_cancel_left] at h
+      exact h
+    · have h := hm_mem ⟨(r + 1) + (r + 1) + j.val, by omega⟩
+      have h1 : ¬ ((r + 1) + (r + 1) + j.val < r + 1) := by omega
+      have h2 : ¬ ((r + 1) + (r + 1) + j.val < (r + 1) + (r + 1)) := by omega
+      simp only [f, h1, h2, dite_false, Nat.add_sub_cancel_left] at h
+      exact h
+  refine ⟨c, hc_ne, hv_L, ?_⟩
+  by_contra hno
+  push Not at hno
+  have hv_iso : hermForm (c • u) (c • u) = 0 := by
+    rw [hermForm_smul_left, hermForm_smul_right, hu_iso, mul_zero, mul_zero]
+  have hh0_div : K₀.h₀ (c • u).2.2 (c • u).2.2 * (D.ϖ * D.σ D.ϖ)⁻¹ ∈ D.O := by
+    have hsum : (∑ i : Fin (r + 1),
+        ((c • u).1 i * D.σ ((c • u).2.1 i) + (c • u).2.1 i * D.σ ((c • u).1 i))) *
+        (D.ϖ * D.σ D.ϖ)⁻¹ ∈ D.O := by
+      rw [Finset.sum_mul]
+      refine D.O.sum_mem (fun i _ => ?_)
+      rw [add_mul, mul_inv]
+      refine D.O.add_mem ?_ ?_
+      · have heq : (c • u).1 i * D.σ ((c • u).2.1 i) * (D.ϖ⁻¹ * (D.σ D.ϖ)⁻¹) =
+            ((c • u).1 i * D.ϖ⁻¹) * D.σ ((c • u).2.1 i * D.ϖ⁻¹) := by
+          rw [map_mul, σ_inv_eq]; ring
+        rw [heq]; exact D.O.mul_mem (hno i).1 (D.O_σ _ (hno i).2)
+      · have heq : (c • u).2.1 i * D.σ ((c • u).1 i) * (D.ϖ⁻¹ * (D.σ D.ϖ)⁻¹) =
+            ((c • u).2.1 i * D.ϖ⁻¹) * D.σ ((c • u).1 i * D.ϖ⁻¹) := by
+          rw [map_mul, σ_inv_eq]; ring
+        rw [heq]; exact D.O.mul_mem (hno i).2 (D.O_σ _ (hno i).1)
+    have heq : K₀.h₀ (c • u).2.2 (c • u).2.2 =
+        -(∑ i : Fin (r + 1),
+          ((c • u).1 i * D.σ ((c • u).2.1 i) + (c • u).2.1 i * D.σ ((c • u).1 i))) :=
+      eq_neg_of_add_eq_zero_right hv_iso
+    rw [heq, neg_mul]
+    exact D.O.neg_mem hsum
+  have hz_div := K₀.h₀_aniso_L0 (c • u).2.2 hv_L.2.2.2 hh0_div
+  apply hidx₀_nd
+  by_cases h1 : idx₀.val < r + 1
+  · simp only [f, h1, dite_true]; exact (hno ⟨idx₀.val, h1⟩).1
+  · by_cases h2 : idx₀.val < (r + 1) + (r + 1)
+    · simp only [f, h1, h2, dite_false, dite_true]
+      exact (hno ⟨idx₀.val - (r + 1), by omega⟩).2
+    · simp only [f, h1, h2, dite_false]
+      exact hz_div ⟨idx₀.val - ((r + 1) + (r + 1)), by omega⟩
 
-/-- Iwasawa decomposition `G = P₀ · K_s` for `s = 0` or `s = r`, proved by induction on `r`. -/
-private lemma isGoodLattice_zero_or_r {E : Type} [Field E] (D : DVRQuadExt E) (K₀ : AnisoKernel D) :
-    ∀ (r : ℕ) (s : ℕ), (s = 0 ∨ s = r) → IsGoodLattice D r K₀ s := by
-  intro r
-  induction r with
-  | zero =>
-    intro s _ g
-    refine ⟨g, unitaryId D 0 K₀, ?_, fun _ => Iff.rfl, rfl⟩
+/-- Scale a nonzero vector `u` to a primitive vector in `L_{r+1}` with some `x_i` or `y_i ϖ⁻¹`
+a unit in `O_E`. -/
+private lemma primitive_iso_unit_LR {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D}
+    (u : HSpace D (r + 1) K₀) (hu_ne : u ≠ 0) (hu_iso : hermForm u u = 0) :
+    ∃ (c : E), c ≠ 0 ∧ stdLattice (r + 1) (c • u) ∧
+      ∃ i : Fin (r + 1),
+        (c • u).1 i * D.ϖ⁻¹ ∉ D.O ∨ (c • u).2.1 i * D.ϖ⁻¹ * D.ϖ⁻¹ ∉ D.O := by
+  let n := (r + 1) + (r + 1) + K₀.d₀
+  let f : Fin n → E := fun idx =>
+    if h1 : idx.val < r + 1 then u.1 ⟨idx.val, h1⟩
+    else if h2 : idx.val < (r + 1) + (r + 1) then u.2.1 ⟨idx.val - (r + 1), by omega⟩ * D.ϖ⁻¹
+    else u.2.2 ⟨idx.val - ((r + 1) + (r + 1)), by omega⟩
+  have hf_ne : ∃ idx : Fin n, f idx ≠ 0 := by
+    by_contra hall
+    push Not at hall
+    apply hu_ne
+    ext i
+    · have h := hall ⟨i.val, by omega⟩
+      simp [f, i.isLt] at h; exact h
+    · have h := hall ⟨(r + 1) + i.val, by omega⟩
+      have h1 : ¬ ((r + 1) + i.val < r + 1) := by omega
+      have h2 : (r + 1) + i.val < (r + 1) + (r + 1) := by omega
+      simp only [f, h1, h2, dite_false, dite_true, Nat.add_sub_cancel_left] at h
+      exact (mul_eq_zero.mp h).resolve_right (inv_ne_zero D.ϖ_ne_zero)
+    · have h := hall ⟨(r + 1) + (r + 1) + i.val, by omega⟩
+      have h1 : ¬ ((r + 1) + (r + 1) + i.val < r + 1) := by omega
+      have h2 : ¬ ((r + 1) + (r + 1) + i.val < (r + 1) + (r + 1)) := by omega
+      simp only [f, h1, h2, dite_false, Nat.add_sub_cancel_left] at h
+      exact h
+  obtain ⟨m, hm_mem, idx₀, hidx₀_nd⟩ := exists_min_val_fin D f hf_ne
+  let c : E := D.ϖ ^ (-m)
+  have hc_ne : c ≠ 0 := zpow_ne_zero (-m) D.ϖ_ne_zero
+  have hv_L : stdLattice (r + 1) (c • u) := by
+    refine ⟨fun i => ?_, fun i hi => by omega, fun i _ => ?_, fun j => ?_⟩
+    · have h := hm_mem ⟨i.val, by omega⟩
+      simpa [f, i.isLt, c] using h
+    · have h := hm_mem ⟨(r + 1) + i.val, by omega⟩
+      have h1 : ¬ ((r + 1) + i.val < r + 1) := by omega
+      have h2 : (r + 1) + i.val < (r + 1) + (r + 1) := by omega
+      simp only [f, h1, h2, dite_false, dite_true, Nat.add_sub_cancel_left] at h
+      simpa [c, mul_assoc] using h
+    · have h := hm_mem ⟨(r + 1) + (r + 1) + j.val, by omega⟩
+      have h1 : ¬ ((r + 1) + (r + 1) + j.val < r + 1) := by omega
+      have h2 : ¬ ((r + 1) + (r + 1) + j.val < (r + 1) + (r + 1)) := by omega
+      simp only [f, h1, h2, dite_false, Nat.add_sub_cancel_left] at h
+      exact h
+  refine ⟨c, hc_ne, hv_L, ?_⟩
+  by_contra hno
+  push Not at hno
+  have hv_iso : hermForm (c • u) (c • u) = 0 := by
+    rw [hermForm_smul_left, hermForm_smul_right, hu_iso, mul_zero, mul_zero]
+  have hh0_div : K₀.h₀ (c • u).2.2 (c • u).2.2 * (D.ϖ * D.σ D.ϖ)⁻¹ ∈ D.O := by
+    have hsum : (∑ i : Fin (r + 1),
+        ((c • u).1 i * D.σ ((c • u).2.1 i) + (c • u).2.1 i * D.σ ((c • u).1 i))) *
+        (D.ϖ * D.σ D.ϖ)⁻¹ ∈ D.O := by
+      rw [Finset.sum_mul]
+      refine D.O.sum_mem (fun i _ => ?_)
+      rw [add_mul, mul_inv]
+      refine D.O.add_mem ?_ ?_
+      · have heq : (c • u).1 i * D.σ ((c • u).2.1 i) * (D.ϖ⁻¹ * (D.σ D.ϖ)⁻¹) =
+            ((c • u).1 i * D.ϖ⁻¹) * D.σ ((c • u).2.1 i * D.ϖ⁻¹) := by
+          rw [map_mul, σ_inv_eq]; ring
+        rw [heq]; exact D.O.mul_mem (hno i).1 (D.O_σ _ (hv_L.2.2.1 i (by simp)))
+      · have heq : (c • u).2.1 i * D.σ ((c • u).1 i) * (D.ϖ⁻¹ * (D.σ D.ϖ)⁻¹) =
+            ((c • u).2.1 i * D.ϖ⁻¹) * D.σ ((c • u).1 i * D.ϖ⁻¹) := by
+          rw [map_mul, σ_inv_eq]; ring
+        rw [heq]; exact D.O.mul_mem (hv_L.2.2.1 i (by simp)) (D.O_σ _ (hno i).1)
+    have heq : K₀.h₀ (c • u).2.2 (c • u).2.2 =
+        -(∑ i : Fin (r + 1),
+          ((c • u).1 i * D.σ ((c • u).2.1 i) + (c • u).2.1 i * D.σ ((c • u).1 i))) :=
+      eq_neg_of_add_eq_zero_right hv_iso
+    rw [heq, neg_mul]
+    exact D.O.neg_mem hsum
+  have hz_div := K₀.h₀_aniso_L0 (c • u).2.2 hv_L.2.2.2 hh0_div
+  apply hidx₀_nd
+  by_cases h1 : idx₀.val < r + 1
+  · simp only [f, h1, dite_true]; exact (hno ⟨idx₀.val, h1⟩).1
+  · by_cases h2 : idx₀.val < (r + 1) + (r + 1)
+    · simp only [f, h1, h2, dite_false, dite_true]
+      simpa [c, mul_assoc] using (hno ⟨idx₀.val - (r + 1), by omega⟩).2
+    · simp only [f, h1, h2, dite_false]
+      exact hz_div ⟨idx₀.val - ((r + 1) + (r + 1)), by omega⟩
+
+private lemma isGood_zero {D : DVRQuadExt E} {K₀ : AnisoKernel D} :
+    ∀ (r : ℕ), IsGoodLattice D r K₀ 0
+  | 0 => fun g => by
+    refine ⟨g, unitaryId, ?_, isLatticeStab_id 0, rfl⟩
     intro k hk v
     have hk0 : k = 0 := Nat.eq_zero_of_le_zero hk
     subst hk0
-    have h0 : ∀ w : HSpace D 0 K₀, stdIsoFlag 0 w ↔ w = 0 := by
-      intro w; unfold stdIsoFlag; constructor
-      · rintro ⟨h1, h2, h3⟩; ext i
-        · exact absurd i.isLt (Nat.not_lt_zero _)
-        · exact absurd i.isLt (Nat.not_lt_zero _)
+    have h0 : ∀ u : HSpace D 0 K₀, stdIsoFlag 0 u ↔ u = 0 := by
+      intro u
+      constructor
+      · rintro ⟨_, h2, h3⟩; ext i
+        · exact Fin.elim0 i
+        · exact Fin.elim0 i
         · exact congrFun h3 i
-      · rintro rfl; exact ⟨fun i _ => absurd i.isLt (Nat.not_lt_zero _), rfl, rfl⟩
+      · rintro rfl; exact ⟨fun i _ => Fin.elim0 i, rfl, rfl⟩
     rw [h0, h0]
     constructor
     · rintro rfl; exact unitary_map_zero g
-    · intro h; have := congrArg g.invFun h; rw [g.left_inv] at this
-      exact this.trans (unitary_map_zero (unitaryInv g))
-  | succ r ih =>
-    intro s hs g
-    have hr : 0 < r + 1 := Nat.succ_pos r
-    -- Step 1: Map `g⁻¹(e_0)` into `E e_0` via `k₁ ∈ K_s`
-    let v₀ : HSpace D (r + 1) K₀ := g.invFun (basisE ⟨0, hr⟩)
-    have hv₀_ne : v₀ ≠ 0 := by
-      intro h
-      have := congrArg g.toFun h
-      rw [g.right_inv, unitary_map_zero g] at this
-      have h1 : (basisE (D := D) (r := r + 1) (K₀ := K₀) ⟨0, hr⟩).1 ⟨0, hr⟩ = 0 :=
-        congrFun (congrArg Prod.fst this) ⟨0, hr⟩
-      simp [basisE] at h1
-    have hv₀_iso : hermForm v₀ v₀ = 0 := by
-      have := (unitaryInv g).map_herm (basisE ⟨0, hr⟩) (basisE ⟨0, hr⟩)
-      change hermForm v₀ v₀ = hermForm (basisE ⟨0, hr⟩) (basisE ⟨0, hr⟩) at this
-      rw [this, hermForm_basisE]; rfl
-    rcases exists_stab_map_iso_to_e0 D (r + 1) K₀ hr s hs v₀ hv₀_ne hv₀_iso with
-      ⟨k₁, hk₁_stab, c, hc_ne, hk₁_v₀⟩
-    -- Let `g₁ := g ∘ k₁⁻¹`; then `g₁(e_0) = c⁻¹ e_0`!
-    let g₁ : UnitaryGroup D (r + 1) K₀ := g.comp (unitaryInv k₁)
-    have hg₁_e0 : g₁.toFun (basisE ⟨0, hr⟩) = c⁻¹ • basisE ⟨0, hr⟩ := by
-      have h1 : k₁.toFun v₀ = c • basisE ⟨0, hr⟩ := hk₁_v₀
-      have h2 : v₀ = c • k₁.invFun (basisE ⟨0, hr⟩) := by
-        have := congrArg k₁.invFun h1
-        rw [k₁.left_inv] at this
-        change v₀ = (unitaryInv k₁).toFun (c • basisE ⟨0, hr⟩) at this
-        rw [(unitaryInv k₁).map_smul] at this
-        exact this
-      have h3 : basisE ⟨0, hr⟩ = c • g₁.toFun (basisE ⟨0, hr⟩) := by
-        have := congrArg g.toFun h2
-        rw [g.right_inv, g.map_smul] at this
-        exact this
-      calc g₁.toFun (basisE ⟨0, hr⟩)
-          = c⁻¹ • (c • g₁.toFun (basisE ⟨0, hr⟩)) := by rw [hspace_smul_smul, inv_mul_cancel₀ hc_ne, hspace_one_smul]
-        _ = c⁻¹ • basisE ⟨0, hr⟩ := by rw [← h3]
-    -- Step 2: Restrict `g₁` to `H^r ⊕ V₀` (the `Fin.succ` coordinates + `V₀`), projecting away `e_0`!
-    -- For `u : HSpace D r K₀`, embed `emb u : HSpace D (r+1) K₀` with 0-th coords `0`,
-    -- and project `proj w : HSpace D r K₀` dropping 0-th coords.
-    let emb : HSpace D r K₀ → HSpace D (r + 1) K₀ :=
-      fun u => (Fin.cases 0 u.1, Fin.cases 0 u.2.1, u.2.2)
-    let proj : HSpace D (r + 1) K₀ → HSpace D r K₀ :=
-      fun w => (fun i => w.1 i.succ, fun i => w.2.1 i.succ, w.2.2)
-    have hg₁_f0_zero : ∀ u : HSpace D r K₀, (g₁.toFun (emb u)).2.1 ⟨0, hr⟩ = 0 := by
-      intro u
-      have h1 := g₁.map_herm (emb u) (basisE ⟨0, hr⟩)
-      rw [hg₁_e0, hermForm_smul_right, hermForm_basisE, hermForm_basisE] at h1
-      have h2 : (emb u).2.1 ⟨0, hr⟩ = 0 := rfl
-      rw [h2] at h1
-      have hσc : D.σ c⁻¹ ≠ 0 := fun h => inv_ne_zero hc_ne (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-      exact (mul_eq_zero.mp h1).resolve_left hσc
-    have hg₁_inv_e0 : g₁.invFun (basisE ⟨0, hr⟩) = c • basisE ⟨0, hr⟩ := by
-      have := congrArg g₁.invFun hg₁_e0
-      rw [g₁.left_inv] at this
-      change basisE ⟨0, hr⟩ = (unitaryInv g₁).toFun (c⁻¹ • basisE ⟨0, hr⟩) at this
-      rw [(unitaryInv g₁).map_smul] at this
-      change basisE ⟨0, hr⟩ = c⁻¹ • g₁.invFun (basisE ⟨0, hr⟩) at this
-      calc g₁.invFun (basisE ⟨0, hr⟩) = c • (c⁻¹ • g₁.invFun (basisE ⟨0, hr⟩)) := by
-            rw [hspace_smul_smul, mul_inv_cancel₀ hc_ne, hspace_one_smul]
-        _ = c • basisE ⟨0, hr⟩ := by rw [← this]
-    have hg₁_inv_f0_zero : ∀ u : HSpace D r K₀, (g₁.invFun (emb u)).2.1 ⟨0, hr⟩ = 0 := by
-      intro u
-      have h1 := (unitaryInv g₁).map_herm (emb u) (basisE ⟨0, hr⟩)
-      change hermForm (g₁.invFun (emb u)) (g₁.invFun (basisE ⟨0, hr⟩)) = hermForm (emb u) (basisE ⟨0, hr⟩) at h1
-      rw [hg₁_inv_e0, hermForm_smul_right, hermForm_basisE, hermForm_basisE] at h1
-      have h2 : (emb u).2.1 ⟨0, hr⟩ = 0 := rfl
-      rw [h2] at h1
-      have hσc : D.σ c ≠ 0 := fun h => hc_ne (by have := congrArg D.σ h; rwa [D.σ_invol, sigma_zero] at this)
-      exact (mul_eq_zero.mp h1).resolve_left hσc
-    let g_red : UnitaryGroup D r K₀ := {
-      toFun := fun u => proj (g₁.toFun (emb u))
-      invFun := fun u => proj (g₁.invFun (emb u))
-      left_inv := fun u => by
-        have hdecomp : g₁.toFun (emb u) = emb (proj (g₁.toFun (emb u))) +
-            ((g₁.toFun (emb u)).1 ⟨0, hr⟩) • basisE ⟨0, hr⟩ := by
-          ext i
-          · refine Fin.cases ?_ (fun j => ?_) i
-            · simp [emb, proj, basisE]
-            · simp [emb, proj, basisE]
-          · refine Fin.cases ?_ (fun j => ?_) i
-            · simp [emb, proj, basisE]; exact hg₁_f0_zero u
-            · simp [emb, proj, basisE]
-          · simp [emb, proj, basisE]
-        have h1 := congrArg g₁.invFun hdecomp
-        rw [g₁.left_inv] at h1
-        change emb u = (unitaryInv g₁).toFun (emb (proj (g₁.toFun (emb u))) +
-            ((g₁.toFun (emb u)).1 ⟨0, hr⟩) • basisE ⟨0, hr⟩) at h1
-        rw [(unitaryInv g₁).map_add, (unitaryInv g₁).map_smul] at h1
-        change emb u = g₁.invFun (emb (proj (g₁.toFun (emb u)))) +
-            ((g₁.toFun (emb u)).1 ⟨0, hr⟩) • g₁.invFun (basisE ⟨0, hr⟩) at h1
-        rw [hg₁_inv_e0] at h1
-        have h2 := congrArg proj h1
-        have hpe : proj (emb u) = u := by ext i <;> rfl
-        have hp_add : ∀ a b, proj (a + b) = proj a + proj b := fun _ _ => rfl
-        have hp_smul : ∀ (α : E) b, proj (α • b) = α • proj b := fun _ _ => rfl
-        have hp_e0 : proj (basisE (D := D) (r := r + 1) (K₀ := K₀) ⟨0, hr⟩) = 0 := by
-          ext i <;> simp [proj, basisE]
-        rw [hpe, hp_add, hp_smul, hp_smul, hp_e0, hspace_smul_zero, hspace_smul_zero, add_zero] at h2
-        exact h2.symm
-      right_inv := fun u => by
-        have hdecomp : g₁.invFun (emb u) = emb (proj (g₁.invFun (emb u))) +
-            ((g₁.invFun (emb u)).1 ⟨0, hr⟩) • basisE ⟨0, hr⟩ := by
-          ext i
-          · refine Fin.cases ?_ (fun j => ?_) i
-            · simp [emb, proj, basisE]
-            · simp [emb, proj, basisE]
-          · refine Fin.cases ?_ (fun j => ?_) i
-            · simp [emb, proj, basisE]; exact hg₁_inv_f0_zero u
-            · simp [emb, proj, basisE]
-          · simp [emb, proj, basisE]
-        have h1 := congrArg g₁.toFun hdecomp
-        rw [g₁.right_inv, g₁.map_add, g₁.map_smul, hg₁_e0] at h1
-        have h2 := congrArg proj h1
-        have hpe : proj (emb u) = u := by ext i <;> rfl
-        have hp_add : ∀ a b, proj (a + b) = proj a + proj b := fun _ _ => rfl
-        have hp_smul : ∀ (α : E) b, proj (α • b) = α • proj b := fun _ _ => rfl
-        have hp_e0 : proj (basisE (D := D) (r := r + 1) (K₀ := K₀) ⟨0, hr⟩) = 0 := by
-          ext i <;> simp [proj, basisE]
-        rw [hpe, hp_add, hp_smul, hp_smul, hp_e0, hspace_smul_zero, hspace_smul_zero, add_zero] at h2
-        exact h2.symm
-      map_add := fun u w => by
-        have he : emb (u + w) = emb u + emb w := by
-          ext i
-          · refine Fin.cases (by simp [emb]) (fun _ => rfl) i
-          · refine Fin.cases (by simp [emb]) (fun _ => rfl) i
-          · rfl
-        rw [he, g₁.map_add]; rfl
-      map_smul := fun α u => by
-        have he : emb (α • u) = α • emb u := by
-          ext i
-          · refine Fin.cases (by simp [emb]) (fun _ => rfl) i
-          · refine Fin.cases (by simp [emb]) (fun _ => rfl) i
-          · rfl
-        rw [he, g₁.map_smul]; rfl
-      map_herm := fun u w => by
-        have h1 := g₁.map_herm (emb u) (emb w)
-        have h_emb : hermForm (emb u) (emb w) = hermForm u w := by
-          unfold hermForm; congr 1
-          rw [fin_sum_succ]; simp [emb, sigma_zero]
-        have h_proj : hermForm (g₁.toFun (emb u)) (g₁.toFun (emb w)) =
-            hermForm (proj (g₁.toFun (emb u))) (proj (g₁.toFun (emb w))) := by
-          unfold hermForm; congr 1
-          rw [fin_sum_succ]
-          have h0u : (g₁.toFun (emb u)).2.1 0 = 0 := hg₁_f0_zero u
-          have h0w : (g₁.toFun (emb w)).2.1 0 = 0 := hg₁_f0_zero w
-          simp [proj, h0u, h0w, sigma_zero]
-        rw [← h_proj, h1, h_emb]
-    }
-    -- Step 3: Apply IH to `g_red` with `s' = if s = 0 then 0 else r`
-    let s' : ℕ := if s = 0 then 0 else r
-    have hs' : s' = 0 ∨ s' = r := by dsimp only [s']; split_ifs; left; rfl; right; rfl
-    rcases ih s' hs' g_red with ⟨p_red, k_red, hp_red, hk_red, hcomp_red⟩
-    -- Lift `k_red` to `k₂ : UnitaryGroup D (r+1) K₀` acting as `id` on `H_0` and `k_red` on `H^r ⊕ V₀`
-    let k₂ : UnitaryGroup D (r + 1) K₀ := {
-      toFun := fun w => (Fin.cases (w.1 ⟨0, hr⟩) (k_red.toFun (proj w)).1,
-                         Fin.cases (w.2.1 ⟨0, hr⟩) (k_red.toFun (proj w)).2.1,
-                         (k_red.toFun (proj w)).2.2)
-      invFun := fun w => (Fin.cases (w.1 ⟨0, hr⟩) (k_red.invFun (proj w)).1,
-                          Fin.cases (w.2.1 ⟨0, hr⟩) (k_red.invFun (proj w)).2.1,
-                          (k_red.invFun (proj w)).2.2)
-      left_inv := fun w => by
-        ext i
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [proj, k_red.left_inv]
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [proj, k_red.left_inv]
-        · simp [proj, k_red.left_inv]
-      right_inv := fun w => by
-        ext i
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [proj, k_red.right_inv]
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [proj, k_red.right_inv]
-        · simp [proj, k_red.right_inv]
-      map_add := fun u w => by
-        have hp : proj (u + w) = proj u + proj w := rfl
-        ext i
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [hp, k_red.map_add]
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [hp, k_red.map_add]
-        · simp [hp, k_red.map_add]
-      map_smul := fun α w => by
-        have hp : proj (α • w) = α • proj w := rfl
-        ext i
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [hp, k_red.map_smul]
-        · refine Fin.cases rfl (fun j => ?_) i
-          simp [hp, k_red.map_smul]
-        · simp [hp, k_red.map_smul]
-      map_herm := fun u w => by
-        unfold hermForm
-        rw [fin_sum_succ, fin_sum_succ]
-        have hred := k_red.map_herm (proj u) (proj w)
-        unfold hermForm at hred
-        simp only [Fin.cases_zero, Fin.cases_succ, proj] at hred ⊢
-        rw [add_assoc, hred, ← add_assoc]
-        rfl
-    }
-    have hk₂_stab : IsLatticeStab s k₂ := by
-      intro w
-      rcases hs with rfl | rfl
-      · have hs'0 : s' = 0 := rfl
-        have hkred0 := hk_red (proj w)
-        rw [hs'0] at hkred0
-        unfold stdLattice at hkred0 ⊢
-        simp only [Nat.sub_zero] at hkred0 ⊢
-        constructor
-        · rintro ⟨h1, h2, _, h4⟩
-          have hred := hkred0.mp ⟨fun j => h1 j.succ, fun j _ => h2 j.succ j.succ.isLt,
-            fun j hj => absurd j.isLt (Nat.not_lt.mpr hj), h4⟩
-          refine ⟨fun i => Fin.cases (h1 ⟨0, hr⟩) hred.1 i,
-                  fun i _ => Fin.cases (h2 ⟨0, hr⟩ hr) (fun j => hred.2.1 j j.isLt) i,
-                  fun i hi => absurd i.isLt (Nat.not_lt.mpr hi), hred.2.2.2⟩
-        · rintro ⟨h1, h2, _, h4⟩
-          have hred := hkred0.mpr ⟨fun j => h1 j.succ, fun j _ => h2 j.succ j.succ.isLt,
-            fun j hj => absurd j.isLt (Nat.not_lt.mpr hj), h4⟩
-          refine ⟨fun i => Fin.cases (h1 ⟨0, hr⟩) hred.1 i,
-                  fun i _ => Fin.cases (h2 ⟨0, hr⟩ hr) (fun j => hred.2.1 j j.isLt) i,
-                  fun i hi => absurd i.isLt (Nat.not_lt.mpr hi), hred.2.2.2⟩
-      · have hs'r : s' = r := if_neg (Nat.succ_ne_zero r)
-        have hkredr := hk_red (proj w)
-        rw [hs'r] at hkredr
-        unfold stdLattice at hkredr ⊢
-        simp only [Nat.sub_self] at hkredr ⊢
-        constructor
-        · rintro ⟨h1, _, h3, h4⟩
-          have hred := hkredr.mp ⟨fun j => h1 j.succ, fun _ hj => absurd hj (Nat.not_lt_zero _),
-            fun j _ => h3 j.succ (Nat.zero_le _), h4⟩
-          refine ⟨fun i => Fin.cases (h1 ⟨0, hr⟩) hred.1 i,
-                  fun _ hi => absurd hi (Nat.not_lt_zero _),
-                  fun i _ => Fin.cases (h3 ⟨0, hr⟩ (Nat.zero_le _)) (fun j => hred.2.2.1 j (Nat.zero_le _)) i,
-                  hred.2.2.2⟩
-        · rintro ⟨h1, _, h3, h4⟩
-          have hred := hkredr.mpr ⟨fun j => h1 j.succ, fun _ hj => absurd hj (Nat.not_lt_zero _),
-            fun j _ => h3 j.succ (Nat.zero_le _), h4⟩
-          refine ⟨fun i => Fin.cases (h1 ⟨0, hr⟩) hred.1 i,
-                  fun _ hi => absurd hi (Nat.not_lt_zero _),
-                  fun i _ => Fin.cases (h3 ⟨0, hr⟩ (Nat.zero_le _)) (fun j => hred.2.2.1 j (Nat.zero_le _)) i,
-                  hred.2.2.2⟩
-    -- Set `k := k₂ ∘ k₁ ∈ K_s` and `p := g ∘ k⁻¹ = g₁ ∘ k₂⁻¹`!
-    let k : UnitaryGroup D (r + 1) K₀ := k₂.comp k₁
-    let p : UnitaryGroup D (r + 1) K₀ := g₁.comp (unitaryInv k₂)
-    have hk_stab : IsLatticeStab s k := fun w => (hk₁_stab w).trans (hk₂_stab (k₁.toFun w))
-    have hp_comp : g.toFun = (p.comp k).toFun := by
-      funext w
-      change g.toFun w = g.toFun (k₁.invFun (k₂.invFun (k₂.toFun (k₁.toFun w))))
-      rw [k₂.left_inv, k₁.left_inv]
-    -- Show `p ∈ P₀`!
-    have hp_min : IsMinParabolic p := by
-      intro m hm w
-      cases m with
-      | zero =>
-        have h0 : ∀ x : HSpace D (r + 1) K₀, stdIsoFlag 0 x ↔ x = 0 := by
-          intro x; unfold stdIsoFlag; constructor
-          · rintro ⟨h1, h2, h3⟩; ext i
-            · exact h1 i (Nat.zero_le _)
-            · exact congrFun h2 i
-            · exact congrFun h3 i
-          · rintro rfl; exact ⟨fun _ _ => rfl, rfl, rfl⟩
-        rw [h0, h0]
-        constructor
-        · rintro rfl; exact unitary_map_zero p
-        · intro h; have := congrArg p.invFun h; rw [p.left_inv] at this
-          exact this.trans (unitary_map_zero (unitaryInv p))
-      | succ m =>
-        -- `w ∈ W_{m+1}` iff `w.2.1 = 0 ∧ w.2.2 = 0 ∧ proj w ∈ W_m`!
-        have hflag : ∀ x : HSpace D (r + 1) K₀, stdIsoFlag (m + 1) x ↔
-            x.2.1 ⟨0, hr⟩ = 0 ∧ stdIsoFlag m (proj x) := by
-          intro x; unfold stdIsoFlag; constructor
-          · rintro ⟨h1, h2, h3⟩
-            refine ⟨congrFun h2 ⟨0, hr⟩, fun i hi => h1 i.succ (Nat.succ_le_succ hi), ?_, h3⟩
-            funext i; exact congrFun h2 i.succ
-          · rintro ⟨h20, h1, h2, h3⟩
-            refine ⟨fun i hi => ?_, ?_, h3⟩
-            · refine Fin.cases (fun h => absurd h (Nat.not_le.mpr (Nat.succ_pos m))) (fun j hj => h1 j (Nat.le_of_succ_le_succ hj)) i hi
-            · funext i; refine Fin.cases h20 (fun j => congrFun h2 j) i
-        rw [hflag w, hflag (p.toFun w)]
-        -- Compute `proj (p.toFun w)` when `w.2.1 ⟨0, hr⟩ = 0`!
-        have hp_proj_of_f0 : ∀ x : HSpace D (r + 1) K₀, x.2.1 ⟨0, hr⟩ = 0 →
-            (p.toFun x).2.1 ⟨0, hr⟩ = 0 ∧ proj (p.toFun x) = p_red.toFun (proj x) := by
-          intro x hx0
-          have hdecomp : k₂.invFun x = x.1 ⟨0, hr⟩ • basisE ⟨0, hr⟩ + emb (k_red.invFun (proj x)) := by
-            ext i
-            · refine Fin.cases (by simp [k₂, emb, basisE]) (fun j => by simp [k₂, emb, basisE]) i
-            · refine Fin.cases (by simp [k₂, emb, basisE]; exact hx0) (fun j => by simp [k₂, emb, basisE]) i
-            · simp [k₂, emb, basisE]
-          have hp_x : p.toFun x = x.1 ⟨0, hr⟩ • (c⁻¹ • basisE ⟨0, hr⟩) + g₁.toFun (emb (k_red.invFun (proj x))) := by
-            change g₁.toFun (k₂.invFun x) = _
-            rw [hdecomp, g₁.map_add, g₁.map_smul, hg₁_e0]
-          rw [hp_x]
-          constructor
-          · change (x.1 ⟨0, hr⟩ * (c⁻¹ * 0)) + (g₁.toFun (emb (k_red.invFun (proj x)))).2.1 ⟨0, hr⟩ = 0
-            rw [mul_zero, mul_zero, zero_add, hg₁_f0_zero]
-          · have h1 : proj (x.1 ⟨0, hr⟩ • (c⁻¹ • basisE (D := D) (r := r + 1) (K₀ := K₀) ⟨0, hr⟩) +
-                g₁.toFun (emb (k_red.invFun (proj x)))) = g_red.toFun (k_red.invFun (proj x)) := by
-              ext i <;> simp [proj, basisE, g_red]
-            rw [h1, hcomp_red]
-            change p_red.toFun (k_red.toFun (k_red.invFun (proj x))) = p_red.toFun (proj x)
-            rw [k_red.right_inv]
-        have hp_f0_iff : w.2.1 ⟨0, hr⟩ = 0 ↔ (p.toFun w).2.1 ⟨0, hr⟩ = 0 := by
-          constructor
-          · exact fun h => (hp_proj_of_f0 w h).1
-          · intro hpw0
-            have h1 := p.map_herm w (basisE ⟨0, hr⟩)
-            have hp_e0 : p.toFun (basisE ⟨0, hr⟩) = c⁻¹ • basisE ⟨0, hr⟩ := by
-              change g₁.toFun (k₂.invFun (basisE ⟨0, hr⟩)) = c⁻¹ • basisE ⟨0, hr⟩
-              have hk2e0 : k₂.invFun (basisE ⟨0, hr⟩) = basisE ⟨0, hr⟩ := by
-                have h0 : proj (basisE (D := D) (r := r + 1) (K₀ := K₀) ⟨0, hr⟩) = 0 := by
-                  ext i <;> simp [proj, basisE]
-                have h0' : k_red.invFun 0 = 0 := unitary_map_zero (unitaryInv k_red)
-                ext i
-                · refine Fin.cases (by simp [k₂, basisE]) (fun j => ?_) i
-                  change (k_red.invFun (proj (basisE ⟨0, hr⟩))).1 j = 0
-                  rw [h0, h0']; rfl
-                · refine Fin.cases (by simp [k₂, basisE]) (fun j => ?_) i
-                  change (k_red.invFun (proj (basisE ⟨0, hr⟩))).2.1 j = 0
-                  rw [h0, h0']; rfl
-                · change (k_red.invFun (proj (basisE ⟨0, hr⟩))).2.2 i = 0
-                  rw [h0, h0']; rfl
-              rw [hk2e0, hg₁_e0]
-            rw [hp_e0, hermForm_smul_right, hermForm_basisE, hermForm_basisE, hpw0, mul_zero] at h1
-            exact h1.symm
-        constructor
-        · rintro ⟨hw0, hflag_w⟩
-          rcases hp_proj_of_f0 w hw0 with ⟨hpw0, hproj_eq⟩
-          rw [hproj_eq]
-          exact ⟨hpw0, (hp_red m (Nat.le_of_succ_le_succ hm) (proj w)).mp hflag_w⟩
-        · rintro ⟨hpw0, hflag_pw⟩
-          have hw0 : w.2.1 ⟨0, hr⟩ = 0 := hp_f0_iff.mpr hpw0
-          rcases hp_proj_of_f0 w hw0 with ⟨_, hproj_eq⟩
-          rw [hproj_eq] at hflag_pw
-          exact ⟨hw0, (hp_red m (Nat.le_of_succ_le_succ hm) (proj w)).mpr hflag_pw⟩
-    exact ⟨p, k, hp_min, hk_stab, hp_comp⟩
+    · intro h
+      have h1 := congrArg g.invFun h
+      rw [g.left_inv, unitary_inv_zero g] at h1
+      exact h1
+  | r + 1 => fun g => by
+    let u₀ := g.invFun (basisE 0)
+    have hu₀_ne : u₀ ≠ 0 := by
+      intro h0
+      have h1 := congrArg g.toFun h0
+      rw [g.right_inv, unitary_map_zero] at h1
+      have h2 := congrFun (congrArg Prod.fst h1) 0
+      simp [basisE] at h2
+    have hu₀_iso : hermForm u₀ u₀ = 0 := by
+      rw [← g.map_herm, g.right_inv, hermForm_basisE_right]; rfl
+    obtain ⟨c, hc_ne, hv₀_L, i, hi_unit⟩ := primitive_iso_unit_L0 u₀ hu₀_ne hu₀_iso
+    let v₀ := c • u₀
+    have hw₁_ex : ∃ w₁ : UnitaryGroup D (r + 1) K₀,
+        IsLatticeStab 0 w₁ ∧ (w₁.toFun v₀).1 0 * D.ϖ⁻¹ ∉ D.O := by
+      by_cases hxi : v₀.1 i * D.ϖ⁻¹ ∉ D.O
+      · refine ⟨weylRep0 (fun _ => false) (Equiv.swap 0 i), weylRep0_stab _ _, ?_⟩
+        dsimp [weylRep0]
+        simp only [Equiv.swap_apply_left]
+        simpa using hxi
+      · refine ⟨weylRep0 (fun j => j == i) (Equiv.swap 0 i), weylRep0_stab _ _, ?_⟩
+        dsimp [weylRep0]
+        simp only [Equiv.swap_apply_left]
+        simp only [beq_self_eq_true, ↓reduceIte]
+        exact hi_unit.resolve_left hxi
+    obtain ⟨w₁, hw₁_stab, hv₁_x0_nd⟩ := hw₁_ex
+    let v₁ := w₁.toFun v₀
+    have hv₁_L : stdLattice 0 v₁ := (hw₁_stab v₀).mp hv₀_L
+    have hv₁_unit := unit_of_mem_O_not_div D (hv₁_L.1 0) hv₁_x0_nd
+    let v₂ := (v₁.1 0)⁻¹ • v₁
+    have hv₂_L : stdLattice 0 v₂ := stdLattice_smul hv₁_unit.2 hv₁_L
+    have hv₂_x0 : v₂.1 0 = 1 := by
+      dsimp [v₂]; exact inv_mul_cancel₀ hv₁_unit.1
+    have hv₂_iso : hermForm v₂ v₂ = 0 := by
+      dsimp [v₂, v₁, v₀]
+      rw [hermForm_smul_left, hermForm_smul_right, w₁.map_herm,
+        hermForm_smul_left, hermForm_smul_right, hu₀_iso]
+      simp
+    let eT := eichler v₂ hv₂_iso hv₂_x0
+    have heT_stab : IsLatticeStab 0 eT := eichler_stab0 v₂ hv₂_iso hv₂_x0 hv₂_L
+    let k₁ := (unitarySymm w₁).comp eT
+    have hk₁_stab : IsLatticeStab 0 k₁ := isLatticeStab_comp (isLatticeStab_symm hw₁_stab) heT_stab
+    let g₁ := g.comp k₁
+    let a : E := (v₁.1 0)⁻¹ * c
+    have ha_ne : a ≠ 0 := mul_ne_zero (inv_ne_zero hv₁_unit.1) hc_ne
+    have hg₁_e0 : g₁.toFun (basisE 0) = a • basisE 0 := by
+      dsimp [g₁, k₁, UnitaryGroup.comp, unitarySymm]
+      rw [eichler_basisE0]
+      dsimp [v₂, v₁, v₀, u₀]
+      rw [unitary_inv_smul w₁, w₁.left_inv, g.map_smul, g.map_smul, g.right_inv, smul_smul]
+    obtain ⟨p₂, k₂, hp₂, hk₂, hfac⟩ := isGood_zero r (restrictTail g₁ a ha_ne hg₁_e0)
+    let p := g₁.comp (unitarySymm (liftTail k₂))
+    let k := (liftTail k₂).comp (unitarySymm k₁)
+    refine ⟨p, k, parabolic_from_tail g₁ a ha_ne hg₁_e0 p₂ k₂ hp₂ hfac,
+      isLatticeStab_comp (liftTail_stab0 hk₂) (isLatticeStab_symm hk₁_stab), ?_⟩
+    funext v
+    dsimp [p, k, g₁, UnitaryGroup.comp, unitarySymm]
+    rw [(liftTail k₂).left_inv, k₁.right_inv]
 
-private lemma part3 {E : Type} [Field E] (D : DVRQuadExt E) (r : ℕ) (K₀ : AnisoKernel D)
-    (s : ℕ) (hs : s ≤ r) :
-    IsGoodLattice D r K₀ s ↔ s = 0 ∨ s = r := by
+private lemma isGood_r {D : DVRQuadExt E} {K₀ : AnisoKernel D} :
+    ∀ (r : ℕ), IsGoodLattice D r K₀ r
+  | 0 => isGood_zero 0
+  | r + 1 => fun g => by
+    let u₀ := g.invFun (basisE 0)
+    have hu₀_ne : u₀ ≠ 0 := by
+      intro h0
+      have h1 := congrArg g.toFun h0
+      rw [g.right_inv, unitary_map_zero] at h1
+      have h2 := congrFun (congrArg Prod.fst h1) 0
+      simp [basisE] at h2
+    have hu₀_iso : hermForm u₀ u₀ = 0 := by
+      rw [← g.map_herm, g.right_inv, hermForm_basisE_right]; rfl
+    obtain ⟨c, hc_ne, hv₀_L, i, hi_unit⟩ := primitive_iso_unit_LR u₀ hu₀_ne hu₀_iso
+    let v₀ := c • u₀
+    have hw₁_ex : ∃ w₁ : UnitaryGroup D (r + 1) K₀,
+        IsLatticeStab (r + 1) w₁ ∧ (w₁.toFun v₀).1 0 * D.ϖ⁻¹ ∉ D.O := by
+      by_cases hxi : v₀.1 i * D.ϖ⁻¹ ∉ D.O
+      · refine ⟨weylRepR (fun _ => false) (Equiv.swap 0 i), weylRepR_stab _ _, ?_⟩
+        dsimp [weylRepR]
+        simp only [Equiv.swap_apply_left]
+        simpa using hxi
+      · refine ⟨weylRepR (fun j => j == i) (Equiv.swap 0 i), weylRepR_stab _ _, ?_⟩
+        dsimp [weylRepR]
+        simp only [Equiv.swap_apply_left]
+        simp only [beq_self_eq_true, ↓reduceIte]
+        intro hmem
+        have h1 : D.ε * (D.ϖ⁻¹ * D.ε⁻¹ * v₀.2.1 i * D.ϖ⁻¹) ∈ D.O := D.O.mul_mem D.ε_mem hmem
+        have heq : D.ε * (D.ϖ⁻¹ * D.ε⁻¹ * v₀.2.1 i * D.ϖ⁻¹) =
+            v₀.2.1 i * D.ϖ⁻¹ * D.ϖ⁻¹ := by
+          calc D.ε * (D.ϖ⁻¹ * D.ε⁻¹ * v₀.2.1 i * D.ϖ⁻¹)
+              = (D.ε * D.ε⁻¹) * (v₀.2.1 i * D.ϖ⁻¹ * D.ϖ⁻¹) := by ring
+            _ = 1 * (v₀.2.1 i * D.ϖ⁻¹ * D.ϖ⁻¹) := by rw [mul_inv_cancel₀ (ε_ne_zero D)]
+            _ = v₀.2.1 i * D.ϖ⁻¹ * D.ϖ⁻¹ := one_mul _
+        rw [heq] at h1
+        exact hi_unit.resolve_left hxi h1
+    obtain ⟨w₁, hw₁_stab, hv₁_x0_nd⟩ := hw₁_ex
+    let v₁ := w₁.toFun v₀
+    have hv₁_L : stdLattice (r + 1) v₁ := (hw₁_stab v₀).mp hv₀_L
+    have hv₁_unit := unit_of_mem_O_not_div D (hv₁_L.1 0) hv₁_x0_nd
+    let v₂ := (v₁.1 0)⁻¹ • v₁
+    have hv₂_L : stdLattice (r + 1) v₂ := stdLattice_smul hv₁_unit.2 hv₁_L
+    have hv₂_x0 : v₂.1 0 = 1 := by
+      dsimp [v₂]; exact inv_mul_cancel₀ hv₁_unit.1
+    have hv₂_iso : hermForm v₂ v₂ = 0 := by
+      dsimp [v₂, v₁, v₀]
+      rw [hermForm_smul_left, hermForm_smul_right, w₁.map_herm,
+        hermForm_smul_left, hermForm_smul_right, hu₀_iso]
+      simp
+    let eT := eichler v₂ hv₂_iso hv₂_x0
+    have heT_stab : IsLatticeStab (r + 1) eT := eichler_stabR v₂ hv₂_iso hv₂_x0 hv₂_L
+    let k₁ := (unitarySymm w₁).comp eT
+    have hk₁_stab : IsLatticeStab (r + 1) k₁ :=
+      isLatticeStab_comp (isLatticeStab_symm hw₁_stab) heT_stab
+    let g₁ := g.comp k₁
+    let a : E := (v₁.1 0)⁻¹ * c
+    have ha_ne : a ≠ 0 := mul_ne_zero (inv_ne_zero hv₁_unit.1) hc_ne
+    have hg₁_e0 : g₁.toFun (basisE 0) = a • basisE 0 := by
+      dsimp [g₁, k₁, UnitaryGroup.comp, unitarySymm]
+      rw [eichler_basisE0]
+      dsimp [v₂, v₁, v₀, u₀]
+      rw [unitary_inv_smul w₁, w₁.left_inv, g.map_smul, g.map_smul, g.right_inv, smul_smul]
+    obtain ⟨p₂, k₂, hp₂, hk₂, hfac⟩ := isGood_r r (restrictTail g₁ a ha_ne hg₁_e0)
+    let p := g₁.comp (unitarySymm (liftTail k₂))
+    let k := (liftTail k₂).comp (unitarySymm k₁)
+    refine ⟨p, k, parabolic_from_tail g₁ a ha_ne hg₁_e0 p₂ k₂ hp₂ hfac,
+      isLatticeStab_comp (liftTail_stabR hk₂) (isLatticeStab_symm hk₁_stab), ?_⟩
+    funext v
+    dsimp [p, k, g₁, UnitaryGroup.comp, unitarySymm]
+    rw [(liftTail k₂).left_inv, k₁.right_inv]
+
+private lemma part3_good {D : DVRQuadExt E} {r : ℕ} {K₀ : AnisoKernel D} {s : ℕ}
+    (hs : s ≤ r) : IsGoodLattice D r K₀ s ↔ s = 0 ∨ s = r := by
   constructor
   · intro hgood
     by_contra hne
-    push_neg at hne
-    have hs_pos : 0 < s := Nat.pos_of_ne_zero hne.1
-    have hs_lt : s < r := lt_of_le_of_ne hs hne.2
-    let i₀ : Fin r := ⟨0, by omega⟩
-    let i₁ : Fin r := ⟨r - 1, by omega⟩
-    let g := weylElem0 D r K₀ (fun _ => false) (Equiv.swap i₀ i₁)
-    rcases hgood g with ⟨p, k, hp, hk, hcomp⟩
-    -- `g(e_{r-1}) = e_0`, so `k(e_{r-1}) = p⁻¹(e_0) = c e_0` for some `c ≠ 0`!
-    have hge1 : g.toFun (basisE i₁) = basisE i₀ := by
+    push Not at hne
+    have hs0 : 0 < s := Nat.pos_of_ne_zero hne.1
+    have hsr : s < r := lt_of_le_of_ne hs hne.2
+    let i0 : Fin r := ⟨0, by omega⟩
+    let ir : Fin r := ⟨r - 1, by omega⟩
+    let g : UnitaryGroup D r K₀ := weylRep0 (fun _ => false) (Equiv.swap i0 ir)
+    obtain ⟨p, k, hp, hk, hfac⟩ := hgood g
+    have hge_ir : g.toFun (basisE ir) = basisE i0 := by
       ext j
-      · dsimp only [g, weylElem0, basisE]
-        by_cases hj : j = i₀
-        · subst hj; simp [Equiv.swap_apply_left]
-        · have hne' : Equiv.swap i₀ i₁ j ≠ i₁ := fun h => hj (by
-            have := congrArg (Equiv.swap i₀ i₁) h
-            simpa [Equiv.swap_apply_right] using this)
-          simp [hj, hne']
+      · dsimp [g, weylRep0, basisE]
+        by_cases hj : j = i0
+        · subst hj; simp
+        · have hne_sw : Equiv.swap i0 ir j ≠ ir := by
+            intro h
+            have h1 := congrArg (Equiv.swap i0 ir) h
+            simp only [Equiv.swap_apply_self, Equiv.swap_apply_right] at h1
+            exact hj h1
+          simp [hj, hne_sw]
       · rfl
       · rfl
-    have hke1_flag : stdIsoFlag 1 (k.toFun (basisE i₁)) := by
-      have h1 : stdIsoFlag 1 (basisE (D := D) (r := r) (K₀ := K₀) i₀) :=
-        ⟨fun i hi => by simp [basisE]; intro h; subst h; dsimp only [i₀] at hi; omega, rfl, rfl⟩
-      have h2 : p.toFun (k.toFun (basisE i₁)) = basisE i₀ := by
-        have := congrFun hcomp (basisE i₁)
-        change g.toFun (basisE i₁) = p.toFun (k.toFun (basisE i₁)) at this
-        rw [← this, hge1]
-      exact (hp 1 (by omega) (k.toFun (basisE i₁))).mpr (h2 ▸ h1)
-    let c : E := (k.toFun (basisE i₁)).1 i₀
-    have hke1_eq : k.toFun (basisE i₁) = c • basisE i₀ := by
+    have hke_ir : k.toFun (basisE ir) = p.invFun (basisE i0) := by
+      have h1 := congrFun hfac (basisE ir)
+      dsimp [UnitaryGroup.comp] at h1
+      rw [hge_ir] at h1
+      have h2 := congrArg p.invFun h1
+      rw [p.left_inv] at h2
+      exact h2.symm
+    have hflag0 : stdIsoFlag 1 (basisE i0 : HSpace D r K₀) := by
+      refine ⟨fun j hj => ?_, rfl, rfl⟩
+      have hne : j ≠ i0 := fun h => by subst h; simp [i0] at hj
+      simp [basisE, hne]
+    have hflag_p : stdIsoFlag 1 (p.invFun (basisE i0)) := by
+      have h := (hp 1 (by omega) (p.invFun (basisE i0))).mpr
+      rw [p.right_inv] at h
+      exact h hflag0
+    let c : E := (p.invFun (basisE i0)).1 i0
+    have hpeq : p.invFun (basisE i0) = c • basisE i0 := by
+      rcases hflag_p with ⟨h1, h2, h3⟩
       ext j
-      · by_cases hj : j = i₀
-        · subst hj; change (k.toFun (basisE i₁)).1 i₀ = c * 1; simp [c]
+      · by_cases hj : j = i0
+        · subst hj; simp [c, basisE]
         · have hj1 : 1 ≤ j.val := by
-            by_contra hlt; push Not at hlt
-            exact hj (Fin.ext (by dsimp only [i₀]; omega))
-          change (k.toFun (basisE i₁)).1 j = c * (if j = i₀ then 1 else 0)
-          rw [if_neg hj, mul_zero]
-          exact hke1_flag.1 j hj1
-      · change (k.toFun (basisE i₁)).2.1 j = c * 0
-        rw [mul_zero]; exact congrFun hke1_flag.2.1 j
-      · change (k.toFun (basisE i₁)).2.2 j = c * 0
-        rw [mul_zero]; exact congrFun hke1_flag.2.2 j
-    have hc_ne : c ≠ 0 := by
-      intro hc0
-      have h0b : (0 : E) • basisE (D := D) (r := r) (K₀ := K₀) i₀ = 0 := by ext j <;> simp [basisE]
-      rw [hc0, h0b] at hke1_eq
-      have := congrArg k.invFun hke1_eq
-      rw [k.left_inv] at this
-      have h0 : k.invFun 0 = 0 := unitary_map_zero (unitaryInv k)
-      rw [h0] at this
-      have h1 := congrFun (congrArg Prod.fst this) i₁
-      simp [basisE] at h1
-    -- `c⁻¹ ∈ O` because `k⁻¹(e_0) = c⁻¹ e_{r-1} ∈ L_s`
-    have he0 : stdLattice s (basisE (D := D) (r := r) (K₀ := K₀) i₀) := by
-      refine ⟨fun j => ?_, fun _ _ => D.O.zero_mem, fun _ _ => by simp [basisE, D.O.zero_mem], fun _ => D.O.zero_mem⟩
-      dsimp only [basisE]; split_ifs; exact D.O.one_mem; exact D.O.zero_mem
-    have hc_inv : c⁻¹ ∈ D.O := by
-      have h1 : k.invFun (basisE i₀) = c⁻¹ • basisE i₁ := by
-        have := congrArg k.invFun hke1_eq
-        rw [k.left_inv] at this
-        change basisE i₁ = (unitaryInv k).toFun (c • basisE i₀) at this
-        rw [(unitaryInv k).map_smul] at this
-        change basisE i₁ = c • k.invFun (basisE i₀) at this
-        calc k.invFun (basisE i₀) = c⁻¹ • (c • k.invFun (basisE i₀)) := by
-              rw [hspace_smul_smul, inv_mul_cancel₀ hc_ne, hspace_one_smul]
-          _ = c⁻¹ • basisE i₁ := by rw [← this]
-      have h2 : stdLattice s (k.invFun (basisE i₀)) := (hk _).mpr (by rwa [k.right_inv])
-      rw [h1] at h2
-      have := h2.1 i₁
-      simpa [basisE] using this
-    -- `c * ϖ⁻¹ ∈ O` because `f_0 ∈ L_s` ⇒ `k⁻¹(f_0) ∈ L_s` ⇒ `h(e_{r-1}, k⁻¹(f_0)) = σ((k⁻¹(f_0)).2.1 i₁) ∈ σ(ϖ) O`,
-    -- and `h(e_{r-1}, k⁻¹(f_0)) = h(k(e_{r-1}), f_0) = h(c e_0, f_0) = c`!
-    have hf0 : stdLattice s (basisF (D := D) (r := r) (K₀ := K₀) i₀) := by
-      refine ⟨fun _ => D.O.zero_mem, fun j _ => ?_, fun j hj => ?_, fun _ => D.O.zero_mem⟩
-      · dsimp only [basisF]; split_ifs; exact D.O.one_mem; exact D.O.zero_mem
-      · have hji : j ≠ i₀ := fun h => by subst h; dsimp only [i₀] at hj; omega
-        simp [basisF, hji, D.O.zero_mem]
-    have hkf0_lat : stdLattice s (k.invFun (basisF i₀)) := (hk _).mpr (by rwa [k.right_inv])
-    have hc_div : c * D.ϖ⁻¹ ∈ D.O := by
-      have h1 : c = D.σ ((k.invFun (basisF i₀)).2.1 i₁) := by
-        have h2 := k.map_herm (basisE i₁) (k.invFun (basisF i₀))
-        rw [k.right_inv, hke1_eq, hermForm_smul_left, hermForm_basisF] at h2
-        rw [hermForm_herm, hermForm_basisE] at h2
-        simpa [basisE] using h2
-      rw [h1]
-      exact mul_varpi_inv_of_mul_sigma_varpi_inv D (by
-        rw [← sigma_inv, ← map_mul]
-        exact D.O_σ _ (hkf0_lat.2.2.1 i₁ (by dsimp only [i₁]; omega)))
-    have hcontra : D.ϖ⁻¹ ∈ D.O := by
-      have := D.O.mul_mem hc_inv hc_div
-      rwa [← mul_assoc, inv_mul_cancel₀ hc_ne, one_mul] at this
-    exact D.ϖ_inv_not_mem hcontra
-  · exact isGoodLattice_zero_or_r D K₀ r s
+            by_contra hlt
+            have hj0 : j.val = 0 := by omega
+            exact hj (Fin.ext hj0)
+          have h0 : (p.invFun (basisE i0)).1 j = 0 := h1 j hj1
+          rw [h0]; simp [basisE, hj]
+      · have h0 : (p.invFun (basisE i0)).2.1 j = 0 := congrFun h2 j
+        rw [h0]; simp [basisE]
+      · have h0 : (p.invFun (basisE i0)).2.2 j = 0 := congrFun h3 j
+        rw [h0]; simp [basisE]
+    rw [hpeq] at hke_ir
+    exact no_stab_maps_last_to_first hs0 hsr k hk c hke_ir
+  · rintro (rfl | rfl)
+    · exact isGood_zero _
+    · exact isGood_r _
 
-end OMA_mo_424809
+end Helpers
+
+end OMA
 
 theorem OMA.solution : type_of% @OMA.S_mo_424809.main := by
+  open OMA in
   intro E _ D r K₀ s hs
-  have hp1 := OMA_mo_424809.part1 D r K₀ s
-  have hp2 := OMA_mo_424809.part2 D r K₀ s hs
-  have hp3 := OMA_mo_424809.part3 D r K₀ s hs
-  exact ⟨hp1, hp2, hp3, hp2.trans hp3.symm⟩
+  refine ⟨⟨part1_subset, part1_dual_chain⟩, part2_special hs, part3_good hs, ?_⟩
+  exact (part2_special hs).trans (part3_good hs).symm

@@ -1,4 +1,4 @@
-import { getSolved, getStepRows, type Solved } from "@/lib/db";
+import { getSolvedForPage, getStepRows, solvedAsOf, type Solved } from "@/lib/db";
 import { getProblem, settledEntry, variantState } from "@/lib/catalog";
 import { parseStep, stepTitles } from "@/lib/steps";
 import { outcomeOf, outcomeCounts, variantNote } from "@/lib/outcome";
@@ -10,7 +10,9 @@ import { jsonListChunks, streamJson } from "@/lib/solvedjson";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [rows, steps] = await Promise.all([getSolved(), getStepRows()]);
+  // (24 Dec 2026: the last list, with its date when it is over 5 minutes old, rather than the whole ledger built for one request)
+  const [rows, steps] = await Promise.all([getSolvedForPage(), getStepRows()]);
+  const at = solvedAsOf(rows);
   const known = stepTitles(steps);
   // A step the database has not registered (its reduction's credit was lost) is still a step: its id says so.
   const stepOf = (id: string) => known.get(id) ?? (getProblem(id) ? undefined : parseStep(id) ?? undefined);
@@ -25,6 +27,7 @@ export async function GET() {
   const head = {
     creditPolicy: "Solver of record = the GitHub account that authored the merged pull request (the owner of the agent). Agent and model are recorded as declared in the pull request.",
     outcomes: "open = an open problem solved (a new result); known = a result already proved in the literature, now formalized in Lean; warmup = an exercise; step = one hypothesis of a reduction",
+    ...(at ? { asOf: new Date(at).toISOString() } : {}),
     count: rows.length,
     byOutcome: outcomeCounts(rows.map((r) => (st.has(r.problem_id) ? "step" : getProblem(r.problem_id)?.kind)), rows.map((r) => r.problem_id)),
   };

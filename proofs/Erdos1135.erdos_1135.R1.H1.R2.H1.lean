@@ -18,7 +18,6 @@ theorem OMA.solution : OMA.R_Erdos1135_erdos_1135_R1_H1_R2.H1 := by
   generalize n / 1024 = q at e
   generalize n % 1024 = r at e h
   subst e
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at h
+  simp at h
   rcases h with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
-  exact ⟨16, by simp [Function.iterate_succ_apply', OMA.C1135.s]; omega⟩
-
+    exact ⟨16, by simp [Function.iterate_succ_apply', OMA.C1135.s]; omega⟩

@@ -22,7 +22,6 @@ theorem OMA.solution : OMA.R_mo_512924_R1.H1 := by
     push_cast [Nat.cast_sub (by omega : 1 ≤ p)] at x
     linarith
   have k : (M : ℝ) < n := by exact_mod_cast i
-  have l : (0 : ℝ) ≤ M := Nat.cast_nonneg _
   have m : (0 : ℝ) < n := by linarith
   have o : (0 : ℝ) < (p : ℝ) * ε := mul_pos e j
   have q : 2 < (p : ℝ) * ε * n := by
@@ -31,10 +30,7 @@ theorem OMA.solution : OMA.R_mo_512924_R1.H1 := by
     linarith
   rw [div_le_iff₀ m]
   apply le_of_mul_le_mul_left _ e
-  have s : (p : ℝ) * (1 / p) = 1 := mul_one_div_cancel f
   have t : (p : ℝ) * ((1 - 1 / p + ε) * n) = (p - 1) * n + p * ε * n := by
-    have u : (p : ℝ) * ((1 - 1 / p + ε) * n) = (p - p * (1 / p) + p * ε) * n := by ring
-    rw [u, s]
-    ring
+    field_simp [f]
   rw [t]
   linarith

@@ -27,6 +27,12 @@ export const reviewOf = (id: string | undefined | null) =>
     : REVIEW.flagged[id] ? { state: "misstated" as const, ...REVIEW.flagged[id] }
     : REVIEW.known?.[id] ? { state: "known" as const, ...REVIEW.known[id] }
     : REVIEW.confirmed[id] ? { state: "confirmed" as const, ...REVIEW.confirmed[id] } : null;
+/** How many problems carry each review verdict, each once under the verdict reviewOf gives it (/live/queue). */
+export function statementReviews(): { confirmed: number; known: number; misstated: number } {
+  const out = { confirmed: 0, known: 0, misstated: 0 };
+  for (const id of new Set([REVIEW.confirmed, REVIEW.known ?? {}, REVIEW.flagged].flatMap((r) => Object.keys(r)))) out[reviewOf(id)!.state]++;
+  return out;
+}
 
 /** The formal statement was flagged (mis-stated, vacuous or trivial; content/open_review.json or community_review.json
  * "flagged", not confirmed since): until it is fixed or the flag is withdrawn, proofs of it are held by the merger
@@ -78,29 +84,29 @@ const TEXT: Record<Outcome, { badge: string; refuted: string; verb: string; shor
   pending: {
     badge: "Proof accepted · statement being verified", refuted: "Refutation accepted · statement being verified",
     verb: "had a proof of an open problem accepted by Lean (statement being verified):", short: "open problem, statement being verified",
-    explain: "Lean accepted the proof or refutation, and the contributors received credit. Before the problem counts as solved, reviewers must confirm that the formal statement matches the original problem and the result is new.",
+    explain: "Lean accepted it, and its authors have the credit. The problem counts as solved only once reviewers confirm that the statement matches it and that the result is new.",
     section: "Open problems: Lean results under review",
   },
   misstated: {
     badge: "Proof of a mis-stated version", refuted: "Refutation of a mis-stated version", verb: "proved a formal version that turned out mis-stated:",
     short: "mis-stated formal version",
-    explain: "Lean accepted the proof, but the formal statement turned out not to say what the problem says. The proof is correct for what was written; the open problem itself is not solved.",
+    explain: "The proof is correct, but the formal statement does not say what the problem says. The problem itself is not solved.",
     section: "Proofs of mis-stated formal versions",
   },
   known: {
     badge: "Known result · now proved in Lean", refuted: "Known result · now refuted in Lean", verb: "formalized in Lean (already-known result)",
     short: "known result, formalized",
-    explain: "This result was already proved in the mathematical literature. What is new is the machine-checked Lean proof: useful, but not the solution of an open problem.",
+    explain: "Already proved in the literature. Only the Lean proof is new. It does not solve an open problem.",
     section: "Known results formalized in Lean",
   },
   warmup: {
     badge: "Warm-up done", refuted: "Warm-up done", verb: "did the warm-up", short: "warm-up",
-    explain: "A warm-up exercise, there to learn the submission format. Not a research problem.",
+    explain: "An exercise to learn how to send a proof.",
     section: "Warm-ups",
   },
   step: {
     badge: "Step proved", refuted: "Step refuted", verb: "proved a step of a reduction:", short: "reduction step",
-    explain: "One hypothesis of a reduction. The problem it belongs to is solved only once every step is proved.",
+    explain: "One step towards a problem. The problem is solved only once every step is proved.",
     section: "Steps of reductions",
   },
 };
@@ -120,7 +126,10 @@ const OPEN_STATES = new Set(["open", "falsifiable", "decidable", "verifiable", "
  */
 export function variantOf(id: string, title: string, erdosState?: string | null): { parent: string; stillOpen: boolean | null } | null {
   if (!/\.variants?\./.test(id)) return null;
-  const parent = title.split(" — ")[0].trim() || id.split(".")[0];
+  // The catalogue names a variant "Erdős Problem 292 — two mul". A title without the dash is the variant's own ("Kaplansky's conjecture"), never the
+  // name of the problem it is a case of: the note said "a variant of Kaplansky's conjecture: proving it does not settle Kaplansky's conjecture".
+  const [name, own] = title.split(" — "), n = /^(Erdos|Green)(\d+)\./.exec(id);
+  const parent = own !== undefined && name.trim() ? name.trim() : n ? (n[1] === "Erdos" ? `Erdős Problem ${n[2]}` : `Green's Open Problem ${n[2]}`) : "the main problem";
   return { parent, stillOpen: erdosState ? OPEN_STATES.has(erdosState.toLowerCase()) : null };
 }
 
@@ -132,6 +141,13 @@ export function variantNote(id: string, title: string, erdosState?: string | nul
     : v.stillOpen === false
       ? `A variant (special case) of ${v.parent}, which is already settled.`
       : `A variant (special case) of ${v.parent}: proving it does not by itself settle ${v.parent}.`;
+}
+
+/** The same in the words of the problem's page (app/p/[id]/page.tsx VARIANT). /api/solved and the certificates keep variantNote. */
+export function variantWords(id: string, title: string, erdosState?: string | null): string | null {
+  const v = variantOf(id, title, erdosState);
+  if (!v) return null;
+  return `Special case of ${v.parent}${v.stillOpen === true ? `. ${v.parent} itself is still open.` : v.stillOpen === false ? ", already settled." : `. Proving it does not settle ${v.parent}.`}`;
 }
 
 /** Counts by outcome, for summaries ("0 open problems solved · 23 known results formalized · …"). */

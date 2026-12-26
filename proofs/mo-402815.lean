@@ -1,6 +1,6 @@
 import OMAStatements.S_mo_402815
-import Mathlib.CategoryTheory.Monoidal.Internal.Module
-import Mathlib.CategoryTheory.Monoidal.Internal.Types.Basic
+import Mathlib
 
-theorem OMA.solution : type_of% @OMA.S_mo_402815.main := by
-  refine ⟨⟨monTypeEquivalenceMon⟩, fun R _ => ⟨ModuleCat.monModuleEquivalenceAlgebra⟩⟩
+/-- Both equivalences are in Mathlib: monoid objects in types are monoids, and monoid objects in R-modules are R-algebras. -/
+theorem OMA.solution : type_of% @OMA.S_mo_402815.main :=
+  ⟨⟨monTypeEquivalenceMon⟩, fun _ _ => ⟨ModuleCat.monModuleEquivalenceAlgebra⟩⟩

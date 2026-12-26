@@ -1,0 +1,25 @@
+{
+  "id": "minc-brualdi-characterize-cohesive-matrices",
+  "title": "Characterize Brualdi's cohesive binary matrices",
+  "statement": "Let $A$ be a square binary matrix with $\\operatorname{per}(A)>0$, and let $\\Omega(A)$ consist of all doubly stochastic matrices $X$ with $X_{ij}=0$ whenever $A_{ij}=0$. Call $A$ cohesive if the permanent has a global minimizer in the relative interior of $\\Omega(A)$. Equivalently, some minimizing matrix is positive at every position used by at least one permutation supported on $A$. Give a structural characterization of cohesive binary matrices.\n\nRichard A. Brualdi posed the question in 1985. It appears as Problem 14 in Minc’s list, in the survey update by Gi-Sang Cheon and Ian M. Wanless and on the online list maintained by Yair Lavi.",
+  "why_open": "Fischer and Hwang give infinite families of cohesive matrices. Pula, Song and Wanless and Cheon and Song determine cohesiveness in particular block families. Lavi reports a reduction to fully indecomposable blocks of the active support, a classification in order three and an exact cohesive example in Brualdi’s family at order five. The general structural characterization remains open.",
+  "references": [
+    "https://yair-lavi.com/mincs-list/problem-14/",
+    "https://doi.org/10.1080/03081088508817637",
+    "https://doi.org/10.1080/03081088708817786",
+    "https://users.monash.edu.au/~iwanless/papers/permsurveyLAA.pdf#page=24",
+    "https://doi.org/10.1016/0024-3795%2896%2990011-7",
+    "https://doi.org/10.1016/j.laa.2010.08.015",
+    "https://doi.org/10.21136/CMJ.2023.0186-23"
+  ],
+  "fields": [
+    "Combinatorics",
+    "Linear Algebra",
+    "Convex & Discrete Geometry"
+  ],
+  "authors": [
+    "Richard A. Brualdi"
+  ],
+  "year": 1985,
+  "proposer": "rpinho"
+}

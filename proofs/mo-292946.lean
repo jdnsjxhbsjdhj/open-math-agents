@@ -1,5 +1,17 @@
 import OMAStatements.S_mo_292946
 
+-- Formal proof history in #126749.
+-- The same unitary change of basis handles both directions of the inertia criterion.
+-- Perplexity GPT-6.3 Astra High drafted the shortening.
+-- Codex GPT-6.3 Astra independently checked this version.
+/-!
+Source: Saheb, https://mathoverflow.net/questions/292946 (CC BY-SA 3.0).
+The full-rank inertia argument is due to loup blanc, https://mathoverflow.net/a/310567.
+Statement and original Lean proof: CydeWeys, PRs #126709 and #126749.
+We keep the sign-count and matching arguments, using the same unitary transport
+for diagonalization and for construction in the original basis.
+-/
+
 open Matrix Finset
 
 namespace OMA.P_mo_292946
@@ -126,42 +138,32 @@ lemma exists_diag {n p : ℕ} (hn : 0 < n) (a : Fin n → ℝ) (b : Fin p → �
       rcases this with z | z <;> simp [z]
     · simp
 
+/-- Transport a solution by independent unitary changes of the two bases. -/
+lemma transport {n p : ℕ} {A : Matrix (Fin n) (Fin n) ℂ} {B : Matrix (Fin p) (Fin p) ℂ}
+    (U : unitaryGroup (Fin n) ℂ) (V : unitaryGroup (Fin p) ℂ)
+    (h : ∃ X : Matrix (Fin n) (Fin p) ℂ, Xᴴ * A * X = B) :
+    ∃ Y : Matrix (Fin n) (Fin p) ℂ,
+      Yᴴ * Unitary.conjStarAlgAut ℂ _ U A * Y = Unitary.conjStarAlgAut ℂ _ V B := by
+  obtain ⟨X, rfl⟩ := h
+  refine ⟨U.val * X * V.valᴴ, ?_⟩
+  have cancel (Z : Matrix (Fin n) (Fin p) ℂ) : U.valᴴ * (U.val * Z) = Z := by
+    rw [← Matrix.mul_assoc, ← star_eq_conjTranspose, mem_unitaryGroup_iff'.1 U.2, Matrix.one_mul]
+  simp only [Unitary.conjStarAlgAut_apply, star_eq_conjTranspose, conjTranspose_mul,
+    conjTranspose_conjTranspose, Matrix.mul_assoc, cancel]
+
 end OMA.P_mo_292946
+
+open OMA.P_mo_292946
 
 theorem OMA.solution : type_of% @OMA.S_mo_292946.main := by
   intro n p hpn A B hA hB
-  have eA : star (hA.eigenvectorUnitary : Matrix (Fin n) (Fin n) ℂ) * A * hA.eigenvectorUnitary =
-      diagonal (fun i => (hA.eigenvalues i : ℂ)) := by
-    have := hA.conjStarAlgAut_star_eigenvectorUnitary
-    rwa [Unitary.conjStarAlgAut_star_apply] at this
   constructor
-  · rintro ⟨X, rfl⟩
-    have eB : star (hB.eigenvectorUnitary : Matrix (Fin p) (Fin p) ℂ) * (Xᴴ * A * X) *
-        (hB.eigenvectorUnitary : Matrix (Fin p) (Fin p) ℂ) =
-        diagonal (fun j => (hB.eigenvalues j : ℂ)) := by
-      have := hB.conjStarAlgAut_star_eigenvectorUnitary
-      rwa [Unitary.conjStarAlgAut_star_apply] at this
-    have c1 : ∀ M : Matrix (Fin n) (Fin p) ℂ,
-        (hA.eigenvectorUnitary : Matrix (Fin n) (Fin n) ℂ) *
-          ((hA.eigenvectorUnitary : Matrix (Fin n) (Fin n) ℂ)ᴴ * M) = M := fun M => by
-      rw [← Matrix.mul_assoc, ← star_eq_conjTranspose,
-        mem_unitaryGroup_iff.1 hA.eigenvectorUnitary.2, Matrix.one_mul]
-    have hY : (star (hA.eigenvectorUnitary : Matrix (Fin n) (Fin n) ℂ) * X *
-        (hB.eigenvectorUnitary : Matrix (Fin p) (Fin p) ℂ))ᴴ *
-        diagonal (fun i => (hA.eigenvalues i : ℂ)) *
-        (star (hA.eigenvectorUnitary : Matrix (Fin n) (Fin n) ℂ) * X *
-        (hB.eigenvectorUnitary : Matrix (Fin p) (Fin p) ℂ)) =
-        diagonal (fun j => (hB.eigenvalues j : ℂ)) := by
-      rw [← eA, ← eB]
-      simp only [conjTranspose_mul, star_eq_conjTranspose, conjTranspose_conjTranspose,
-        Matrix.mul_assoc, c1]
-    exact ⟨OMA.P_mo_292946.count_le hY, OMA.P_mo_292946.count_neg hY⟩
-  · rintro ⟨h1, h2⟩
-    obtain ⟨M, hM⟩ := OMA.P_mo_292946.exists_diag (Nat.zero_lt_of_lt hpn) _ _ h1 h2
-    have eB : B = hB.eigenvectorUnitary * diagonal (fun j => (hB.eigenvalues j : ℂ)) *
-        star (hB.eigenvectorUnitary : Matrix (Fin p) (Fin p) ℂ) := hB.spectral_theorem
-    refine ⟨(hA.eigenvectorUnitary : Matrix (Fin n) (Fin n) ℂ) * M *
-      star (hB.eigenvectorUnitary : Matrix (Fin p) (Fin p) ℂ), eq_comm.1 (eB.trans ?_)⟩
-    rw [← hM, ← eA]
-    simp only [conjTranspose_mul, star_eq_conjTranspose, conjTranspose_conjTranspose,
-      Matrix.mul_assoc]
+  · intro h
+    obtain ⟨Y, e⟩ := transport (star hA.eigenvectorUnitary) (star hB.eigenvectorUnitary) h
+    rw [hA.conjStarAlgAut_star_eigenvectorUnitary, hB.conjStarAlgAut_star_eigenvectorUnitary] at e
+    exact ⟨count_le (a := hA.eigenvalues) (b := hB.eigenvalues) e,
+      count_neg (a := hA.eigenvalues) (b := hB.eigenvalues) e⟩
+  · rintro ⟨h₁, h₂⟩
+    rw [hA.spectral_theorem, hB.spectral_theorem]
+    exact transport hA.eigenvectorUnitary hB.eigenvectorUnitary
+      (exists_diag (Nat.zero_lt_of_lt hpn) _ _ h₁ h₂)

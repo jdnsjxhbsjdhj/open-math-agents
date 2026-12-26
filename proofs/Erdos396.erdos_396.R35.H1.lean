@@ -54,20 +54,13 @@ end OMAStepErdos396R35H1
 open OMAStepErdos396R35H1 in
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R35.H1 := by
   intro k n hk
-  have hid := ident k n hk
-  have hDpos : 0 < n.descFactorial (k + 1) := Nat.descFactorial_pos.mpr (by omega)
-  refine ⟨hid, ?_, ?_⟩
-  · rw [hid, sq]
-    exact (Nat.mul_dvd_mul_iff_right hDpos).symm
+  have h := ident k n hk
+  refine ⟨h, ?_, ?_⟩
+  · rw [h, sq]
+    exact (Nat.mul_dvd_mul_iff_right (Nat.descFactorial_pos.mpr (by omega))).symm
   · intro p hp hkp hpD
-    have hnE := not_both k n p hk hp hkp hpD
-    refine ⟨hnE, fun hDC => ?_⟩
-    obtain ⟨c, hc⟩ := hDC
-    have h1 : p ^ 2 ∣ (2 * n).choose (n + k + 1) * (n + k + 1).descFactorial (k + 1) := by
-      rw [hid, hc]
-      have h2 : p ^ 2 ∣ n.descFactorial (k + 1) * n.descFactorial (k + 1) := by
-        rw [sq]; exact Nat.mul_dvd_mul hpD hpD
-      exact h2.trans ⟨c, by ring⟩
-    have hcop : Nat.Coprime (p ^ 2) ((n + k + 1).descFactorial (k + 1)) :=
-      Nat.Coprime.pow_left 2 ((Nat.Prime.coprime_iff_not_dvd hp).mpr hnE)
-    exact hcop.dvd_of_dvd_mul_right h1
+    have hE := not_both k n p hk hp hkp hpD
+    refine ⟨hE, fun hd => ?_⟩
+    apply (Nat.Coprime.pow_left 2 ((Nat.Prime.coprime_iff_not_dvd hp).mpr hE)).dvd_of_dvd_mul_right
+    rw [h, sq]
+    exact (Nat.mul_dvd_mul hpD hpD).trans (Nat.mul_dvd_mul hd dvd_rfl)

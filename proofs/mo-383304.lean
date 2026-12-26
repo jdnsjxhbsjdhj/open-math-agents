@@ -1,39 +1,20 @@
 import OMAStatements.S_mo_383304
-open Filter
-open scoped Topology
-open OMA.S_mo_383304
-namespace OMAAux_S_mo_383304
 
-theorem main_aux : ∀ (G : Type) [AddCommGroup G] [TopologicalSpace G] [DiscreteTopology G],
-    Nonempty (nullSequences G ≃+ (ℕ → ℕ →₀ G))  := by
+theorem OMA.solution : type_of% @OMA.S_mo_383304.main := by
   intro G _ _ _
-  have ev : ∀ a : ℕ → ℕ → G, a ∈ nullSequences G ↔ ∀ k, ∀ᶠ n in Filter.atTop, a n k = 0 := by
-    intro a
-    show Filter.Tendsto a Filter.atTop (nhds 0) ↔ _
-    rw [tendsto_pi_nhds]
-    refine forall_congr' fun k => ?_
-    rw [nhds_discrete, Filter.tendsto_pure]
-    rfl
-  have fin : ∀ a : nullSequences G, ∀ k, (Function.support fun n => a.1 n k).Finite := by
-    intro a k
-    have := (ev a.1).mp a.2 k
-    rw [← Nat.cofinite_eq_atTop, Filter.eventually_cofinite] at this
-    exact this
-  have back : ∀ f : ℕ → ℕ →₀ G, (fun n k => f k n) ∈ nullSequences G := by
-    intro f
-    rw [ev]
-    intro k
-    rw [← Nat.cofinite_eq_atTop, Filter.eventually_cofinite]
-    exact (f k).finite_support
-  exact ⟨{ toFun := fun a k => Finsupp.ofSupportFinite (fun n => a.1 n k) (fin a k)
-           invFun := fun f => ⟨fun n k => f k n, back f⟩
-           left_inv := fun a => rfl
-           right_inv := fun f => by
-             funext k
-             exact Finsupp.ext fun n => rfl
-           map_add' := fun a b => by
-             funext k
-             exact Finsupp.ext fun n => rfl }⟩
-end OMAAux_S_mo_383304
-
-theorem OMA.solution : type_of% @OMA.S_mo_383304.main := by exact @OMAAux_S_mo_383304.main_aux
+  have key (a : ℕ → ℕ → G) : Filter.Tendsto a .atTop (nhds 0) ↔
+      ∀ m, ∃ N, ∀ n, N ≤ n → a n m = 0 := by
+    simp [tendsto_pi_nhds, nhds_discrete]
+  choose N hN using fun a : OMA.S_mo_383304.nullSequences G => (key a.1).1 a.2
+  classical
+  exact ⟨
+    { toFun a m := .onFinset (.range (N a m)) (fun n => a.1 n m) fun n hn =>
+        Finset.mem_range.2 (not_le.1 fun h => hn (hN a m n h))
+      invFun f := ⟨fun n m => f m n, (key _).2 fun m =>
+        ⟨(f m).support.sup id + 1, fun n hn => by
+          by_contra h
+          have := Finset.le_sup (f := id) (Finsupp.mem_support_iff.2 h)
+          simp at this; omega⟩⟩
+      left_inv a := by ext n m; simp
+      right_inv f := by ext m n; simp
+      map_add' a b := by ext m n; simp }⟩

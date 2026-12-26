@@ -20,14 +20,13 @@ private def cols : Tile → Finset (Fin 5)
 theorem graph_realization : HasBicliqueDecomposition 5 side := by
   refine ⟨rows, cols, ?_, ?_⟩
   · decide +kernel
-  · change ∀ a b : Fin 5, ∃ i : Tile, (a ∈ rows i ∧ b ∈ cols i) ∧
-      ∀ j : Tile, (a ∈ rows j ∧ b ∈ cols j) → j = i
+  · unfold ExistsUnique
     decide +kernel
 
 private noncomputable def half (u : ℝ) : Bool := decide (u < 3/2)
 
-private lemma same_half {a b : ℝ} (_ha : 0 ≤ a) (ha' : a + 2 ≤ 5)
-    (hb : 0 ≤ b) (_hb' : b + 2 ≤ 5) (h : half a = half b) : a < b + 2 := by
+private lemma same_half {a b : ℝ} (ha' : a + 2 ≤ 5)
+    (hb : 0 ≤ b) (h : half a = half b) : a < b + 2 := by
   by_cases h₁ : a < 3/2
   · linarith
   · have h₂ : ¬ b < 3/2 := by
@@ -39,16 +38,15 @@ theorem no_square_tiling : ¬ HasSquareTiling 5 side := by
   rintro ⟨x, y, inside, disjoint, _⟩
   let zone (i : Fin 5) := (half (x (.inl i)), half (y (.inl i)))
   obtain ⟨i,j,ne,eq⟩ := Fintype.exists_ne_map_eq_of_card_lt zone (by decide)
-  have hx : half (x (.inl i)) = half (x (.inl j)) := congrArg Prod.fst eq
-  have hy : half (y (.inl i)) = half (y (.inl j)) := congrArg Prod.snd eq
+  have ⟨hx, hy⟩ := Prod.mk.inj eq
   obtain ⟨ix, iX, iy, iY⟩ := inside (.inl i)
   obtain ⟨jx, jX, jy, jY⟩ := inside (.inl j)
   have hd := disjoint (.inl i) (.inl j) (fun h => ne (Sum.inl.inj h))
   simp only [side, Sum.elim_inl, Nat.cast_ofNat] at iX iY jX jY hd
-  exact hd.elim (not_le.mpr (same_half jx jX ix iX hx.symm)) (fun rest =>
-    rest.elim (not_le.mpr (same_half ix iX jx jX hx)) (fun rest' =>
-      rest'.elim (not_le.mpr (same_half jy jY iy iY hy.symm))
-        (not_le.mpr (same_half iy iY jy jY hy))))
+  exact hd.elim (not_le.mpr (same_half jX ix hx.symm)) (fun rest =>
+    rest.elim (not_le.mpr (same_half iX jx hx)) (fun rest' =>
+      rest'.elim (not_le.mpr (same_half jY iy hy.symm))
+        (not_le.mpr (same_half iY jy hy))))
 
 end OMA.S_mo_341688
 

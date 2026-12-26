@@ -5,7 +5,8 @@ import Mathlib
 -- Credit: @jacobtop-tcg
 
 theorem OMA.solution : OMA.R_arxiv_1812_06288_R2.H2 := by
-  show ∀ (V : Type) [MetricSpace V] [Fintype V] (p : V), (OMA.S_arxiv_1812_06288.lines V).ncard < Fintype.card V → Fintype.card V - 1 ≤ (OMA.S_arxiv_1812_06288.lines {x : V // x ≠ p}).ncard → (OMA.S_arxiv_1812_06288.lines V).ncard + 1 = Fintype.card V ∧ Set.BijOn (fun L : Set V => (Subtype.val : {x : V // x ≠ p} → V) ⁻¹' L) (OMA.S_arxiv_1812_06288.lines V) (OMA.S_arxiv_1812_06288.lines {x : V // x ≠ p})
+  classical
+  intro V _ _ p hlt hge
   have gen : ∀ {α β : Type} (f : α → β) (s : Set α) (t : Set β) (N : ℕ), s.Finite → t ⊆ f '' s →
       s.ncard < N → N - 1 ≤ t.ncard → s.ncard + 1 = N ∧ Set.BijOn f s t := by
     intro α β f s t N hfin hsub hlt hge
@@ -17,9 +18,11 @@ theorem OMA.solution : OMA.R_arxiv_1812_06288_R2.H2 := by
     intro a ha
     rw [himg]
     exact Set.mem_image_of_mem f ha
-  intro V _ _ p hlt hge
-  refine gen (fun L : Set V => (Subtype.val : {x : V // x ≠ p} → V) ⁻¹' L) (OMA.S_arxiv_1812_06288.lines V) (OMA.S_arxiv_1812_06288.lines {x : V // x ≠ p}) (Fintype.card V) (Set.toFinite _) ?_ hlt hge
+  refine gen (fun L : Set V => (Subtype.val : {x : V // x ≠ p} → V) ⁻¹' L)
+    (OMA.S_arxiv_1812_06288.lines V) (OMA.S_arxiv_1812_06288.lines {x : V // x ≠ p})
+    (Fintype.card V) (Set.toFinite _) ?_ hlt hge
   rintro L ⟨x, y, hxy, rfl⟩
-  refine ⟨OMA.S_arxiv_1812_06288.line x.val y.val, ⟨x.val, y.val, fun h => hxy (Subtype.ext h), rfl⟩, ?_⟩
+  refine ⟨OMA.S_arxiv_1812_06288.line x.val y.val,
+    ⟨x.val, y.val, fun h => hxy (Subtype.ext h), rfl⟩, ?_⟩
   ext z
   exact Iff.rfl

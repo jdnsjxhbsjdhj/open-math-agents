@@ -14,6 +14,4 @@ theorem OMA.solution : OMA.R_Erdos61_erdos_61_R2.H1 := by
   refine ⟨(k : ℝ)⁻¹, by positivity, ?_⟩
   unfold Erdos61.IsErdosHajnalLowerBound
   filter_upwards [hev] with n hn G hG
-  rcases hn G hG with h1 | h1
-  · exact Or.inl (OMA.Erdos61W.root_le hk h1)
-  · exact Or.inr (OMA.Erdos61W.root_le hk h1)
+  exact Or.imp (OMA.Erdos61W.root_le hk) (OMA.Erdos61W.root_le hk) (hn G hG)

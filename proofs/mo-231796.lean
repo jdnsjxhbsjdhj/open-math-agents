@@ -1,79 +1,67 @@
 import OMAStatements.S_mo_231796
+import Mathlib
+-- Credit: @pankajarm
+
+namespace OMA.X200w1D
 
 open OMA.S_mo_231796
 
-theorem OMA.solution : type_of% @OMA.S_mo_231796.main := by
-  let toX : LimC → ℕ × Bool := fun x =>
-    let n := baseProj ∅ (limProj ∅ x)
-    (x.1 {n}).1
-  let fromX : ℕ × Bool → LimC := fun p =>
-    ⟨fun J => ⟨(p.1, if p.1 ∈ J then p.2 else false), fun hn => by simp [hn]⟩,
-      fun {J J'} h => by
-        apply Subtype.ext
-        apply Prod.ext
-        · rfl
-        · dsimp only [transition]
-          by_cases hn : p.1 ∈ J
-          · simp [hn, h hn]
-          · simp [hn]⟩
-  have hbase_eq : ∀ (x : LimC) (J : Finset ℕ), baseProj J (limProj J x) = baseProj ∅ (limProj ∅ x) := by
-    intro x J
-    have h := congrArg (fun y : C ∅ => y.1.1) (x.2 (Finset.empty_subset J))
-    simpa [baseProj, limProj, transition] using h
-  have hleft : ∀ x : LimC, fromX (toX x) = x := by
-    intro x
+theorem base_eq (x : LimC) (J : Finset ℕ) : (x.1 J).1.1 = (x.1 ∅).1.1 := by
+  have := x.2 (Finset.empty_subset J)
+  rw [← this]
+  rfl
+
+theorem bool_eq (x : LimC) (J : Finset ℕ) :
+    (x.1 J).1.2 = if (x.1 ∅).1.1 ∈ J then (x.1 {(x.1 ∅).1.1}).1.2 else false := by
+  by_cases hn : (x.1 ∅).1.1 ∈ J
+  · rw [if_pos hn]
+    have hs : ({(x.1 ∅).1.1} : Finset ℕ) ⊆ J := Finset.singleton_subset_iff.2 hn
+    have := x.2 hs
+    rw [← this]
+    show (x.1 J).1.2 = if (x.1 J).1.1 ∈ ({(x.1 ∅).1.1} : Finset ℕ) then (x.1 J).1.2 else false
+    rw [if_pos (by rw [base_eq x J]; exact Finset.mem_singleton_self _)]
+  · rw [if_neg hn]
+    exact (x.1 J).2 (by rw [base_eq x J]; exact hn)
+
+def toF (x : LimC) : ℕ × Bool := ((x.1 ∅).1.1, (x.1 {(x.1 ∅).1.1}).1.2)
+
+def ofF (p : ℕ × Bool) : LimC :=
+  ⟨fun J => ⟨(p.1, if p.1 ∈ J then p.2 else false), fun h => by simp [h]⟩,
+    fun {J J'} h => by
+      apply Subtype.ext
+      show ((p.1, if p.1 ∈ J then (if p.1 ∈ J' then p.2 else false) else false) : ℕ × Bool) =
+        (p.1, if p.1 ∈ J then p.2 else false)
+      by_cases hJ : p.1 ∈ J
+      · rw [if_pos hJ, if_pos hJ, if_pos (h hJ)]
+      · rw [if_neg hJ, if_neg hJ]⟩
+
+def eqv : LimC ≃ ℕ × Bool where
+  toFun := toF
+  invFun := ofF
+  left_inv x := by
     apply Subtype.ext
     funext J
     apply Subtype.ext
-    have h0 : (toX x).1 = baseProj ∅ (limProj ∅ x) := by
-      dsimp only [toX]
-      exact hbase_eq x {baseProj ∅ (limProj ∅ x)}
-    have hJ : baseProj J (limProj J x) = (toX x).1 := by
-      rw [h0]
-      exact hbase_eq x J
-    apply Prod.ext
-    · exact hJ.symm
-    · dsimp only [fromX]
-      by_cases hn : (toX x).1 ∈ J
-      · rw [if_pos hn]
-        have hsub : ({baseProj ∅ (limProj ∅ x)} : Finset ℕ) ⊆ J := by
-          rw [Finset.singleton_subset_iff, ← h0]
-          exact hn
-        have hcompat := congrArg (fun y : C {baseProj ∅ (limProj ∅ x)} => y.1.2) (x.2 hsub)
-        dsimp only [toX, transition] at hcompat ⊢
-        have hmem : (x.1 J).1.1 ∈ ({baseProj ∅ (limProj ∅ x)} : Finset ℕ) := by
-          rw [Finset.mem_singleton]
-          exact hbase_eq x J
-        rw [if_pos hmem] at hcompat
-        exact hcompat.symm
-      · rw [if_neg hn]
-        have hn' : (x.1 J).1.1 ∉ J := by
-          change baseProj J (limProj J x) ∉ J
-          rw [hJ]
-          exact hn
-        exact ((x.1 J).2 hn').symm
-  have hright : ∀ p : ℕ × Bool, toX (fromX p) = p := by
-    intro p
-    dsimp only [toX, fromX, baseProj, limProj]
+    show ((x.1 ∅).1.1, if (x.1 ∅).1.1 ∈ J then (x.1 {(x.1 ∅).1.1}).1.2 else false) = (x.1 J).1
+    rw [← bool_eq, ← base_eq x J]
+  right_inv p := by
+    show ((p.1, if p.1 ∈ ({p.1} : Finset ℕ) then p.2 else false) : ℕ × Bool) = p
     simp
-  let e : LimC ≃ ℕ × Bool :=
-    { toFun := toX
-      invFun := fromX
-      left_inv := hleft
-      right_inv := hright }
-  refine ⟨e, ?_, ?_⟩
-  · intro J x
-    change baseProj J (limProj J x) = (toX x).1
-    rw [hbase_eq x J]
-    exact (hbase_eq x {baseProj ∅ (limProj ∅ x)}).symm
-  · rintro ⟨J, f, _, hfac⟩
-    obtain ⟨n, hn⟩ := J.exists_notMem
-    have h1 := hfac (fromX (n, false))
-    have h2 := hfac (fromX (n, true))
-    have heq : limProj J (fromX (n, false)) = limProj J (fromX (n, true)) := by
-      apply Subtype.ext
-      simp [limProj, fromX, hn]
-    rw [heq] at h1
-    have hcontra : e (fromX (n, false)) = e (fromX (n, true)) := h1.symm.trans h2
-    simp only [e, Equiv.coe_fn_mk, hright] at hcontra
-    exact Bool.false_ne_true (congrArg Prod.snd hcontra)
+
+theorem sol : type_of% @OMA.S_mo_231796.main := by
+  refine ⟨eqv, fun J x => base_eq x J, ?_⟩
+  rintro ⟨J, f, _, hf2⟩
+  obtain ⟨n, hn⟩ := Infinite.exists_notMem_finset J
+  have h1 := hf2 (eqv.symm (n, true))
+  have h2 := hf2 (eqv.symm (n, false))
+  rw [Equiv.apply_symm_apply] at h1 h2
+  have : limProj J (eqv.symm (n, true)) = limProj J (eqv.symm (n, false)) := by
+    apply Subtype.ext
+    show ((n, if n ∈ J then true else false) : ℕ × Bool) = (n, if n ∈ J then false else false)
+    rw [if_neg hn, if_neg hn]
+  rw [this, h2] at h1
+  simp at h1
+
+end OMA.X200w1D
+
+theorem OMA.solution : type_of% @OMA.S_mo_231796.main := OMA.X200w1D.sol

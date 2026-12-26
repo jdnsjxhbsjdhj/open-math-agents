@@ -1,9 +1,8 @@
 import OMAStatements.S_mo_328192
-
-open OMA.S_mo_328192
+import Mathlib
+-- Credit: @pankajarm
 
 theorem OMA.solution : type_of% @OMA.S_mo_328192.main := by
   intro X _ _
-  exact ⟨TopologicalSpace.NoetherianSpace.compactSpace X,
-    fun S => TopologicalSpace.NoetherianSpace.isCompact S,
-    fun U V _ _ _ _ => TopologicalSpace.NoetherianSpace.isCompact (U ∩ V)⟩
+  have h : ∀ S : Set X, IsCompact S := fun S => TopologicalSpace.NoetherianSpace.isCompact S
+  exact ⟨⟨h Set.univ⟩, h, fun U V _ _ _ _ => h _⟩

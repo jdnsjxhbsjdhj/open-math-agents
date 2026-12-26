@@ -60,6 +60,7 @@ theorem t_eq (k : ℕ) : ∃ t : ℝ, 0 < k → (k : ℝ) * t ^ 2 + 2 * t = 1 / 
 end OMA
 
 theorem OMA.solution : OMA.R_Borsuk_borsuk_conjecture_not_of_nine_le_R1.H2 := by
+  classical
   unfold OMA.R_Borsuk_borsuk_conjecture_not_of_nine_le_R1.H2
   intro k
   obtain ⟨t, ht⟩ := OMA.t_eq k
@@ -68,13 +69,10 @@ theorem OMA.solution : OMA.R_Borsuk_borsuk_conjecture_not_of_nine_le_R1.H2 := by
     ?_, ?_, ?_⟩
   · apply Isometry.of_dist_eq
     intro x y
-    have h : dist (WithLp.toLp 2 (Fin.append x (fun _ => 0)) :
-          EuclideanSpace ℝ (Fin (9 + k)))
-        (WithLp.toLp 2 (Fin.append (fun a => y a) (fun _ => (0 : ℝ)))) ^ 2 = dist x y ^ 2 := by
-      rw [OMA.dist_sq_append, EuclideanSpace.dist_sq_eq]
-      simp only [dist_eq, sq_abs]
-      simp
-    exact (pow_left_inj₀ dist_nonneg dist_nonneg two_ne_zero).mp h
+    apply (pow_left_inj₀ dist_nonneg dist_nonneg two_ne_zero).mp
+    rw [OMA.dist_sq_append, EuclideanSpace.dist_sq_eq]
+    simp only [dist_eq, sq_abs]
+    simp
   · intro i j hij
     have h := OMA.dist_sq_append k (fun _ => 0) (fun _ => 0)
       (fun l => (if l = i then 1 else 0) + t) (fun l => (if l = j then 1 else 0) + t)
@@ -88,6 +86,7 @@ theorem OMA.solution : OMA.R_Borsuk_borsuk_conjecture_not_of_nine_le_R1.H2 := by
     have hn : ∑ a : Fin 9, (x a - 0) ^ 2 = 3 / 4 := by
       rw [← hx, EuclideanSpace.real_norm_sq_eq]
       simp
-    have := ht (Fin.pos i)
     rw [← sqrt_sq (dist_nonneg (α := EuclideanSpace ℝ (Fin (9 + k)))), h, hn]
-    rw [show 3 / 4 + (1 + 2 * t + (k : ℝ) * t ^ 2) = 2 by linarith]
+    rw [show 3 / 4 + (1 + 2 * t + (k : ℝ) * t ^ 2) = 2 by
+      have := ht (Fin.pos i)
+      linarith]

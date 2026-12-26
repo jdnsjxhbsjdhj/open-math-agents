@@ -64,29 +64,28 @@ lemma orbit_invariant (n : ℕ) (hn : 0 < n) (j : ℕ) :
 end OMA
 
 theorem OMA.solution : OMA.R_Erdos261_erdos_261_parts_ii_R1.H2 := by
-  intro n j positive steps hit
+  intro n j hn hj hit
   change (OMA.residualStep^[j] (n + 1, 2 * n)).2 = n + 1 + j at hit
-  obtain ⟨taken, bounds, sum_eq, gap⟩ := OMA.orbit_invariant n positive j
-  rw [hit] at sum_eq gap
-  have nonempty : taken.Nonempty := by simpa [steps.ne'] using gap
-  have fresh : n + 1 + j ∉ taken := fun mem => (bounds _ mem).2.ne rfl
-  let terms := insert (n + 1 + j) taken
-  have count : 2 ≤ terms.card := by
+  obtain ⟨s, bounds, eq, gap⟩ := OMA.orbit_invariant n hn j
+  rw [hit] at eq gap
+  have ne : s.Nonempty := by simpa [hj.ne'] using gap
+  have fresh : n + 1 + j ∉ s := fun h => (bounds _ h).2.ne rfl
+  let t := insert (n + 1 + j) s
+  have card : 2 ≤ t.card := by
     rw [Finset.card_insert_of_notMem fresh]
-    have := nonempty.card_pos
+    have := ne.card_pos
     omega
-  have value : OMA.weight n = ∑ k ∈ terms, OMA.weight k := by
-    rw [Finset.sum_insert fresh, sum_eq]
+  have val : OMA.weight n = ∑ k ∈ t, OMA.weight k := by
+    rw [Finset.sum_insert fresh, eq]
     unfold OMA.weight
     ring
-  refine ⟨terms.card, count, fun i => (terms.equivFin.symm i).val,
-    Subtype.val_injective.comp terms.equivFin.symm.injective, ?_, ?_⟩
+  refine ⟨t.card, card, fun i => (t.equivFin.symm i).val,
+    Subtype.val_injective.comp t.equivFin.symm.injective, ?_, ?_⟩
   · intro i
-    have mem := (terms.equivFin.symm i).property
-    rcases Finset.mem_insert.mp mem with eq | mem
-    · change 1 ≤ (terms.equivFin.symm i).val
+    rcases Finset.mem_insert.mp (t.equivFin.symm i).property with h | h
+    · change 1 ≤ (t.equivFin.symm i).val
       omega
-    · exact positive.trans_le (bounds _ mem).1.le
-  · change OMA.weight n = ∑ i, OMA.weight (terms.equivFin.symm i).val
-    rw [value, ← Finset.sum_coe_sort terms]
-    exact (Equiv.sum_comp terms.equivFin.symm (fun k : terms => OMA.weight k.val)).symm
+    · exact hn.trans_le (bounds _ h).1.le
+  · change OMA.weight n = ∑ i, OMA.weight (t.equivFin.symm i).val
+    rw [val, ← Finset.sum_coe_sort t]
+    exact (Equiv.sum_comp t.equivFin.symm (fun k : t => OMA.weight k.val)).symm

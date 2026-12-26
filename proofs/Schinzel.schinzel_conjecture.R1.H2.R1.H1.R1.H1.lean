@@ -40,31 +40,29 @@ private lemma coeff_zero_ne_zero_of_irreducible_deg_ge_two {f : ℤ[X]}
 theorem OMA.solution : OMA.R_Schinzel_schinzel_conjecture_R1_H2_R1_H1_R1.H1 := by
   intro hbun fs hfs hsch hcard hnot1
   have hne : fs.Nonempty := by
-    by_contra hemp
-    rw [Finset.not_nonempty_iff_eq_empty] at hemp
-    exact hnot1 (fun f hf => absurd (hemp ▸ hf) (Finset.notMem_empty f))
+    by_contra h
+    exact hnot1 (fun f hf => (Finset.notMem_empty f ((Finset.not_nonempty_iff_eq_empty.mp h) ▸ hf)).elim)
   have hcard1 : fs.card = 1 := by
-    have hpos : 0 < fs.card := Finset.card_pos.mpr hne
+    have := Finset.card_pos.mpr hne
     omega
   obtain ⟨f, rfl⟩ := Finset.card_eq_one.mp hcard1
-  have hfB : BunyakovskyCondition f := hfs f (Finset.mem_singleton_self f)
-  obtain ⟨hdeg1, hirr, hlead⟩ := hfB
-  have hf0 : f ≠ 0 := by
-    intro h0
-    rw [h0, Polynomial.leadingCoeff_zero] at hlead
-    exact lt_irrefl 0 hlead
+  obtain ⟨hdeg1, hirr, hlead⟩ := hfs f (by simp)
   have hnat1 : 1 ≤ f.natDegree := by
+    have hf0 : f ≠ 0 := by
+      intro h
+      rw [h, Polynomial.leadingCoeff_zero] at hlead
+      exact lt_irrefl 0 hlead
     rw [Polynomial.degree_eq_natDegree hf0] at hdeg1
     exact_mod_cast hdeg1
   have hnat_ne1 : f.natDegree ≠ 1 := by
-    intro h1
-    exact hnot1 (fun g hg => by rw [Finset.mem_singleton.mp hg]; exact h1)
+    intro h
+    exact hnot1 (fun g hg => Finset.mem_singleton.mp hg ▸ h)
   have hdeg2 : 2 ≤ f.natDegree := by omega
-  have hc0 : f.coeff 0 ≠ 0 := coeff_zero_ne_zero_of_irreducible_deg_ge_two hdeg2 hirr
+  have hc0 := coeff_zero_ne_zero_of_irreducible_deg_ge_two hdeg2 hirr
   have hsch1 : ∀ p : ℕ, p.Prime → ∃ n : ℕ, ¬ (p : ℤ) ∣ f.eval (n : ℤ) := by
     intro p hp
     obtain ⟨n, hn⟩ := hsch p hp
-    exact ⟨n, hn f (Finset.mem_singleton_self f)⟩
+    exact ⟨n, hn f (by simp)⟩
   apply Set.infinite_coe_iff.mpr
   apply Set.infinite_of_forall_exists_gt
   intro N
