@@ -27,7 +27,7 @@ def build(name):
     print(name, flush=True)
     if (root / (name + '.lean')).exists() and not name.startswith(('Join','Slice')):
         shutil.copyfile(root / (name + '.lean'), work / (name + '.lean'))
-    subprocess.run(['lean','-j1','-o',name+'.olean',name+'.lean'],
+    subprocess.run(['lean','-j1','-DElab.async=false','-o',name+'.olean',name+'.lean'],
                    cwd=work, env=env, check=True)
 
 for name in ['Core','Sound','Single','Upper','Exact42']:
