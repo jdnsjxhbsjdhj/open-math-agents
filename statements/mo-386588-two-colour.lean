@@ -9,6 +9,9 @@ This companion to mo-386588 preserves the example formalized by @Genbox
 in #82998. See the argument by @jdnsjxhbsjdhj in #169374 and review #122048.
 Formalized with OpenAI ChatGPT.
 
+The full kernel proof and reproduction instructions are available at
+https://github.com/jdnsjxhbsjdhj/open-math-agents/tree/3424e108b18a6f2538ee7f728f04dd7f93c2b4e0/MO386588-Kernel
+
 A colouring on all naturals is restricted to 1 ≤ x < n. Every colouring of
 that interval extends arbitrarily outside it. A list with no repetitions
 represents a finite subset in any order. The one-colour case at 11 fails
